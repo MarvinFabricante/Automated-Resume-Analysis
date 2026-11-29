@@ -551,17 +551,31 @@ const ScreeningPortal: React.FC = () => {
     exportCandidatesToCSV(selectedList, `Selected_Candidates_${new Date().toISOString().split('T')[0]}`);
   };
 
-  // Compare candidates navigation (exclude any withdrawn applications)
+  // Compare candidates navigation (exclude withdrawn applications, cap at 3 candidates, preserve filtered job)
   const handleNavigateCompare = () => {
     const activeSelected = selectedIds.filter((id) => {
       const match = candidates.find((c: any) => String(c.id) === String(id));
       return !match || !isWithdrawnStatus(match.status);
     });
-    if (activeSelected.length > 0) {
-      navigate(`/hr/comparecandidates?ids=${activeSelected.join(',')}`);
-    } else {
-      navigate('/hr/comparecandidates');
+    const matchedJob = jobFilter && jobFilter !== "All Jobs"
+      ? (rawJobs as any[]).find(
+          (j: any) =>
+            String(j.title || j.job_title || "").trim().toLowerCase() === jobFilter.trim().toLowerCase()
+        )
+      : null;
+
+    const params = new URLSearchParams();
+    if (activeSelected.length > 3) {
+      showToastMessage('You can compare up to 3 candidates at a time. Opening comparison for your first 3 selected candidates.', 'error');
+      params.set('ids', activeSelected.slice(0, 3).join(','));
+    } else if (activeSelected.length > 0) {
+      params.set('ids', activeSelected.join(','));
     }
+    if (matchedJob?.id) {
+      params.set('jobId', String(matchedJob.id));
+    }
+    const qs = params.toString();
+    navigate(qs ? `/hr/comparecandidates?${qs}` : '/hr/comparecandidates');
   };
 
   // Modals openers

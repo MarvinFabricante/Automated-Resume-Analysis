@@ -82,10 +82,21 @@ interface CandidateComparisonData extends Partial<Application> {
   missing_sections?: string[];
   hr_shortlist_notes?: string;
   matchScore?: number;
+  ats_match_score?: number;
+  gemini_match_score?: number | null;
+  ai_rank?: number | null;
+  fit_verdict?: string;
+  ai_reasoning?: string;
+  key_differentiator?: string;
+  score_breakdown_explanation?: string;
+  interview_questions?: string[];
+  ai_powered?: boolean;
   ai_summary?: string;
   profileImage?: string;
   isRuleBased?: boolean;
 }
+
+const MAX_COMPARE_CANDIDATES = 3;
 
 const getAvatarUrl = (candidate: CandidateComparisonData | null): string => {
   if (!candidate) return "";
@@ -353,6 +364,7 @@ const CompareCandidates: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [searchParams] = useSearchParams();
   const [selectedCandidateIds, setSelectedCandidateIds] = useState<number[]>([]);
+  const [selectionNotice, setSelectionNotice] = useState<string>("");
   const [activeCandidateId, setActiveCandidateId] = useState<number | null>(null);
   const [isComparing, setIsComparing] = useState<boolean>(false);
   const [selectedJobId, setSelectedJobId] = useState<string>("");
@@ -371,21 +383,31 @@ const CompareCandidates: React.FC = () => {
   const [compareViewMode, setCompareViewMode] = useState<'table' | 'cards'>('table'); // 'table' | 'cards' for comparison view
   const [scorecardFilter, setScorecardFilter] = useState<string | number>('all'); // 'all' | candidateId for mobile scorecard view
 
-  // Pre-load candidates from query param (e.g., ?ids=1,2,3), excluding any withdrawn applications
+  // Pre-load candidates & filtered job offer from query params (e.g., ?ids=1,2,3&jobId=5), capped at MAX_COMPARE_CANDIDATES (3)
   useEffect(() => {
+    const jobIdParam = searchParams.get('jobId');
+    if (jobIdParam && !selectedJobId) {
+      setSelectedJobId(jobIdParam);
+      setSelectedRefJobId(jobIdParam);
+    }
+
     const idsParam = searchParams.get('ids');
     if (idsParam) {
       const rawIds = idsParam.split(',').map(id => parseInt(id.trim(), 10)).filter(id => !isNaN(id));
-      const ids = rawCandidates.length > 0
+      const activeIds = rawCandidates.length > 0
         ? rawIds.filter(id => {
             const match = (rawCandidates as CandidateComparisonData[]).find(c => c.id === id);
             return !match || !isWithdrawnStatus(match.status);
           })
         : rawIds;
-      if (ids.length > 0) {
-        setSelectedCandidateIds(ids);
-        setIsComparing(ids.length >= 2);
-        setActiveCandidateId(ids[0]);
+      const cappedIds = activeIds.slice(0, MAX_COMPARE_CANDIDATES);
+      if (activeIds.length > MAX_COMPARE_CANDIDATES) {
+        setSelectionNotice(`Comparison is limited to ${MAX_COMPARE_CANDIDATES} candidates at a time. Loaded the first ${MAX_COMPARE_CANDIDATES} selected candidates.`);
+      }
+      if (cappedIds.length > 0) {
+        setSelectedCandidateIds(cappedIds);
+        setIsComparing(cappedIds.length >= 2);
+        setActiveCandidateId(cappedIds[0]);
       } else {
         setSelectedCandidateIds([]);
         setIsComparing(false);
@@ -400,12 +422,12 @@ const CompareCandidates: React.FC = () => {
     }
   }, [isComparing, serverComparison, selectedRefJobId]);
 
-  // Trigger server-side cross-job re-scoring when comparing
+  // Trigger server-side grounded Gemini + ATS comparison against the filtered job offer
   useEffect(() => {
-    if (isComparing && selectedCandidateIds.length >= 2) {
+    if (isComparing && selectedCandidateIds.length >= 2 && selectedCandidateIds.length <= MAX_COMPARE_CANDIDATES) {
       const refJobIdValue = selectedRefJobId || selectedJobId;
       compareCandidatesMutation({
-        application_ids: selectedCandidateIds,
+        application_ids: selectedCandidateIds.slice(0, MAX_COMPARE_CANDIDATES),
         reference_job_id: refJobIdValue ? parseInt(refJobIdValue, 10) : undefined,
       });
     }
@@ -547,6 +569,7 @@ const CompareCandidates: React.FC = () => {
 
     if (selectedCandidateIds.includes(id)) {
       setSelectedCandidateIds(prev => prev.filter(cId => cId !== id));
+      setSelectionNotice("");
       return;
     }
 
@@ -556,10 +579,16 @@ const CompareCandidates: React.FC = () => {
     );
 
     if (existingConflict) {
-      alert("This applicant is already in the comparison. Comparison is for choosing between different people.");
+      setSelectionNotice("This applicant is already in your comparison shortlist. Please select different people.");
       return;
     }
 
+    if (selectedCandidateIds.length >= MAX_COMPARE_CANDIDATES) {
+      setSelectionNotice(`You can compare up to ${MAX_COMPARE_CANDIDATES} candidates at a time. Remove one candidate first to add another.`);
+      return;
+    }
+
+    setSelectionNotice("");
     setSelectedCandidateIds(prev => [...prev, id]);
   };
 
@@ -568,19 +597,27 @@ const CompareCandidates: React.FC = () => {
     if (isSel) {
       const personAppIds = new Set(person.applications.map(a => a.id));
       setSelectedCandidateIds(prev => prev.filter(id => !personAppIds.has(id)));
+      setSelectionNotice("");
     } else {
       const chosenId = preferredAppId || personSelectedAppMap[person.personKey] || person.applications[0].id;
       const personAppIds = new Set(person.applications.map(a => a.id));
-      setSelectedCandidateIds(prev => [...prev.filter(id => !personAppIds.has(id)), chosenId]);
+      const remaining = selectedCandidateIds.filter(id => !personAppIds.has(id));
+      if (remaining.length >= MAX_COMPARE_CANDIDATES) {
+        setSelectionNotice(`You can compare up to ${MAX_COMPARE_CANDIDATES} candidates at a time. Remove one candidate first to add another.`);
+        return;
+      }
+      setSelectionNotice("");
+      setSelectedCandidateIds([...remaining, chosenId]);
     }
   };
 
   const clearSelected = () => {
     setSelectedCandidateIds([]);
+    setSelectionNotice("");
   };
 
   const selectedCandidatesData = useMemo(() => {
-    // If server comparison returned candidates scored against reference job, baseline against that
+    // If server comparison returned candidates scored & ranked against the filtered reference job offer, use that authoritative ordering
     if (serverComparison?.candidates && serverComparison.candidates.length > 0) {
       const mapped = serverComparison.candidates.map((sc: any) => {
         const localApp = (candidates as CandidateComparisonData[]).find(c => c.id === sc.application_id);
@@ -591,10 +628,21 @@ const CompareCandidates: React.FC = () => {
           email: sc.email,
           phone: sc.phone,
           location: sc.location,
+          job_title: sc.job_title || localApp?.job_title,
+          company: sc.company || localApp?.company,
           preferredJob: sc.applied_job_title,
           applied_job_title: sc.applied_job_title,
           applied_job_id: sc.applied_job_id,
           matchScore: sc.match_score,
+          ats_match_score: sc.ats_match_score ?? sc.match_score,
+          gemini_match_score: sc.gemini_match_score ?? null,
+          ai_rank: sc.ai_rank ?? null,
+          fit_verdict: sc.fit_verdict || "",
+          ai_reasoning: sc.ai_reasoning || "",
+          key_differentiator: sc.key_differentiator || "",
+          score_breakdown_explanation: sc.score_breakdown_explanation || "",
+          interview_questions: Array.isArray(sc.interview_questions) ? sc.interview_questions : [],
+          ai_powered: Boolean(sc.ai_powered),
           skillsScore: sc.skills_score,
           experienceScore: sc.experience_score,
           educationScore: sc.education_score,
@@ -626,10 +674,15 @@ const CompareCandidates: React.FC = () => {
           relevance: sc.relevance || localApp?.relevance,
         };
       });
-      return [...mapped].sort((a: any, b: any) => (b.matchScore || 0) - (a.matchScore || 0));
+      return [...mapped].sort((a: any, b: any) => {
+        if (a.ai_rank != null && b.ai_rank != null && a.ai_rank !== b.ai_rank) {
+          return a.ai_rank - b.ai_rank;
+        }
+        return (b.matchScore || 0) - (a.matchScore || 0);
+      });
     }
 
-    const selected = (candidates as CandidateComparisonData[]).filter(c => selectedCandidateIds.includes(c.id));
+    const selected = (candidates as CandidateComparisonData[]).filter(c => selectedCandidateIds.includes(c.id)).slice(0, MAX_COMPARE_CANDIDATES);
     const fallbackRefJob = (jobs as Job[]).find(j => j.id === parseInt(selectedRefJobId || selectedJobId) || String(j.id) === (selectedRefJobId || selectedJobId));
 
     // Calculate score to reflect filter preferences even if job isn't selected
@@ -710,7 +763,10 @@ const CompareCandidates: React.FC = () => {
     const rows = [
       ['Reference Evaluation Position', `"${refTitle}"`],
       ...(serverComparison?.note ? [['Cross-Position Comparison Notice', `"${serverComparison.note}"`]] : []),
+      ...(serverComparison?.ai_comparison?.recommended_candidate ? [['Gemini AI Recommended Candidate', `"${serverComparison.ai_comparison.recommended_candidate}"`]] : []),
+      ...(serverComparison?.ai_comparison?.overall_summary ? [['Gemini AI Executive Summary', `"${String(serverComparison.ai_comparison.overall_summary).replace(/"/g, '""')}"`]] : []),
       ['Role / Position Applied For', ...selectedCandidatesData.map(c => `"${c.applied_job_title || c.preferredJob || c.job_title || ''}"`)],
+      ['Fit Verdict', ...selectedCandidatesData.map(c => `"${c.fit_verdict || ''}"`)],
       ['Overall Match Score', ...selectedCandidatesData.map(c => `${c.matchScore || 0}%`)],
       ['Skills Match Score', ...selectedCandidatesData.map(c => `${c.skillsScore || 0}%`)],
       ['Work Experience Score', ...selectedCandidatesData.map(c => `${c.experienceScore || 0}%`)],
@@ -718,8 +774,13 @@ const CompareCandidates: React.FC = () => {
       ['Education Score', ...selectedCandidatesData.map(c => `${c.education_score || 0}%`)],
       ['Certifications Score', ...selectedCandidatesData.map(c => `${c.certificationsScore || 0}%`)],
       ['Resume Completeness', ...selectedCandidatesData.map(c => `${c.completeness_score || 100}% (${c.completeness_status || 'Complete'})`)],
+      ['Key Differentiator', ...selectedCandidatesData.map(c => `"${String(c.key_differentiator || '').replace(/"/g, '""')}"`)],
+      ['Gemini AI Reasoning', ...selectedCandidatesData.map(c => `"${String(c.ai_reasoning || '').replace(/"/g, '""')}"`)],
+      ['Score Breakdown Explanation', ...selectedCandidatesData.map(c => `"${String(c.score_breakdown_explanation || '').replace(/"/g, '""')}"`)],
       ['Matched Skills', ...selectedCandidatesData.map(c => `"${(c.matched_skills || []).join('; ')}"`)],
+      ['Missing Skills', ...selectedCandidatesData.map(c => `"${(c.missing_skills || []).join('; ')}"`)],
       ['Transferable Skills', ...selectedCandidatesData.map(c => `"${(c.transferable_skills || []).join('; ')}"`)],
+      ['Recommended Interview Questions', ...selectedCandidatesData.map(c => `"${(c.interview_questions || []).join(' | ').replace(/"/g, '""')}"`)],
       ['Candidate Email', ...selectedCandidatesData.map(c => `"${c.email || ''}"`)],
       ['Candidate Phone', ...selectedCandidatesData.map(c => `"${c.phone || ''}"`)],
       ['HR Shortlisting Notes', ...selectedCandidatesData.map(c => `"${(candidateNotes[c.id] ?? c.hr_shortlist_notes ?? '').replace(/"/g, '""')}"`)],
@@ -797,10 +858,10 @@ const CompareCandidates: React.FC = () => {
               </div>
               <div>
                 <label htmlFor="compare-for-select" className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-                  Compare for Reference Position:
-                  <HelpTooltip text="All candidates are evaluated and scored against this reference role, including transferable skills." />
+                  Filtered Job Offer for Gemini Comparison:
+                  <HelpTooltip text="All candidates (up to 3) are evaluated, scored, and ranked by Gemini AI strictly against this specific job offer's requirements." />
                 </label>
-                <p className="text-xs text-slate-500 font-medium">Scores and category rankings adapt to this position</p>
+                <p className="text-xs text-slate-500 font-medium">Switch the job offer to re-run Gemini AI head-to-head ranking for that exact role</p>
               </div>
             </div>
 
@@ -808,8 +869,11 @@ const CompareCandidates: React.FC = () => {
               <select
                 id="compare-for-select"
                 value={selectedRefJobId || serverComparison?.reference_job?.id || ''}
-                onChange={(e) => setSelectedRefJobId(e.target.value)}
-                className="px-3 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-[#D60041] cursor-pointer min-w-[200px]"
+                onChange={(e) => {
+                  setSelectedRefJobId(e.target.value);
+                  setSelectedJobId(e.target.value);
+                }}
+                className="px-3 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-[#D60041] cursor-pointer min-w-[220px]"
               >
                 {(jobs as Job[]).map((job) => (
                   <option key={job.id} value={job.id}>
@@ -818,10 +882,58 @@ const CompareCandidates: React.FC = () => {
                 ))}
               </select>
               {isComparingServer && (
-                <span role="status" className="text-xs text-slate-500 shrink-0">Updating scores…</span>
+                <span role="status" className="text-xs font-semibold text-[#D60041] shrink-0 flex items-center gap-1.5">
+                  <Sparkles size={13} className="animate-pulse" />
+                  Analyzing with Gemini AI…
+                </span>
               )}
             </div>
           </div>
+
+          {/* Filtered Job Offer Benchmark Requirements Summary */}
+          {serverComparison?.reference_job && (
+            <div className="mt-4 bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full bg-rose-50 text-[#D60041] border border-rose-200 text-[11px] font-black uppercase tracking-wider">
+                    Target Job Offer
+                  </span>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 break-words whitespace-normal">
+                    {serverComparison.reference_job.job_title}
+                  </h3>
+                </div>
+                <span className="text-xs font-semibold text-slate-500">
+                  {serverComparison.reference_job.department || 'General'} · {serverComparison.reference_job.location || 'Unspecified'}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Required Skills</span>
+                  <p className="text-slate-800 font-semibold break-words whitespace-normal leading-relaxed">
+                    {serverComparison.reference_job.skills_requirements || 'Not specified'}
+                  </p>
+                </div>
+                <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Experience Required</span>
+                  <p className="text-slate-800 font-semibold break-words whitespace-normal leading-relaxed">
+                    {serverComparison.reference_job.experience_requirements || 'Not specified'}
+                  </p>
+                </div>
+                <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Education Required</span>
+                  <p className="text-slate-800 font-semibold break-words whitespace-normal leading-relaxed">
+                    {serverComparison.reference_job.education_requirements || 'Not specified'}
+                  </p>
+                </div>
+                <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Certifications Required</span>
+                  <p className="text-slate-800 font-semibold break-words whitespace-normal leading-relaxed">
+                    {serverComparison.reference_job.certifications_requirements || 'None required'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Cross-Job Comparison Note */}
           {(serverComparison?.is_cross_job || serverComparison?.note) && (
@@ -831,43 +943,101 @@ const CompareCandidates: React.FC = () => {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-bold text-amber-900">Cross-Position Comparison Notice</p>
-                <p className="text-xs text-amber-800 mt-0.5">
+                <p className="text-xs text-amber-800 mt-0.5 break-words whitespace-normal leading-relaxed">
                   {serverComparison?.note || `Candidates applied for different positions. Scores are based on ${serverComparison?.reference_job?.job_title || 'the reference position'} and include transferable skills.`}
                 </p>
               </div>
             </div>
           )}
 
-          {/* Grounded Hybrid AI Comparison Verdict */}
+          {/* Grounded Hybrid Gemini AI Comparison Verdict (Complete & Uncut) */}
           {serverComparison?.ai_comparison?.overall_summary && (
-            <div className="mt-4 bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 flex items-start gap-3 shadow-2xs">
-              <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0 mt-0.5">
-                <Sparkles size={16} />
-              </div>
-              <div className="flex-1 min-w-0 space-y-2">
+            <div className="mt-4 bg-gradient-to-br from-indigo-50/90 via-white to-rose-50/40 border border-indigo-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-indigo-100">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Sparkles size={18} />
+                  </div>
+                  <div>
+                    <p className="text-xs sm:text-sm font-black uppercase tracking-wider text-indigo-950">
+                      Gemini AI + ATS Detailed Comparison Verdict
+                    </p>
+                    <p className="text-xs text-indigo-700 font-medium">
+                      Evaluated specifically for: <strong className="text-indigo-950">{serverComparison.ai_comparison.evaluated_for_job || serverComparison.reference_job?.job_title}</strong>
+                    </p>
+                  </div>
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-xs font-black uppercase tracking-wider text-indigo-950">
-                    Hybrid NLP + Gemini AI Comparison Verdict
-                  </p>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-indigo-700 border border-indigo-200">
-                    {serverComparison.ai_comparison.ai_powered ? 'Gemini AI Grounded' : 'ATS NLP Summary'}
+                  {serverComparison.ai_comparison.recommended_candidate && (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white shadow-2xs">
+                      <Trophy size={13} />
+                      Recommended: {serverComparison.ai_comparison.recommended_candidate}
+                    </span>
+                  )}
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-indigo-700 border border-indigo-200">
+                    {serverComparison.ai_comparison.ai_powered
+                      ? `Powered by ${serverComparison.ai_comparison.gemini_model || 'Gemini AI'}`
+                      : 'ATS NLP Summary'}
                   </span>
                 </div>
-                <p className="text-xs text-indigo-950 leading-relaxed font-medium">
+              </div>
+
+              <div className="space-y-2.5">
+                <p className="text-xs sm:text-sm text-slate-800 leading-relaxed font-medium break-words whitespace-normal">
                   {serverComparison.ai_comparison.overall_summary}
                 </p>
-                {Array.isArray(serverComparison.ai_comparison.comparative_insights) &&
-                  serverComparison.ai_comparison.comparative_insights.length > 0 && (
-                    <ul className="space-y-1 pt-1">
-                      {serverComparison.ai_comparison.comparative_insights.slice(0, 4).map((insight: string, idx: number) => (
-                        <li key={idx} className="text-xs text-indigo-900 flex items-start gap-1.5">
-                          <span className="text-indigo-500 font-bold">•</span>
-                          <span>{insight}</span>
+                {serverComparison.ai_comparison.decision_rationale && (
+                  <div className="bg-white/90 border border-indigo-100 rounded-xl p-3.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 block mb-1">
+                      Head-to-Head Decision Rationale
+                    </span>
+                    <p className="text-xs sm:text-sm text-slate-700 leading-relaxed break-words whitespace-normal">
+                      {serverComparison.ai_comparison.decision_rationale}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* 4-Criterion Head-to-Head Breakdown */}
+              {serverComparison.ai_comparison.criterion_comparison &&
+                Object.keys(serverComparison.ai_comparison.criterion_comparison).length > 0 && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                    {[
+                      { key: 'skills_fit', label: 'Skills Fit Comparison', accent: 'border-blue-200 bg-blue-50/40 text-blue-900', tag: 'text-blue-700' },
+                      { key: 'experience_fit', label: 'Experience Fit Comparison', accent: 'border-purple-200 bg-purple-50/40 text-purple-900', tag: 'text-purple-700' },
+                      { key: 'education_fit', label: 'Education Alignment Comparison', accent: 'border-emerald-200 bg-emerald-50/40 text-emerald-900', tag: 'text-emerald-700' },
+                      { key: 'certifications_fit', label: 'Certifications & Credentials Comparison', accent: 'border-amber-200 bg-amber-50/40 text-amber-900', tag: 'text-amber-700' },
+                    ]
+                      .filter(item => serverComparison.ai_comparison.criterion_comparison[item.key])
+                      .map(item => (
+                        <div key={item.key} className={`rounded-xl border p-3.5 ${item.accent}`}>
+                          <span className={`text-[10px] font-black uppercase tracking-wider block mb-1 ${item.tag}`}>
+                            {item.label}
+                          </span>
+                          <p className="text-xs text-slate-800 leading-relaxed break-words whitespace-normal">
+                            {serverComparison.ai_comparison.criterion_comparison[item.key]}
+                          </p>
+                        </div>
+                      ))}
+                  </div>
+                )}
+
+              {Array.isArray(serverComparison.ai_comparison.comparative_insights) &&
+                serverComparison.ai_comparison.comparative_insights.length > 0 && (
+                  <div className="pt-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 block mb-1.5">
+                      Key Comparative Insights
+                    </span>
+                    <ul className="space-y-1.5">
+                      {serverComparison.ai_comparison.comparative_insights.map((insight: string, idx: number) => (
+                        <li key={idx} className="text-xs sm:text-sm text-slate-800 flex items-start gap-2 leading-relaxed">
+                          <span className="text-indigo-600 font-black mt-0.5 shrink-0">•</span>
+                          <span className="break-words whitespace-normal">{insight}</span>
                         </li>
                       ))}
                     </ul>
-                  )}
-              </div>
+                  </div>
+                )}
             </div>
           )}
 
@@ -906,7 +1076,7 @@ const CompareCandidates: React.FC = () => {
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Top Skills Match</p>
-                    <p className="text-xs sm:text-sm font-bold text-slate-800 truncate">{categoryWinners.skills.name}</p>
+                    <p className="text-xs sm:text-sm font-bold text-slate-800 break-words whitespace-normal leading-snug">{categoryWinners.skills.name}</p>
                   </div>
                 </div>
                 <span className="px-2 py-1 bg-blue-100/80 text-blue-700 rounded-lg text-xs font-semibold shrink-0">
@@ -922,7 +1092,7 @@ const CompareCandidates: React.FC = () => {
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Top Experience</p>
-                    <p className="text-xs sm:text-sm font-bold text-slate-800 truncate">{categoryWinners.experience.name}</p>
+                    <p className="text-xs sm:text-sm font-bold text-slate-800 break-words whitespace-normal leading-snug">{categoryWinners.experience.name}</p>
                   </div>
                 </div>
                 <span className="px-2 py-1 bg-purple-100/80 text-purple-700 rounded-lg text-xs font-semibold shrink-0">
@@ -938,7 +1108,7 @@ const CompareCandidates: React.FC = () => {
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Top Education</p>
-                    <p className="text-xs sm:text-sm font-bold text-slate-800 truncate">{categoryWinners.education.name}</p>
+                    <p className="text-xs sm:text-sm font-bold text-slate-800 break-words whitespace-normal leading-snug">{categoryWinners.education.name}</p>
                   </div>
                 </div>
                 <span className="px-2 py-1 bg-emerald-100/80 text-emerald-700 rounded-lg text-xs font-semibold shrink-0">
@@ -954,7 +1124,7 @@ const CompareCandidates: React.FC = () => {
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Top Certifications</p>
-                    <p className="text-xs sm:text-sm font-bold text-slate-800 truncate">{categoryWinners.certifications.name}</p>
+                    <p className="text-xs sm:text-sm font-bold text-slate-800 break-words whitespace-normal leading-snug">{categoryWinners.certifications.name}</p>
                   </div>
                 </div>
                 <span className="px-2 py-1 bg-amber-100/80 text-amber-700 rounded-lg text-xs font-semibold shrink-0">
@@ -968,8 +1138,8 @@ const CompareCandidates: React.FC = () => {
         {/* View Mode Switcher for Mobile & Tablet */}
         <div className={styles.resultsToolbar}>
           <div className="flex items-center gap-2 min-w-0">
-            <h3 className="text-xs sm:text-base font-semibold text-slate-900 tracking-tight truncate">Comparison Results</h3>
-            <span className="text-xs font-bold text-slate-500 shrink-0">({selectedCandidatesData.length})</span>
+            <h3 className="text-xs sm:text-base font-semibold text-slate-900 tracking-tight">Comparison Results</h3>
+            <span className="text-xs font-bold text-slate-500 shrink-0">({selectedCandidatesData.length} / {MAX_COMPARE_CANDIDATES})</span>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -1054,13 +1224,13 @@ const CompareCandidates: React.FC = () => {
                         return (
                           <th
                             key={candidate.id}
-                            className={`p-3 sm:p-5 text-left min-w-[210px] max-w-[250px] sm:min-w-[270px] relative snap-start ${isTop ? 'bg-rose-50/25' : ''
+                            className={`p-3 sm:p-5 text-left min-w-[250px] sm:min-w-[300px] relative snap-start ${isTop ? 'bg-rose-50/25' : ''
                               }`}
                           >
                             {isTop && (
                               <div className="absolute top-0 left-0 right-0 h-1 bg-[#D60041]" />
                             )}
-                            <div className="flex items-center gap-2.5">
+                            <div className="flex items-start gap-2.5">
                               <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl overflow-hidden border border-rose-100 shadow-2xs shrink-0 bg-rose-50">
                                 <img
                                   src={getAvatarUrl(candidate)}
@@ -1071,13 +1241,18 @@ const CompareCandidates: React.FC = () => {
                                   }}
                                 />
                               </div>
-                              <div className="min-w-0">
+                              <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className={`px-1.5 py-0.5 rounded text-xs font-semibold uppercase shrink-0 ${isTop ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
                                     }`}>
                                     {isAllZero ? 'Unranked' : `Rank #${idx + 1}`}
                                   </span>
                                   {isTop && <Trophy className="w-3 h-3 text-amber-500 shrink-0" />}
+                                  {candidate.fit_verdict && (
+                                    <span className={`px-1.5 py-0.5 rounded text-[11px] font-bold border ${isTop ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200'}`}>
+                                      {candidate.fit_verdict}
+                                    </span>
+                                  )}
                                   {(candidate.completeness_status === 'Incomplete' || (candidate.completeness_score !== undefined && candidate.completeness_score < 70)) && (
                                     <span className="px-1.5 py-0.5 rounded text-xs font-semibold uppercase bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-0.5" title="Incomplete Profile (REQ058)">
                                       <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
@@ -1085,8 +1260,8 @@ const CompareCandidates: React.FC = () => {
                                     </span>
                                   )}
                                 </div>
-                                <h4 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight truncate mt-0.5">{candidate.name}</h4>
-                                <p className="text-xs text-slate-500 font-semibold truncate">Applied for: {candidate.applied_job_title || candidate.preferredJob}</p>
+                                <h4 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight break-words whitespace-normal leading-snug mt-1">{candidate.name}</h4>
+                                <p className="text-xs text-slate-500 font-semibold break-words whitespace-normal leading-snug mt-0.5">Applied for: {candidate.applied_job_title || candidate.preferredJob}</p>
                               </div>
                             </div>
                           </th>
@@ -1128,6 +1303,40 @@ const CompareCandidates: React.FC = () => {
                         );
                       })}
                     </tr>
+
+                    {/* Row 1b: Detailed Gemini AI Assessment */}
+                    {selectedCandidatesData.some(c => c.ai_reasoning || c.key_differentiator || c.score_breakdown_explanation) && (
+                      <tr className="hover:bg-slate-50/40 transition-colors bg-indigo-50/20">
+                        <td className="sticky left-0 z-20 bg-slate-50/95 backdrop-blur-md p-3 sm:p-5 text-xs font-semibold text-slate-700 uppercase tracking-wider w-[125px] min-w-[125px] max-w-[125px] sm:w-56 sm:min-w-[220px] sm:max-w-[220px] shrink-0 border-r-2 border-slate-200 shadow-[3px_0_8px_rgba(0,0,0,0.05)]">
+                          <div className="flex items-center gap-1.5 sm:gap-2">
+                            <Sparkles size={13} className="text-indigo-600 shrink-0" />
+                            <span>Gemini AI Analysis</span>
+                          </div>
+                        </td>
+                        {selectedCandidatesData.map((candidate, idx) => (
+                          <td key={candidate.id} className={`p-3 sm:p-5 text-xs text-slate-700 space-y-2.5 ${idx === 0 ? 'bg-rose-50/15' : ''}`}>
+                            {candidate.key_differentiator && (
+                              <div className="bg-indigo-50/80 border border-indigo-200/80 rounded-xl p-2.5">
+                                <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 block mb-0.5">Key Differentiator</span>
+                                <p className="text-xs font-bold text-indigo-950 leading-relaxed break-words whitespace-normal">{candidate.key_differentiator}</p>
+                              </div>
+                            )}
+                            {candidate.ai_reasoning && (
+                              <div>
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-0.5">Comparative Ranking Rationale</span>
+                                <p className="text-xs text-slate-700 leading-relaxed break-words whitespace-normal">{candidate.ai_reasoning}</p>
+                              </div>
+                            )}
+                            {candidate.score_breakdown_explanation && (
+                              <div className="pt-1.5 border-t border-slate-200/70">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-0.5">Detailed Score Breakdown</span>
+                                <p className="text-xs text-slate-600 leading-relaxed break-words whitespace-normal">{candidate.score_breakdown_explanation}</p>
+                              </div>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    )}
 
                     {/* Row 2: Pillar Scores */}
                     <tr className="hover:bg-slate-50/40 transition-colors">
@@ -1265,11 +1474,11 @@ const CompareCandidates: React.FC = () => {
                       </td>
                       {selectedCandidatesData.map((candidate, idx) => (
                         <td key={candidate.id} className={`p-3 sm:p-5 ${idx === 0 ? 'bg-rose-50/15' : ''}`}>
-                          <ul className="space-y-1 sm:space-y-1.5 text-xs text-slate-700 font-medium">
-                            {(candidate.strengths && candidate.strengths.slice(0, 3).map((strength, i) => (
+                          <ul className="space-y-1.5 text-xs text-slate-700 font-medium leading-relaxed">
+                            {(candidate.strengths && candidate.strengths.length > 0 && candidate.strengths.map((strength, i) => (
                               <li key={i} className="flex items-start gap-1.5">
                                 <Check className="w-3.5 h-3.5 text-emerald-600 mt-0.5 shrink-0 stroke-[2.5px]" />
-                                <span>{strength}</span>
+                                <span className="break-words whitespace-normal">{strength}</span>
                               </li>
                             ))) || <span className="italic text-slate-500">N/A</span>}
                           </ul>
@@ -1287,17 +1496,42 @@ const CompareCandidates: React.FC = () => {
                       </td>
                       {selectedCandidatesData.map((candidate, idx) => (
                         <td key={candidate.id} className={`p-3 sm:p-5 ${idx === 0 ? 'bg-rose-50/15' : ''}`}>
-                          <ul className="space-y-1 sm:space-y-1.5 text-xs text-slate-700 font-medium">
-                            {(candidate.weaknesses && candidate.weaknesses.slice(0, 3).map((weakness, i) => (
+                          <ul className="space-y-1.5 text-xs text-slate-700 font-medium leading-relaxed">
+                            {(candidate.weaknesses && candidate.weaknesses.length > 0 && candidate.weaknesses.map((weakness, i) => (
                               <li key={i} className="flex items-start gap-1.5">
                                 <AlertTriangle className="w-3.5 h-3.5 text-amber-500 mt-0.5 shrink-0" />
-                                <span>{weakness}</span>
+                                <span className="break-words whitespace-normal">{weakness}</span>
                               </li>
-                            ))) || <span className="italic text-slate-500">N/A</span>}
+                            ))) || <span className="italic text-slate-500">None identified</span>}
                           </ul>
                         </td>
                       ))}
                     </tr>
+
+                    {/* Row 6b: Suggested Interview Questions */}
+                    {selectedCandidatesData.some(c => c.interview_questions && c.interview_questions.length > 0) && (
+                      <tr className="hover:bg-slate-50/40 transition-colors">
+                        <td className="sticky left-0 z-20 bg-slate-50/95 backdrop-blur-md p-3 sm:p-5 text-xs font-semibold text-slate-700 uppercase tracking-wider w-[125px] min-w-[125px] max-w-[125px] sm:w-56 sm:min-w-[220px] sm:max-w-[220px] shrink-0 border-r-2 border-slate-200 shadow-[3px_0_8px_rgba(0,0,0,0.05)]">
+                          <div className="flex items-center gap-1.5 sm:gap-2">
+                            <FileText size={13} className="text-indigo-500 shrink-0" />
+                            <span>Interview Questions</span>
+                          </div>
+                        </td>
+                        {selectedCandidatesData.map((candidate, idx) => (
+                          <td key={candidate.id} className={`p-3 sm:p-5 ${idx === 0 ? 'bg-rose-50/15' : ''}`}>
+                            {candidate.interview_questions && candidate.interview_questions.length > 0 ? (
+                              <ol className="space-y-1.5 text-xs text-slate-700 font-medium leading-relaxed list-decimal list-inside">
+                                {candidate.interview_questions.map((q, qi) => (
+                                  <li key={qi} className="break-words whitespace-normal">{q}</li>
+                                ))}
+                              </ol>
+                            ) : (
+                              <span className="text-xs text-slate-500 italic">No tailored questions generated</span>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    )}
 
                     {/* Row 7: Experience Relevance */}
                     <tr className="hover:bg-slate-50/40 transition-colors">
@@ -1315,14 +1549,14 @@ const CompareCandidates: React.FC = () => {
                         });
                         return (
                           <td key={candidate.id} className={`p-3 sm:p-5 text-xs text-slate-700 leading-relaxed ${idx === 0 ? 'bg-rose-50/15' : ''}`}>
-                            <div className="flex items-center justify-between gap-2 mb-1">
-                              <span className="font-bold text-slate-900">{!isNoValueRequirement(candidate.company) ? candidate.company : "Company Unspecified"}</span>
+                            <div className="flex items-start justify-between gap-2 mb-1">
+                              <span className="font-bold text-slate-900 break-words whitespace-normal">{!isNoValueRequirement(candidate.company) ? candidate.company : "Company Unspecified"}</span>
                               <span className={`px-2 py-0.5 rounded-full text-xs font-bold border shrink-0 ${getCriterionStatusBadgeStyle(expStatus).badgeClass}`}>
                                 {expStatus}
                               </span>
                             </div>
-                            <span className="text-xs uppercase font-bold text-slate-500 block mb-0.5">{!isNoValueRequirement(candidate.relevance) ? candidate.relevance : "Role unspecified"}</span>
-                            <p className="line-clamp-3 text-slate-500 text-xs">{candidate.experience_reason || "No details provided"}</p>
+                            <span className="text-xs uppercase font-bold text-slate-500 block mb-1 break-words whitespace-normal">{!isNoValueRequirement(candidate.relevance) ? candidate.relevance : "Role unspecified"}</span>
+                            <p className="text-slate-600 text-xs leading-relaxed break-words whitespace-normal">{candidate.experience_reason || "No details provided"}</p>
                           </td>
                         );
                       })}
@@ -1348,18 +1582,18 @@ const CompareCandidates: React.FC = () => {
                         const reqEduDisplay = candidate.required_degree || serverComparison?.reference_job?.education_requirements || selectedJob?.education_requirements;
                         return (
                           <td key={candidate.id} className={`p-3 sm:p-5 text-xs text-slate-700 leading-relaxed ${idx === 0 ? 'bg-rose-50/15' : ''}`}>
-                            <div className="flex items-center justify-between gap-2 mb-1">
-                              <span className="font-bold text-slate-900">{candEduDisplay}</span>
+                            <div className="flex items-start justify-between gap-2 mb-1">
+                              <span className="font-bold text-slate-900 break-words whitespace-normal">{candEduDisplay}</span>
                               <span className={`px-2 py-0.5 rounded-full text-xs font-bold border shrink-0 ${getCriterionStatusBadgeStyle(eduStatus).badgeClass}`}>
                                 {eduStatus}
                               </span>
                             </div>
                             {!isNoValueRequirement(reqEduDisplay) && (
-                              <span className="text-xs font-semibold text-slate-500 block mb-0.5">
+                              <span className="text-xs font-semibold text-slate-500 block mb-1 break-words whitespace-normal">
                                 Required: {reqEduDisplay}
                               </span>
                             )}
-                            <p className="line-clamp-3 text-slate-500 text-xs">
+                            <p className="text-slate-600 text-xs leading-relaxed break-words whitespace-normal">
                               {candidate.education_reason || "No education evaluation details provided"}
                             </p>
                           </td>
@@ -1407,17 +1641,17 @@ const CompareCandidates: React.FC = () => {
                       </td>
                       {selectedCandidatesData.map((candidate, idx) => (
                         <td key={candidate.id} className={`p-3 sm:p-5 space-y-1.5 text-xs text-slate-600 ${idx === 0 ? 'bg-rose-50/15' : ''}`}>
-                          <div className="flex items-center gap-1.5 truncate">
-                            <Mail className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                            <span className="truncate">{candidate.email || 'N/A'}</span>
+                          <div className="flex items-start gap-1.5">
+                            <Mail className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+                            <span className="break-words whitespace-normal">{candidate.email || 'N/A'}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 truncate">
-                            <Phone className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                            <span className="truncate">{candidate.phone || 'N/A'}</span>
+                          <div className="flex items-start gap-1.5">
+                            <Phone className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+                            <span className="break-words whitespace-normal">{candidate.phone || 'N/A'}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 truncate">
-                            <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                            <span className="truncate">{candidate.location || 'N/A'}</span>
+                          <div className="flex items-start gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+                            <span className="break-words whitespace-normal">{candidate.location || 'N/A'}</span>
                           </div>
                         </td>
                       ))}
@@ -1566,9 +1800,14 @@ const CompareCandidates: React.FC = () => {
                               }}
                             />
                           </div>
-                          <div className="min-w-0">
-                            <h4 className="text-sm sm:text-base font-bold text-slate-900 truncate">{candidate.name}</h4>
-                            <p className="text-xs text-slate-500 font-semibold truncate mt-0.5">Applied for: {candidate.applied_job_title || candidate.preferredJob}</p>
+                          <div className="min-w-0 flex-1">
+                            <h4 className="text-sm sm:text-base font-bold text-slate-900 break-words whitespace-normal leading-snug">{candidate.name}</h4>
+                            <p className="text-xs text-slate-500 font-semibold break-words whitespace-normal leading-snug mt-0.5">Applied for: {candidate.applied_job_title || candidate.preferredJob}</p>
+                            {candidate.fit_verdict && (
+                              <span className={`inline-block mt-1 px-2 py-0.5 rounded-md text-[11px] font-bold border ${isTopMatch ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200'}`}>
+                                {candidate.fit_verdict}
+                              </span>
+                            )}
                           </div>
                         </div>
 
@@ -1623,10 +1862,38 @@ const CompareCandidates: React.FC = () => {
                         </div>
                       </div>
 
+                      {/* Gemini AI Detailed Assessment */}
+                      {(candidate.key_differentiator || candidate.ai_reasoning || candidate.score_breakdown_explanation) && (
+                        <div className="bg-indigo-50/50 border border-indigo-200/80 rounded-xl p-3.5 space-y-2.5 text-xs">
+                          <span className="font-black text-indigo-800 flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+                            <Sparkles size={13} className="text-indigo-600" />
+                            Gemini AI Comparative Analysis
+                          </span>
+                          {candidate.key_differentiator && (
+                            <div className="bg-white/90 border border-indigo-100 rounded-lg p-2.5">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 block mb-0.5">Key Differentiator</span>
+                              <p className="text-xs font-bold text-slate-900 leading-relaxed break-words whitespace-normal">{candidate.key_differentiator}</p>
+                            </div>
+                          )}
+                          {candidate.ai_reasoning && (
+                            <div>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-0.5">Why Ranked #{actualRank}</span>
+                              <p className="text-xs text-slate-700 leading-relaxed break-words whitespace-normal">{candidate.ai_reasoning}</p>
+                            </div>
+                          )}
+                          {candidate.score_breakdown_explanation && (
+                            <div className="pt-1.5 border-t border-indigo-100">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-0.5">Detailed Score Breakdown</span>
+                              <p className="text-xs text-slate-600 leading-relaxed break-words whitespace-normal">{candidate.score_breakdown_explanation}</p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       {/* AI Summary / Quote if present */}
                       {candidate.ai_summary && (
-                        <div className="bg-rose-50/40 border border-rose-100/80 rounded-xl p-3 text-xs text-slate-700 italic leading-relaxed">
-                          <span className="font-bold text-[#D60041] not-italic block text-xs uppercase tracking-wider mb-0.5">AI Summary</span>
+                        <div className="bg-rose-50/40 border border-rose-100/80 rounded-xl p-3 text-xs text-slate-700 italic leading-relaxed break-words whitespace-normal">
+                          <span className="font-bold text-[#D60041] not-italic block text-xs uppercase tracking-wider mb-0.5">ATS Profile Summary</span>
                           "{candidate.ai_summary}"
                         </div>
                       )}
@@ -1636,10 +1903,10 @@ const CompareCandidates: React.FC = () => {
                         <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Key Strengths</p>
                         <div className="bg-slate-50/70 border border-slate-100 rounded-xl p-2.5 space-y-1.5">
                           {candidate.strengths && candidate.strengths.length > 0 ? (
-                            candidate.strengths.slice(0, 3).map((strength, i) => (
-                              <div key={i} className="flex items-start gap-1.5 text-xs text-slate-700 font-medium leading-snug">
+                            candidate.strengths.map((strength, i) => (
+                              <div key={i} className="flex items-start gap-1.5 text-xs text-slate-700 font-medium leading-relaxed">
                                 <Check className="w-3.5 h-3.5 text-emerald-600 mt-0.5 shrink-0 stroke-[2.5px]" />
-                                <span>{strength}</span>
+                                <span className="break-words whitespace-normal">{strength}</span>
                               </div>
                             ))
                           ) : (
@@ -1653,10 +1920,10 @@ const CompareCandidates: React.FC = () => {
                         <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Identified Gaps</p>
                         <div className="bg-slate-50/70 border border-slate-100 rounded-xl p-2.5 space-y-1.5">
                           {candidate.weaknesses && candidate.weaknesses.length > 0 ? (
-                            candidate.weaknesses.slice(0, 3).map((gap, i) => (
-                              <div key={i} className="flex items-start gap-1.5 text-xs text-slate-700 font-medium leading-snug">
+                            candidate.weaknesses.map((gap, i) => (
+                              <div key={i} className="flex items-start gap-1.5 text-xs text-slate-700 font-medium leading-relaxed">
                                 <AlertTriangle className="w-3.5 h-3.5 text-amber-500 mt-0.5 shrink-0" />
-                                <span>{gap}</span>
+                                <span className="break-words whitespace-normal">{gap}</span>
                               </div>
                             ))
                           ) : (
@@ -1664,6 +1931,20 @@ const CompareCandidates: React.FC = () => {
                           )}
                         </div>
                       </div>
+
+                      {/* Tailored HR Interview Questions */}
+                      {candidate.interview_questions && candidate.interview_questions.length > 0 && (
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Suggested Interview Questions</p>
+                          <div className="bg-indigo-50/30 border border-indigo-100 rounded-xl p-3">
+                            <ol className="space-y-1.5 text-xs text-slate-700 font-medium leading-relaxed list-decimal list-inside">
+                              {candidate.interview_questions.map((q, qi) => (
+                                <li key={qi} className="break-words whitespace-normal">{q}</li>
+                              ))}
+                            </ol>
+                          </div>
+                        </div>
+                      )}
 
                       {/* Matched & Missing Skills */}
                       <div className="space-y-2.5 pt-1">
@@ -1718,10 +1999,10 @@ const CompareCandidates: React.FC = () => {
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Experience</p>
                         <div className="bg-slate-50/70 border border-slate-100 rounded-xl p-2.5 text-xs text-slate-700">
-                          <p className="font-bold text-slate-900">{!isNoValueRequirement(candidate.company) ? candidate.company : "Company Unspecified"}</p>
-                          <p className="text-xs uppercase font-bold text-slate-500">{!isNoValueRequirement(candidate.relevance) ? candidate.relevance : "Role unspecified"}</p>
+                          <p className="font-bold text-slate-900 break-words whitespace-normal">{!isNoValueRequirement(candidate.company) ? candidate.company : "Company Unspecified"}</p>
+                          <p className="text-xs uppercase font-bold text-slate-500 break-words whitespace-normal">{!isNoValueRequirement(candidate.relevance) ? candidate.relevance : "Role unspecified"}</p>
                           {candidate.experience_reason && (
-                            <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">{candidate.experience_reason}</p>
+                            <p className="text-xs text-slate-600 mt-1 leading-relaxed break-words whitespace-normal">{candidate.experience_reason}</p>
                           )}
                         </div>
                       </div>
@@ -1744,16 +2025,16 @@ const CompareCandidates: React.FC = () => {
                           })()}
                         </div>
                         <div className="bg-slate-50/70 border border-slate-100 rounded-xl p-2.5 text-xs text-slate-700">
-                          <p className="font-bold text-slate-900">
+                          <p className="font-bold text-slate-900 break-words whitespace-normal">
                             {!isNoValueRequirement(candidate.candidate_degree || candidate.degree || candidate.highest_educational_attainment)
                               ? (candidate.candidate_degree || candidate.degree || candidate.highest_educational_attainment)
                               : "None provided"}
                           </p>
                           {!isNoValueRequirement(candidate.required_degree) && (
-                            <p className="text-xs font-semibold text-slate-500 mt-0.5">Required: {candidate.required_degree}</p>
+                            <p className="text-xs font-semibold text-slate-500 mt-0.5 break-words whitespace-normal">Required: {candidate.required_degree}</p>
                           )}
                           {candidate.education_reason && (
-                            <p className="text-xs text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">{candidate.education_reason}</p>
+                            <p className="text-xs text-slate-600 mt-0.5 leading-relaxed break-words whitespace-normal">{candidate.education_reason}</p>
                           )}
                         </div>
                       </div>
@@ -1762,13 +2043,13 @@ const CompareCandidates: React.FC = () => {
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Certifications</p>
                         <div className="bg-slate-50/70 border border-slate-100 rounded-xl p-2.5 text-xs text-slate-700">
-                          <p className="font-bold text-slate-900">
+                          <p className="font-bold text-slate-900 break-words whitespace-normal">
                             {!isNoValueRequirement(candidate.candidate_certifications || candidate.certifications)
                               ? (candidate.candidate_certifications || candidate.certifications)
                               : "None provided"}
                           </p>
                           {candidate.certifications_reason && (
-                            <p className="text-xs text-slate-500 mt-0.5">{candidate.certifications_reason}</p>
+                            <p className="text-xs text-slate-600 mt-0.5 leading-relaxed break-words whitespace-normal">{candidate.certifications_reason}</p>
                           )}
                         </div>
                       </div>
@@ -1776,17 +2057,17 @@ const CompareCandidates: React.FC = () => {
 
                     {/* Contact Footer */}
                     <div className="pt-3 mt-4 border-t border-slate-100 text-xs text-slate-500 space-y-1">
-                      <div className="flex items-center gap-1.5 truncate">
-                        <Mail size={12} className="text-slate-500 shrink-0" />
-                        <span className="truncate">{candidate.email || 'N/A'}</span>
+                      <div className="flex items-start gap-1.5">
+                        <Mail size={12} className="text-slate-500 shrink-0 mt-0.5" />
+                        <span className="break-words whitespace-normal">{candidate.email || 'N/A'}</span>
                       </div>
-                      <div className="flex items-center gap-1.5 truncate">
-                        <Phone size={12} className="text-slate-500 shrink-0" />
-                        <span className="truncate">{candidate.phone || 'N/A'}</span>
+                      <div className="flex items-start gap-1.5">
+                        <Phone size={12} className="text-slate-500 shrink-0 mt-0.5" />
+                        <span className="break-words whitespace-normal">{candidate.phone || 'N/A'}</span>
                       </div>
-                      <div className="flex items-center gap-1.5 truncate">
-                        <MapPin size={12} className="text-slate-500 shrink-0" />
-                        <span className="truncate">{candidate.location || 'N/A'}</span>
+                      <div className="flex items-start gap-1.5">
+                        <MapPin size={12} className="text-slate-500 shrink-0 mt-0.5" />
+                        <span className="break-words whitespace-normal">{candidate.location || 'N/A'}</span>
                       </div>
                     </div>
                   </div>
@@ -1819,6 +2100,7 @@ const CompareCandidates: React.FC = () => {
     const isSelected = person.applications.some(a => selectedCandidateIds.includes(a.id));
     const isActive = person.applications.some(a => activeCandidateId === a.id);
     const hasMultiple = person.applications.length > 1;
+    const isLimitReached = !isSelected && selectedCandidateIds.length >= MAX_COMPARE_CANDIDATES;
 
     return (
       <div key={person.personKey} className={styles.personRow} data-active={isActive} data-selected={isSelected}>
@@ -1826,9 +2108,11 @@ const CompareCandidates: React.FC = () => {
           <input
             type="checkbox"
             checked={isSelected}
+            disabled={isLimitReached}
+            title={isLimitReached ? `Maximum of ${MAX_COMPARE_CANDIDATES} candidates reached` : `Select ${person.name} for comparison`}
             onChange={() => togglePersonSelection(person, effectiveApp.id)}
             aria-label={`Select ${person.name} for comparison`}
-            className={styles.candidateCheckbox}
+            className={`${styles.candidateCheckbox} ${isLimitReached ? 'opacity-40 cursor-not-allowed' : ''}`}
           />
           <button type="button" className={styles.personPreview} aria-pressed={isActive} onClick={() => {
             setActiveCandidateId(effectiveApp.id);
@@ -1889,10 +2173,23 @@ const CompareCandidates: React.FC = () => {
         <div className={styles.trayContent}>
           <div className={styles.trayHeading}>
             <span className={styles.trayIcon}><Users size={20} /></span>
-            <div><h2>Your comparison shortlist <span>({selectedCandidateIds.length})</span></h2>
-              <p aria-live="polite">{selectedCandidateIds.length < 2 ? `Select ${2 - selectedCandidateIds.length} more ${selectedCandidateIds.length === 1 ? 'candidate' : 'candidates'} to start comparing.` : 'Ready to explore their strengths side by side.'}</p>
+            <div>
+              <h2>Your comparison shortlist <span>({selectedCandidateIds.length} / {MAX_COMPARE_CANDIDATES})</span></h2>
+              <p aria-live="polite">
+                {selectedCandidateIds.length < 2
+                  ? `Select ${2 - selectedCandidateIds.length} more ${selectedCandidateIds.length === 1 ? 'candidate' : 'candidates'} (up to ${MAX_COMPARE_CANDIDATES} max) to run Gemini AI comparison.`
+                  : selectedCandidateIds.length >= MAX_COMPARE_CANDIDATES
+                    ? `Maximum of ${MAX_COMPARE_CANDIDATES} candidates selected${selectedJob ? ` for ${selectedJob.title || selectedJob.job_title}` : ''}. Ready for Gemini AI comparison.`
+                    : `Ready to compare ${selectedCandidateIds.length} candidates${selectedJob ? ` specifically for ${selectedJob.title || selectedJob.job_title}` : ''} (you may add 1 more, max ${MAX_COMPARE_CANDIDATES}).`}
+              </p>
             </div>
           </div>
+          {selectionNotice && (
+            <div role="status" className="mt-3 px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-300/40 text-amber-100 text-xs font-semibold flex items-center gap-2">
+              <AlertTriangle size={14} className="text-amber-300 shrink-0" />
+              <span>{selectionNotice}</span>
+            </div>
+          )}
           {selectedCandidateIds.length > 0 && (
             <div className={styles.selectedChips}>
               {(candidates as CandidateComparisonData[]).filter(candidate => selectedCandidateIds.includes(candidate.id)).map(candidate => (
@@ -1905,8 +2202,8 @@ const CompareCandidates: React.FC = () => {
         </div>
         <div className={styles.trayActions}>
           {selectedCandidateIds.length > 0 && <button type="button" className={styles.clearButton} onClick={clearSelected}>Clear selection</button>}
-          <button type="button" disabled={selectedCandidateIds.length < 2} onClick={() => setIsComparing(true)} className={styles.primaryButton}>
-            <Scale size={17} /> Compare candidates
+          <button type="button" disabled={selectedCandidateIds.length < 2 || selectedCandidateIds.length > MAX_COMPARE_CANDIDATES} onClick={() => setIsComparing(true)} className={styles.primaryButton}>
+            <Scale size={17} /> Compare candidates ({selectedCandidateIds.length}/{MAX_COMPARE_CANDIDATES})
           </button>
         </div>
       </section>
@@ -2152,9 +2449,9 @@ const CompareCandidates: React.FC = () => {
                       }}
                     />
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="text-base sm:text-2xl font-semibold text-slate-900 tracking-tight leading-tight truncate">
+                      <h2 className="text-base sm:text-2xl font-semibold text-slate-900 tracking-tight leading-tight break-words whitespace-normal">
                         {activeCandidate.name}
                       </h2>
                       {activeCandidateAppliedToSelectedJob && (
@@ -2163,16 +2460,16 @@ const CompareCandidates: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <p className="text-xs sm:text-sm text-slate-500 font-semibold mt-0.5 truncate">{activeCandidate.applied_job_title || activeCandidate.preferredJob}</p>
+                    <p className="text-xs sm:text-sm text-slate-500 font-semibold mt-0.5 break-words whitespace-normal">{activeCandidate.applied_job_title || activeCandidate.preferredJob}</p>
                     <div className="flex flex-wrap items-center gap-2 mt-1 sm:mt-1.5">
-                      <div className="flex items-center gap-1 text-xs text-slate-500 font-bold uppercase truncate">
+                      <div className="flex items-center gap-1 text-xs text-slate-500 font-bold uppercase">
                         <MapPin className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{activeCandidate.location || 'N/A'}</span>
+                        <span className="break-words whitespace-normal">{activeCandidate.location || 'N/A'}</span>
                       </div>
                       <div className="w-1 h-1 rounded-full bg-slate-300"></div>
-                      <div className="flex items-center gap-1 text-xs text-slate-500 font-bold uppercase truncate">
+                      <div className="flex items-center gap-1 text-xs text-slate-500 font-bold uppercase">
                         <Mail className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{activeCandidate.email || "N/A"}</span>
+                        <span className="break-words whitespace-normal">{activeCandidate.email || "N/A"}</span>
                       </div>
                     </div>
                   </div>
@@ -2199,27 +2496,37 @@ const CompareCandidates: React.FC = () => {
                         .map(c => c.id)
                     );
                     const isSelected = selectedCandidateIds.some(id => personAppIds.has(id));
+                    const isMaxReached = !isSelected && selectedCandidateIds.length >= MAX_COMPARE_CANDIDATES;
 
                     return (
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
+                          disabled={isMaxReached}
                           onClick={() => {
                             if (isSelected) {
                               setSelectedCandidateIds(prev => prev.filter(id => !personAppIds.has(id)));
+                              setSelectionNotice("");
                             } else {
                               toggleSelection(activeCandidate.id);
                             }
                           }}
-                          className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition-all border cursor-pointer ${isSelected
-                              ? 'bg-rose-50 text-rose-600 border-rose-200 hover:bg-rose-100/70'
-                              : 'bg-[#D60041] text-white border-[#D60041] hover:bg-rose-700 shadow-2xs hover:shadow-rose-100'
+                          className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition-all border ${isSelected
+                              ? 'bg-rose-50 text-rose-600 border-rose-200 hover:bg-rose-100/70 cursor-pointer'
+                              : isMaxReached
+                                ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                                : 'bg-[#D60041] text-white border-[#D60041] hover:bg-rose-700 shadow-2xs hover:shadow-rose-100 cursor-pointer'
                             }`}
                         >
                           {isSelected ? (
                             <>
                               <XCircle className="w-3.5 h-3.5" />
                               <span>Remove from Compare</span>
+                            </>
+                          ) : isMaxReached ? (
+                            <>
+                              <AlertTriangle className="w-3.5 h-3.5" />
+                              <span>Max {MAX_COMPARE_CANDIDATES} Selected</span>
                             </>
                           ) : (
                             <>
