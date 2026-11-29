@@ -1,7 +1,7 @@
 'use client';
 
-import PreviewAndVerifyPage from '../../../views/publicPages/jobApplicationPages/PreviewAndVerify';
+import LegacyApplyRedirect from '../../../components/application/LegacyApplyRedirect';
 
-export default function PreviewAndVerifyPageRoute() {
-  return <PreviewAndVerifyPage />;
+export default function LegacyPreviewVerifyRoute() {
+  return <LegacyApplyRedirect mode="specific" />;
 }

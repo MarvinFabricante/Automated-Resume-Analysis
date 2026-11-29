@@ -1,7 +1,7 @@
 'use client';
 
-import ApplicationForm from '../../../views/publicPages/jobApplicationPages/ApplicationForm';
+import LegacyApplyRedirect from '../../../components/application/LegacyApplyRedirect';
 
-export default function ApplicationFormPageRoute() {
-  return <ApplicationForm />;
+export default function LegacyApplicationFormRoute() {
+  return <LegacyApplyRedirect mode="specific" />;
 }

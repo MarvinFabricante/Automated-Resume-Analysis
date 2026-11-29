@@ -85,6 +85,29 @@ async def test_a1_application_linked_by_user_id_and_dashboard_shows_active_app(d
         "role": "CANDIDATE",
     }
 
+    from app.services.eligibility_flow_service import run_eligibility_check
+    form_snap = {
+        "personal_info": {"full_name": "Maria Santos", "contact_email": "resume.contact@yahoo.com", "phone": "09171234567", "location": "Batangas"},
+        "education_entries": [{"level": "Bachelor's Degree", "degree_or_course": "BS IE", "institution": "BSU"}],
+        "work_experience_entries": [{"job_title": "QC Engineer", "company": "Plant", "start_date": "2020-01", "end_date": "2025-01"}],
+        "skills": [{"name": "ISO 9001"}, {"name": "Quality Control"}],
+        "certifications_trainings": [],
+        "languages": [],
+        "availability": {},
+        "documents": [],
+    }
+    elig = await run_eligibility_check(
+        db_session,
+        101,
+        "login.gmail@gmail.com",
+        str(job1.job_id),
+        form_snapshot=form_snap,
+        followup_answers=[],
+        followup_questions=[],
+        allow_gemini_normalization=False,
+    )
+    assert elig["can_submit"] is True
+
     app_create = JobApplicationCreate(
         job_id="1",
         candidate_name="Maria Santos",
@@ -95,6 +118,10 @@ async def test_a1_application_linked_by_user_id_and_dashboard_shows_active_app(d
         location="Batangas",
         job_title="Quality Control Engineer",
         skills=["ISO 9001", "Quality Control"],
+        eligibility_evaluation_id=elig["evaluation_id"],
+        eligibility_inputs_hash=elig["inputs_hash"],
+        form_snapshot=form_snap,
+        followup_answers=[],
     )
 
     with patch("app.tasks.analyze_application_task.delay"):
@@ -121,7 +148,10 @@ async def test_a1_application_linked_by_user_id_and_dashboard_shows_active_app(d
         current_user=current_user_jwt,
     )
     assert len(apps_via_controller_email) == 1
-    assert apps_via_controller_email[0].id == created_app.id
+    item_email = apps_via_controller_email[0]
+    assert (item_email["id"] if isinstance(item_email, dict) else item_email.id) == created_app.id
+    if isinstance(item_email, dict):
+        assert item_email.get("match_score") is None
 
     apps_via_controller_uid = await job_application_controller.get_applications_for_candidate(
         email="101",
@@ -129,7 +159,8 @@ async def test_a1_application_linked_by_user_id_and_dashboard_shows_active_app(d
         current_user=current_user_jwt,
     )
     assert len(apps_via_controller_uid) == 1
-    assert apps_via_controller_uid[0].id == created_app.id
+    item_uid = apps_via_controller_uid[0]
+    assert (item_uid["id"] if isinstance(item_uid, dict) else item_uid.id) == created_app.id
 
     # Even without JWT (legacy email lookup by account email), it resolves User -> user_id
     apps_via_service_email = await job_application_service.get_applications_by_email(

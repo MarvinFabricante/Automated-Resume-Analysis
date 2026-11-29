@@ -31,7 +31,14 @@ import {
   getCriterionStatusBadgeStyle,
   stripStatusPrefix,
 } from '../../../utils/criterionStatus';
-import { formatSecondPersonText } from '../../../components/candidate/DetailedAnalysisDrawer';
+const formatSecondPersonText = (text?: string | null): string => {
+  if (!text) return '';
+  return String(text)
+    .replace(/\bCandidate's\b/gi, 'Your')
+    .replace(/\bThe candidate\b/gi, 'You')
+    .replace(/\bCandidate\b/gi, 'You')
+    .trim();
+};
 
 const STATIC_JOBS = [
   { id: 1, title: "Production Supervisor", department: "Manufacturing" },
@@ -224,36 +231,14 @@ const JobDetailsPage: React.FC = () => {
                 <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-pink-50 to-transparent rounded-bl-[200px] opacity-40"></div>
                 
                 <div className="flex flex-col md:flex-row gap-6 sm:gap-12 items-center relative z-10 mb-8 border-b border-slate-100 pb-8">
-                  <div className="flex flex-col items-center shrink-0">
-                    <div className="relative w-32 h-32 sm:w-36 sm:h-36">
-                      <svg className="w-32 h-32 sm:w-36 sm:h-36 -rotate-90" viewBox="0 0 100 100">
-                        <circle cx="50" cy="50" r="42" fill="none" stroke="#f1f5f9" strokeWidth="12" />
-                        <circle
-                          cx="50" cy="50" r="42" fill="none"
-                          stroke={getMatchColor(matchData.match_percentage)}
-                          strokeWidth="12"
-                          strokeDasharray="264 264"
-                          strokeDashoffset={264 - (264 * matchData.match_percentage) / 100}
-                          strokeLinecap="round"
-                          className="transition-all duration-1000 ease-out"
-                        />
-                      </svg>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center pt-2">
-                        <span className="text-2xl sm:text-3xl font-black text-slate-900 leading-none tracking-tight">
-                          {Math.round(matchData.match_percentage)}%
-                        </span>
-                        <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 mt-1">Overall Match</span>
-                      </div>
-                    </div>
-                  </div>
-                  
                   <div className="flex-1 w-full text-center md:text-left">
                     <h3 className="text-lg sm:text-xl font-black text-slate-900 mb-2 flex items-center justify-center md:justify-start gap-2 sm:gap-3">
                       <Zap className="text-[#D60041]" size={22} />
-                      Your Resume Analysis
+                      Profile Summary for This Position
                     </h3>
                     <p className="text-slate-600 text-xs sm:text-sm font-medium leading-relaxed mb-6">
-                      {matchData.ai_summary || "We analyzed your qualifications against this job description. Here is the detailed breakdown of your fit."}
+                      Review how your background relates to this position below. Complete the
+                      application form and follow-up questions to verify eligibility.
                     </p>
                     
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -452,59 +437,32 @@ const JobDetailsPage: React.FC = () => {
                     Take the next step in your career with Mariwasa. Apply now to this position.
                   </p>
                   
-                  {matchData ? (
-                    <button
-                      onClick={() => {
-                        const role = typeof localStorage !== 'undefined' ? localStorage.getItem('role') : null;
-                        const targetId = job.job_id || job.id;
-                        const targetState = {
-                          job,
-                          extractedData,
-                          matchData,
-                          matches: location.state?.matches,
-                          fileName,
-                          file: location.state?.file,
-                          resumeUrl: location.state?.resumeUrl || extractedData?.file_url || extractedData?.resume_url,
-                          rawText: location.state?.rawText || extractedData?.raw_text
-                        };
-                        if (role === 'CANDIDATE') {
-                          navigate(`/candidate/preview-profile/${targetId}`, { state: targetState });
-                        } else {
-                          navigate(`/preview-and-verify/${targetId}`, { state: targetState });
-                        }
-                      }}
-                      className="w-full bg-[#D60041] text-white py-4 sm:py-5 rounded-xl sm:rounded-[24px] font-bold text-xs sm:text-sm hover:bg-white hover:text-slate-900 transition-all shadow-xl flex items-center justify-center gap-2 sm:gap-3 active:scale-95 relative z-10"
-                    >
-                      Start Application
-                      <ArrowRight size={18} />
-                    </button>
-                  ) : (
-                    <button
-                      disabled={job.is_active === false}
-                      onClick={() => {
-                        const role = localStorage.getItem('role');
-                        if (role === 'CANDIDATE') {
-                          navigate(`/candidate/upload-resume/${job.job_id || job.id}`);
-                        } else {
-                          navigate(`/apply/${job.job_id || job.id}`, { state: { job } });
-                        }
-                      }}
-                      className={`w-full py-4 sm:py-5 rounded-xl sm:rounded-[24px] font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 sm:gap-3 relative z-10 ${
-                        job.is_active === false
-                          ? 'bg-slate-700 text-slate-400 cursor-not-allowed'
-                          : 'bg-[#D60041] text-white hover:bg-white hover:text-slate-900 shadow-xl active:scale-95'
-                      }`}
-                    >
-                      {job.is_active === false ? (
-                        'Applications Closed'
-                      ) : (
-                        <>
-                          Apply Now
-                          <ArrowRight size={18} />
-                        </>
-                      )}
-                    </button>
-                  )}
+                  <button
+                    disabled={job.is_active === false}
+                    onClick={() => {
+                      const role = typeof localStorage !== 'undefined' ? localStorage.getItem('role') : null;
+                      const targetId = job.job_id || job.id;
+                      if (role === 'CANDIDATE') {
+                        navigate(`/candidate/apply/${targetId}`);
+                      } else {
+                        navigate(`/login?redirect=${encodeURIComponent(`/candidate/apply/${targetId}`)}`);
+                      }
+                    }}
+                    className={`w-full py-4 sm:py-5 rounded-xl sm:rounded-[24px] font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 sm:gap-3 relative z-10 ${
+                      job.is_active === false
+                        ? 'bg-slate-700 text-slate-400 cursor-not-allowed'
+                        : 'bg-[#D60041] text-white hover:bg-white hover:text-slate-900 shadow-xl active:scale-95'
+                    }`}
+                  >
+                    {job.is_active === false ? (
+                      'Applications Closed'
+                    ) : (
+                      <>
+                        Apply Now
+                        <ArrowRight size={18} />
+                      </>
+                    )}
+                  </button>
                 </div>
               </div>
             </div>

@@ -167,7 +167,7 @@ const FindJob: React.FC = () => {
 
   // Direct Apply Handler
   const handleApply = (jobId: string | number) => {
-    navigate(`/candidate/upload-resume/${jobId}`);
+    navigate(`/candidate/apply/${jobId}`);
   };
 
   // Unique Filter Options
@@ -325,16 +325,16 @@ const FindJob: React.FC = () => {
                       Not sure which role fits?
                     </p>
                     <p className="text-xs text-slate-300 font-medium">
-                      Upload your resume to rank your best matches
+                      Fill out your profile once to see open positions that fit your background
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => navigate('/candidate/smart-upload')}
+                    onClick={() => navigate('/candidate/general-apply')}
                     className="px-4 py-2 rounded-xl bg-[#D10043] hover:bg-white hover:text-slate-900 text-white font-black text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
                   >
                     <FileUp size={14} />
-                    <span>Match Resume</span>
+                    <span>Find Matching Jobs</span>
                   </button>
                 </div>
               </div>
@@ -576,11 +576,11 @@ const FindJob: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => navigate('/candidate/smart-upload')}
+                    onClick={() => navigate('/candidate/general-apply')}
                     className="inline-flex items-center gap-2 px-7 py-3.5 bg-[#D10043] hover:bg-slate-900 text-white rounded-2xl font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-[#D10043]/20 active:scale-95 cursor-pointer"
                   >
                     <FileUp size={15} />
-                    <span>Upload Resume</span>
+                    <span>Find Matching Jobs</span>
                   </button>
                 </div>
               </div>

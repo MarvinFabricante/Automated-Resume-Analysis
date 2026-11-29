@@ -559,6 +559,85 @@ def send_chat_email_digest_task(recipient_id: int | None = None) -> dict:
         return {"status": "error", "error": str(e)}
 
 
+@celery_app.task(name="retry_pending_eligibility_task", bind=True, max_retries=5, default_retry_delay=60)
+def retry_pending_eligibility_task(self, evaluation_id: int) -> dict:
+    """
+    Retry a pending ('Eligibility check pending') evaluation once Gemini recovers.
+    Never rejects an application due to transient API errors; retries with backoff.
+    """
+    async def _run():
+        from sqlalchemy import select
+        from app.models.eligibility_evaluation import EligibilityEvaluation
+        from app.models.job_application import JobApplication
+        from app.models.job_description import JobDescription
+        from app.services import gemini_service, system_config_service
+        from app.services.job_matching_service import evaluate_structured_profile_deterministic
+
+        async with async_session() as db:
+            res = await db.execute(select(EligibilityEvaluation).where(EligibilityEvaluation.id == evaluation_id))
+            ev = res.scalar_one_or_none()
+            if not ev or ev.status != "PENDING_AI":
+                return {"status": "skipped", "evaluation_id": evaluation_id}
+
+            job_res = await db.execute(select(JobDescription).where(JobDescription.id == ev.job_id))
+            job = job_res.scalar_one_or_none()
+            if not job:
+                return {"status": "job_missing", "evaluation_id": evaluation_id}
+
+            form_snap = ev.form_snapshot or {}
+            raw_skills = [
+                (s.get("name") if isinstance(s, dict) else str(s))
+                for s in (form_snap.get("skills") or [])
+            ]
+            raw_certs = [
+                (c.get("name") if isinstance(c, dict) else str(c))
+                for c in (form_snap.get("certifications_trainings") or [])
+            ]
+            norm_res = gemini_service.normalize_profile_fields_with_gemini(
+                skills=raw_skills,
+                education_entries=form_snap.get("education_entries") or [],
+                certifications=raw_certs,
+            )
+            if not norm_res.ok and norm_res.error_category in ("rate_limited", "quota_exhausted", "timeout", "upstream_error"):
+                raise RuntimeError(f"Gemini still unavailable: {norm_res.error_category}")
+
+            cfg = await system_config_service.get_matching_parameters(db)
+            det = evaluate_structured_profile_deterministic(
+                form_snap,
+                job,
+                followup_answers=ev.followup_answers or [],
+                normalized_overlay=norm_res.data if norm_res.ok else None,
+                matching_config=cfg,
+                threshold_override=ev.threshold_used,
+            )
+            score = round(float(det.get("match_percentage") or 0.0), 1)
+            passed = score >= float(ev.threshold_used)
+            ev.internal_score = score
+            ev.passed = passed
+            ev.status = "PASSED" if passed else "NOT_ELIGIBLE"
+
+            if ev.application_id:
+                app_res = await db.execute(select(JobApplication).where(JobApplication.id == ev.application_id))
+                app_row = app_res.scalar_one_or_none()
+                if app_row:
+                    app_row.match_score = score
+                    app_row.skills_score = det.get("skills_score")
+                    app_row.experience_score = det.get("experience_score")
+                    app_row.education_score = det.get("education_score")
+                    app_row.certifications_score = det.get("certifications_score")
+                    if app_row.status == "Eligibility check pending":
+                        app_row.status = "Submitted" if passed else "Not Selected"
+
+            await db.commit()
+            return {"status": ev.status, "evaluation_id": evaluation_id}
+
+    try:
+        return _run_async_task(_run())
+    except Exception as exc:
+        logger.warning("[Celery] Retrying pending eligibility evaluation #%s: %s", evaluation_id, exc)
+        raise self.retry(exc=exc, countdown=min(600, 60 * (2 ** self.request.retries)))
+
+
 def get_task_session_maker():
     task_engine = create_async_engine(
         effective_db_url,

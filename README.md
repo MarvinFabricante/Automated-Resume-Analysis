@@ -13,42 +13,40 @@ The **Automated Resume Analysis System** is an enterprise-grade recruitment ecos
 ## Core Ecosystem: The Three Portals
 
 ### 1. Candidate Portal
-- **Smart Resume Upload**: Upload a resume directly without selecting a job; the system parses credentials and automatically recommends the best-matching open positions.
-- **Job-Specific Application**: Drag-and-drop resume upload for specific roles with sub-second entity extraction.
-- **Preview & Verification**: Review and adjust AI-extracted data (skills, experience, education) prior to final submission.
-- **AI Match Scoring**: Instant transparency into candidate-job alignment and match percentages.
-- **Application Tracking**: Real-time status progression (Submitted, Under Review, Shortlisted, Interview Scheduled, Accepted, Rejected).
-- **Interactive Chat**: Direct messaging channel with HR recruiters.
+- **8-Step Structured Application Form (Optional Resume Auto-Fill)**: Fill out a reusable structured profile (Personal & Contact, Education, Work Experience, Skills, Certifications & Trainings, Languages & Availability, Documents, Review & Confirm) with autosave draft. Uploading a resume is optional — when uploaded with recorded consent, Gemini extracts fields marked `"Filled from your resume"`, leaves unclear fields blank and highlighted, never overwrites typed entries without asking, and keeps the login email intact.
+- **Accessible Modal Reminders**: Multi-page keyboard-accessible, focus-trapped reminder modals before upload/consent, follow-up questions, and final submission (with `"Don't show again"` for tips and a reopenable tips icon).
+- **General Application (Find Matching Jobs)**: Complete your profile once to see suitable Active positions ordered by fit with 1–2 plain-language reasons (zero percentages), save jobs for later, opt into new-opening alerts, and jump straight to follow-up questions without re-uploading.
+- **Specific Job Flow & Server Eligibility Gate**: Checks Active status and 3-active-application limit -> form -> grouped follow-up questions -> deterministic eligibility check (default `>= 80%`, configurable, with re-check allowance and neutral feedback — applicants never see percentages, scores, or weights). If Gemini is transiently unavailable, applications are queued as `"Eligibility check pending"` and retried by Celery.
+- **Full 8-Stage Application Tracking**: Submitted, Under Review, Shortlisted, Initial Interview, Assessment (with one-attempt timed autosave assessment taking), Final Interview, Decision, and Offer (Accept / Decline / Expired; contract signing and onboarding happen outside the system).
+- **HR-Started Messaging**: Direct messaging channel initiated by HR recruiters.
 
 ### 2. HR Screening Portal
 - **Recruitment Dashboard**: Real-time analytics on total applicant volume, hiring funnels, and department distribution.
-- **Candidate Screening & Ranking**: High-fidelity interface displaying applicants sorted by AI Match Scores, skill overlap, and tenure.
-- **Job Posting Management**: Full CRUD capabilities for job descriptions, qualification requirements, and archive states.
-- **Deep Candidate Inspection**: Detailed inspection of matched vs. missing skills, relevant work history, and degree hierarchies.
-- **Interview Scheduling**: Integrated calendar slot management and Google Calendar synchronization.
+- **Candidate Screening & Ranking**: Full deterministic match scores (40% Skills / 30% Experience / 15% Education / 10% Certifications / 5% Completeness, with per-job overrides) and per-criterion explanations retained for HR/Admin.
+- **Job Posting & Assessment Management**: Full lifecycle (`Draft` / `Active` / `Closed` / `Archived`), per-job eligibility threshold (default 80) and required documents, plus Gemini-drafted job-specific assessments (edit, reorder, add/delete, preview, answer keys kept on server, HR approval required before Active).
+- **Assessment Review, Final Interview, Decision & Offers**: Send assessments (or auto-send after Passed Initial Interview), review MCQ auto-scores and confirm Gemini-suggested open-answer scores (no automatic rejection), schedule onsite/online Initial and Final Interviews (meeting link required for online + Google Calendar sync), record Selected / Not Selected decisions, and send formal Job Offers.
 - **Real-Time Alerts**: Instant WebSocket alerts for incoming applications and candidate messages.
 
 ### 3. Admin Control Center
 - **User & Role Management**: Centralized oversight of accounts, credentials, and role permissions (Admin, HR, Candidate).
-- **Audit Logging**: Comprehensive security audit trail recording system events, logins, and profile modifications.
-- **System Health & Config**: Live monitoring of service health, rate limit ceilings, and dynamic runtime configurations.
+- **AI Service Check & Gate Defaults**: One-click Gemini health check (key present, model valid, status/error category, latency — zero secrets), configurable global eligibility threshold and max re-checks, and Not-Eligible Attempts audit log.
+- **Audit Logging & Data Retention**: Activity audit trail, retention anonymization scheduler, and soft-delete / withdrawal rules.
 
 ---
 
-## AI Intelligence Layer
+## AI & Deterministic Scoring Architecture
 
-### Deterministic Resume Parsing Engine
-Document ingestion processes PDF and DOCX files through a multi-stage deterministic pipeline without recurring LLM latency:
-- **Document Preprocessing**: PyMuPDF and python-docx extract plain text, formatting boundaries, and section headers.
-- **Named Entity Recognition (NER)**: Identifies contact details, candidate names, institutions, and dates.
-- **spaCy PhraseMatcher**: Scans text against curated skill taxonomies and technical term dictionaries.
-- **Contextual Classifiers**: Segments experience timelines, degree qualifications, and industry certifications.
+### Unified Gemini Service Layer (`backend/app/services/gemini_service.py`)
+All Gemini calls pass through a single backend service module supporting single-key (`GEMINI_API_KEY`) or rotating multi-key pools (`GEMINI_API_KEYS`), Pydantic-validated JSON schemas, temperature `0.0`, timeouts, retry with backoff, SHA-256 input-hash caching, versioned prompts (`backend/app/prompts/v1/`), recorded AI consent, and PII-free structured logging. Gemini handles:
+1. Resume -> structured form extraction (including PyMuPDF page-image vision fallback for scanned PDFs)
+2. Plain-language job recommendation reasons (percentages strictly stripped)
+3. Grouped follow-up questions for unconfirmed requirements
+4. Canonical normalization of skills, education levels, and certifications
+5. Job-specific assessment drafting (~10 job-relevant MCQ + short scenario questions)
+6. Suggested scores for open-ended assessment answers (HR always confirms)
 
-### Multi-Factor Match Scoring Logic
-Candidate profiles are evaluated against job requirements using an algorithmic scoring model:
-1. **Skills Alignment (50%)**: Direct overlap between candidate technical/soft skills and required job competencies.
-2. **Experience Relevance (30%)**: Evaluation of total years of experience and job title semantic alignment.
-3. **Education Hierarchy (20%)**: Weighted scoring based on degree level (Doctorate > Master's > Bachelor's > Associate's).
+### Deterministic Rule-Based Match Scoring (`use_ai=False`)
+Final numeric match scores and eligibility pass/fail decisions are computed 100% deterministically on structured/normalized fields (same inputs always produce the exact same score) using the thesis weights **40% Skills / 30% Experience / 15% Education / 10% Certifications / 5% Completeness** (with per-job overrides), Philippine 1–8 education hierarchy, and `"None"`/empty requirements treated as `"Not required"`.
 
 ---
 

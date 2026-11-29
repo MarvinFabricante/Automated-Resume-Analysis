@@ -2809,4 +2809,733 @@ def gemini_polish_notification_email(
         return None
 
 
+# ===========================================================================
+# PHASE 1: UNIFIED STRUCTURED GEMINI SERVICE LAYER (Tasks a-f + Admin Check)
+# ===========================================================================
+
+from pydantic import ValidationError as _PydanticValidationError
+from app.prompts.loader import DEFAULT_PROMPT_VERSION, load_prompt as _load_prompt
+from app.schemas.gemini_schemas import (
+    AssessmentQuestionDraft,
+    FollowupQuestionsOutput,
+    GeminiHealthCheckResult,
+    GeminiTaskResult,
+    GeneratedAssessmentOutput,
+    JobRecommendationsOutput,
+    NormalizedProfileOutput,
+    OpenAnswerScoreSuggestion,
+    ResumeFormExtractionOutput,
+)
+from app.utils.gemini_client import (
+    GeminiAuthError,
+    GeminiBadRequestError,
+    GeminiModelUnavailableError,
+    GeminiQuotaExhaustedError,
+    GeminiRateLimitError,
+    GeminiTransientError,
+    close_gemini_client,
+)
+
+__all_phase1_tasks__ = (
+    "extract_resume_to_form",
+    "generate_job_recommendations_reasons",
+    "generate_followup_questions_structured",
+    "normalize_profile_fields_with_gemini",
+    "generate_job_assessment_draft",
+    "suggest_open_answer_score",
+    "run_gemini_health_check",
+    "close_gemini_client",
+)
+
+_FRIENDLY_ERROR_MESSAGES: Dict[str, str] = {
+    "consent_required": "Please confirm your consent for automated document processing before continuing, or fill out the form manually.",
+    "not_configured": "Automatic processing is temporarily unavailable. You can continue filling out the form manually.",
+    "rate_limited": "Our service is busy right now. Please try again in a moment, or continue manually.",
+    "quota_exhausted": "Automatic processing is temporarily paused due to high volume. You can continue filling out the form manually.",
+    "timeout": "Automatic processing took longer than expected. Please try again or continue manually.",
+    "invalid_json": "We could not read the response clearly. Please try again or fill in any missing details manually.",
+    "validation_error": "Some details could not be mapped automatically. Please review and fill in any blank fields.",
+    "auth_error": "Automatic processing is currently unavailable due to a service configuration issue.",
+    "model_unavailable": "Automatic processing is currently unavailable due to a service model issue.",
+    "upstream_error": "Automatic processing is temporarily unavailable. Your progress is safe and you can continue manually.",
+}
+
+
+class GeminiConsentRequiredError(Exception):
+    """Raised when attempting to send applicant data to Gemini without recorded consent."""
+
+
+def _split_prompt_sections(raw_prompt: str) -> Tuple[str, str]:
+    """Split a versioned prompt file into `(system_instruction, user_template)`."""
+    if "USER:" in raw_prompt:
+        sys_part, user_part = raw_prompt.split("USER:", 1)
+        sys_clean = sys_part.replace("SYSTEM:", "", 1).strip()
+        return sys_clean, user_part.strip()
+    return "", raw_prompt.strip()
+
+
+def _classify_gemini_exception(exc: Exception) -> str:
+    if isinstance(exc, GeminiConsentRequiredError):
+        return "consent_required"
+    if isinstance(exc, GeminiConfigurationError):
+        return "not_configured"
+    if isinstance(exc, GeminiAuthError):
+        return "auth_error"
+    if isinstance(exc, GeminiModelUnavailableError):
+        return "model_unavailable"
+    if isinstance(exc, GeminiQuotaExhaustedError):
+        return "quota_exhausted"
+    if isinstance(exc, GeminiRateLimitError):
+        return "rate_limited"
+    if isinstance(exc, GeminiAllKeysExhaustedError):
+        inner = getattr(exc, "last_error", None)
+        if isinstance(inner, GeminiAuthError):
+            return "auth_error"
+        if isinstance(inner, GeminiQuotaExhaustedError):
+            return "quota_exhausted"
+        if isinstance(inner, GeminiRateLimitError):
+            return "rate_limited"
+        return "rate_limited"
+    if isinstance(exc, GeminiTransientError):
+        code = str(getattr(exc, "error_code", "") or "").lower()
+        msg = str(exc).lower()
+        if "timeout" in code or "timeout" in msg:
+            return "timeout"
+        return "upstream_error"
+    if isinstance(exc, GeminiBadRequestError):
+        return "upstream_error"
+    if isinstance(exc, _PydanticValidationError):
+        return "validation_error"
+    return "upstream_error"
+
+
+def _log_gemini_task_event(
+    *,
+    task: str,
+    prompt_version: str,
+    ok: bool,
+    cached: bool = False,
+    model: Optional[str] = None,
+    key_label: Optional[str] = None,
+    latency_ms: float = 0.0,
+    usage: Optional[Dict[str, Any]] = None,
+    error_category: Optional[str] = None,
+) -> None:
+    """Structured PII-free operational log for every Gemini service invocation."""
+    prompt_tokens = int((usage or {}).get("promptTokenCount") or 0)
+    output_tokens = int((usage or {}).get("candidatesTokenCount") or 0)
+    if ok:
+        logger.info(
+            "[GeminiTask] task=%s version=%s status=ok cached=%s model=%s key=%s latency_ms=%.1f tokens_in=%d tokens_out=%d",
+            task,
+            prompt_version,
+            cached,
+            model or "none",
+            key_label or "none",
+            latency_ms,
+            prompt_tokens,
+            output_tokens,
+        )
+    else:
+        logger.warning(
+            "[GeminiTask] task=%s version=%s status=error category=%s model=%s latency_ms=%.1f",
+            task,
+            prompt_version,
+            error_category or "unknown",
+            model or "none",
+            latency_ms,
+        )
+
+
+def _invoke_structured_gemini_task(
+    *,
+    task_name: str,
+    prompt_name: str,
+    template_vars: Dict[str, Any],
+    schema_cls: type,
+    cache_payload: Dict[str, Any],
+    cache_ttl_seconds: int = 86400,
+    max_output_tokens: int = 4096,
+    timeout: Optional[float] = None,
+    inline_parts: Optional[Sequence[Dict[str, Any]]] = None,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+    use_cache: bool = True,
+    models: Optional[Sequence[str]] = None,
+) -> GeminiTaskResult:
+    """
+    Core single-entry executor for all structured Pydantic-validated Gemini tasks:
+    - temperature=0.0, strict JSON output, Pydantic validation
+    - SHA-256 input-hash caching (in-memory + Redis)
+    - retries/backoff/key rotation via GeminiClient
+    - PII-free logging & friendly error responses (never leaks raw errors or secrets)
+    """
+    t0 = time.monotonic()
+    raw_prompt, resolved_ver = _load_prompt(prompt_name, version=prompt_version)
+    system_instruction, user_template = _split_prompt_sections(raw_prompt)
+    cache_key = _content_hash(f"gemini_task:{task_name}:{resolved_ver}", cache_payload)
+
+    if use_cache:
+        cached = _cache_get(cache_key)
+        if cached is not None:
+            try:
+                validated = schema_cls.model_validate(cached.get("data"))
+                _log_gemini_task_event(
+                    task=task_name,
+                    prompt_version=resolved_ver,
+                    ok=True,
+                    cached=True,
+                    model=cached.get("model"),
+                    latency_ms=(time.monotonic() - t0) * 1000.0,
+                )
+                return GeminiTaskResult(
+                    ok=True,
+                    data=validated.model_dump(),
+                    cached=True,
+                    model=cached.get("model"),
+                    prompt_version=resolved_ver,
+                    latency_ms=round((time.monotonic() - t0) * 1000.0, 2),
+                )
+            except Exception:
+                pass  # stale/invalid cache entry; re-run live
+
+    if not is_gemini_enabled():
+        _log_gemini_task_event(
+            task=task_name,
+            prompt_version=resolved_ver,
+            ok=False,
+            error_category="not_configured",
+        )
+        return GeminiTaskResult(
+            ok=False,
+            prompt_version=resolved_ver,
+            error_category="not_configured",
+            user_message=_FRIENDLY_ERROR_MESSAGES["not_configured"],
+        )
+
+    user_prompt = user_template.format(**template_vars)
+    effective_timeout = timeout or float(os.getenv("GEMINI_TIMEOUT_SECONDS", "30"))
+
+    try:
+        client = get_gemini_client()
+        response = client.generate_content(
+            user_prompt,
+            system_instruction=system_instruction or None,
+            temperature=0.0,
+            max_output_tokens=max_output_tokens,
+            response_mime_type="application/json",
+            inline_parts=inline_parts,
+            thinking_budget=_get_default_thinking_budget(),
+            models=models or _get_lightweight_models(),
+            timeout=effective_timeout,
+            operation_name=task_name,
+        )
+        _record_token_usage(response.usage)
+
+        parsed = _extract_json(response.text)
+        if not parsed:
+            _log_gemini_task_event(
+                task=task_name,
+                prompt_version=resolved_ver,
+                ok=False,
+                model=response.model,
+                latency_ms=response.latency_ms,
+                error_category="invalid_json",
+            )
+            return GeminiTaskResult(
+                ok=False,
+                model=response.model,
+                prompt_version=resolved_ver,
+                latency_ms=response.latency_ms,
+                error_category="invalid_json",
+                user_message=_FRIENDLY_ERROR_MESSAGES["invalid_json"],
+            )
+
+        validated = schema_cls.model_validate(parsed)
+        dumped = validated.model_dump()
+
+        if use_cache:
+            _cache_set(cache_key, {"data": dumped, "model": response.model}, ttl_seconds=cache_ttl_seconds)
+
+        _log_gemini_task_event(
+            task=task_name,
+            prompt_version=resolved_ver,
+            ok=True,
+            cached=False,
+            model=response.model,
+            key_label=response.key_label,
+            latency_ms=response.latency_ms,
+            usage=response.usage,
+        )
+        return GeminiTaskResult(
+            ok=True,
+            data=dumped,
+            cached=False,
+            model=response.model,
+            prompt_version=resolved_ver,
+            latency_ms=response.latency_ms,
+        )
+    except Exception as exc:
+        category = _classify_gemini_exception(exc)
+        elapsed_ms = round((time.monotonic() - t0) * 1000.0, 2)
+        _log_gemini_task_event(
+            task=task_name,
+            prompt_version=resolved_ver,
+            ok=False,
+            latency_ms=elapsed_ms,
+            error_category=category,
+        )
+        return GeminiTaskResult(
+            ok=False,
+            prompt_version=resolved_ver,
+            latency_ms=elapsed_ms,
+            error_category=category,
+            user_message=_FRIENDLY_ERROR_MESSAGES.get(category, _FRIENDLY_ERROR_MESSAGES["upstream_error"]),
+        )
+
+
+# ─── Task (a): Resume -> Structured Form Fields ─────────────────────────────
+
+def extract_resume_to_form(
+    raw_text: str,
+    *,
+    filename: str = "resume.pdf",
+    page_images_b64: Optional[Sequence[str]] = None,
+    consent_given: bool = False,
+    consent_at: Optional[Any] = None,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+) -> GeminiTaskResult:
+    """
+    Task (a): Extract structured 8-step application form fields from resume text
+    (and optional base64 JPEG page images for scanned/image-only PDFs).
+    Strictly requires recorded applicant AI-processing consent before calling Gemini.
+    """
+    if not consent_given or consent_at is None:
+        _log_gemini_task_event(
+            task="resume_to_form",
+            prompt_version=prompt_version,
+            ok=False,
+            error_category="consent_required",
+        )
+        return GeminiTaskResult(
+            ok=False,
+            prompt_version=prompt_version,
+            error_category="consent_required",
+            user_message=_FRIENDLY_ERROR_MESSAGES["consent_required"],
+        )
+
+    clean_text = (raw_text or "").strip()
+    inline_parts: List[Dict[str, Any]] = []
+    image_hashes: List[str] = []
+    for img_b64 in (page_images_b64 or [])[:3]:
+        if isinstance(img_b64, str) and img_b64.strip():
+            inline_parts.append({"inlineData": {"mimeType": "image/jpeg", "data": img_b64.strip()}})
+            image_hashes.append(hashlib.sha256(img_b64.encode("utf-8")).hexdigest()[:16])
+
+    if len(clean_text) < 20 and not inline_parts:
+        return GeminiTaskResult(
+            ok=False,
+            prompt_version=prompt_version,
+            error_category="unreadable_document",
+            user_message="We could not read text from this file. You can upload a different PDF/Word resume or fill in the form manually.",
+        )
+
+    excerpt = _build_compact_document_excerpt(clean_text, max_chars=14000) if clean_text else "(No selectable text; inspect the attached resume page image(s) carefully.)"
+    safe_filename = os.path.basename(filename or "resume.pdf")[:80]
+
+    return _invoke_structured_gemini_task(
+        task_name="resume_to_form",
+        prompt_name="resume_to_form",
+        template_vars={"filename": safe_filename, "resume_text": excerpt},
+        schema_cls=ResumeFormExtractionOutput,
+        cache_payload={
+            "text": re.sub(r"\s+", " ", clean_text[:60000]).strip().lower(),
+            "images": image_hashes,
+        },
+        cache_ttl_seconds=int(os.getenv("GEMINI_EXTRACTION_CACHE_TTL_SECONDS", "604800")),
+        max_output_tokens=_get_extraction_max_output_tokens(),
+        inline_parts=inline_parts or None,
+        prompt_version=prompt_version,
+    )
+
+
+# ─── Task (b): Job Recommendations (Plain-Language Reasons, PII-Free) ───────
+
+def generate_job_recommendations_reasons(
+    profile_summary: Dict[str, Any],
+    passing_jobs: Sequence[Dict[str, Any]],
+    *,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+) -> GeminiTaskResult:
+    """
+    Task (b): Generate 1-2 plain-language fit reasons per eligible Active job.
+    Sends ONLY non-PII structured qualifications (skills, roles/years, education, certifications).
+    """
+    if not passing_jobs:
+        return GeminiTaskResult(ok=True, data={"recommendations": []}, prompt_version=prompt_version)
+
+    # Strip PII strictly before sending to Gemini
+    pii_free_profile = {
+        "skills": list(profile_summary.get("skills") or [])[:40],
+        "education_level": profile_summary.get("highest_education_label") or profile_summary.get("degree") or "",
+        "education_entries": [
+            {
+                "level": e.get("level", ""),
+                "degree": e.get("degree_or_course", ""),
+                "field": e.get("field_of_study", ""),
+            }
+            for e in (profile_summary.get("education_entries") or [])[:5]
+            if isinstance(e, dict)
+        ],
+        "work_roles": [
+            {
+                "job_title": w.get("job_title", ""),
+                "duration_months": w.get("duration_months"),
+            }
+            for w in (profile_summary.get("work_experience_entries") or [])[:8]
+            if isinstance(w, dict)
+        ],
+        "total_years_experience": profile_summary.get("years_experience", 0),
+        "certifications": list(profile_summary.get("certifications") or [])[:20],
+        "languages": list(profile_summary.get("languages") or [])[:10],
+    }
+
+    compact_jobs = [
+        {
+            "job_id": str(j.get("job_id") or j.get("id") or ""),
+            "job_title": str(j.get("job_title") or ""),
+            "department": str(j.get("department") or ""),
+            "skills_requirements": str(j.get("skills_requirements") or "")[:300],
+            "experience_requirements": str(j.get("experience_requirements") or "")[:200],
+            "education_requirements": str(j.get("education_requirements") or "")[:200],
+            "certifications_requirements": str(j.get("certifications_requirements") or "")[:200],
+            "matched_skills": list(j.get("matched_skills") or [])[:10],
+        }
+        for j in passing_jobs[:15]
+    ]
+
+    return _invoke_structured_gemini_task(
+        task_name="job_recommendations",
+        prompt_name="job_recommendations",
+        template_vars={
+            "profile_summary_json": json.dumps(pii_free_profile, ensure_ascii=False),
+            "jobs_json": json.dumps(compact_jobs, ensure_ascii=False),
+        },
+        schema_cls=JobRecommendationsOutput,
+        cache_payload={"profile": pii_free_profile, "jobs": compact_jobs},
+        cache_ttl_seconds=int(os.getenv("GEMINI_MATCH_CACHE_TTL_SECONDS", "86400")),
+        max_output_tokens=2048,
+        prompt_version=prompt_version,
+    )
+
+
+# ─── Task (c): Follow-Up Questions for Unconfirmed Requirements ─────────────
+
+def generate_followup_questions_structured(
+    unconfirmed_items: Sequence[Dict[str, Any]],
+    *,
+    job_title: str,
+    department: str = "",
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+) -> GeminiTaskResult:
+    """
+    Task (c): Produce plain-language follow-up questions for unconfirmed job requirements.
+    Zero PII is sent (only requirement names, field categories, and possible-match keywords).
+    """
+    if not unconfirmed_items:
+        return GeminiTaskResult(ok=True, data={"questions": []}, prompt_version=prompt_version)
+
+    compact_items = [
+        {
+            "field": str(it.get("field") or "skills"),
+            "requirement": str(it.get("requirement") or "")[:160],
+            "status": str(it.get("status") or "Not confirmed"),
+            "possible_match_evidence": list(it.get("evidence") or it.get("possible_match_evidence") or [])[:5],
+        }
+        for it in unconfirmed_items[:25]
+    ]
+
+    return _invoke_structured_gemini_task(
+        task_name="followup_questions",
+        prompt_name="followup_questions",
+        template_vars={
+            "job_title": str(job_title or "Position")[:120],
+            "department": str(department or "")[:80],
+            "items_json": json.dumps(compact_items, ensure_ascii=False),
+        },
+        schema_cls=FollowupQuestionsOutput,
+        cache_payload={"job_title": job_title, "department": department, "items": compact_items},
+        cache_ttl_seconds=604800,
+        max_output_tokens=2048,
+        prompt_version=prompt_version,
+    )
+
+
+# ─── Task (d): Profile Field Normalization (PII-Free) ───────────────────────
+
+def normalize_profile_fields_with_gemini(
+    *,
+    skills: Sequence[str],
+    education_entries: Sequence[Dict[str, Any]],
+    certifications: Sequence[str],
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+) -> GeminiTaskResult:
+    """
+    Task (d): Normalize raw skills, education entries (to Philippine 1-8 hierarchy),
+    and certifications into clean canonical names. Zero PII is sent.
+    """
+    payload = {
+        "skills": [str(s).strip()[:80] for s in (skills or []) if str(s or "").strip()][:60],
+        "education_entries": [
+            {
+                "level": str(e.get("level") or "")[:80],
+                "degree_or_course": str(e.get("degree_or_course") or e.get("degree") or "")[:160],
+                "field_of_study": str(e.get("field_of_study") or "")[:120],
+                "is_current": bool(e.get("is_current", False)),
+            }
+            for e in (education_entries or [])[:10]
+            if isinstance(e, dict)
+        ],
+        "certifications": [str(c).strip()[:140] for c in (certifications or []) if str(c or "").strip()][:30],
+    }
+
+    if not payload["skills"] and not payload["education_entries"] and not payload["certifications"]:
+        return GeminiTaskResult(
+            ok=True,
+            data=NormalizedProfileOutput().model_dump(),
+            prompt_version=prompt_version,
+        )
+
+    return _invoke_structured_gemini_task(
+        task_name="normalize_profile",
+        prompt_name="normalize_profile",
+        template_vars={"fields_json": json.dumps(payload, ensure_ascii=False)},
+        schema_cls=NormalizedProfileOutput,
+        cache_payload=payload,
+        cache_ttl_seconds=604800,
+        max_output_tokens=2048,
+        prompt_version=prompt_version,
+    )
+
+
+# ─── Task (e): Job-Specific Assessment Generation (~10 Questions) ───────────
+
+def generate_job_assessment_draft(
+    *,
+    job_title: str,
+    department: str = "",
+    description: str = "",
+    skills_requirements: str = "",
+    experience_requirements: str = "",
+    education_requirements: str = "",
+    certifications_requirements: str = "",
+    num_questions: int = 10,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+    use_cache: bool = False,
+) -> GeminiTaskResult:
+    """
+    Task (e): Draft ~10 job-relevant assessment questions (MCQ + short scenario) for HR review/approval.
+    Uses plain language, zero sensitive attributes, zero trick questions.
+    """
+    safe_count = max(5, min(20, int(num_questions or 10)))
+    job_payload = {
+        "job_title": str(job_title or "Position")[:150],
+        "department": str(department or "")[:100],
+        "description": str(description or "")[:3000],
+        "skills_requirements": str(skills_requirements or "")[:1000],
+        "experience_requirements": str(experience_requirements or "")[:500],
+        "education_requirements": str(education_requirements or "")[:400],
+        "certifications_requirements": str(certifications_requirements or "")[:400],
+    }
+
+    result = _invoke_structured_gemini_task(
+        task_name="generate_assessment",
+        prompt_name="generate_assessment",
+        template_vars={
+            "num_questions": safe_count,
+            "job_title": job_payload["job_title"],
+            "job_json": json.dumps(job_payload, ensure_ascii=False),
+        },
+        schema_cls=GeneratedAssessmentOutput,
+        cache_payload={"job": job_payload, "num_questions": safe_count},
+        cache_ttl_seconds=3600,
+        max_output_tokens=4096,
+        prompt_version=prompt_version,
+        use_cache=use_cache,
+    )
+
+    if result.ok and isinstance(result.data, dict):
+        # Ensure stable unique IDs and valid MCQ option bounds
+        cleaned_qs = []
+        for idx, q in enumerate(result.data.get("questions") or [], start=1):
+            q_copy = dict(q)
+            q_copy["id"] = q_copy.get("id") or f"q{idx}"
+            if q_copy.get("question_type") == "mcq":
+                opts = [str(o).strip() for o in (q_copy.get("options") or []) if str(o or "").strip()]
+                if len(opts) < 2:
+                    continue
+                q_copy["options"] = opts[:5]
+                corr = q_copy.get("correct_option_index")
+                if corr is None or not (0 <= int(corr) < len(q_copy["options"])):
+                    q_copy["correct_option_index"] = 0
+            else:
+                q_copy["options"] = []
+                q_copy["correct_option_index"] = None
+            cleaned_qs.append(q_copy)
+        result.data["questions"] = cleaned_qs
+
+    return result
+
+
+# ─── Task (f): Suggested Score for Open-Ended Assessment Answer ─────────────
+
+def suggest_open_answer_score(
+    *,
+    question_text: str,
+    rubric: str,
+    sample_answer: str,
+    max_points: float,
+    applicant_answer: str,
+    consent_given: bool = True,
+    consent_at: Optional[Any] = None,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+) -> GeminiTaskResult:
+    """
+    Task (f): Suggest a score and rationale for an open-ended assessment answer.
+    Always flagged `requires_hr_confirmation=True` — HR confirms or adjusts final score.
+    """
+    if not consent_given:
+        return GeminiTaskResult(
+            ok=False,
+            prompt_version=prompt_version,
+            error_category="consent_required",
+            user_message=_FRIENDLY_ERROR_MESSAGES["consent_required"],
+        )
+
+    safe_max = max(1.0, float(max_points or 10.0))
+    clean_answer = str(applicant_answer or "").strip()
+    if not clean_answer:
+        return GeminiTaskResult(
+            ok=True,
+            data=OpenAnswerScoreSuggestion(
+                suggested_score=0.0,
+                max_points=safe_max,
+                rationale="No answer was provided by the applicant.",
+                confidence=1.0,
+                requires_hr_confirmation=True,
+            ).model_dump(),
+            prompt_version=prompt_version,
+        )
+
+    res = _invoke_structured_gemini_task(
+        task_name="score_open_answer",
+        prompt_name="score_open_answer",
+        template_vars={
+            "question_text": str(question_text or "")[:800],
+            "rubric": str(rubric or "Evaluate clarity, accuracy, and job relevance.")[:800],
+            "sample_answer": str(sample_answer or "")[:1000],
+            "max_points": safe_max,
+            "applicant_answer": clean_answer[:2500],
+        },
+        schema_cls=OpenAnswerScoreSuggestion,
+        cache_payload={
+            "q": question_text[:500],
+            "r": rubric[:500],
+            "s": sample_answer[:500],
+            "m": safe_max,
+            "a": clean_answer[:2500],
+        },
+        cache_ttl_seconds=86400,
+        max_output_tokens=512,
+        prompt_version=prompt_version,
+    )
+    if res.ok and isinstance(res.data, dict):
+        # Clamp strictly to [0, max_points]
+        res.data["max_points"] = safe_max
+        res.data["suggested_score"] = round(max(0.0, min(safe_max, float(res.data.get("suggested_score", 0.0)))), 2)
+        res.data["requires_hr_confirmation"] = True
+    return res
+
+
+# ─── Admin "AI Service Check" (One Tiny Ping, Zero Secrets) ─────────────────
+
+def run_gemini_health_check() -> GeminiHealthCheckResult:
+    """
+    Run ONE tiny live Gemini call to verify configuration, key presence, and model validity.
+    Never exposes raw API keys, headers, or stack traces.
+    """
+    checked_at = datetime.now(timezone.utc).isoformat()
+    client = get_gemini_client()
+    client.refresh_keys_if_env_changed()
+    key_count = client.key_manager.key_count
+    key_present = key_count > 0
+    configured_model = client.models[0] if client.models else None
+
+    if not is_gemini_enabled():
+        return GeminiHealthCheckResult(
+            ok=False,
+            key_present=key_present,
+            key_count=key_count,
+            model=configured_model,
+            model_valid=False,
+            error_category="not_configured" if not key_present else "disabled",
+            message="Gemini API key is missing or Gemini is disabled in environment settings.",
+            checked_at=checked_at,
+        )
+
+    t0 = time.monotonic()
+    try:
+        resp = client.generate_content(
+            'Reply with strict JSON: {"ping": "ok"}',
+            temperature=0.0,
+            max_output_tokens=32,
+            response_mime_type="application/json",
+            thinking_budget=0,
+            timeout=15.0,
+            operation_name="admin_ai_health_check",
+        )
+        latency = round(resp.latency_ms, 1)
+        _log_gemini_task_event(
+            task="admin_health_check",
+            prompt_version="v1",
+            ok=True,
+            model=resp.model,
+            key_label=resp.key_label,
+            latency_ms=latency,
+            usage=resp.usage,
+        )
+        return GeminiHealthCheckResult(
+            ok=True,
+            key_present=True,
+            key_count=key_count,
+            model=resp.model,
+            model_valid=True,
+            latency_ms=latency,
+            error_category=None,
+            message=f"AI service is reachable and responding normally ({latency:.0f} ms).",
+            checked_at=checked_at,
+        )
+    except Exception as exc:
+        category = _classify_gemini_exception(exc)
+        latency = round((time.monotonic() - t0) * 1000.0, 1)
+        _log_gemini_task_event(
+            task="admin_health_check",
+            prompt_version="v1",
+            ok=False,
+            model=configured_model,
+            latency_ms=latency,
+            error_category=category,
+        )
+        return GeminiHealthCheckResult(
+            ok=False,
+            key_present=key_present,
+            key_count=key_count,
+            model=configured_model,
+            model_valid=(category != "model_unavailable"),
+            latency_ms=latency,
+            error_category=category,
+            message=_FRIENDLY_ERROR_MESSAGES.get(category, "AI service check failed."),
+            checked_at=checked_at,
+        )
+
+
 gemini_service = sys.modules[__name__]

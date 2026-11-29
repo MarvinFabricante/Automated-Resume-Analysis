@@ -33,9 +33,10 @@ DEFAULT_WEIGHTS = dict(THESIS_DEFAULT_WEIGHTS)
 
 DEFAULT_THRESHOLDS = {
     "fuzzy_match_threshold": 0.75,
-    "minimum_match_score": 30.0,
-    "ai_score_weight": 0.4,
-    "rule_score_weight": 0.6,
+    "minimum_match_score": 80.0,
+    "eligibility_threshold": 80.0,
+    "ai_score_weight": 0.0,
+    "rule_score_weight": 1.0,
     "transferable_skills_cap": 2
 }
 
@@ -45,6 +46,7 @@ DEFAULT_RECRUITMENT_CONFIG = {
     "reapplication_cooldown_days": 0,
     "messaging_closure_days": 30,
     "allow_hired_elsewhere_withdrawal": False,
+    "eligibility_max_rechecks": 2,
 }
 
 RESUME_TIPS_CONFIG_KEY = "ats_resume_tips"
@@ -188,6 +190,22 @@ async def get_allow_hired_elsewhere_withdrawal(db: AsyncSession) -> bool:
     return await _get_bool_config(db, "allow_hired_elsewhere_withdrawal", False)
 
 
+async def get_eligibility_threshold(db: AsyncSession) -> float:
+    """Global minimum eligibility threshold (default 80.0; >= threshold passes)."""
+    config = await SystemConfigRepository.get_config_by_key(db, "eligibility_threshold")
+    if config and config.value is not None:
+        try:
+            return max(0.0, min(100.0, float(config.value)))
+        except Exception:
+            pass
+    return 80.0
+
+
+async def get_eligibility_max_rechecks(db: AsyncSession) -> int:
+    """Maximum re-checks allowed per (applicant, job) after initial check (default 2)."""
+    return await _get_int_config(db, "eligibility_max_rechecks", 2, 0, 10)
+
+
 async def get_recruitment_config(db: AsyncSession) -> Dict[str, Any]:
     return {
         "max_active_applications": await get_max_active_applications(db),
@@ -195,6 +213,8 @@ async def get_recruitment_config(db: AsyncSession) -> Dict[str, Any]:
         "reapplication_cooldown_days": await get_reapplication_cooldown_days(db),
         "messaging_closure_days": await get_messaging_closure_days(db),
         "allow_hired_elsewhere_withdrawal": await get_allow_hired_elsewhere_withdrawal(db),
+        "eligibility_threshold": await get_eligibility_threshold(db),
+        "eligibility_max_rechecks": await get_eligibility_max_rechecks(db),
     }
 
 
@@ -217,6 +237,12 @@ async def update_recruitment_config(
     if updates.get("allow_hired_elsewhere_withdrawal") is not None:
         val = "true" if bool(updates["allow_hired_elsewhere_withdrawal"]) else "false"
         await update_config(db, "allow_hired_elsewhere_withdrawal", val, "recruitment", "Allow HR to mark remaining apps as Withdrawn – hired elsewhere in company", user_id)
+    if updates.get("eligibility_threshold") is not None:
+        val = max(0.0, min(100.0, float(updates["eligibility_threshold"])))
+        await update_config(db, "eligibility_threshold", str(val), "recruitment", "Default minimum eligibility score threshold (default 80)", user_id)
+    if updates.get("eligibility_max_rechecks") is not None:
+        val = max(0, min(10, int(updates["eligibility_max_rechecks"])))
+        await update_config(db, "eligibility_max_rechecks", str(val), "recruitment", "Maximum eligibility re-checks allowed per applicant per job", user_id)
     return await get_recruitment_config(db)
 
 async def get_matching_parameters(db: AsyncSession) -> dict:

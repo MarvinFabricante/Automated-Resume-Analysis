@@ -48,6 +48,8 @@ class RecruitmentConfigResponse(BaseModel):
     reapplication_cooldown_days: int = 0
     messaging_closure_days: int = 30
     allow_hired_elsewhere_withdrawal: bool = False
+    eligibility_threshold: float = 80.0
+    eligibility_max_rechecks: int = 2
 
 
 class RecruitmentConfigUpdate(BaseModel):
@@ -56,6 +58,8 @@ class RecruitmentConfigUpdate(BaseModel):
     reapplication_cooldown_days: Optional[int] = None
     messaging_closure_days: Optional[int] = None
     allow_hired_elsewhere_withdrawal: Optional[bool] = None
+    eligibility_threshold: Optional[float] = None
+    eligibility_max_rechecks: Optional[int] = None
 
 
 class RetentionRunRequest(BaseModel):

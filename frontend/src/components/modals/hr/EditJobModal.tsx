@@ -13,6 +13,7 @@ import api from '../../../services/api';
 import { Job, JobScoringWeights, DEFAULT_JOB_SCORING_WEIGHTS } from '../../../types';
 import { cleanRequirementInput } from '../../../utils/criterionStatus';
 import JobScoringWeightsEditor, { isWeightsBalanced, areWeightsEqual } from './JobScoringWeightsEditor';
+import JobAssessmentEditor from './JobAssessmentEditor';
 import { SelectWithOther, MultiSelectDropdownWithOther } from '../../common/SelectWithOther';
 import {
   COMMON_JOB_TITLES,
@@ -44,6 +45,10 @@ interface EditFormDataState {
   education_requirements: string;
   experience_requirements: string;
   certifications_requirements: string;
+  eligibility_threshold: number;
+  required_documents_text: string;
+  assessment_enabled: boolean;
+  assessment_auto_send: boolean;
   is_active: boolean;
   scoring_weights: JobScoringWeights;
 }
@@ -81,6 +86,10 @@ const EditJobModal: React.FC<EditJobModalProps> = ({ isOpen, onClose, onSuccess,
     education_requirements: '',
     experience_requirements: '',
     certifications_requirements: '',
+    eligibility_threshold: 80,
+    required_documents_text: '',
+    assessment_enabled: false,
+    assessment_auto_send: false,
     is_active: true,
     scoring_weights: { ...DEFAULT_JOB_SCORING_WEIGHTS }
   });
@@ -108,6 +117,12 @@ const EditJobModal: React.FC<EditJobModalProps> = ({ isOpen, onClose, onSuccess,
         education_requirements: cleanRequirementInput(jobData.education_requirements),
         experience_requirements: cleanRequirementInput(jobData.experience_requirements),
         certifications_requirements: cleanRequirementInput(jobData.certifications_requirements),
+        eligibility_threshold: Number((jobData as any).eligibility_threshold ?? 80),
+        required_documents_text: Array.isArray((jobData as any).required_documents)
+          ? (jobData as any).required_documents.join(', ')
+          : '',
+        assessment_enabled: Boolean((jobData as any).assessment_enabled),
+        assessment_auto_send: Boolean((jobData as any).assessment_auto_send),
         is_active: jobData.is_active ?? true,
         scoring_weights: jobData.scoring_weights
           ? { ...jobData.scoring_weights }
@@ -191,10 +206,18 @@ const EditJobModal: React.FC<EditJobModalProps> = ({ isOpen, onClose, onSuccess,
         education_requirements: cleanRequirementInput(formData.education_requirements),
         experience_requirements: cleanRequirementInput(formData.experience_requirements),
         certifications_requirements: cleanRequirementInput(formData.certifications_requirements),
+        eligibility_threshold: Number(formData.eligibility_threshold) || 80,
+        required_documents: formData.required_documents_text
+          .split(',')
+          .map((d) => d.trim())
+          .filter(Boolean),
+        assessment_enabled: formData.assessment_enabled,
+        assessment_auto_send: formData.assessment_auto_send,
       };
+      const { required_documents_text: _reqTxt, ...cleanForm } = normalizedForm;
       const body = isAdmin
-        ? normalizedForm
-        : (({ scoring_weights: _ignored, ...rest }) => rest)(normalizedForm);
+        ? cleanForm
+        : (({ scoring_weights: _ignored, ...rest }) => rest)(cleanForm);
       const result = await updateJob({
         jobId: formData.job_id,
         body,
@@ -676,6 +699,60 @@ const EditJobModal: React.FC<EditJobModalProps> = ({ isOpen, onClose, onSuccess,
                     />
                   </div>
                 </div>
+
+                {/* Eligibility Threshold, Required Documents & Job-Specific Assessment Editor */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Eligibility Threshold (%) — default 80
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={formData.eligibility_threshold}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          eligibility_threshold: Number(e.target.value) || 80,
+                        }))
+                      }
+                      className={inputClasses()}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Required Documents (comma-separated, optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.required_documents_text}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          required_documents_text: e.target.value,
+                        }))
+                      }
+                      placeholder="e.g., PRC License, Transcript of Records"
+                      className={inputClasses()}
+                    />
+                  </div>
+                </div>
+
+                {formData.job_id && (
+                  <JobAssessmentEditor
+                    jobId={formData.job_id}
+                    jobTitle={formData.job_title}
+                    assessmentEnabled={formData.assessment_enabled}
+                    assessmentAutoSend={formData.assessment_auto_send}
+                    onToggleEnabled={(enabled) =>
+                      setFormData((prev) => ({ ...prev, assessment_enabled: enabled }))
+                    }
+                    onToggleAutoSend={(autoSend) =>
+                      setFormData((prev) => ({ ...prev, assessment_auto_send: autoSend }))
+                    }
+                  />
+                )}
 
                 {!isAdmin && (
                   <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 flex items-start gap-2.5">

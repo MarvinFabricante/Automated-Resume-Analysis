@@ -194,8 +194,16 @@ async def test_application_endpoint_blocks_below_requirements_and_allows_qualifi
     db_session.add(job)
     await db_session.commit()
 
-    with patch("app.tasks.analyze_application_task.delay"):
-        # 1. Online applicant well below accepted requirements -> BLOCKED (400)
+    from app.models.user import User
+    from app.utils.auth import create_access_token
+    cand_u = User(email="qualified.qa@example.com", password="x", fullname="Qualified Engineer", role="CANDIDATE")
+    db_session.add(cand_u)
+    await db_session.commit()
+    await db_session.refresh(cand_u)
+    cand_hdrs = {"Authorization": f"Bearer {create_access_token({'sub': cand_u.email, 'role': 'CANDIDATE', 'id': cand_u.id})}"}
+
+    with patch("app.tasks.analyze_application_task.delay"), patch("app.services.gemini_service.is_gemini_enabled", return_value=False):
+        # 1. Direct API bypass without eligibility check -> BLOCKED (400)
         blocked_res = await client.post(
             "/applications/",
             json={
@@ -208,18 +216,39 @@ async def test_application_endpoint_blocks_below_requirements_and_allows_qualifi
             },
         )
         assert blocked_res.status_code == 400
-        assert "below accepted requirements" in blocked_res.json()["detail"].lower()
+        assert "eligibility check" in blocked_res.json()["detail"].lower()
 
-        # 2. Qualified online applicant -> ACCEPTED (201)
+        # 2. Qualified online applicant passes server eligibility check -> ACCEPTED (201)
+        qual_form = {
+            "personal_info": {"full_name": "Qualified Engineer", "contact_email": cand_u.email, "phone": "09170001111", "location": "Batangas"},
+            "education_entries": [{"level": "Bachelor's Degree", "degree_or_course": "BS Industrial Engineering", "institution": "BSU"}],
+            "work_experience_entries": [{"job_title": "QA Engineer", "company": "Plant", "start_date": "2021-01", "end_date": "2025-01"}],
+            "skills": [{"name": "Quality Control"}, {"name": "ISO 9001"}, {"name": "Six Sigma"}, {"name": "Root Cause Analysis"}],
+            "certifications_trainings": [],
+            "languages": [],
+            "availability": {},
+            "documents": [],
+        }
+        chk = await client.post(
+            "/application-flow/jobs/JOB-GATE-API/eligibility-check",
+            headers=cand_hdrs,
+            json={"form_snapshot": qual_form, "followup_answers": []},
+        )
+        assert chk.status_code == 200 and chk.json()["can_submit"] is True
         ok_res = await client.post(
             "/applications/",
+            headers=cand_hdrs,
             json={
                 "job_id": "JOB-GATE-API",
                 "candidate_name": "Qualified Engineer",
-                "candidate_email": "qualified.qa@example.com",
-                "skills": ["Quality Control", "ISO 9001", "Six Sigma"],
-                "years_experience": 3,
+                "candidate_email": cand_u.email,
+                "skills": ["Quality Control", "ISO 9001", "Six Sigma", "Root Cause Analysis"],
+                "years_experience": 4,
                 "degree": "Bachelor of Science in Industrial Engineering",
+                "eligibility_evaluation_id": chk.json()["evaluation_id"],
+                "eligibility_inputs_hash": chk.json()["inputs_hash"],
+                "form_snapshot": qual_form,
+                "followup_answers": [],
             },
         )
         assert ok_res.status_code == 201, ok_res.text

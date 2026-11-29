@@ -24,6 +24,7 @@ import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
 import NotificationTemplatesEditor from '../../components/notifications/NotificationTemplatesEditor';
 import ResumeTipsEditor from '../../components/admin/ResumeTipsEditor';
+import AdminAIServiceAndAuditPanel from '../../components/admin/AdminAIServiceAndAuditPanel';
 import api from '../../services/api';
 import { useDispatch } from 'react-redux';
 import {
@@ -1078,6 +1079,9 @@ const SystemSettings: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              {/* Phase 1/4 Admin AI Service Check, Eligibility Gate & Not-Eligible Audit */}
+              <AdminAIServiceAndAuditPanel />
 
             </div>
           )}

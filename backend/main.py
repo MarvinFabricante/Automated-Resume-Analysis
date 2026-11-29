@@ -32,6 +32,8 @@ from app.controllers.chat_controller import router as chat_router
 from app.controllers.interview_controller import router as interview_router
 from app.controllers.system_config_controller import router as system_config_router
 from app.controllers.physical_resume_controller import router as physical_resume_router
+from app.controllers.applicant_flow_controller import router as applicant_flow_router
+from app.controllers.assessment_offer_controller import router as assessment_offer_router
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -380,6 +382,10 @@ async def create_tables():
     from app.models.physical_resume import PhysicalResume
     from app.models.account_otp import AccountOTP
     from app.models.retention_run_log import RetentionRunLog
+    from app.models.applicant_profile import ApplicantProfile
+    from app.models.eligibility_evaluation import EligibilityEvaluation
+    from app.models.assessment import JobAssessment, AssessmentAttempt
+    from app.models.job_offer import JobOffer
 
     try:
         async with engine.begin() as conn:
@@ -396,6 +402,8 @@ async def create_tables():
             await upgrade_interview_details(conn)
             from migrations.add_two_way_chat_threads import upgrade as upgrade_two_way_chat
             await upgrade_two_way_chat(conn)
+            from app.utils.remodel_migration import apply_migration_on_conn
+            await apply_migration_on_conn(conn)
             await ensure_cascade_delete_constraints(conn)
             await ensure_performance_indexes(conn)
     except Exception as e:
@@ -475,7 +483,7 @@ async def lifespan(app_instance: FastAPI):
     finally:
         logger.info("[Shutdown] Cleaning up Gemini client, Redis listeners, and connection pools...")
         try:
-            from app.utils.gemini_client import close_gemini_client
+            from app.services.gemini_service import close_gemini_client
             await close_gemini_client()
         except Exception as e:
             logger.debug(f"Error closing Gemini client: {e}")
@@ -553,14 +561,50 @@ app.include_router(chat_router)
 app.include_router(interview_router)
 app.include_router(system_config_router)
 app.include_router(physical_resume_router)
+app.include_router(applicant_flow_router)
+app.include_router(assessment_offer_router)
 
 
 @app.get("/", tags=["Testing"])
 async def root():
     logger.info("API Documentation: http://127.0.0.1:8000/docs")
     return {
-        "message": "Automated Resume Analysis with Job Recommendation!",
-        "docs_url": "http://127.0.0.1:8000/docs"
+        "message": "Mariwasa Recruitment System API",
+        "status": "ok",
+        "docs_url": "http://127.0.0.1:8000/docs",
+    }
+
+
+@app.get("/health", tags=["Health"])
+async def health_check():
+    """Non-sensitive service health check (DB, Redis, Gemini readiness — zero secrets)."""
+    from app.services.gemini_service import get_gemini_status
+    from app.utils.redis_client import is_redis_available
+
+    db_ok = True
+    try:
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+    except Exception:
+        db_ok = False
+
+    redis_ok = False
+    try:
+        redis_ok = await is_redis_available()
+    except Exception:
+        redis_ok = False
+
+    gem = get_gemini_status()
+    return {
+        "status": "ok" if db_ok else "degraded",
+        "database": "ok" if db_ok else "error",
+        "redis": "ok" if redis_ok else "degraded",
+        "ai": {
+            "enabled": bool(gem.get("enabled")),
+            "configured": bool(gem.get("configured")),
+            "health": gem.get("health"),
+            "model": (gem.get("models") or [None])[0],
+        },
     }
 
 

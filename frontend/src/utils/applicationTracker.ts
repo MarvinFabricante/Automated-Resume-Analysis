@@ -2,12 +2,24 @@ export type TrackerStageKey =
   | 'submitted'
   | 'under_review'
   | 'shortlisted'
-  | 'interview_scheduled'
-  | 'initial_interview_result';
+  | 'initial_interview'
+  | 'assessment'
+  | 'final_interview'
+  | 'decision'
+  | 'offer';
 
 export type TrackerStageState = 'done' | 'active' | 'upcoming' | 'not_applicable';
 
-export type ResultOutcome = 'pending' | 'awaiting' | 'passed' | 'not_selected';
+export type ResultOutcome =
+  | 'pending'
+  | 'awaiting'
+  | 'passed'
+  | 'selected'
+  | 'offer_sent'
+  | 'offer_accepted'
+  | 'offer_declined'
+  | 'offer_expired'
+  | 'not_selected';
 
 export interface StatusHistoryRecord {
   id?: number | string;
@@ -24,6 +36,7 @@ export interface InterviewRecord {
   id?: number | string;
   job_application_id?: number | string;
   combined_application_ids?: Array<number | string>;
+  stage?: string | null; // 'INITIAL' | 'FINAL'
   status?: string | null;
   start_time?: string | null;
   end_time?: string | null;
@@ -58,6 +71,7 @@ export interface ComputedApplicationTracker {
   displayStatus: string;
   isWithdrawn: boolean;
   isPassed: boolean;
+  isSelected: boolean;
   isNotSelected: boolean;
   isResolved: boolean;
   isActive: boolean;
@@ -80,8 +94,11 @@ export const TRACKER_STAGE_DEFINITIONS: Array<{
   { key: 'submitted', index: 0, label: 'Submitted' },
   { key: 'under_review', index: 1, label: 'Under Review' },
   { key: 'shortlisted', index: 2, label: 'Shortlisted' },
-  { key: 'interview_scheduled', index: 3, label: 'Interview Scheduled' },
-  { key: 'initial_interview_result', index: 4, label: 'Initial Interview Result' },
+  { key: 'initial_interview', index: 3, label: 'Initial Interview' },
+  { key: 'assessment', index: 4, label: 'Assessment' },
+  { key: 'final_interview', index: 5, label: 'Final Interview' },
+  { key: 'decision', index: 6, label: 'Decision' },
+  { key: 'offer', index: 7, label: 'Offer' },
 ];
 
 const INACTIVE_INTERVIEW_STATUSES = new Set([
@@ -93,14 +110,15 @@ const INACTIVE_INTERVIEW_STATUSES = new Set([
 
 export function normalizeAppStatus(status?: string | null): string {
   const s = String(status || '').trim().toUpperCase();
+  if (s === 'ELIGIBILITY CHECK PENDING' || s === 'PENDING_AI') return 'Eligibility check pending';
   if (!s || s === 'SUBMITTED' || s === 'PENDING') return 'Submitted';
   if (s === 'UNDER REVIEW' || s === 'REVIEWED' || s === 'SCREENED') return 'Under Review';
   if (s === 'SHORTLISTED' || s === 'SHORTLIST') return 'Shortlisted';
   if (
     s === 'INTERVIEW SCHEDULED' ||
+    s === 'INITIAL INTERVIEW SCHEDULED' ||
     s === 'TECHNICAL INTERVIEW' ||
-    s === 'INTERVIEW' ||
-    s === 'FINAL INTERVIEW'
+    s === 'INTERVIEW'
   ) {
     return 'Interview Scheduled';
   }
@@ -121,12 +139,39 @@ export function normalizeAppStatus(status?: string | null): string {
     s === 'PASSED INITIAL INTERVIEW' ||
     s === 'PASSED INITIAL INTERVIEW – ENDORSED FOR NEXT STAGE' ||
     s === 'PASSED INITIAL INTERVIEW - ENDORSED FOR NEXT STAGE' ||
-    s === 'PASSED' ||
-    s === 'ACCEPTED' ||
-    s === 'HIRED' ||
-    s === 'OFFER_ACCEPTED'
+    s === 'PASSED'
   ) {
     return 'Passed initial interview';
+  }
+  if (s === 'ASSESSMENT SENT' || s === 'ASSESSMENT_SENT' || s === 'ASSESSMENT IN PROGRESS' || s === 'ASSESSMENT_IN_PROGRESS') {
+    return 'Assessment Sent';
+  }
+  if (s === 'ASSESSMENT COMPLETED' || s === 'ASSESSMENT_COMPLETED' || s === 'ASSESSMENT SUBMITTED' || s === 'ASSESSMENT_SUBMITTED') {
+    return 'Assessment Completed';
+  }
+  if (s === 'ASSESSMENT REVIEWED' || s === 'ASSESSMENT_REVIEWED') {
+    return 'Assessment Reviewed';
+  }
+  if (s === 'FINAL INTERVIEW SCHEDULED' || s === 'FINAL_INTERVIEW_SCHEDULED' || s === 'FINAL INTERVIEW') {
+    return 'Final Interview Scheduled';
+  }
+  if (s === 'FINAL INTERVIEW COMPLETED' || s === 'FINAL_INTERVIEW_COMPLETED') {
+    return 'Final Interview Completed';
+  }
+  if (s === 'SELECTED' || s === 'ACCEPTED') {
+    return 'Selected';
+  }
+  if (s === 'OFFER SENT' || s === 'OFFER_SENT' || s === 'OFFER') {
+    return 'Offer Sent';
+  }
+  if (s === 'OFFER ACCEPTED' || s === 'OFFER_ACCEPTED' || s === 'HIRED') {
+    return 'Offer Accepted';
+  }
+  if (s === 'OFFER DECLINED' || s === 'OFFER_DECLINED') {
+    return 'Offer Declined';
+  }
+  if (s === 'OFFER EXPIRED' || s === 'OFFER_EXPIRED') {
+    return 'Offer Expired';
   }
   if (
     s === 'NOT SELECTED' ||
@@ -153,12 +198,24 @@ export function isPassedStatus(status?: string | null): boolean {
   return normalizeAppStatus(status) === 'Passed initial interview';
 }
 
+export function isSelectedStatus(status?: string | null): boolean {
+  const norm = normalizeAppStatus(status);
+  return norm === 'Selected' || norm === 'Offer Sent' || norm === 'Offer Accepted';
+}
+
 export function isNotSelectedStatus(status?: string | null): boolean {
   return normalizeAppStatus(status) === 'Not Selected';
 }
 
 export function isResolvedStatus(status?: string | null): boolean {
-  return isWithdrawnStatus(status) || isPassedStatus(status) || isNotSelectedStatus(status);
+  const norm = normalizeAppStatus(status);
+  return (
+    isWithdrawnStatus(norm) ||
+    isNotSelectedStatus(norm) ||
+    norm === 'Offer Accepted' ||
+    norm === 'Offer Declined' ||
+    norm === 'Offer Expired'
+  );
 }
 
 export function isActiveApplicationStatus(status?: string | null): boolean {
@@ -166,33 +223,54 @@ export function isActiveApplicationStatus(status?: string | null): boolean {
 }
 
 export function isShortlistEligibleStatus(status?: string | null): boolean {
-  return !isResolvedStatus(status);
+  const norm = normalizeAppStatus(status);
+  if (isResolvedStatus(norm)) return false;
+  return ![
+    'Passed initial interview',
+    'Assessment Sent',
+    'Assessment Completed',
+    'Assessment Reviewed',
+    'Final Interview Scheduled',
+    'Final Interview Completed',
+    'Selected',
+    'Offer Sent',
+  ].includes(norm);
 }
 
 export function getDisplayStatusLabel(status?: string | null): string {
   const norm = normalizeAppStatus(status);
-  if (norm === 'Passed initial interview') {
-    return 'Passed Initial Interview – Endorsed for next stage';
-  }
-  if (norm === 'Not Selected') {
-    return 'Not selected';
-  }
+  if (norm === 'Passed initial interview') return 'Passed Initial Interview';
+  if (norm === 'Not Selected') return 'Not selected';
   return norm;
 }
 
 export function getStageIndexForNormalizedStatus(normStatus: string): number {
   switch (normStatus) {
     case 'Submitted':
+    case 'Eligibility check pending':
       return 0;
     case 'Under Review':
       return 1;
     case 'Shortlisted':
       return 2;
     case 'Interview Scheduled':
-      return 3;
     case 'Interviewed':
     case 'Passed initial interview':
+      return 3;
+    case 'Assessment Sent':
+    case 'Assessment Completed':
+    case 'Assessment Reviewed':
       return 4;
+    case 'Final Interview Scheduled':
+    case 'Final Interview Completed':
+      return 5;
+    case 'Selected':
+      return 6;
+    case 'Offer Sent':
+    case 'Offer Accepted':
+    case 'Offer Declined':
+    case 'Offer Expired':
+      return 7;
     default:
       return -1;
   }
@@ -237,9 +315,7 @@ export function extractWithdrawalInfo(params: {
 
   const norm = normalizeAppStatus(status);
   const sorted = sortHistoryAsc(statusHistory);
-  const withdrawEntry = [...sorted]
-    .reverse()
-    .find((h) => isWithdrawnStatus(h.new_status));
+  const withdrawEntry = [...sorted].reverse().find((h) => isWithdrawnStatus(h.new_status));
 
   const rawReason = String(withdrawEntry?.reason || '').trim();
   const rawReasonLower = rawReason.toLowerCase();
@@ -280,6 +356,8 @@ export interface ComputeTrackerInput {
   status?: string | null;
   statusHistory?: StatusHistoryRecord[];
   interviews?: InterviewRecord[];
+  assessmentStatus?: string | null;
+  assessmentEnabled?: boolean | null;
   createdAt?: string | null;
   resolvedAt?: string | null;
   updatedAt?: string | null;
@@ -291,6 +369,8 @@ export function computeApplicationTracker(input: ComputeTrackerInput): ComputedA
     status,
     statusHistory = [],
     interviews = [],
+    assessmentStatus = null,
+    assessmentEnabled = null,
     createdAt = null,
     resolvedAt = null,
     updatedAt = null,
@@ -300,16 +380,21 @@ export function computeApplicationTracker(input: ComputeTrackerInput): ComputedA
   const normStatus = normalizeAppStatus(status);
   const displayStatus = getDisplayStatusLabel(status);
   const withdrawn = isWithdrawnStatus(normStatus);
-  const passed = isPassedStatus(normStatus);
+  const passedInitial = isPassedStatus(normStatus);
   const notSelected = isNotSelectedStatus(normStatus);
-  const resolved = withdrawn || passed || notSelected;
+  const selected = isSelectedStatus(normStatus);
+  const resolved = isResolvedStatus(normStatus);
   const onHold = normStatus === 'On Hold';
   const nowMs = now.getTime();
+
+  const normAssessStatus = String(assessmentStatus || '').trim().toUpperCase();
+  const assessmentNotRequired =
+    normAssessStatus === 'NOT_REQUIRED' ||
+    (assessmentEnabled === false && !['SENT', 'IN_PROGRESS', 'SUBMITTED', 'REVIEWED'].includes(normAssessStatus));
 
   const sortedHistory = sortHistoryAsc(statusHistory);
   const hasHistory = sortedHistory.length > 0;
 
-  // Record every explicitly visited pipeline stage from status history
   const visitedStageTimestamps = new Map<number, string | null>();
   visitedStageTimestamps.set(0, createdAt);
 
@@ -326,12 +411,8 @@ export function computeApplicationTracker(input: ComputeTrackerInput): ComputedA
         if (!visitedStageTimestamps.has(oldIdx)) {
           visitedStageTimestamps.set(oldIdx, oldIdx === 0 ? createdAt : null);
         }
-        if (oldIdx <= 3 && !isResolvedStatus(oldNorm)) {
+        if (!isResolvedStatus(oldNorm)) {
           lastActiveStageBeforeTerminal = Math.max(lastActiveStageBeforeTerminal, oldIdx);
-        }
-        if (oldNorm === 'Interviewed') {
-          visitedStageTimestamps.set(3, visitedStageTimestamps.get(3) ?? null);
-          lastActiveStageBeforeTerminal = Math.max(lastActiveStageBeforeTerminal, 3);
         }
       }
     }
@@ -339,71 +420,53 @@ export function computeApplicationTracker(input: ComputeTrackerInput): ComputedA
     if (newNorm) {
       const newIdx = getStageIndexForNormalizedStatus(newNorm);
       if (newIdx >= 0) {
-        if (newNorm === 'Passed initial interview') {
-          visitedStageTimestamps.set(4, ts);
-        } else if (newNorm === 'Interviewed') {
-          visitedStageTimestamps.set(4, ts);
-          lastActiveStageBeforeTerminal = Math.max(lastActiveStageBeforeTerminal, 3);
-        } else {
-          visitedStageTimestamps.set(newIdx, ts);
-          if (newIdx <= 3) {
-            lastActiveStageBeforeTerminal = Math.max(lastActiveStageBeforeTerminal, newIdx);
-          }
+        visitedStageTimestamps.set(newIdx, ts);
+        if (!isResolvedStatus(newNorm)) {
+          lastActiveStageBeforeTerminal = Math.max(lastActiveStageBeforeTerminal, newIdx);
         }
       }
     }
   }
 
-  // Inspect interviews (non-canceled and completed)
   const nonCanceledInterviews = (interviews || []).filter(
     (iv) => !INACTIVE_INTERVIEW_STATUSES.has(String(iv?.status || '').trim().toUpperCase())
   );
-  const completedInterviews = nonCanceledInterviews.filter(
-    (iv) => String(iv?.status || '').trim().toUpperCase() === 'COMPLETED'
+  const initialInterviews = nonCanceledInterviews.filter(
+    (iv) => String(iv?.stage || 'INITIAL').trim().toUpperCase() !== 'FINAL'
   );
-  const scheduledInterviews = nonCanceledInterviews.filter(
-    (iv) => String(iv?.status || '').trim().toUpperCase() !== 'COMPLETED'
+  const finalInterviews = nonCanceledInterviews.filter(
+    (iv) => String(iv?.stage || '').trim().toUpperCase() === 'FINAL'
   );
 
-  // Latest active or completed interview (for date/timestamp detection)
-  const relevantInterviews = [...nonCanceledInterviews].sort((a, b) => {
-    const aMs = parseTimeMs(a.start_time || a.created_at);
-    const bMs = parseTimeMs(b.start_time || b.created_at);
-    return (Number.isNaN(bMs) ? 0 : bMs) - (Number.isNaN(aMs) ? 0 : aMs);
-  });
-  const latestRelevantInterview = relevantInterviews[0] || null;
-  const hasAnyInterviewRecord = relevantInterviews.length > 0;
+  const hasInitialInterview = initialInterviews.length > 0;
+  const hasFinalInterview = finalInterviews.length > 0;
 
-  if (hasAnyInterviewRecord && !visitedStageTimestamps.has(3)) {
-    visitedStageTimestamps.set(
-      3,
-      latestRelevantInterview?.created_at || latestRelevantInterview?.start_time || null
-    );
+  if (hasInitialInterview && !visitedStageTimestamps.has(3)) {
+    visitedStageTimestamps.set(3, initialInterviews[0]?.created_at || initialInterviews[0]?.start_time || null);
+  }
+  if (hasFinalInterview && !visitedStageTimestamps.has(5)) {
+    visitedStageTimestamps.set(5, finalInterviews[0]?.created_at || finalInterviews[0]?.start_time || null);
   }
 
-  // Has the interview date passed (and interview is not canceled)?
-  const interviewDatePassed =
+  const initialInterviewDatePassed =
     normStatus === 'Interviewed' ||
-    completedInterviews.length > 0 ||
-    scheduledInterviews.some((iv) => {
+    initialInterviews.some((iv) => {
+      if (String(iv?.status || '').trim().toUpperCase() === 'COMPLETED') return true;
       const endMs = parseTimeMs(iv.end_time || iv.start_time);
       return !Number.isNaN(endMs) && endMs <= nowMs;
     });
 
-  // Helper to decide if an earlier stage was skipped by HR
   const isStageSkipped = (stageIdx: number, maxStageIdx: number): boolean => {
     if (stageIdx <= 0 || stageIdx >= maxStageIdx) return false;
+    if (stageIdx === 4 && assessmentNotRequired) return false;
     if (visitedStageTimestamps.has(stageIdx)) return false;
-    // For Shortlisted (idx 2): if we reached Interview Scheduled+ without Shortlisted in history
-    // OR current status is still Under Review while an interview was booked directly
     if (stageIdx === 2) {
-      return hasHistory || normStatus === 'Under Review' || normStatus === 'Submitted' || hasAnyInterviewRecord;
+      return hasHistory || normStatus === 'Under Review' || normStatus === 'Submitted' || hasInitialInterview;
     }
-    // For Under Review (idx 1) or Interview Scheduled (idx 3): only flag skipped if we have history evidence
     return hasHistory;
   };
 
-  // ── CASE 1: WITHDRAWN (End State) ─────────────────────────────────────────
+  // ── CASE 1: WITHDRAWN (Read-only End State) ────────────────────────────────
   if (withdrawn) {
     const withdrawalInfo = extractWithdrawalInfo({
       status,
@@ -412,23 +475,30 @@ export function computeApplicationTracker(input: ComputeTrackerInput): ComputedA
       updatedAt,
     });
 
-    // Determine highest stage reached prior to withdrawal
     let maxReached = lastActiveStageBeforeTerminal;
-    // Check withdrawal history entry's old_status explicitly
     const wdEntry = [...sortedHistory].reverse().find((h) => isWithdrawnStatus(h.new_status));
     if (wdEntry?.old_status) {
-      const wdPrevNorm = normalizeAppStatus(wdEntry.old_status);
-      const wdPrevIdx = getStageIndexForNormalizedStatus(wdPrevNorm);
-      if (wdPrevIdx >= 0) {
-        maxReached = Math.max(maxReached, Math.min(wdPrevIdx, 3));
-      }
+      const wdPrevIdx = getStageIndexForNormalizedStatus(normalizeAppStatus(wdEntry.old_status));
+      if (wdPrevIdx >= 0) maxReached = Math.max(maxReached, wdPrevIdx);
     }
-    // Also consider if any interview existed (even if later cancelled by withdrawal)
     if ((interviews || []).length > 0) {
-      maxReached = Math.max(maxReached, 3);
+      maxReached = Math.max(maxReached, hasFinalInterview ? 5 : 3);
     }
 
     const stages: ComputedTrackerStage[] = TRACKER_STAGE_DEFINITIONS.map((def) => {
+      if (def.index === 4 && assessmentNotRequired && maxReached >= 4) {
+        return {
+          key: def.key,
+          index: def.index,
+          label: def.label,
+          state: 'not_applicable',
+          skipped: false,
+          timestamp: null,
+          dateLabel: null,
+          subtitle: 'Assessment not required for this position',
+          badgeText: 'Not required',
+        };
+      }
       if (def.index <= maxReached) {
         const skipped = isStageSkipped(def.index, maxReached);
         const ts = visitedStageTimestamps.get(def.index) || (def.index === 0 ? createdAt : null);
@@ -467,6 +537,7 @@ export function computeApplicationTracker(input: ComputeTrackerInput): ComputedA
       displayStatus,
       isWithdrawn: true,
       isPassed: false,
+      isSelected: false,
       isNotSelected: false,
       isResolved: true,
       isActive: false,
@@ -482,83 +553,21 @@ export function computeApplicationTracker(input: ComputeTrackerInput): ComputedA
     };
   }
 
-  // ── CASE 2: PASSED INITIAL INTERVIEW (End State) ──────────────────────────
-  if (passed) {
-    const resultTs = visitedStageTimestamps.get(4) || resolvedAt || updatedAt || null;
-    const stages: ComputedTrackerStage[] = TRACKER_STAGE_DEFINITIONS.map((def) => {
-      if (def.index < 4) {
-        const skipped = isStageSkipped(def.index, 4);
-        const ts = visitedStageTimestamps.get(def.index) || (def.index === 0 ? createdAt : null);
-        return {
-          key: def.key,
-          index: def.index,
-          label: def.label,
-          state: 'done',
-          skipped,
-          skippedNote: skipped ? 'Skipped by HR' : undefined,
-          timestamp: ts,
-          dateLabel: formatTrackerDate(ts),
-          subtitle: skipped ? 'Completed (Skipped by HR)' : 'Completed',
-          badgeText: 'Done',
-        };
-      }
-      return {
-        key: def.key,
-        index: def.index,
-        label: def.label,
-        state: 'done',
-        skipped: false,
-        timestamp: resultTs,
-        dateLabel: formatTrackerDate(resultTs),
-        subtitle: 'Passed Initial Interview – Endorsed for next stage. HR will contact you outside the system.',
-        badgeText: 'Passed',
-        outcome: 'passed',
-      };
-    });
-
-    return {
-      normalizedStatus: normStatus,
-      displayStatus,
-      isWithdrawn: false,
-      isPassed: true,
-      isNotSelected: false,
-      isResolved: true,
-      isActive: false,
-      isOnHold: false,
-      isReadOnly: true,
-      currentStageIndex: 4,
-      completedStagesCount: 5,
-      totalStages: TRACKER_STAGE_DEFINITIONS.length,
-      resultOutcome: 'passed',
-      withdrawalInfo: null,
-      stages,
-      skippedStageKeys: stages.filter((s) => s.skipped).map((s) => s.key),
-    };
-  }
-
-  // ── CASE 3: NOT SELECTED (End State, feedback report stays viewable) ──────
+  // ── CASE 2: NOT SELECTED (End State; feedback report remains viewable) ────
   if (notSelected) {
     const nsEntry = [...sortedHistory].reverse().find((h) => isNotSelectedStatus(h.new_status));
     const resultTs = nsEntry?.created_at || nsEntry?.timestamp || resolvedAt || updatedAt || null;
-    const reachedInterview =
-      visitedStageTimestamps.has(3) ||
-      visitedStageTimestamps.has(4) ||
-      hasAnyInterviewRecord ||
-      lastActiveStageBeforeTerminal >= 3;
 
     let maxReachedBeforeDecision = lastActiveStageBeforeTerminal;
     if (nsEntry?.old_status) {
       const prevIdx = getStageIndexForNormalizedStatus(normalizeAppStatus(nsEntry.old_status));
-      if (prevIdx >= 0) {
-        maxReachedBeforeDecision = Math.max(maxReachedBeforeDecision, Math.min(prevIdx, 3));
-      }
+      if (prevIdx >= 0) maxReachedBeforeDecision = Math.max(maxReachedBeforeDecision, Math.min(prevIdx, 5));
     }
-    if (reachedInterview) {
-      maxReachedBeforeDecision = 3;
-    }
+    if (hasFinalInterview) maxReachedBeforeDecision = Math.max(maxReachedBeforeDecision, 5);
+    else if (hasInitialInterview) maxReachedBeforeDecision = Math.max(maxReachedBeforeDecision, 3);
 
     const stages: ComputedTrackerStage[] = TRACKER_STAGE_DEFINITIONS.map((def) => {
-      if (def.index === 4) {
+      if (def.index === 6) {
         return {
           key: def.key,
           index: def.index,
@@ -570,6 +579,19 @@ export function computeApplicationTracker(input: ComputeTrackerInput): ComputedA
           subtitle: 'Not selected — your feedback report remains viewable.',
           badgeText: 'Not selected',
           outcome: 'not_selected',
+        };
+      }
+      if (def.index === 4 && assessmentNotRequired) {
+        return {
+          key: def.key,
+          index: def.index,
+          label: def.label,
+          state: 'not_applicable',
+          skipped: false,
+          timestamp: null,
+          dateLabel: null,
+          subtitle: 'Assessment not required for this position',
+          badgeText: 'Not required',
         };
       }
       if (def.index <= maxReachedBeforeDecision) {
@@ -606,12 +628,13 @@ export function computeApplicationTracker(input: ComputeTrackerInput): ComputedA
       displayStatus,
       isWithdrawn: false,
       isPassed: false,
+      isSelected: false,
       isNotSelected: true,
       isResolved: true,
       isActive: false,
       isOnHold: false,
       isReadOnly: false,
-      currentStageIndex: 4,
+      currentStageIndex: 6,
       completedStagesCount: stages.filter((s) => s.state === 'done').length,
       totalStages: TRACKER_STAGE_DEFINITIONS.length,
       resultOutcome: 'not_selected',
@@ -621,67 +644,134 @@ export function computeApplicationTracker(input: ComputeTrackerInput): ComputedA
     };
   }
 
-  // ── CASE 4: ACTIVE PIPELINE ───────────────────────────────────────────────
-  // Compute effective current stage from status + status history + interviews (fixes legacy data on display!)
+  // ── CASE 3: ACTIVE & OFFER PIPELINE (8 Full Stages) ───────────────────────
   let currentStageIndex = getStageIndexForNormalizedStatus(normStatus);
-  if (onHold) {
-    currentStageIndex = Math.max(1, lastActiveStageBeforeTerminal);
-  }
-  if (currentStageIndex < 0) {
-    currentStageIndex = 0;
-  }
+  if (onHold) currentStageIndex = Math.max(1, lastActiveStageBeforeTerminal);
+  if (currentStageIndex < 0) currentStageIndex = 0;
 
-  // If HR scheduled an interview without updating status past Under Review / Submitted,
-  // compute stage 3 (Interview Scheduled) on display automatically!
-  if (hasAnyInterviewRecord && currentStageIndex < 3) {
+  if (hasInitialInterview && currentStageIndex < 3) {
     currentStageIndex = 3;
   }
-
-  // Also ensure currentStageIndex never regresses behind active status history progression
-  // unless an explicit cancellation/undo reverted it (in which case current normStatus is authoritative
-  // when no active interview exists).
-  let resultOutcome: ResultOutcome = 'pending';
-
-  // Issue #5: Show Initial Interview Result as Upcoming while scheduled,
-  // and Active (with "Awaiting result") after the interview date has passed and no result is recorded.
-  if (currentStageIndex >= 3 && interviewDatePassed) {
-    currentStageIndex = 4;
-    resultOutcome = 'awaiting';
-  } else if (normStatus === 'Interviewed') {
-    currentStageIndex = 4;
-    resultOutcome = 'awaiting';
+  if (hasFinalInterview && currentStageIndex < 5) {
+    currentStageIndex = 5;
   }
+
+  let resultOutcome: ResultOutcome = 'pending';
+  if (normStatus === 'Offer Accepted') resultOutcome = 'offer_accepted';
+  else if (normStatus === 'Offer Declined') resultOutcome = 'offer_declined';
+  else if (normStatus === 'Offer Expired') resultOutcome = 'offer_expired';
+  else if (normStatus === 'Offer Sent') resultOutcome = 'offer_sent';
+  else if (normStatus === 'Selected') resultOutcome = 'selected';
+  else if (passedInitial) resultOutcome = 'passed';
+  else if (currentStageIndex === 3 && initialInterviewDatePassed) resultOutcome = 'awaiting';
 
   const defaultSubtitles: Record<TrackerStageKey, { done: string; active: string; upcoming: string }> = {
     submitted: {
       done: 'Application received',
-      active: 'Application received and queued for review',
+      active:
+        normStatus === 'Eligibility check pending'
+          ? 'Eligibility check pending — queued for automatic verification'
+          : 'Application received and queued for HR review',
       upcoming: 'Pending submission',
     },
     under_review: {
       done: 'Reviewed by Mariwasa HR',
       active: 'HR team is reviewing your application',
-      upcoming: 'Upcoming review stage',
+      upcoming: 'Upcoming screening stage',
     },
     shortlisted: {
-      done: 'Shortlisted for interview',
-      active: 'Shortlisted — awaiting interview schedule',
-      upcoming: 'Pending shortlisting decision',
+      done: 'Shortlisted for initial interview',
+      active: 'Shortlisted — awaiting initial interview schedule',
+      upcoming: 'Pending shortlisting',
     },
-    interview_scheduled: {
-      done: 'Initial interview scheduled',
-      active: 'Initial interview booked',
-      upcoming: 'Pending interview booking',
+    initial_interview: {
+      done: 'Passed initial interview',
+      active:
+        resultOutcome === 'passed'
+          ? 'Passed initial interview — preparing next stage'
+          : resultOutcome === 'awaiting'
+            ? 'Initial interview completed — awaiting HR result'
+            : 'Initial interview scheduled',
+      upcoming: 'Pending initial interview',
     },
-    initial_interview_result: {
-      done: 'Result recorded',
-      active: 'Awaiting result from HR',
-      upcoming: 'Pending until HR records the result',
+    assessment: {
+      done: 'Job-specific assessment completed',
+      active:
+        normStatus === 'Assessment Completed'
+          ? 'Assessment submitted — awaiting HR review'
+          : normStatus === 'Assessment Reviewed'
+            ? 'Assessment reviewed by HR'
+            : 'Assessment assigned — ready to take in the portal',
+      upcoming: 'Job-specific assessment after initial interview',
+    },
+    final_interview: {
+      done: 'Final interview completed',
+      active:
+        normStatus === 'Final Interview Completed'
+          ? 'Final interview completed — awaiting hiring decision'
+          : 'Final interview scheduled',
+      upcoming: 'Final interview with hiring team',
+    },
+    decision: {
+      done: 'Hiring decision recorded (Selected)',
+      active: 'Selected! HR is preparing your formal job offer',
+      upcoming: 'Final hiring decision (Selected / Not Selected)',
+    },
+    offer: {
+      done:
+        normStatus === 'Offer Accepted'
+          ? 'Offer accepted — contract signing and onboarding happen outside the system'
+          : normStatus === 'Offer Declined'
+            ? 'Job offer declined'
+            : 'Job offer expired',
+      active: 'Job offer sent — review details and accept or decline in your portal',
+      upcoming: 'Formal job offer (if selected)',
     },
   };
 
+  const isTerminalOffer =
+    normStatus === 'Offer Accepted' ||
+    normStatus === 'Offer Declined' ||
+    normStatus === 'Offer Expired';
+
   const stages: ComputedTrackerStage[] = TRACKER_STAGE_DEFINITIONS.map((def) => {
     const ts = visitedStageTimestamps.get(def.index) || (def.index === 0 ? createdAt : null);
+
+    // Assessment stage: show "Not required" if disabled for this job
+    if (def.index === 4 && assessmentNotRequired) {
+      return {
+        key: def.key,
+        index: def.index,
+        label: def.label,
+        state: 'not_applicable',
+        skipped: false,
+        timestamp: null,
+        dateLabel: null,
+        subtitle: 'Not required for this position',
+        badgeText: 'Not required',
+      };
+    }
+
+    // Completed Offer terminal stage
+    if (def.index === 7 && isTerminalOffer) {
+      return {
+        key: def.key,
+        index: def.index,
+        label: def.label,
+        state: 'done',
+        skipped: false,
+        timestamp: ts || resolvedAt || updatedAt,
+        dateLabel: formatTrackerDate(ts || resolvedAt || updatedAt),
+        subtitle: defaultSubtitles.offer.done,
+        badgeText:
+          normStatus === 'Offer Accepted'
+            ? 'Accepted'
+            : normStatus === 'Offer Declined'
+              ? 'Declined'
+              : 'Expired',
+        outcome: resultOutcome,
+      };
+    }
 
     if (def.index < currentStageIndex) {
       const skipped = isStageSkipped(def.index, currentStageIndex);
@@ -700,7 +790,38 @@ export function computeApplicationTracker(input: ComputeTrackerInput): ComputedA
     }
 
     if (def.index === currentStageIndex) {
-      const isAwaitingResult = def.index === 4 && resultOutcome === 'awaiting';
+      // Special display when Passed Initial Interview (mark stage 3 Done, show Passed badge!)
+      if (def.index === 3 && passedInitial) {
+        return {
+          key: def.key,
+          index: def.index,
+          label: def.label,
+          state: 'done',
+          skipped: false,
+          timestamp: ts || updatedAt,
+          dateLabel: formatTrackerDate(ts || updatedAt),
+          subtitle: defaultSubtitles.initial_interview.active,
+          badgeText: 'Passed',
+          outcome: 'passed',
+        };
+      }
+
+      if (def.index === 6 && normStatus === 'Selected') {
+        return {
+          key: def.key,
+          index: def.index,
+          label: def.label,
+          state: 'done',
+          skipped: false,
+          timestamp: ts || updatedAt,
+          dateLabel: formatTrackerDate(ts || updatedAt),
+          subtitle: defaultSubtitles.decision.active,
+          badgeText: 'Selected',
+          outcome: 'selected',
+        };
+      }
+
+      const isAwaiting = def.index === 3 && resultOutcome === 'awaiting';
       return {
         key: def.key,
         index: def.index,
@@ -711,11 +832,15 @@ export function computeApplicationTracker(input: ComputeTrackerInput): ComputedA
         dateLabel: formatTrackerDate(ts),
         subtitle: onHold
           ? 'Application is currently On Hold'
-          : isAwaitingResult
-            ? 'Interview date has passed — awaiting result from HR'
-            : defaultSubtitles[def.key].active,
-        badgeText: onHold ? 'On Hold' : isAwaitingResult ? 'Awaiting result' : 'Active',
-        outcome: def.index === 4 ? resultOutcome : undefined,
+          : defaultSubtitles[def.key].active,
+        badgeText: onHold
+          ? 'On Hold'
+          : isAwaiting
+            ? 'Awaiting result'
+            : normStatus === 'Offer Sent'
+              ? 'Offer Sent'
+              : 'Active',
+        outcome: def.index === 3 || def.index === 7 ? resultOutcome : undefined,
       };
     }
 
@@ -729,7 +854,6 @@ export function computeApplicationTracker(input: ComputeTrackerInput): ComputedA
       dateLabel: null,
       subtitle: defaultSubtitles[def.key].upcoming,
       badgeText: 'Upcoming',
-      outcome: def.index === 4 ? 'pending' : undefined,
     };
   });
 
@@ -737,12 +861,13 @@ export function computeApplicationTracker(input: ComputeTrackerInput): ComputedA
     normalizedStatus: normStatus,
     displayStatus,
     isWithdrawn: false,
-    isPassed: false,
+    isPassed: passedInitial,
+    isSelected: selected,
     isNotSelected: false,
-    isResolved: false,
-    isActive: true,
+    isResolved: resolved,
+    isActive: !resolved,
     isOnHold: onHold,
-    isReadOnly: false,
+    isReadOnly: isTerminalOffer,
     currentStageIndex,
     completedStagesCount: stages.filter((s) => s.state === 'done').length,
     totalStages: TRACKER_STAGE_DEFINITIONS.length,

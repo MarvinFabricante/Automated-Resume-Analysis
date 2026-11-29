@@ -54,9 +54,14 @@ test('partial groups keep their answer ids and merge missing items without dupli
   const groups = questions.filter(q => q.type === 'requirement_group' && q.field === 'skills');
   assert.equal(groups.length, 1);
   assert.equal(groups[0].items.length, 7);
-  assert.deepEqual(collectClarificationResponses(questions, {
+  const collected = collectClarificationResponses(questions, {
     clarify_job_1_skills: JSON.stringify({ 'CRM software': { answer: 'yes' } }),
-  }), [{ field: 'skills', requirement: 'CRM software', answer: 'yes' }]);
+  });
+  assert.equal(collected.length, 1);
+  assert.equal(collected[0].field, 'skills');
+  assert.equal(collected[0].requirement, 'CRM software');
+  assert.equal(collected[0].answer, 'yes');
+  assert.ok(collected[0].confirmed_at);
 });
 
 test('confident server certification evidence is not asked again by fallback coverage', () => {
@@ -79,7 +84,11 @@ test('yes, some, no and optional details reach the API; edits do not leave stale
   answers[q.id] = JSON.stringify({ 'CRM software': { answer: 'no' } });
   payload = buildCandidateMatchPayload(form, questions, answers, {});
   assert.deepEqual(payload.skills_list, ['Problem Solving']);
-  assert.deepEqual(payload.clarification_responses, [{ requirement: 'CRM software', field: 'skills', answer: 'no' }]);
+  assert.equal(payload.clarification_responses.length, 1);
+  assert.equal(payload.clarification_responses[0].requirement, 'CRM software');
+  assert.equal(payload.clarification_responses[0].field, 'skills');
+  assert.equal(payload.clarification_responses[0].answer, 'no');
+  assert.ok(payload.clarification_responses[0].confirmed_at);
   assert.deepEqual(collectClarificationResponses(questions, {}), []);
 });
 

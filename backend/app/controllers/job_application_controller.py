@@ -14,6 +14,7 @@ from app.schemas.job_application_schema import (
     PostPassActionRequest,
     ApplicationResumeRequest,
     HiredElsewhereWithdrawRequest,
+    HRDecisionRequest,
 )
 from app.services import job_application_service
 from app.services.status_management_service import (
@@ -28,8 +29,8 @@ from app.utils.cache import cache_response, invalidate_application_dashboard_cac
 
 router = APIRouter(prefix="/applications", tags=["Job Applications"], redirect_slashes=False)
 
-@router.post("", response_model=JobApplicationResponse, status_code=status.HTTP_201_CREATED)
-@router.post("/", response_model=JobApplicationResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", status_code=status.HTTP_201_CREATED)
+@router.post("/", status_code=status.HTTP_201_CREATED)
 async def create_job_application(
     application_in: JobApplicationCreate, 
     duplicate_policy: Optional[str] = None,
@@ -73,8 +74,13 @@ async def create_job_application(
     
     # Invalidate cache so HR immediately sees the new applicant and updated counts
     await invalidate_application_dashboard_caches(res.id if res else None)
-    
-    return res
+
+    from app.services.eligibility_flow_service import sanitize_application_for_applicant
+    role = (current_user.get("role") or "CANDIDATE").upper() if current_user else "CANDIDATE"
+    payload = JobApplicationResponse.model_validate(res).model_dump(mode="json")
+    if role == "CANDIDATE":
+        return sanitize_application_for_applicant(payload)
+    return payload
 
 
 @router.get("/check-duplicate")
@@ -152,22 +158,28 @@ async def get_candidate_comparison(job_id: int):
         raise HTTPException(status_code=404, detail="Comparison not found or still processing.")
     return cached_result
 
-@router.get("/my", response_model=List[JobApplicationResponse])
+@router.get("/my")
 async def get_my_applications(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
     """
     Get all applications for the currently authenticated candidate by user_id.
+    Strictly strips all match percentages, scores, and weights.
     """
+    from app.services.eligibility_flow_service import sanitize_application_for_applicant
     uid = current_user.get("id")
     u_email = current_user.get("sub") or current_user.get("email")
-    return await job_application_service.get_applications_for_user(
+    apps = await job_application_service.get_applications_for_user(
         db, user_id=uid, fallback_email=u_email
     )
+    return [
+        sanitize_application_for_applicant(JobApplicationResponse.model_validate(a).model_dump(mode="json"))
+        for a in apps
+    ]
 
 
-@router.get("/candidate/{email}", response_model=List[JobApplicationResponse])
+@router.get("/candidate/{email}")
 async def get_applications_for_candidate(
     email: str,
     db: AsyncSession = Depends(get_db),
@@ -175,35 +187,49 @@ async def get_applications_for_candidate(
 ):
     """
     Get all applications for a candidate.
-    Prioritizes authenticated user_id (or numeric user_id parameter) so applications
-    are linked to the logged-in user account even if the resume email differs.
+    For CANDIDATE callers (or unauthenticated callers), strips all match percentages/scores.
+    HR and Admin callers receive full breakdowns.
     """
+    from app.services.eligibility_flow_service import sanitize_application_for_applicant
+    role = (current_user.get("role") or "CANDIDATE").upper() if current_user else "CANDIDATE"
     raw_param = (email or "").strip()
-    if current_user and (current_user.get("role") or "CANDIDATE").upper() == "CANDIDATE":
+
+    if current_user and role == "CANDIDATE":
         auth_uid = current_user.get("id")
         auth_email = (current_user.get("sub") or current_user.get("email") or "").strip().lower()
-        if auth_uid:
-            return await job_application_service.get_applications_for_user(
-                db, user_id=auth_uid, fallback_email=auth_email
-            )
+        apps = await job_application_service.get_applications_for_user(
+            db, user_id=auth_uid, fallback_email=auth_email
+        ) if auth_uid else await job_application_service.get_applications_by_email(db, email)
+    elif raw_param.isdigit():
+        apps = await job_application_service.get_applications_for_user(db, user_id=int(raw_param))
+    else:
+        apps = await job_application_service.get_applications_by_email(db, email)
 
-    if raw_param.isdigit():
-        return await job_application_service.get_applications_for_user(
-            db, user_id=int(raw_param)
-        )
-
-    return await job_application_service.get_applications_by_email(db, email)
+    serialized = [JobApplicationResponse.model_validate(a).model_dump(mode="json") for a in apps]
+    if role == "CANDIDATE":
+        return [sanitize_application_for_applicant(item) for item in serialized]
+    return serialized
 
 
-@router.get("/{application_id}", response_model=JobApplicationResponse)
-async def get_application_by_id(application_id: int, db: AsyncSession = Depends(get_db)):
+@router.get("/{application_id}")
+async def get_application_by_id(
+    application_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[dict] = Depends(get_optional_current_user),
+):
     """
     Get full detailed evaluation and profile data for a single job application.
+    Strips match percentages/scores when viewed by a candidate.
     """
+    from app.services.eligibility_flow_service import sanitize_application_for_applicant
     app = await job_application_service.get_application_by_id(db, application_id)
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
-    return app
+    payload = JobApplicationResponse.model_validate(app).model_dump(mode="json")
+    role = (current_user.get("role") or "CANDIDATE").upper() if current_user else "CANDIDATE"
+    if role == "CANDIDATE":
+        return sanitize_application_for_applicant(payload)
+    return payload
 
 @router.patch("/{application_id}/status", response_model=JobApplicationResponse)
 async def update_application_status(
@@ -614,6 +640,37 @@ async def withdraw_hired_elsewhere_endpoint(
     await clear_cache_pattern("app_interviews*")
     await clear_cache_pattern("cand_interviews*")
     await clear_cache_pattern("calendar_events*")
+    return updated
+
+
+@router.post("/{application_id}/decision", response_model=JobApplicationResponse)
+async def record_hr_decision_endpoint(
+    application_id: int,
+    payload: HRDecisionRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """Phase 6 HR Decision: mark application as Selected or Not Selected with optional note and message."""
+    if (current_user.get("role") or "").upper() not in ("HR", "ADMIN"):
+        raise HTTPException(status_code=403, detail="Only HR or Admin users may record hiring decisions.")
+    try:
+        updated = await job_application_service.record_hr_decision(
+            db=db,
+            application_id=application_id,
+            decision=payload.decision,
+            note=payload.note,
+            message=payload.message,
+            actor_id=current_user.get("id"),
+            actor_email=current_user.get("sub") or current_user.get("email") or "HR",
+            custom_email_subject=payload.custom_email_subject,
+            custom_email_message=payload.custom_email_message,
+        )
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    await invalidate_application_dashboard_caches(application_id)
     return updated
 
 

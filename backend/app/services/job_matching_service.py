@@ -4087,5 +4087,234 @@ async def match_resume_to_job(db, resume_data: dict, job_id: str, use_ai: bool =
     return calculate_match_score(resume_data, job, use_ai=False)
 
 
+def structured_profile_to_match_input(
+    profile: dict,
+    followup_answers: list[dict] | None = None,
+    normalized_overlay: dict | None = None,
+) -> dict:
+    """
+    Convert the structured 8-step applicant profile (+ optional Gemini canonical normalization
+    and follow-up answers) into the canonical input dictionary consumed by the deterministic
+    rule engine (`calculate_match_score(..., use_ai=False)`).
+    Same structured inputs ALWAYS produce the exact same deterministic match score.
+    """
+    personal = profile.get("personal_info") or profile.get("personal") or {}
+    edu_entries = list(profile.get("education_entries") or [])
+    work_entries = list(profile.get("work_experience_entries") or profile.get("work_experiences") or [])
+    raw_skills = list(profile.get("skills") or [])
+    raw_certs = list(profile.get("certifications_trainings") or profile.get("certifications") or [])
+    overlay = normalized_overlay or {}
+
+    skill_names: list[str] = []
+    seen_sk: set[str] = set()
+    for item in raw_skills:
+        s = item.get("normalized_name") or item.get("name") if isinstance(item, dict) else str(item or "")
+        s = str(s or "").strip()
+        if s and s.lower() not in seen_sk:
+            seen_sk.add(s.lower())
+            skill_names.append(s)
+    for cs in (overlay.get("canonical_skills") or []):
+        s = str(cs or "").strip()
+        if s and s.lower() not in seen_sk:
+            seen_sk.add(s.lower())
+            skill_names.append(s)
+
+    cert_names: list[str] = []
+    seen_ct: set[str] = set()
+    for item in raw_certs:
+        c = item.get("name") if isinstance(item, dict) else str(item or "")
+        c = str(c or "").strip()
+        if c and c.lower() not in seen_ct:
+            seen_ct.add(c.lower())
+            cert_names.append(c)
+    for cc in (overlay.get("canonical_certifications") or []):
+        c = str(cc or "").strip()
+        if c and c.lower() not in seen_ct:
+            seen_ct.add(c.lower())
+            cert_names.append(c)
+
+    # Normalize work experience entries and compute total months deterministically
+    total_months = 0
+    work_formatted: list[dict] = []
+    exp_lines: list[str] = []
+    for w in work_entries:
+        if not isinstance(w, dict):
+            continue
+        title = str(w.get("job_title") or w.get("role") or "").strip()
+        comp = str(w.get("company") or w.get("company_name") or "").strip()
+        start_d = str(w.get("start_date") or "").strip()
+        end_d = str(w.get("end_date") or "").strip()
+        is_curr = bool(w.get("is_current", False))
+        dur = w.get("duration_months")
+        if dur is None and start_d:
+            # Estimate duration deterministically from YYYY or YYYY-MM dates
+            m_start = re.search(r"(19|20)\d{2}", start_d)
+            if m_start:
+                y1 = int(m_start.group(0))
+                m1 = 1
+                mm1 = re.search(r"(?:19|20)\d{2}[-/](\d{1,2})", start_d)
+                if mm1:
+                    m1 = max(1, min(12, int(mm1.group(1))))
+                if is_curr or "present" in end_d.lower() or "current" in end_d.lower():
+                    now_dt = datetime.utcnow()
+                    y2, m2 = now_dt.year, now_dt.month
+                else:
+                    m_end = re.search(r"(19|20)\d{2}", end_d)
+                    y2 = int(m_end.group(0)) if m_end else y1
+                    mm2 = re.search(r"(?:19|20)\d{2}[-/](\d{1,2})", end_d)
+                    m2 = max(1, min(12, int(mm2.group(1)))) if mm2 else 12
+                dur = max(1, (y2 - y1) * 12 + (m2 - m1))
+        try:
+            dur_int = max(0, int(dur)) if dur is not None else 0
+        except (TypeError, ValueError):
+            dur_int = 0
+        total_months += dur_int
+        resps = w.get("responsibilities") or []
+        if isinstance(resps, str):
+            resps = [r.strip() for r in resps.splitlines() if r.strip()]
+        work_formatted.append({
+            "job_title": title,
+            "company_name": comp,
+            "start_date": start_d,
+            "end_date": "Present" if is_curr and not end_d else end_d,
+            "is_current": is_curr,
+            "duration_months": dur_int,
+            "responsibilities": list(resps),
+        })
+        if title or comp:
+            line = f"{title} at {comp}".strip(" at")
+            if resps:
+                line = f"{line} — {'; '.join(str(r) for r in resps[:4])}"
+            exp_lines.append(line)
+
+    years_exp = round(total_months / 12.0, 2) if total_months > 0 else 0.0
+
+    # Education formatting (honor Philippine 1-8 hierarchy)
+    from app.services.requirement_rules import EDUCATION_SHORT_LABELS, parse_education_level
+    best_rank = int(overlay.get("highest_education_level") or 0)
+    best_label = str(overlay.get("highest_education_label") or "").strip()
+    primary_degree = ""
+    primary_institution = ""
+    edu_formatted: list[dict] = []
+    edu_parts: list[str] = []
+
+    for e in edu_entries:
+        if not isinstance(e, dict):
+            continue
+        lvl = str(e.get("level") or "").strip()
+        deg = str(e.get("degree_or_course") or e.get("degree") or "").strip()
+        field = str(e.get("field_of_study") or "").strip()
+        inst = str(e.get("institution") or e.get("institution_name") or "").strip()
+        combined = " ".join(p for p in (lvl, deg, field) if p).strip()
+        parsed_edu = parse_education_level(combined) if combined else None
+        rank = int(parsed_edu.get("level") or 0) if isinstance(parsed_edu, dict) else 0
+        if rank > best_rank:
+            best_rank = rank
+            best_label = EDUCATION_SHORT_LABELS.get(rank, lvl or deg)
+            primary_degree = deg or lvl
+            primary_institution = inst
+        elif not primary_degree and (deg or lvl):
+            primary_degree = deg or lvl
+            primary_institution = inst
+        edu_formatted.append({
+            "level": lvl,
+            "degree_or_course": deg or lvl,
+            "field_of_study": field,
+            "institution_name": inst,
+            "start_year": e.get("start_year") or "",
+            "end_year": e.get("end_year") or "",
+            "is_current": bool(e.get("is_current", False)),
+            "honors": e.get("honors") or "",
+        })
+        if combined or inst:
+            edu_parts.append(" - ".join(p for p in (combined, inst) if p))
+
+    if best_rank > 0 and not best_label:
+        best_label = EDUCATION_SHORT_LABELS.get(best_rank, "")
+
+    # Completeness computed deterministically from core sections
+    has_personal = bool(personal.get("full_name") and (personal.get("contact_email") or personal.get("email")))
+    has_edu = len(edu_formatted) > 0
+    has_work = len(work_formatted) > 0
+    has_skills = len(skill_names) > 0
+    completeness = round(((int(has_personal) + int(has_edu) + int(has_work) + int(has_skills)) / 4.0) * 100.0, 1)
+
+    return {
+        "fullname": str(personal.get("full_name") or "").strip(),
+        "email": str(personal.get("contact_email") or personal.get("email") or "").strip(),
+        "phone": str(personal.get("phone") or "").strip(),
+        "location": str(personal.get("location") or personal.get("address") or "").strip(),
+        "summary": str(personal.get("summary") or "").strip(),
+        "job_title": work_formatted[0]["job_title"] if work_formatted else "",
+        "company": work_formatted[0]["company_name"] if work_formatted else "",
+        "skills": " | ".join(skill_names),
+        "skills_list": skill_names,
+        "experience": " | ".join(exp_lines),
+        "work_experiences": work_formatted,
+        "total_experience_months": total_months,
+        "years_experience": years_exp,
+        "education": " | ".join(edu_parts),
+        "degree": primary_degree or best_label,
+        "highest_degree": best_label or primary_degree,
+        "highest_educational_attainment": best_label or primary_degree,
+        "institution": primary_institution,
+        "college": primary_institution,
+        "education_entries": edu_formatted,
+        "certifications": " | ".join(cert_names),
+        "certifications_list": cert_names,
+        "candidate_certifications": " | ".join(cert_names),
+        "clarification_responses": list(followup_answers or []),
+        "completeness_score": completeness,
+    }
+
+
+def evaluate_structured_profile_deterministic(
+    profile: dict,
+    job,
+    *,
+    followup_answers: list[dict] | None = None,
+    normalized_overlay: dict | None = None,
+    matching_config: dict | None = None,
+    threshold_override: float | None = None,
+) -> dict:
+    """
+    Deterministic evaluation entry point used for the Eligibility Gate (Phase 4)
+    and General Recommendations (Phase 5).
+    Computes the final score strictly via the deterministic rule engine (`use_ai=False`).
+    """
+    match_input = structured_profile_to_match_input(
+        profile,
+        followup_answers=followup_answers,
+        normalized_overlay=normalized_overlay,
+    )
+    cfg = dict(matching_config or get_current_matching_config())
+    thresholds = dict(cfg.get("thresholds") or {})
+    job_threshold = getattr(job, "eligibility_threshold", None)
+    effective_threshold = float(
+        threshold_override
+        if threshold_override is not None
+        else (job_threshold if job_threshold is not None else thresholds.get("minimum_match_score", 80.0))
+    )
+    thresholds["minimum_match_score"] = effective_threshold
+    cfg["thresholds"] = thresholds
+
+    result = calculate_match_score(
+        match_input,
+        job,
+        use_ai=False,
+        matching_config=cfg,
+        log_prediction=False,
+    )
+    score = round(float(result.get("match_percentage") or 0.0), 1)
+    passed = score >= effective_threshold
+    result["match_percentage"] = score
+    result["eligibility_threshold"] = effective_threshold
+    result["minimum_match_score"] = effective_threshold
+    result["meets_threshold"] = passed
+    result["eligible_to_apply"] = passed
+    result["deterministic_only"] = True
+    return result
+
+
 import sys
 job_matching_service = sys.modules[__name__]

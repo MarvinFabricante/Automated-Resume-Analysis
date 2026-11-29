@@ -492,3 +492,19 @@ async def get_gemini_pool_status(
 
     return get_gemini_status()
 
+
+@router.post("/gemini/health-check")
+async def run_admin_gemini_health_check(
+    current_user: dict = Depends(require_role("ADMIN")),
+):
+    """
+    Admin AI Service Check: performs ONE tiny test call to Gemini and returns
+    key presence, model validity, success or error category, and latency.
+    Never exposes raw API keys or secrets.
+    """
+    import asyncio
+    from app.services.gemini_service import run_gemini_health_check
+
+    result = await asyncio.to_thread(run_gemini_health_check)
+    return result.model_dump()
+

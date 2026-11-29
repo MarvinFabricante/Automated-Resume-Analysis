@@ -1,7 +1,7 @@
 'use client';
 
-import SmartMatchResult from '../../views/publicPages/jobApplicationPages/SmartMatchResult';
+import LegacyApplyRedirect from '../../components/application/LegacyApplyRedirect';
 
-export default function SmartMatchesPageRoute() {
-  return <SmartMatchResult />;
+export default function LegacySmartMatchesRoute() {
+  return <LegacyApplyRedirect mode="general" />;
 }

@@ -1,7 +1,7 @@
 'use client';
 
-import SmartUploadPage from '../../views/publicPages/jobApplicationPages/SmartUploadPage';
+import LegacyApplyRedirect from '../../components/application/LegacyApplyRedirect';
 
-export default function SmartUploadPageRoute() {
-  return <SmartUploadPage />;
+export default function LegacySmartUploadRoute() {
+  return <LegacyApplyRedirect mode="general" />;
 }

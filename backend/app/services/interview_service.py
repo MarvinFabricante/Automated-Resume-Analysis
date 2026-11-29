@@ -1345,6 +1345,9 @@ async def schedule_interview(db: AsyncSession, data: InterviewCreateSchema, user
             if data.interview_type == "Online"
             else None
         )
+        stage_val = (getattr(data, "stage", None) or "INITIAL").strip().upper()
+        if stage_val not in ("INITIAL", "FINAL"):
+            stage_val = "INITIAL"
         interview_data = {
             "job_application_id": data.job_application_id,
             "interviewer_id": interviewer_id,
@@ -1353,6 +1356,7 @@ async def schedule_interview(db: AsyncSession, data: InterviewCreateSchema, user
             "start_time": start,
             "end_time": end,
             "interview_type": data.interview_type or "Not specified",
+            "stage": stage_val,
             "instructions": data.instructions,
             "platform": resolved_platform,
             "location": interview_location if data.interview_type != "Online" else None,
@@ -1365,7 +1369,13 @@ async def schedule_interview(db: AsyncSession, data: InterviewCreateSchema, user
         interview = await InterviewRepository.create_interview(db, interview_data)
         await InterviewRepository.commit_changes(db)
 
-        # Automatically update ALL included applications to Interview Scheduled upon booking
+        # Automatically update ALL included applications to Initial or Final Interview Scheduled upon booking
+        target_sched_status = "Final Interview Scheduled" if stage_val == "FINAL" else "Interview Scheduled"
+        allowed_from_statuses = (
+            {"Passed initial interview", "Assessment Sent", "Assessment Completed", "Assessment Reviewed", "Interviewed", "Shortlisted", "Under Review", "Submitted", "On Hold"}
+            if stage_val == "FINAL"
+            else {"Submitted", "Under Review", "Shortlisted", "On Hold"}
+        )
         current_app_status = (getattr(application, "status", None) or "PENDING").upper()
         try:
             from app.services.status_management_service import apply_application_status_change, normalize_status
@@ -1374,20 +1384,16 @@ async def schedule_interview(db: AsyncSession, data: InterviewCreateSchema, user
 
             for inc_app in included_apps:
                 inc_norm = normalize_status(inc_app.status)
-                # Move to Interview Scheduled even if applicant was never shortlisted (e.g. Under Review / Submitted / On Hold)
-                if inc_norm in {"Submitted", "Under Review", "Shortlisted", "On Hold"}:
+                if inc_norm in allowed_from_statuses:
                     if is_combined_interview:
                         sched_reason = f"auto: combined interview scheduled ({job_name})"
-                    elif inc_norm in {"Submitted", "Under Review"}:
-                        sched_reason = f"auto: interview scheduled directly from {inc_norm} for {data.title}"
                     else:
-                        sched_reason = f"auto: interview scheduled for {data.title}"
+                        sched_reason = f"auto: {target_sched_status.lower()} for {data.title}"
 
-                    # Avoid sending duplicate status emails — single interview invite email is sent below
                     await apply_application_status_change(
                         db=db,
                         application=inc_app,
-                        new_status="Interview Scheduled",
+                        new_status=target_sched_status,
                         changed_by=getattr(scheduler_user, "email", "HR") if scheduler_user else "HR",
                         change_type="auto",
                         reason=sched_reason,
@@ -1395,11 +1401,13 @@ async def schedule_interview(db: AsyncSession, data: InterviewCreateSchema, user
                         send_notification=False,
                     )
 
-                # Always sync any shortlist roster items for this application to Interview Scheduled
                 roster_items_stmt = select(ShortlistRosterItem).where(ShortlistRosterItem.application_id == inc_app.id)
                 roster_items_res = await db.execute(roster_items_stmt)
                 for r_item in roster_items_res.scalars().all():
-                    if r_item.stage not in {"Interviewed", "Passed initial interview", "Not selected", "Not Selected"}:
+                    if stage_val == "FINAL":
+                        r_item.stage = "Final Interview Scheduled"
+                        r_item.updated_at = datetime.utcnow()
+                    elif r_item.stage not in {"Interviewed", "Passed initial interview", "Not selected", "Not Selected"}:
                         r_item.stage = "Interview Scheduled"
                         r_item.updated_at = datetime.utcnow()
             await db.commit()
