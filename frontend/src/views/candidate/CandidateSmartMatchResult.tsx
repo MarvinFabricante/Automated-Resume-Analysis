@@ -204,7 +204,7 @@ const CandidateSmartMatchResult: React.FC = () => {
                 </h2>
                 {sortedMatches[0].ai_powered && (
                   <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                    Hybrid NLP + Gemini AI Analysis
+                    Hybrid NLP + AI Analysis
                   </span>
                 )}
               </div>
@@ -336,7 +336,7 @@ const CandidateSmartMatchResult: React.FC = () => {
                           </span>
                           {match.ai_powered && (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-700">
-                              Gemini AI
+                              AI Analysis
                             </span>
                           )}
                         </div>

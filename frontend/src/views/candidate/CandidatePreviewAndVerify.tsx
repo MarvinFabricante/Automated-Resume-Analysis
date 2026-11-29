@@ -661,7 +661,7 @@ const CandidatePreviewAndVerify: React.FC = () => {
                       {activeMatch.ai_powered && (
                         <span className="inline-flex items-center gap-1 mt-0.5 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
                           <Sparkles size={10} />
-                          Hybrid NLP + Gemini AI
+                          Hybrid NLP + AI
                         </span>
                       )}
                     </div>

@@ -763,8 +763,8 @@ const CompareCandidates: React.FC = () => {
     const rows = [
       ['Reference Evaluation Position', `"${refTitle}"`],
       ...(serverComparison?.note ? [['Cross-Position Comparison Notice', `"${serverComparison.note}"`]] : []),
-      ...(serverComparison?.ai_comparison?.recommended_candidate ? [['Gemini AI Recommended Candidate', `"${serverComparison.ai_comparison.recommended_candidate}"`]] : []),
-      ...(serverComparison?.ai_comparison?.overall_summary ? [['Gemini AI Executive Summary', `"${String(serverComparison.ai_comparison.overall_summary).replace(/"/g, '""')}"`]] : []),
+      ...(serverComparison?.ai_comparison?.recommended_candidate ? [['AI Recommended Candidate', `"${serverComparison.ai_comparison.recommended_candidate}"`]] : []),
+      ...(serverComparison?.ai_comparison?.overall_summary ? [['AI Executive Summary', `"${String(serverComparison.ai_comparison.overall_summary).replace(/"/g, '""')}"`]] : []),
       ['Role / Position Applied For', ...selectedCandidatesData.map(c => `"${c.applied_job_title || c.preferredJob || c.job_title || ''}"`)],
       ['Fit Verdict', ...selectedCandidatesData.map(c => `"${c.fit_verdict || ''}"`)],
       ['Overall Match Score', ...selectedCandidatesData.map(c => `${c.matchScore || 0}%`)],
@@ -775,7 +775,7 @@ const CompareCandidates: React.FC = () => {
       ['Certifications Score', ...selectedCandidatesData.map(c => `${c.certificationsScore || 0}%`)],
       ['Resume Completeness', ...selectedCandidatesData.map(c => `${c.completeness_score || 100}% (${c.completeness_status || 'Complete'})`)],
       ['Key Differentiator', ...selectedCandidatesData.map(c => `"${String(c.key_differentiator || '').replace(/"/g, '""')}"`)],
-      ['Gemini AI Reasoning', ...selectedCandidatesData.map(c => `"${String(c.ai_reasoning || '').replace(/"/g, '""')}"`)],
+      ['AI Reasoning', ...selectedCandidatesData.map(c => `"${String(c.ai_reasoning || '').replace(/"/g, '""')}"`)],
       ['Score Breakdown Explanation', ...selectedCandidatesData.map(c => `"${String(c.score_breakdown_explanation || '').replace(/"/g, '""')}"`)],
       ['Matched Skills', ...selectedCandidatesData.map(c => `"${(c.matched_skills || []).join('; ')}"`)],
       ['Missing Skills', ...selectedCandidatesData.map(c => `"${(c.missing_skills || []).join('; ')}"`)],
@@ -858,10 +858,10 @@ const CompareCandidates: React.FC = () => {
               </div>
               <div>
                 <label htmlFor="compare-for-select" className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-                  Filtered Job Offer for Gemini Comparison:
-                  <HelpTooltip text="All candidates (up to 3) are evaluated, scored, and ranked by Gemini AI strictly against this specific job offer's requirements." />
+                  Filtered Job Offer for Comparison:
+                  <HelpTooltip text="All candidates (up to 3) are evaluated, scored, and ranked strictly against this specific job offer's requirements." />
                 </label>
-                <p className="text-xs text-slate-500 font-medium">Switch the job offer to re-run Gemini AI head-to-head ranking for that exact role</p>
+                <p className="text-xs text-slate-500 font-medium">Switch the job offer to re-run head-to-head AI ranking for that exact role</p>
               </div>
             </div>
 
@@ -884,7 +884,7 @@ const CompareCandidates: React.FC = () => {
               {isComparingServer && (
                 <span role="status" className="text-xs font-semibold text-[#D60041] shrink-0 flex items-center gap-1.5">
                   <Sparkles size={13} className="animate-pulse" />
-                  Analyzing with Gemini AI…
+                  Analyzing candidates…
                 </span>
               )}
             </div>
@@ -950,7 +950,7 @@ const CompareCandidates: React.FC = () => {
             </div>
           )}
 
-          {/* Grounded Hybrid Gemini AI Comparison Verdict (Complete & Uncut) */}
+          {/* Grounded Hybrid AI Comparison Verdict (Complete & Uncut) */}
           {serverComparison?.ai_comparison?.overall_summary && (
             <div className="mt-4 bg-gradient-to-br from-indigo-50/90 via-white to-rose-50/40 border border-indigo-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-indigo-100">
@@ -960,7 +960,7 @@ const CompareCandidates: React.FC = () => {
                   </div>
                   <div>
                     <p className="text-xs sm:text-sm font-black uppercase tracking-wider text-indigo-950">
-                      Gemini AI + ATS Detailed Comparison Verdict
+                      AI + ATS Detailed Comparison Verdict
                     </p>
                     <p className="text-xs text-indigo-700 font-medium">
                       Evaluated specifically for: <strong className="text-indigo-950">{serverComparison.ai_comparison.evaluated_for_job || serverComparison.reference_job?.job_title}</strong>
@@ -974,11 +974,6 @@ const CompareCandidates: React.FC = () => {
                       Recommended: {serverComparison.ai_comparison.recommended_candidate}
                     </span>
                   )}
-                  <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-indigo-700 border border-indigo-200">
-                    {serverComparison.ai_comparison.ai_powered
-                      ? `Powered by ${serverComparison.ai_comparison.gemini_model || 'Gemini AI'}`
-                      : 'ATS NLP Summary'}
-                  </span>
                 </div>
               </div>
 
@@ -1304,13 +1299,13 @@ const CompareCandidates: React.FC = () => {
                       })}
                     </tr>
 
-                    {/* Row 1b: Detailed Gemini AI Assessment */}
+                    {/* Row 1b: Detailed AI Assessment */}
                     {selectedCandidatesData.some(c => c.ai_reasoning || c.key_differentiator || c.score_breakdown_explanation) && (
                       <tr className="hover:bg-slate-50/40 transition-colors bg-indigo-50/20">
                         <td className="sticky left-0 z-20 bg-slate-50/95 backdrop-blur-md p-3 sm:p-5 text-xs font-semibold text-slate-700 uppercase tracking-wider w-[125px] min-w-[125px] max-w-[125px] sm:w-56 sm:min-w-[220px] sm:max-w-[220px] shrink-0 border-r-2 border-slate-200 shadow-[3px_0_8px_rgba(0,0,0,0.05)]">
                           <div className="flex items-center gap-1.5 sm:gap-2">
                             <Sparkles size={13} className="text-indigo-600 shrink-0" />
-                            <span>Gemini AI Analysis</span>
+                            <span>AI Analysis</span>
                           </div>
                         </td>
                         {selectedCandidatesData.map((candidate, idx) => (
@@ -1862,12 +1857,12 @@ const CompareCandidates: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Gemini AI Detailed Assessment */}
+                      {/* AI Detailed Assessment */}
                       {(candidate.key_differentiator || candidate.ai_reasoning || candidate.score_breakdown_explanation) && (
                         <div className="bg-indigo-50/50 border border-indigo-200/80 rounded-xl p-3.5 space-y-2.5 text-xs">
                           <span className="font-black text-indigo-800 flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
                             <Sparkles size={13} className="text-indigo-600" />
-                            Gemini AI Comparative Analysis
+                            AI Comparative Analysis
                           </span>
                           {candidate.key_differentiator && (
                             <div className="bg-white/90 border border-indigo-100 rounded-lg p-2.5">
@@ -2177,9 +2172,9 @@ const CompareCandidates: React.FC = () => {
               <h2>Your comparison shortlist <span>({selectedCandidateIds.length} / {MAX_COMPARE_CANDIDATES})</span></h2>
               <p aria-live="polite">
                 {selectedCandidateIds.length < 2
-                  ? `Select ${2 - selectedCandidateIds.length} more ${selectedCandidateIds.length === 1 ? 'candidate' : 'candidates'} (up to ${MAX_COMPARE_CANDIDATES} max) to run Gemini AI comparison.`
+                  ? `Select ${2 - selectedCandidateIds.length} more ${selectedCandidateIds.length === 1 ? 'candidate' : 'candidates'} (up to ${MAX_COMPARE_CANDIDATES} max) to run AI comparison.`
                   : selectedCandidateIds.length >= MAX_COMPARE_CANDIDATES
-                    ? `Maximum of ${MAX_COMPARE_CANDIDATES} candidates selected${selectedJob ? ` for ${selectedJob.title || selectedJob.job_title}` : ''}. Ready for Gemini AI comparison.`
+                    ? `Maximum of ${MAX_COMPARE_CANDIDATES} candidates selected${selectedJob ? ` for ${selectedJob.title || selectedJob.job_title}` : ''}. Ready for AI comparison.`
                     : `Ready to compare ${selectedCandidateIds.length} candidates${selectedJob ? ` specifically for ${selectedJob.title || selectedJob.job_title}` : ''} (you may add 1 more, max ${MAX_COMPARE_CANDIDATES}).`}
               </p>
             </div>
