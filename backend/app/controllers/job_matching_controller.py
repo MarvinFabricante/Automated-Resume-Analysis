@@ -34,6 +34,19 @@ def _sanitize_for_applicant(match: dict) -> dict:
                 }
         cleaned["criteria_evaluations"] = sanitized_evals
 
+    if isinstance(cleaned.get("score_breakdown"), list):
+        sanitized_breakdown = []
+        for item in cleaned["score_breakdown"]:
+            if isinstance(item, dict):
+                sanitized_breakdown.append({
+                    "criterion": item.get("criterion"),
+                    "key": item.get("key"),
+                    "score": item.get("score"),
+                    "status": item.get("status"),
+                    "explanation": item.get("explanation"),
+                })
+        cleaned["score_breakdown"] = sanitized_breakdown
+
     focus_parts = []
     if weights.get("certifications", 10) >= 20:
         focus_parts.append("certifications and trainings")

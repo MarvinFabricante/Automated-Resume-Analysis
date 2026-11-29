@@ -82,7 +82,7 @@ async def async_analyze_application(application_id: int):
         hash_resume = {k: v for k, v in resume_data.items() if k not in ("id", "application_id")}
         hash_payload = json.dumps({"resume": hash_resume, "job": job_data}, sort_keys=True).encode("utf-8")
         content_hash = hashlib.sha256(hash_payload).hexdigest()
-        cache_key = f"ai_analysis:v10:{content_hash}"
+        cache_key = f"ai_analysis:v11:{content_hash}"
         
         cached_result = await get_cache(cache_key)
         
@@ -114,7 +114,16 @@ async def async_analyze_application(application_id: int):
             app.missing_skills = ai_result.get("missing_skills")
             app.requirement_evaluations = ai_result.get("requirement_evaluations", [])
             app.recommendations = ai_result.get("recommendations")
-            app.ai_summary = ai_result.get("ai_summary")
+            raw_ai_summary = str(ai_result.get("ai_summary") or "").strip()
+            score_derivation = str(ai_result.get("score_derivation") or "").strip()
+            if score_derivation and score_derivation.lower() not in raw_ai_summary.lower():
+                app.ai_summary = (
+                    f"{raw_ai_summary}\n\nHow This Match Score Was Reached:\n{score_derivation}"
+                    if raw_ai_summary
+                    else score_derivation
+                )
+            else:
+                app.ai_summary = raw_ai_summary or score_derivation or app.ai_summary
             app.strengths = ai_result.get("strengths")
             app.weaknesses = ai_result.get("weaknesses")
             app.skills_reason = ai_result.get("skills_reason") or app.skills_reason

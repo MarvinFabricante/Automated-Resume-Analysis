@@ -41,6 +41,8 @@ class JobMatchResult(BaseModel):
     recommendations: Optional[list[str]] = None
     # ── Insights & Dynamic Matching Explanation ──────────────────────────────
     ai_summary: Optional[str] = None
+    score_derivation: Optional[str] = None
+    score_breakdown: Optional[list[dict[str, Any]]] = None
     why_this_score: Optional[list[str]] = None
     skills_explanation: Optional[str] = None
     experience_explanation: Optional[str] = None

@@ -1413,7 +1413,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   {fitTier.label}
                 </span>
                 <p className="text-[10px] text-gray-400 font-semibold mt-1">
-                  {candidate.ai_powered ? "Gemini 2.5 AI Powered Analysis" : "ATS Automated Rule Analysis"}
+                  {candidate.ai_powered ? "Gemini AI + ATS Hybrid Analysis" : "ATS Automated Rule Analysis"}
                 </p>
               </div>
             </div>
@@ -1486,15 +1486,15 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
             <div className="p-3.5 bg-white rounded-2xl border border-gray-100 shadow-2xs space-y-2.5 mb-6 text-xs text-gray-600">
               <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">Contact & Dossier</p>
 
-              <div className="flex items-center gap-2.5">
-                <MapPin size={14} className="text-gray-400 shrink-0" />
-                <span className="font-medium truncate">{candidateLocation}</span>
+              <div className="flex items-start gap-2.5">
+                <MapPin size={14} className="text-gray-400 shrink-0 mt-0.5" />
+                <span className="font-medium break-words">{candidateLocation}</span>
               </div>
 
-              <div className="flex items-center justify-between group">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Mail size={14} className="text-gray-400 shrink-0" />
-                  <span className="font-medium truncate text-gray-800">{candidateEmail}</span>
+              <div className="flex items-start justify-between group">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <Mail size={14} className="text-gray-400 shrink-0 mt-0.5" />
+                  <span className="font-medium break-all text-gray-800">{candidateEmail}</span>
                 </div>
                 {candidateEmail && candidateEmail !== "Not provided" && (
                   <button
@@ -1507,10 +1507,10 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center justify-between group">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Phone size={14} className="text-gray-400 shrink-0" />
-                  <span className="font-medium truncate text-gray-800">{candidatePhone}</span>
+              <div className="flex items-start justify-between group">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <Phone size={14} className="text-gray-400 shrink-0 mt-0.5" />
+                  <span className="font-medium break-words text-gray-800">{candidatePhone}</span>
                 </div>
                 {candidatePhone && candidatePhone !== "Not provided" && (
                   <button
@@ -1524,9 +1524,9 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
               </div>
 
               {candidateCompany && candidateCompany !== "Not provided" && (
-                <div className="flex items-center gap-2.5 pt-1 border-t border-gray-100">
-                  <Building2 size={14} className="text-gray-400 shrink-0" />
-                  <span className="font-medium truncate text-gray-600">Prev: {candidateCompany}</span>
+                <div className="flex items-start gap-2.5 pt-1 border-t border-gray-100">
+                  <Building2 size={14} className="text-gray-400 shrink-0 mt-0.5" />
+                  <span className="font-medium break-words text-gray-600">Prev: {candidateCompany}</span>
                 </div>
               )}
             </div>
@@ -1651,31 +1651,31 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                       </span>
                     </div>
 
-                    {candidate.ai_powered ? (
-                      <div className="space-y-2 pt-2 border-t border-white/10 text-xs">
+                    <div className="space-y-2 pt-2 border-t border-white/10 text-xs">
+                      {candidate.ai_powered ? (
                         <p className="font-mono text-slate-200">
                           Hybrid Analysis = ATS Rules &amp; NLP Grounding <span className="text-blue-400 font-bold">60%</span> + Gemini Semantic AI <span className="text-emerald-400 font-bold">40%</span>
                         </p>
-                        <p className="text-slate-300 text-[11px]">
-                          Criterion Weights: Skills {wSkillsPct}%, Experience {wExpPct}%, Education {wEduPct}%, Certifications {wCertsPct}%, Completeness {wCompPct}%
-                        </p>
-                        <p className="text-slate-400 text-[11px]">
-                          Combines deterministic ATS rule validation (strict tenure, degree hierarchy, applicant confirmations) with Gemini semantic skill discovery and reasoning.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-2 pt-2 border-t border-white/10 text-xs">
+                      ) : (
                         <p className="text-slate-200 font-semibold">
                           Match based on: Skills {wSkillsPct}%, Experience {wExpPct}%, Education {wEduPct}%, Certifications {wCertsPct}%, Completeness {wCompPct}%
                         </p>
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
-                          <span>Weighted Contribution:</span>
-                          <span className="font-bold text-emerald-400">
-                            {skillsContribution}% + {experienceContribution}% + {educationContribution}% + {certsContribution}% + {compContribution}% = {calculatedContributionTotal}%
-                          </span>
-                        </div>
+                      )}
+                      <p className="text-slate-300 text-[11px]">
+                        Criterion Weights: Skills {wSkillsPct}% · Experience {wExpPct}% · Education {wEduPct}% · Certifications {wCertsPct}% · Completeness {wCompPct}%
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300 bg-white/5 px-3 py-2 rounded-xl border border-white/10">
+                        <span className="font-semibold text-slate-200">Weighted Contribution:</span>
+                        <span className="font-mono font-bold text-emerald-400">
+                          Skills ({skillsScore}% × {wSkillsPct}% = {skillsContribution} pts) + Experience ({experienceScore}% × {wExpPct}% = {experienceContribution} pts) + Education ({educationScore}% × {wEduPct}% = {educationContribution} pts) + Certifications ({Math.round(rawCertsNumeric)}% × {wCertsPct}% = {certsContribution} pts) + Completeness ({completenessScore}% × {wCompPct}% = {compContribution} pts) = {calculatedContributionTotal}%
+                        </span>
                       </div>
-                    )}
+                      {candidate.ai_powered && (
+                        <p className="text-slate-400 text-[11px]">
+                          Combines deterministic ATS rule validation (verified tenure, Philippine degree hierarchy, applicant confirmations) with Gemini AI semantic evaluation and detailed score derivation below.
+                        </p>
+                      )}
+                    </div>
                   </div>
 
                   {/* Quick Highlight Metrics Strip */}
@@ -1727,18 +1727,96 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                     </div>
                   </div>
 
-                  {/* AI Comprehensive Assessment Narrative */}
-                  <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-5">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Sparkles size={16} className="text-[#D60041]" />
-                      <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
-                        Executive Assessment Summary
-                      </h4>
+                  {/* AI Comprehensive Assessment Narrative & Percentage Derivation */}
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <Sparkles size={16} className="text-[#D60041]" />
+                        <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
+                          Executive Assessment &amp; Score Derivation
+                        </h4>
+                      </div>
+                      {candidate.ai_powered && (
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                          Gemini AI Powered
+                        </span>
+                      )}
                     </div>
-                    <p className="text-xs sm:text-sm text-gray-700 font-medium leading-relaxed">
+                    <p className="text-xs sm:text-sm text-gray-700 font-medium leading-relaxed whitespace-pre-line break-words">
                       {candidate.ai_summary || fallbackAssessment || "The candidate's resume was evaluated against the job description requirements using automated criteria matching."}
                     </p>
                   </div>
+
+                  {/* Detailed Pillar-by-Pillar Score Reasoning (Zero Truncation) */}
+                  {(candidate.skills_reason || candidate.experience_reason || candidate.education_reason || candidate.certifications_reason) && (
+                    <div className="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3">
+                      <div className="flex items-center gap-2">
+                        <Target size={15} className="text-[#D60041]" />
+                        <h4 className="text-xs font-black text-gray-900 uppercase tracking-wider">
+                          How Each Criterion Contributed to {matchScore}%
+                        </h4>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {[
+                          {
+                            title: 'Skills Alignment',
+                            score: skillsScore,
+                            weight: wSkillsPct,
+                            contribution: skillsContribution,
+                            status: skillsStatus,
+                            reason: candidate.skills_reason,
+                            accent: 'border-blue-100 bg-blue-50/30',
+                          },
+                          {
+                            title: 'Experience Fit',
+                            score: experienceScore,
+                            weight: wExpPct,
+                            contribution: experienceContribution,
+                            status: expStatus,
+                            reason: candidate.experience_reason,
+                            accent: 'border-purple-100 bg-purple-50/30',
+                          },
+                          {
+                            title: 'Education Qualification',
+                            score: educationScore,
+                            weight: wEduPct,
+                            contribution: educationContribution,
+                            status: eduStatus,
+                            reason: candidate.education_reason,
+                            accent: 'border-amber-100 bg-amber-50/30',
+                          },
+                          {
+                            title: 'Certifications & Licensure',
+                            score: Math.round(rawCertsNumeric),
+                            weight: wCertsPct,
+                            contribution: certsContribution,
+                            status: certsStatus,
+                            reason: candidate.certifications_reason,
+                            accent: 'border-rose-100 bg-rose-50/30',
+                          },
+                        ]
+                          .filter((pillar) => pillar.reason)
+                          .map((pillar) => (
+                            <div key={pillar.title} className={`p-3.5 rounded-xl border ${pillar.accent} space-y-1.5`}>
+                              <div className="flex items-center justify-between gap-2 flex-wrap">
+                                <span className="text-xs font-black text-slate-900">{pillar.title}</span>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-white text-slate-800 border border-slate-200">
+                                    {pillar.score}% · +{pillar.contribution} pts ({pillar.weight}% wt)
+                                  </span>
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(pillar.status).badgeClass}`}>
+                                    {pillar.status}
+                                  </span>
+                                </div>
+                              </div>
+                              <p className="text-xs text-slate-700 leading-relaxed break-words">
+                                {pillar.reason}
+                              </p>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Side-by-Side: Key Strengths vs Gaps / Red Flags */}
                   <div className="grid md:grid-cols-2 gap-4">
@@ -1795,16 +1873,11 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                       Extracted Candidate Competencies ({candidateSkills.length})
                     </p>
                     <div className="flex flex-wrap gap-1.5">
-                      {candidateSkills.slice(0, 15).map((skill, i) => (
+                      {candidateSkills.map((skill, i) => (
                         <span key={i} className="px-2.5 py-1 bg-white border border-gray-200 rounded-xl text-xs font-semibold text-gray-700 shadow-2xs">
                           {skill}
                         </span>
                       ))}
-                      {candidateSkills.length > 15 && (
-                        <span className="px-2.5 py-1 bg-gray-100 text-gray-500 rounded-xl text-xs font-bold">
-                          +{candidateSkills.length - 15} more
-                        </span>
-                      )}
                     </div>
                   </div>
 

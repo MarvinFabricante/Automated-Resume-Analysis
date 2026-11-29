@@ -358,7 +358,11 @@ async def compare_candidates_service(
             "applied_weights": score_res.get("applied_weights"),
             "all_skills": actual_skills_list,
             "matched_skills": score_res.get("matched_skills", []),
-            "missing_skills": score_res.get("missing_skills", []),
+            "missing_skills": list(dict.fromkeys(
+                list(score_res.get("missing_skills") or [])
+                + list(score_res.get("not_confirmed_skills") or [])
+            )),
+            "not_confirmed_skills": score_res.get("not_confirmed_skills", []),
             "requirement_evaluations": score_res.get("requirement_evaluations", []),
             "transferable_skills": score_res.get("transferable_skills", []),
             "work_experiences": resume_data.get("work_experiences") or getattr(app, "work_experiences", None) or [],

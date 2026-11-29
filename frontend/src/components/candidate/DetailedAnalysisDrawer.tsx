@@ -181,6 +181,7 @@ const DetailedAnalysisDrawer: React.FC<DetailedAnalysisDrawerProps> = ({
   const eduReason = formatSecondPersonText(match.education_explanation || match.education_reason, candidateName);
   const certsReason = formatSecondPersonText(match.certification_explanation || match.certifications_reason, candidateName);
   const aiSummary = formatSecondPersonText(match.ai_summary, candidateName);
+  const scoreDerivation = formatSecondPersonText(match.score_derivation, candidateName);
   const whyThisScore: string[] = Array.isArray(match.why_this_score)
     ? match.why_this_score
         .map((item: any) => formatSecondPersonText(String(item || ''), candidateName))
@@ -195,6 +196,27 @@ const DetailedAnalysisDrawer: React.FC<DetailedAnalysisDrawerProps> = ({
   const recommendationsList: string[] = Array.isArray(match.recommendations)
     ? match.recommendations.map((r: any) => formatSecondPersonText(String(r || ''), candidateName)).filter(Boolean)
     : [];
+
+  const skillsScoreVal = Math.round(Number(match.skills_score ?? 0));
+  const expScoreVal = Math.round(Number(match.experience_score ?? 0));
+  const eduScoreVal = Math.round(Number(match.education_score ?? 0));
+  const certsScoreVal = Math.round(Number(match.certifications_score ?? 0));
+  const completenessScoreVal =
+    match.completeness_score !== undefined && match.completeness_score !== null
+      ? Math.round(Number(match.completeness_score))
+      : null;
+
+  const scoreBreakdownItems = Array.isArray(match.score_breakdown) && match.score_breakdown.length > 0
+    ? match.score_breakdown
+    : [
+        { criterion: 'Skills', key: 'skills', score: skillsScoreVal, status: match.skills_status },
+        { criterion: 'Work Experience', key: 'experience', score: expScoreVal, status: match.experience_status },
+        { criterion: 'Education', key: 'education', score: eduScoreVal, status: match.education_status },
+        { criterion: 'Certifications', key: 'certifications', score: certsScoreVal, status: match.certifications_status },
+        ...(completenessScoreVal !== null
+          ? [{ criterion: 'Resume Completeness', key: 'completeness', score: completenessScoreVal, status: completenessScoreVal >= 75 ? 'Meets requirement' : 'Partially meets' }]
+          : []),
+      ];
 
   const skillsStatus = resolveCriterionStatus({
     explicitStatus: match.skills_status,
@@ -296,12 +318,77 @@ const DetailedAnalysisDrawer: React.FC<DetailedAnalysisDrawerProps> = ({
             {/* Overall Match Summary */}
             {aiSummary && (
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 text-xs text-slate-700 leading-relaxed font-medium">
-                <p className="font-bold text-slate-900 mb-1 flex items-center gap-1.5">
+                <p className="font-bold text-slate-900 mb-1.5 flex items-center gap-1.5">
                   <Sparkles size={14} className="text-[#D10043]" />
-                  How well you fit this job
+                  Comprehensive Fit Assessment
                 </p>
-                <p>{aiSummary}</p>
+                <p className="whitespace-pre-line break-words">{aiSummary}</p>
               </div>
+            )}
+
+            {/* How Your Match Percentage Was Reached (Gemini Score Derivation) */}
+            {scoreDerivation && (
+              <div className="p-4 bg-indigo-50/60 rounded-2xl border border-indigo-100 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <p className="text-xs font-black uppercase tracking-wider text-indigo-950 flex items-center gap-1.5">
+                    <Sparkles size={13} className="text-indigo-600" />
+                    How You Reached {score}% Match
+                  </p>
+                  {match.ai_powered && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-indigo-700 border border-indigo-200">
+                      Gemini AI Breakdown
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-700 leading-relaxed font-medium whitespace-pre-line break-words">
+                  {scoreDerivation}
+                </p>
+              </div>
+            )}
+
+            {/* Visual Category Score Breakdown */}
+            {scoreBreakdownItems.length > 0 && (
+              <section className="p-4 bg-white rounded-2xl border border-slate-200/80 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
+                    <Target size={13} className="text-[#D10043]" />
+                    Score Breakdown by Category
+                  </h3>
+                  <span className={`text-[11px] font-black px-2 py-0.5 rounded-full border ${scoreColor}`}>
+                    Overall {score}%
+                  </span>
+                </div>
+                <div className="space-y-2.5">
+                  {scoreBreakdownItems.map((item: any, idx: number) => {
+                    const val = Math.round(Number(item.score ?? 0));
+                    const barColor =
+                      val >= 75 ? 'bg-emerald-500' : val >= 45 ? 'bg-amber-500' : 'bg-rose-500';
+                    const textColor =
+                      val >= 75 ? 'text-emerald-700' : val >= 45 ? 'text-amber-700' : 'text-rose-700';
+                    return (
+                      <div key={item.key || idx} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs gap-2">
+                          <span className="font-bold text-slate-800">{item.criterion}</span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {item.status && (
+                              <span className="text-[10px] font-semibold text-slate-500">
+                                {item.status}
+                              </span>
+                            )}
+                            <span className={`font-black ${textColor}`}>{val}%</span>
+                          </div>
+                        </div>
+                        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                            style={{ width: `${Math.max(4, Math.min(100, val))}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
             )}
 
             {/* Why You Got This Score */}
@@ -309,75 +396,95 @@ const DetailedAnalysisDrawer: React.FC<DetailedAnalysisDrawerProps> = ({
               <div className="p-4 bg-rose-50/40 rounded-2xl border border-rose-100 space-y-2">
                 <p className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
                   <Target size={13} className="text-[#D10043]" />
-                  Why you got this match result
+                  Key Drivers Behind Your {score}% Score
                 </p>
                 <ul className="space-y-1.5">
                   {whyThisScore.map((reason, idx) => (
                     <li key={idx} className="text-xs text-slate-700 leading-relaxed flex items-start gap-2">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#D10043] shrink-0 mt-1.5" />
-                      <span>{reason}</span>
+                      <span className="break-words">{reason}</span>
                     </li>
                   ))}
                 </ul>
               </div>
             )}
 
-            {/* Why You Fit This Role */}
+            {/* Detailed Pillar-by-Pillar AI Analysis */}
             <section className="space-y-3">
               <div className="flex items-center gap-1.5">
                 <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
                   <Target size={14} className="text-[#D10043]" />
-                  Why you fit this role
+                  Detailed Pillar-by-Pillar Analysis
                 </h3>
-                <HelpTooltip text="A plain-language summary of how your skills and background match this job's daily needs." />
+                <HelpTooltip text="Comprehensive evidence-backed breakdown of how your skills, experience, education, and certifications contributed to your score." />
               </div>
 
               <div className="space-y-2.5">
                 {skillsReason && (
                   <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                    <div className="flex items-center justify-between gap-2 mb-0.5">
+                    <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
                       <p className="text-xs font-bold text-slate-900">Skills Alignment</p>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(skillsStatus).badgeClass}`}>
-                        {skillsStatus}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-white text-slate-800 border border-slate-200">
+                          {skillsScoreVal}%
+                        </span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(skillsStatus).badgeClass}`}>
+                          {skillsStatus}
+                        </span>
+                      </div>
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed">{skillsReason}</p>
+                    <p className="text-xs text-slate-600 leading-relaxed break-words">{skillsReason}</p>
                   </div>
                 )}
 
                 {expReason && (
                   <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                    <div className="flex items-center justify-between gap-2 mb-0.5">
+                    <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
                       <p className="text-xs font-bold text-slate-900">Experience Background</p>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(expStatus).badgeClass}`}>
-                        {expStatus}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-white text-slate-800 border border-slate-200">
+                          {expScoreVal}%
+                        </span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(expStatus).badgeClass}`}>
+                          {expStatus}
+                        </span>
+                      </div>
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed">{expReason}</p>
+                    <p className="text-xs text-slate-600 leading-relaxed break-words">{expReason}</p>
                   </div>
                 )}
 
                 {eduReason && (
                   <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                    <div className="flex items-center justify-between gap-2 mb-0.5">
+                    <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
                       <p className="text-xs font-bold text-slate-900">Education</p>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(eduStatus).badgeClass}`}>
-                        {eduStatus}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-white text-slate-800 border border-slate-200">
+                          {eduScoreVal}%
+                        </span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(eduStatus).badgeClass}`}>
+                          {eduStatus}
+                        </span>
+                      </div>
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed">{eduReason}</p>
+                    <p className="text-xs text-slate-600 leading-relaxed break-words">{eduReason}</p>
                   </div>
                 )}
 
                 {certsReason && (
                   <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                    <div className="flex items-center justify-between gap-2 mb-0.5">
-                      <p className="text-xs font-bold text-slate-900">Certifications & Trainings</p>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(certsStatus).badgeClass}`}>
-                        {certsStatus}
-                      </span>
+                    <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
+                      <p className="text-xs font-bold text-slate-900">Certifications &amp; Trainings</p>
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-white text-slate-800 border border-slate-200">
+                          {certsScoreVal}%
+                        </span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(certsStatus).badgeClass}`}>
+                          {certsStatus}
+                        </span>
+                      </div>
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed">{certsReason}</p>
+                    <p className="text-xs text-slate-600 leading-relaxed break-words">{certsReason}</p>
                   </div>
                 )}
               </div>
@@ -471,9 +578,9 @@ const DetailedAnalysisDrawer: React.FC<DetailedAnalysisDrawerProps> = ({
                       <CheckCircle2 size={12} className="text-emerald-600" />
                       Key Strengths
                     </p>
-                    <ul className="space-y-1">
-                      {strengthsList.slice(0, 4).map((item, idx) => (
-                        <li key={idx} className="text-xs text-slate-700 leading-relaxed">• {item}</li>
+                    <ul className="space-y-1.5">
+                      {strengthsList.map((item, idx) => (
+                        <li key={idx} className="text-xs text-slate-700 leading-relaxed break-words">• {item}</li>
                       ))}
                     </ul>
                   </div>
@@ -484,9 +591,9 @@ const DetailedAnalysisDrawer: React.FC<DetailedAnalysisDrawerProps> = ({
                       <XCircle size={12} className="text-amber-600" />
                       Areas to Strengthen
                     </p>
-                    <ul className="space-y-1">
-                      {weaknessesList.slice(0, 4).map((item, idx) => (
-                        <li key={idx} className="text-xs text-slate-700 leading-relaxed">• {item}</li>
+                    <ul className="space-y-1.5">
+                      {weaknessesList.map((item, idx) => (
+                        <li key={idx} className="text-xs text-slate-700 leading-relaxed break-words">• {item}</li>
                       ))}
                     </ul>
                   </div>
@@ -501,9 +608,9 @@ const DetailedAnalysisDrawer: React.FC<DetailedAnalysisDrawerProps> = ({
                   <Sparkles size={12} className="text-[#D10043]" />
                   Recommendations
                 </p>
-                <ul className="space-y-1">
-                  {recommendationsList.slice(0, 3).map((tip, idx) => (
-                    <li key={idx} className="text-xs text-slate-700 leading-relaxed">• {tip}</li>
+                <ul className="space-y-1.5">
+                  {recommendationsList.map((tip, idx) => (
+                    <li key={idx} className="text-xs text-slate-700 leading-relaxed break-words">• {tip}</li>
                   ))}
                 </ul>
               </section>

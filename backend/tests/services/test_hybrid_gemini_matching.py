@@ -103,6 +103,7 @@ def test_grounded_hybrid_match_passes_nlp_audit_and_enforces_guardrails():
         "strengths": ["Direct Python/FastAPI backend experience"],
         "weaknesses": ["No Kubernetes experience"],
         "ai_summary": "Strong backend fit with relevant Python/FastAPI/PostgreSQL experience; missing only Kubernetes.",
+        "score_derivation": "The 84% match reflects strong alignment in Skills (80% from matching Python, FastAPI, and PostgreSQL as Relational Databases, minus the confirmed Kubernetes gap), Experience (90% from 3 years of backend engineering exceeding the 2-year requirement), and Education (100% from BS Computer Science).",
         "matched_skills": ["Python", "FastAPI", "Kubernetes"],  # Kubernetes MUST be blocked because applicant answered No!
         "semantic_matched_skills": ["Relational Databases"],
         "missing_skills": ["Kubernetes"],
@@ -130,12 +131,15 @@ def test_grounded_hybrid_match_passes_nlp_audit_and_enforces_guardrails():
     assert "relational databases" in [s.lower() for s in result["matched_skills"]], "Semantic skill match should be recovered"
     assert result["ai_certifications_score"] == 100.0, "NOT_REQUIRED category must not be downgraded by Gemini"
     assert "Hybrid ATS Rules (60%) + Gemini Semantic AI (40%)" in result["score_explanation"]
+    assert "84%" in (result.get("score_derivation") or "")
+    assert isinstance(result.get("score_breakdown"), list) and len(result["score_breakdown"]) == 5
+    assert "PostgreSQL semantically satisfies Relational Databases" in (result.get("skills_reason") or "")
 
     # Confirm NLP grounding evidence was passed into the prompt
     sent_prompt = mock_client.generate_content.call_args.args[0]
     assert "DETERMINISTIC NLP/ATS AUDIT" in sent_prompt
     assert "Applicant Confirmed NO" in sent_prompt
-    assert mock_client.generate_content.call_args.kwargs["max_output_tokens"] <= 900
+    assert 1500 <= mock_client.generate_content.call_args.kwargs["max_output_tokens"] <= 2800
     assert mock_client.generate_content.call_args.kwargs["thinking_budget"] == 0
 
     # Token telemetry recorded
@@ -206,6 +210,7 @@ async def test_multi_job_smart_match_uses_single_batched_flash_lite_call_for_top
                     "3 years of ceramic plant automation directly aligns with this role.",
                 ],
                 "ai_summary": "Top fit: direct ceramic plant automation and Python/FastAPI stack alignment.",
+                "score_derivation": "Reached 93% by scoring 95% in Skills (all 4 required skills matched), 92% in Experience (3 years directly aligned ceramic plant automation vs 2 years required), and 100% in Education (BS Industrial Engineering).",
                 "skills_explanation": "All required technical and QA skills are confirmed on the resume.",
                 "experience_explanation": "3 years of relevant process automation exceeds the 2-year requirement.",
                 "education_explanation": "BS Industrial Engineering satisfies the Bachelor's degree requirement.",
@@ -288,6 +293,9 @@ async def test_multi_job_smart_match_uses_single_batched_flash_lite_call_for_top
     assert len(nlp_only) == 2, "Unrelated low-score jobs (Chef, Lawyer) should stay pure NLP (0 tokens)"
     assert first_results[0]["job_id"] == "HYB-JOB-1"
     assert len(first_results[0]["why_this_score"]) >= 2
+    assert "93%" in (first_results[0].get("score_derivation") or "")
+    assert isinstance(first_results[0].get("score_breakdown"), list) and len(first_results[0]["score_breakdown"]) == 5
+    assert "All required technical and QA skills are confirmed" in (first_results[0].get("skills_reason") or "")
     assert second_results[0]["ai_powered"] is True
 
     opt = gemini_service.get_gemini_status()["optimization"]

@@ -97,7 +97,7 @@ def _extract_denied_requirement_keys(requirement_evaluations: Any) -> set[str]:
 
 def build_deterministic_why_this_score(result: Dict[str, Any]) -> List[str]:
     """
-    Build concise, plain-language bullets explaining WHY the match score was reached
+    Build detailed, plain-language bullets explaining WHY the match score was reached
     purely from deterministic NLP/ATS evaluation evidence (used as fallback or alongside Gemini).
     """
     reasons: List[str] = []
@@ -106,40 +106,171 @@ def build_deterministic_why_this_score(result: Dict[str, Any]) -> List[str]:
     not_confirmed = result.get("not_confirmed_skills") or []
     skills_sc = result.get("skills_score", result.get("ai_skills_score"))
     exp_sc = result.get("experience_score", result.get("ai_experience_score"))
-    edu_reason = str(result.get("education_reason") or "").strip()
-    certs_reason = str(result.get("certifications_reason") or "").strip()
+    edu_sc = result.get("education_score", result.get("ai_education_score"))
+    certs_sc = result.get("certifications_score", result.get("ai_certifications_score"))
+    edu_reason = str(result.get("education_explanation") or result.get("education_reason") or "").strip()
+    certs_reason = str(result.get("certification_explanation") or result.get("certifications_reason") or "").strip()
     certs_status = str(result.get("certifications_status") or "").strip()
 
     if matched:
-        sample = ", ".join(str(s) for s in matched[:4])
-        extra = f" (+{len(matched) - 4} more)" if len(matched) > 4 else ""
+        sample = ", ".join(str(s) for s in matched[:8])
+        extra = f" (+{len(matched) - 8} more)" if len(matched) > 8 else ""
         reasons.append(f"Skills alignment ({round(float(skills_sc or 0))}%): matched {sample}{extra}.")
     elif missing:
-        reasons.append(f"Missing core required skills: {', '.join(str(s) for s in missing[:4])}.")
+        reasons.append(f"Skills gap ({round(float(skills_sc or 0))}%): missing core required skills ({', '.join(str(s) for s in missing[:8])}).")
 
     if missing and matched:
-        reasons.append(f"Skill gaps lowering the score: {', '.join(str(s) for s in missing[:4])}.")
+        reasons.append(f"Skill gaps lowering the score: {', '.join(str(s) for s in missing[:8])}.")
     elif not_confirmed:
-        reasons.append(f"Unconfirmed required skills not found on resume: {', '.join(str(s) for s in not_confirmed[:4])}.")
+        reasons.append(f"Unconfirmed required skills not found on resume: {', '.join(str(s) for s in not_confirmed[:8])}.")
 
     exp_gap = str(result.get("experience_gaps") or "").strip()
     exp_rel = str(result.get("relevance_level") or "").strip()
+    exp_reason = str(result.get("experience_explanation") or result.get("experience_reason") or "").strip()
     if exp_gap:
-        reasons.append(exp_gap)
-    elif exp_sc is not None:
-        exp_reason = str(result.get("experience_reason") or "").strip()
-        if exp_reason:
-            reasons.append(exp_reason[:180])
-        elif exp_rel:
-            reasons.append(f"Work experience assessed as {exp_rel.lower()} ({round(float(exp_sc))}%).")
+        reasons.append(f"Work experience ({round(float(exp_sc or 0))}%): {exp_gap}")
+    elif exp_reason:
+        reasons.append(f"Work experience ({round(float(exp_sc or 0))}%): {exp_reason}")
+    elif exp_sc is not None and exp_rel:
+        reasons.append(f"Work experience assessed as {exp_rel.lower()} ({round(float(exp_sc))}%).")
 
-    if edu_reason and len(reasons) < 4:
-        reasons.append(edu_reason[:180])
+    if edu_reason:
+        reasons.append(f"Education ({round(float(edu_sc or 0))}%): {edu_reason}")
 
-    if certs_reason and certs_status != "Not required" and len(reasons) < 4:
-        reasons.append(certs_reason[:180])
+    if certs_reason and certs_status != "Not required":
+        reasons.append(f"Certifications ({round(float(certs_sc or 0))}%): {certs_reason}")
 
-    return reasons[:4]
+    return reasons[:6]
+
+
+def build_deterministic_score_derivation(result: Dict[str, Any]) -> str:
+    """
+    Build a comprehensive multi-sentence plain-language explanation detailing how the
+    candidate reached their exact match percentage across Skills, Experience, Education,
+    Certifications, and Resume Completeness (fallback when Gemini does not return one).
+    """
+    overall = round(float(result.get("match_percentage", result.get("ai_match_score") or 0.0)), 1)
+    skills_sc = round(float(result.get("skills_score", result.get("ai_skills_score") or 0.0)), 1)
+    exp_sc = round(float(result.get("experience_score", result.get("ai_experience_score") or 0.0)), 1)
+    edu_sc = round(float(result.get("education_score", result.get("ai_education_score") or 0.0)), 1)
+    certs_sc = round(float(result.get("certifications_score", result.get("ai_certifications_score") or 0.0)), 1)
+    comp_sc = round(float(result.get("completeness_score") or 0.0), 1)
+
+    matched = [str(s) for s in (result.get("matched_skills") or []) if str(s).strip()]
+    missing = [str(s) for s in (result.get("missing_skills") or []) if str(s).strip()]
+    not_confirmed = [str(s) for s in (result.get("not_confirmed_skills") or []) if str(s).strip()]
+
+    sentences: List[str] = [
+        f"The overall match score of {overall}% reflects combined performance across Skills ({skills_sc}%), "
+        f"Work Experience ({exp_sc}%), Education ({edu_sc}%), Certifications ({certs_sc}%), and Resume Completeness ({comp_sc}%)."
+    ]
+
+    if matched and missing:
+        sentences.append(
+            f"In Skills ({skills_sc}%), points were earned for confirming {', '.join(matched[:8])}, "
+            f"while points were deducted for missing {', '.join(missing[:8])}."
+        )
+    elif matched:
+        sentences.append(
+            f"In Skills ({skills_sc}%), strong alignment was confirmed across {', '.join(matched[:8])}."
+        )
+    elif missing:
+        sentences.append(
+            f"In Skills ({skills_sc}%), the score was held back because required skills ({', '.join(missing[:8])}) were not evidenced on the resume."
+        )
+    elif not_confirmed:
+        sentences.append(
+            f"In Skills ({skills_sc}%), required competencies ({', '.join(not_confirmed[:8])}) could not be verified from the resume."
+        )
+
+    exp_detail = str(
+        result.get("experience_explanation")
+        or result.get("experience_gaps")
+        or result.get("experience_reason")
+        or ""
+    ).strip()
+    if exp_detail:
+        sentences.append(f"For Work Experience ({exp_sc}%): {exp_detail}")
+
+    edu_detail = str(result.get("education_explanation") or result.get("education_reason") or "").strip()
+    certs_status = str(result.get("certifications_status") or "").strip()
+    certs_detail = str(result.get("certification_explanation") or result.get("certifications_reason") or "").strip()
+    if edu_detail:
+        sentences.append(f"For Education ({edu_sc}%): {edu_detail}")
+    if certs_detail and certs_status != "Not required":
+        sentences.append(f"For Certifications ({certs_sc}%): {certs_detail}")
+
+    return " ".join(s.rstrip(".") + "." if s and s[-1] not in ".!?" else s for s in sentences if s).strip()
+
+
+def build_score_breakdown(result: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """
+    Build a structured per-criterion score breakdown combining category score, weight,
+    weighted contribution, evaluation status, and full narrative explanation.
+    """
+    weights = result.get("applied_weights") or {}
+    w_skills = float(weights.get("skills", 40))
+    w_exp = float(weights.get("experience", 30))
+    w_edu = float(weights.get("education", 15))
+    w_certs = float(weights.get("certifications", 10))
+    w_comp = float(weights.get("completeness", 5))
+
+    skills_sc = round(float(result.get("skills_score", result.get("ai_skills_score") or 0.0)), 1)
+    exp_sc = round(float(result.get("experience_score", result.get("ai_experience_score") or 0.0)), 1)
+    edu_sc = round(float(result.get("education_score", result.get("ai_education_score") or 0.0)), 1)
+    certs_sc = round(float(result.get("certifications_score", result.get("ai_certifications_score") or 0.0)), 1)
+    comp_sc = round(float(result.get("completeness_score") or 0.0), 1)
+
+    return [
+        {
+            "criterion": "Skills",
+            "key": "skills",
+            "score": skills_sc,
+            "weight": round(w_skills, 1),
+            "weighted_points": round(skills_sc * (w_skills / 100.0), 1),
+            "status": result.get("skills_status") or "Evaluated",
+            "explanation": str(result.get("skills_explanation") or result.get("skills_reason") or "").strip(),
+        },
+        {
+            "criterion": "Work Experience",
+            "key": "experience",
+            "score": exp_sc,
+            "weight": round(w_exp, 1),
+            "weighted_points": round(exp_sc * (w_exp / 100.0), 1),
+            "status": result.get("experience_status") or "Evaluated",
+            "explanation": str(result.get("experience_explanation") or result.get("experience_reason") or "").strip(),
+        },
+        {
+            "criterion": "Education",
+            "key": "education",
+            "score": edu_sc,
+            "weight": round(w_edu, 1),
+            "weighted_points": round(edu_sc * (w_edu / 100.0), 1),
+            "status": result.get("education_status") or "Evaluated",
+            "explanation": str(result.get("education_explanation") or result.get("education_reason") or "").strip(),
+        },
+        {
+            "criterion": "Certifications",
+            "key": "certifications",
+            "score": certs_sc,
+            "weight": round(w_certs, 1),
+            "weighted_points": round(certs_sc * (w_certs / 100.0), 1),
+            "status": result.get("certifications_status") or "Evaluated",
+            "explanation": str(result.get("certification_explanation") or result.get("certifications_reason") or "").strip(),
+        },
+        {
+            "criterion": "Resume Completeness",
+            "key": "completeness",
+            "score": comp_sc,
+            "weight": round(w_comp, 1),
+            "weighted_points": round(comp_sc * (w_comp / 100.0), 1),
+            "status": "Meets requirement" if comp_sc >= 75 else ("Partially meets" if comp_sc >= 25 else "Does not meet"),
+            "explanation": str(
+                result.get("completeness_explanation")
+                or f"Candidate resume profile completeness assessed at {comp_sc}%."
+            ).strip(),
+        },
+    ]
 
 
 def _merge_gemini_with_nlp_baseline(
@@ -237,7 +368,7 @@ def _merge_gemini_with_nlp_baseline(
 
     if gemini_res.get("skills_explanation"):
         merged["skills_explanation"] = gemini_res["skills_explanation"]
-        if baseline.get("skills_status"):
+        if baseline.get("skills_status") and baseline.get("skills_status") != STATUS_NOT_REQUIRED:
             merged["skills_reason"] = format_criterion_reason(
                 baseline["skills_status"], gemini_res["skills_explanation"]
             )
@@ -260,12 +391,36 @@ def _merge_gemini_with_nlp_baseline(
                 baseline["certifications_status"], gemini_res["certification_explanation"]
             )
 
+    if isinstance(merged.get("criteria_evaluations"), dict):
+        ce = dict(merged["criteria_evaluations"])
+        for c_key, sc_key, rs_key in (
+            ("skills", "ai_skills_score", "skills_reason"),
+            ("experience", "ai_experience_score", "experience_reason"),
+            ("education", "ai_education_score", "education_reason"),
+            ("certifications", "ai_certifications_score", "certifications_reason"),
+        ):
+            if isinstance(ce.get(c_key), dict):
+                row = dict(ce[c_key])
+                if merged.get(sc_key) is not None:
+                    row["score"] = round(float(merged[sc_key]), 1)
+                if merged.get(rs_key):
+                    row["reason"] = merged[rs_key]
+                ce[c_key] = row
+        merged["criteria_evaluations"] = ce
+
+    derivation_text = str(gemini_res.get("score_derivation") or "").strip()
+    merged["score_derivation"] = derivation_text or build_deterministic_score_derivation(merged)
+    merged["score_breakdown"] = build_score_breakdown(merged)
+
     merged["nlp_baseline_score"] = round(nlp_overall, 1)
     merged["gemini_semantic_score"] = round(float(gemini_overall), 1) if gemini_overall is not None else None
     merged["score_explanation"] = (
         f"Hybrid ATS Rules ({round(rule_w * 100)}%) + Gemini Semantic AI ({round(ai_w * 100)}%): "
         f"Overall {final_score}% (ATS Rule {round(nlp_overall, 1)}%, "
-        f"Gemini Semantic {gemini_res.get('ai_match_score', final_score)}%)"
+        f"Gemini Semantic {gemini_res.get('ai_match_score', final_score)}%) — "
+        f"Skills {merged.get('ai_skills_score', 0)}%, Experience {merged.get('ai_experience_score', 0)}%, "
+        f"Education {merged.get('ai_education_score', 0)}%, Certifications {merged.get('ai_certifications_score', 0)}%, "
+        f"Completeness {merged.get('completeness_score', 0)}%"
     )
     merged["model_used"] = "gemini"
     merged["gemini_model"] = gemini_res.get("gemini_model")
@@ -295,6 +450,11 @@ def analyze_match_with_fallback(
         if gemini_result:
             if baseline:
                 return _merge_gemini_with_nlp_baseline(baseline, gemini_result, matching_config=matching_config)
+            gemini_result["score_derivation"] = (
+                str(gemini_result.get("score_derivation") or "").strip()
+                or build_deterministic_score_derivation(gemini_result)
+            )
+            gemini_result["score_breakdown"] = build_score_breakdown(gemini_result)
             gemini_result["model_used"] = "gemini"
             gemini_result["ai_powered"] = True
             gemini_result["fallback_used"] = False
@@ -303,6 +463,8 @@ def analyze_match_with_fallback(
         logger.warning("Gemini AI match analysis unavailable or exhausted; falling back to local NLP analysis.")
         if baseline:
             baseline["why_this_score"] = baseline.get("why_this_score") or build_deterministic_why_this_score(baseline)
+            baseline["score_derivation"] = baseline.get("score_derivation") or build_deterministic_score_derivation(baseline)
+            baseline["score_breakdown"] = baseline.get("score_breakdown") or build_score_breakdown(baseline)
             baseline["model_used"] = "nlp"
             baseline["ai_powered"] = False
             baseline["fallback_used"] = True
@@ -312,6 +474,8 @@ def analyze_match_with_fallback(
     logger.info("Running local NLP match analysis (Gemini disabled or unconfigured)...")
     if baseline:
         baseline["why_this_score"] = baseline.get("why_this_score") or build_deterministic_why_this_score(baseline)
+        baseline["score_derivation"] = baseline.get("score_derivation") or build_deterministic_score_derivation(baseline)
+        baseline["score_breakdown"] = baseline.get("score_breakdown") or build_score_breakdown(baseline)
         baseline["model_used"] = "nlp"
         baseline["ai_powered"] = False
         baseline["fallback_used"] = False
