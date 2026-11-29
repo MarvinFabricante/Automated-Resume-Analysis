@@ -1224,13 +1224,12 @@ def _normalize_resume_verify_result(
     }
 
 
-def _get_extraction_max_output_tokens(is_multi_page: bool = False) -> int:
-    default_tokens = "4096" if is_multi_page else "2048"
-    raw = os.getenv("GEMINI_EXTRACTION_MAX_OUTPUT_TOKENS", default_tokens).strip()
+def _get_extraction_max_output_tokens() -> int:
+    raw = os.getenv("GEMINI_EXTRACTION_MAX_OUTPUT_TOKENS", "4096").strip()
     try:
         return max(256, min(6144, int(raw)))
     except ValueError:
-        return int(default_tokens)
+        return 4096
 
 
 def gemini_verify_and_enhance_resume(
@@ -1282,9 +1281,8 @@ def gemini_verify_and_enhance_resume(
         return None
 
     data = extracted_data or {}
-    # Give multi-page resumes and CVs a generous excerpt & output token window so Gemini sees Pages 1-3 verbatim + later pages cleanly
-    is_multi_page_doc = bool((isinstance(page_count, int) and page_count >= 2) or len(text) > 5500)
-    excerpt_limit = 16000 if is_multi_page_doc else 8000
+    # Give multi-page resumes and CVs a generous excerpt window so Gemini sees Pages 1-3 verbatim + later pages cleanly
+    excerpt_limit = 16000 if ((isinstance(page_count, int) and page_count >= 2) or len(text) > 5500) else 8000
     excerpt = _build_compact_document_excerpt(text, max_chars=excerpt_limit)
     local_skills_list = list(data.get("skills_list") or [])
     local_certs_list = list(data.get("certifications_list") or [])
@@ -1320,7 +1318,7 @@ def gemini_verify_and_enhance_resume(
             prompt,
             system_instruction=RESUME_VERIFY_AND_ENHANCE_SYSTEM_INSTRUCTION,
             temperature=0.0,
-            max_output_tokens=_get_extraction_max_output_tokens(is_multi_page=is_multi_page_doc),
+            max_output_tokens=_get_extraction_max_output_tokens(),
             response_mime_type="application/json",
             thinking_budget=_get_default_thinking_budget(),
             models=_get_lightweight_models(),
