@@ -1513,15 +1513,36 @@ def validate_resume_document(
             break
     cert_top_block = "\n".join(top_lines[:cert_safe_end])
 
+    # Strong resume body indicator: prevents legitimate job-duty mentions inside
+    # Experience/Skills/Projects (e.g. "authored user manuals & SOPs", "prepared balance sheets
+    # and income statements", "drafted employment contracts") from triggering a standalone
+    # non-resume title veto on a genuine 1-6 page resume.
+    has_strong_resume_body = (
+        len(core_headings) >= 2
+        and (has_personal_email or has_phone or valid_name)
+        and not academic_analysis["has_embedded_cv_appendix"]
+        and (page_count is None or page_count <= 6)
+        and word_count < 3500
+    )
+
     for cat_key, cfg in _NON_RESUME_RULES.items():
         cat_pts = 0.0
-        title_region = cert_top_block if cat_key == "certificate_or_official_record" else top_title_block
+        if cat_key == "certificate_or_official_record" or has_strong_resume_body:
+            title_region = cert_top_block
+        else:
+            title_region = top_title_block
         for pat, weight in cfg["title_patterns"]:
             if pat.search(title_region):
                 cat_pts += weight
                 negative_signals.append(f"{cat_key}:title_match(+{weight:.1f})")
             elif cat_key in ("manual_or_guide", "academic_paper", "financial_document", "legal_or_correspondence", "misc_non_resume") and pat.search(text[:3500]):
-                sub_w = round(weight * 0.85, 1)
+                if has_strong_resume_body:
+                    # Inside a structured resume body, a lone keyword like "user manual",
+                    # "standard operating procedure", or "balance sheet" is likely a job duty;
+                    # treat as a soft signal only (requires corroborating non-resume structure).
+                    sub_w = 2.0
+                else:
+                    sub_w = round(weight * 0.85, 1)
                 cat_pts += sub_w
                 negative_signals.append(f"{cat_key}:early_match(+{sub_w:.1f})")
 
@@ -1827,7 +1848,13 @@ def fast_precheck_non_resume(
         page_count=p_cnt,
         filename=filename,
     )
-    if not quick["is_resume"] and (
+    is_short_with_strong_positive = (
+        (p_cnt is None or p_cnt <= 6)
+        and word_count < 3500
+        and float(quick.get("score") or 0.0) > 0.0
+        and quick["reason_code"] not in ("blank_form", "document_too_long", "detected_thesis_manuscript")
+    )
+    if not quick["is_resume"] and not is_short_with_strong_positive and (
         quick["reason_code"] in (
             "blank_form",
             "document_too_long",

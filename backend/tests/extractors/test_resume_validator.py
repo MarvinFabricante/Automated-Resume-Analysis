@@ -529,8 +529,49 @@ VALID_RESUME_SAMPLES = [
         EDUCATION
         BS Mechanical Engineering | Batangas State University | 2015 - 2019
 
+        "SKILLS\n"
+        "Preventive Maintenance, PLC Troubleshooting, AutoCAD, Welding, Safety Compliance\n"
+        """,
+    ),
+    (
+        "qa_engineer_mentioning_user_manual_and_sop.pdf",
+        """
+        CASELYN PARAYAOAN
+        caselyn.parayaoan@gmail.com | 0917-456-7890 | Calamba City, Laguna
+
+        PROFESSIONAL SUMMARY
+        Detail-oriented QA and Technical Support Specialist experienced in authoring user manuals,
+        standard operating procedures, and troubleshooting guides for enterprise platforms.
+
+        WORK EXPERIENCE
+        Technical Support & Documentation Specialist | Laguna Tech Solutions Inc. | 2022 - Present
+        - Authored user manual, API documentation, and training manual for onboarding new clients.
+        - Maintained standard operating procedure checklists and release notes for monthly deployments.
+
+        EDUCATION
+        Bachelor of Science in Information Technology | Batangas State University | 2018 - 2022
+
         SKILLS
-        Preventive Maintenance, PLC Troubleshooting, AutoCAD, Welding, Safety Compliance
+        Technical Writing, QA Testing, API Documentation, SQL, Customer Support, Jira
+        """,
+    ),
+    (
+        "accountant_mentioning_financial_and_hr_docs.pdf",
+        """
+        MARIA THERESA DIZON, CPA
+        mt.dizon@gmail.com | 0918-111-2233 | Makati City, Metro Manila
+
+        WORK EXPERIENCE
+        Senior Accountant | Metro Industrial Corp. | 2020 - Present
+        - Prepared monthly balance sheet, income statement, cash flow statement, and trial balance.
+        - Reviewed sales invoice, purchase order, billing statement, and payroll summary records.
+        - Coordinated with HR on employment contract compliance and BIR Form 2316 filings.
+
+        EDUCATION
+        Bachelor of Science in Accountancy | Polytechnic University of the Philippines | 2015 - 2019
+
+        SKILLS
+        Financial Reporting, Bookkeeping, SAP, Tax Compliance, Microsoft Excel, Auditing
         """,
     ),
 ]
