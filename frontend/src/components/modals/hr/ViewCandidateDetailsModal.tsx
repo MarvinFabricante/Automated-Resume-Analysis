@@ -1413,7 +1413,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   {fitTier.label}
                 </span>
                 <p className="text-[10px] text-gray-400 font-semibold mt-1">
-                  {candidate.ai_powered ? "Gemini AI + ATS Hybrid Analysis" : "ATS Automated Rule Analysis"}
+                  {candidate.ai_powered ? "AI + ATS Hybrid Analysis" : "ATS Automated Rule Analysis"}
                 </p>
               </div>
             </div>
@@ -1654,7 +1654,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                     <div className="space-y-2 pt-2 border-t border-white/10 text-xs">
                       {candidate.ai_powered ? (
                         <p className="font-mono text-slate-200">
-                          Hybrid Analysis = ATS Rules &amp; NLP Grounding <span className="text-blue-400 font-bold">60%</span> + Gemini Semantic AI <span className="text-emerald-400 font-bold">40%</span>
+                          Hybrid Analysis = ATS Rules &amp; NLP Grounding <span className="text-blue-400 font-bold">60%</span> + Semantic AI <span className="text-emerald-400 font-bold">40%</span>
                         </p>
                       ) : (
                         <p className="text-slate-200 font-semibold">
@@ -1672,7 +1672,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                       </div>
                       {candidate.ai_powered && (
                         <p className="text-slate-400 text-[11px]">
-                          Combines deterministic ATS rule validation (verified tenure, Philippine degree hierarchy, applicant confirmations) with Gemini AI semantic evaluation and detailed score derivation below.
+                          Combines deterministic ATS rule validation (verified tenure, Philippine degree hierarchy, applicant confirmations) with semantic AI evaluation and detailed score derivation below.
                         </p>
                       )}
                     </div>
@@ -1738,7 +1738,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                       </div>
                       {candidate.ai_powered && (
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                          Gemini AI Powered
+                          AI Powered Analysis
                         </span>
                       )}
                     </div>

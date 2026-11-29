@@ -273,7 +273,7 @@ const DetailedAnalysisDrawer: React.FC<DetailedAnalysisDrawerProps> = ({
                 {match.ai_powered && (
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 inline-flex items-center gap-1">
                     <Sparkles size={10} />
-                    Hybrid NLP + Gemini AI
+                    Hybrid NLP + AI
                   </span>
                 )}
               </div>
@@ -336,7 +336,7 @@ const DetailedAnalysisDrawer: React.FC<DetailedAnalysisDrawerProps> = ({
                   </p>
                   {match.ai_powered && (
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-indigo-700 border border-indigo-200">
-                      Gemini AI Breakdown
+                      AI Score Breakdown
                     </span>
                   )}
                 </div>
