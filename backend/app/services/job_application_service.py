@@ -626,156 +626,67 @@ async def create_job_application(
     _sanitize_application_payload(data)
     _apply_experience_gap_evaluation(data, job_desc)
 
-    # ── Minimum Accepted Requirements Enforcement Gate ───────────────────────
-    # Block online candidate applications that fall below the job's accepted
-    # requirements (configured minimum_match_score / core required criteria).
-    # HR physical/walk-in imports (source='Imported') are exempt so HR can log
-    # walk-in submissions into their archive as needed.
+    # ── Server-Enforced Eligibility Gate (Phase 4) ──────────────────────────
+    # Online candidate submissions MUST have a server-recorded passing (or PENDING_AI)
+    # EligibilityEvaluation whose inputs_hash matches the submitted form + follow-up answers.
+    # Direct API calls without a passing check or edited payloads after the check are rejected.
+    # HR physical/walk-in imports (source='Imported') are exempt.
+    verified_eval = None
     if not is_imported and job_desc is not None:
-        from app.services.requirement_rules import normalize_requirement_text as _norm_req
-        has_configured_reqs = any(
-            _norm_req(getattr(job_desc, attr, None))
-            for attr in (
-                "skills_requirements",
-                "experience_requirements",
-                "education_requirements",
-                "certifications_requirements",
-            )
+        from app.services.eligibility_flow_service import verify_server_submit_gate
+        verified_eval = await verify_server_submit_gate(
+            db,
+            user_id=auth_user_id,
+            job=job_desc,
+            evaluation_id=data.get("eligibility_evaluation_id"),
+            provided_hash=data.get("eligibility_inputs_hash"),
+            form_snapshot=data.get("form_snapshot"),
+            followup_answers=data.get("followup_answers"),
         )
-        if has_configured_reqs:
-            try:
-                from app.services.job_matching_service import calculate_match_score, get_current_matching_config
-                try:
-                    from app.services.system_config_service import get_matching_parameters
-                    matching_config = await get_matching_parameters(db)
-                except Exception:
-                    matching_config = get_current_matching_config()
+        # Never trust client-supplied scores; populate deterministically from server evaluation
+        pcr = verified_eval.per_criterion_results or {}
+        data["match_score"] = verified_eval.internal_score
+        if isinstance(pcr.get("skills"), dict):
+            data["skills_score"] = pcr["skills"].get("score")
+            data["skills_reason"] = pcr["skills"].get("reason")
+            data["matched_skills"] = pcr["skills"].get("matched") or []
+            data["missing_skills"] = pcr["skills"].get("missing") or []
+        if isinstance(pcr.get("experience"), dict):
+            data["experience_score"] = pcr["experience"].get("score")
+            data["experience_reason"] = pcr["experience"].get("reason")
+        if isinstance(pcr.get("education"), dict):
+            data["education_score"] = pcr["education"].get("score")
+            data["education_reason"] = pcr["education"].get("reason")
+        if isinstance(pcr.get("certifications"), dict):
+            data["certifications_score"] = pcr["certifications"].get("score")
+            data["certifications_reason"] = pcr["certifications"].get("reason")
+        if isinstance(pcr.get("completeness"), dict):
+            data["completeness_score"] = pcr["completeness"].get("score")
+        if pcr.get("requirement_evaluations"):
+            data["requirement_evaluations"] = pcr["requirement_evaluations"]
 
-                eval_skills = data.get("skills") or []
-                eval_degree = data.get("degree") or data.get("candidate_degree") or ""
-                eval_college = data.get("college") or ""
-                eval_certs = data.get("certifications") or data.get("candidate_certifications") or ""
-                eval_years = _resolve_application_years(
-                    total_months=data.get("total_experience_months") or 0,
-                    work_experiences=data.get("work_experiences"),
-                    relevance=data.get("relevance") or "",
-                    relevant_experience=data.get("relevant_experience") or "",
-                )
-                eval_exp_parts = []
-                if data.get("job_title") or data.get("company"):
-                    eval_exp_parts.append(
-                        f"{data.get('job_title') or ''} at {data.get('company') or ''}".strip(" at")
-                    )
-                if data.get("relevance"):
-                    eval_exp_parts.append(str(data["relevance"]))
-                if data.get("relevant_experience"):
-                    eval_exp_parts.append(str(data["relevant_experience"]))
+        data["form_snapshot"] = data.get("form_snapshot") or verified_eval.form_snapshot
+        data["followup_questions"] = data.get("followup_questions") or verified_eval.followup_questions
+        data["followup_answers"] = data.get("followup_answers") or verified_eval.followup_answers
+        data["clarification_responses"] = data.get("followup_answers") or data.get("clarification_responses")
+        data["eligibility_snapshot"] = {
+            "evaluation_id": verified_eval.id,
+            "inputs_hash": verified_eval.inputs_hash,
+            "attempt_number": verified_eval.attempt_number,
+            "internal_score": verified_eval.internal_score,
+            "threshold_used": verified_eval.threshold_used,
+            "passed": verified_eval.passed,
+            "status": verified_eval.status,
+            "per_criterion_results": pcr,
+            "evaluated_at": verified_eval.created_at.isoformat() if verified_eval.created_at else None,
+        }
+        if verified_eval.status == "PENDING_AI":
+            data["status"] = "Eligibility check pending"
+        else:
+            data["status"] = "Submitted"
 
-                eval_resume = {
-                    "fullname": data.get("candidate_name") or "",
-                    "email": data.get("candidate_email") or "",
-                    "phone": data.get("phone") or "",
-                    "location": data.get("location") or "",
-                    "job_title": data.get("job_title") or "",
-                    "skills": " | ".join(eval_skills) if isinstance(eval_skills, list) else str(eval_skills),
-                    "skills_list": eval_skills if isinstance(eval_skills, list) else [],
-                    "experience": " | ".join(p for p in eval_exp_parts if p),
-                    "work_experiences": data.get("work_experiences") or [],
-                    "total_experience_months": data.get("total_experience_months") or 0,
-                    "years_experience": eval_years,
-                    "education": " - ".join(p for p in [eval_degree, eval_college] if p),
-                    "degree": eval_degree,
-                    "highest_degree": eval_degree,
-                    "highest_educational_attainment": data.get("highest_educational_attainment") or eval_degree,
-                    "education_entries": data.get("education_entries") or [],
-                    "certifications": eval_certs,
-                    "candidate_certifications": eval_certs,
-                    "clarification_responses": data.get("clarification_responses") or [],
-                    "completeness_score": data.get("completeness_score"),
-                }
-
-                elig_res = calculate_match_score(
-                    eval_resume,
-                    job_desc,
-                    use_ai=False,
-                    matching_config=matching_config,
-                    log_prediction=False,
-                )
-
-                # Hybrid ATS + Redis-cached Gemini Flash-Lite Eligibility Verification:
-                # Uses 0 Gemini calls for unmistakable passes/failures; invokes cached Flash-Lite
-                # ONLY for borderline or padded/suspect applications to block unqualified applicants
-                # who slipped past literal keyword padding and rescue genuine semantic equivalents.
-                is_eligible = bool(elig_res.get("eligible_to_apply", elig_res.get("meets_threshold", True)))
-                reasons = list(elig_res.get("eligibility_reasons") or [])
-                ai_tips: list[str] = []
-                try:
-                    from app.services.gemini_service import (
-                        gemini_verify_application_eligibility,
-                        should_invoke_gemini_for_eligibility,
-                    )
-                    should_ai_elig, _ = should_invoke_gemini_for_eligibility(elig_res)
-                    if should_ai_elig:
-                        job_payload = {
-                            "job_id": getattr(job_desc, "job_id", db_job_id),
-                            "job_title": getattr(job_desc, "job_title", ""),
-                            "department": getattr(job_desc, "department", ""),
-                            "description": getattr(job_desc, "description", ""),
-                            "skills_requirements": getattr(job_desc, "skills_requirements", ""),
-                            "experience_requirements": getattr(job_desc, "experience_requirements", ""),
-                            "education_requirements": getattr(job_desc, "education_requirements", ""),
-                            "certifications_requirements": getattr(job_desc, "certifications_requirements", ""),
-                        }
-                        ai_elig = gemini_verify_application_eligibility(eval_resume, job_payload, elig_res)
-                        if ai_elig:
-                            ai_conf = float(ai_elig.get("confidence") or 0.0)
-                            ai_tips = list(ai_elig.get("improvement_tips") or [])
-                            if not ai_elig.get("eligible") and ai_conf >= 0.65:
-                                is_eligible = False
-                                ai_block_reasons = list(ai_elig.get("blocking_reasons") or [])
-                                if ai_block_reasons:
-                                    for r_item in ai_block_reasons:
-                                        if r_item not in reasons:
-                                            reasons.append(r_item)
-                                elif ai_elig.get("summary"):
-                                    reasons.append(ai_elig["summary"])
-                            elif (
-                                not is_eligible
-                                and ai_elig.get("eligible") is True
-                                and ai_conf >= 0.85
-                                and float(elig_res.get("match_percentage") or 0.0) >= max(15.0, float(elig_res.get("minimum_match_score") or 30.0) - 10.0)
-                                and not any(
-                                    isinstance(ev, dict) and str(ev.get("answer") or "").lower() == "no"
-                                    for ev in (elig_res.get("requirement_evaluations") or [])
-                                )
-                            ):
-                                is_eligible = True
-                                reasons = []
-                except Exception as ai_elig_err:
-                    logger.debug(f"AI eligibility check fell back to deterministic ATS gate: {ai_elig_err}")
-
-                if not is_eligible:
-                    from fastapi import HTTPException, status as http_status
-                    score_val = float(elig_res.get("match_percentage") or 0.0)
-                    min_req = float(elig_res.get("minimum_match_score") or 30.0)
-                    if not reasons:
-                        reasons = [
-                            f"Your profile match score ({score_val:.1f}%) is below the minimum accepted requirement ({min_req:.1f}%)."
-                        ]
-                    tips_suffix = f" Suggestion: {ai_tips[0]}" if ai_tips else ""
-                    raise HTTPException(
-                        status_code=http_status.HTTP_400_BAD_REQUEST,
-                        detail=(
-                            f"Application blocked — below accepted requirements for {getattr(job_desc, 'job_title', 'this position')}. "
-                            + " ".join(reasons)
-                            + tips_suffix
-                            + " Please update your resume/qualifications or apply for a better-matched position."
-                        ),
-                    )
-            except HTTPException:
-                raise
-            except Exception as elig_err:
-                logger.warning(f"Eligibility check notice for job {db_job_id}: {elig_err}")
+    if job_desc is not None and not data.get("assessment_status"):
+        data["assessment_status"] = "PENDING_SEND" if getattr(job_desc, "assessment_enabled", False) else "NOT_REQUIRED"
 
     from app.services.retention_service import compute_email_hash
     data["email_hash"] = compute_email_hash(account_email or data.get("candidate_email") or submitted_email)
@@ -785,6 +696,16 @@ async def create_job_application(
         "job_id": db_job_id,
         **data
     })
+
+    if verified_eval is not None and new_application is not None:
+        verified_eval.application_id = new_application.id
+        await db.commit()
+        if verified_eval.status == "PENDING_AI":
+            try:
+                from app.tasks import retry_pending_eligibility_task
+                retry_pending_eligibility_task.apply_async(args=[verified_eval.id], countdown=15)
+            except Exception:
+                pass
 
     # Trigger notifications (always send candidate notifications to account login email!)
     notification_target_email = account_email or application_in.candidate_email
@@ -1309,13 +1230,15 @@ async def update_application_status(
             "PASSED INITIAL INTERVIEW",
             "PASSED",
             "PASSED INITIAL INTERVIEW – ENDORSED FOR NEXT STAGE",
-            "ACCEPTED",
         ):
-            title = "Passed Initial Interview – Endorsed for next stage"
+            title = f"Passed Initial Interview: {job_title}"
             message = (
-                f"Congratulations! Your application for {job_title} passed the initial interview and has been endorsed for the next stage. "
-                "HR will contact you outside the system for the next steps."
+                f"Congratulations! You passed the initial interview for {job_title}. "
+                "Your application is advancing to the next stage in your portal."
             )
+        elif status_upper in ("SELECTED", "ACCEPTED"):
+            title = f"Selected: {job_title}"
+            message = f"Congratulations! You have been selected for {job_title}. HR will send your formal job offer in the portal."
         elif status_upper in ("REJECTED", "ARCHIVED", "PASSED_OVER", "NOT SELECTED", "NOT_SELECTED"):
             title = "Application Update"
             message = f"Your application for {job_title} was marked as Not selected. Your feedback report remains viewable in your portal."
@@ -1429,6 +1352,18 @@ async def update_application_status(
                     )
             except Exception as flag_err:
                 logger.warning(f"Error flagging other applications for hired candidate: {flag_err}")
+
+        if status_upper in (
+            "PASSED INITIAL INTERVIEW",
+            "PASSED",
+            "PASSED INITIAL INTERVIEW – ENDORSED FOR NEXT STAGE",
+        ):
+            # Auto-send approved assessment if job setting enables it
+            try:
+                from app.services.assessment_service import auto_send_assessment_if_configured
+                await auto_send_assessment_if_configured(db, db_application, actor_email=changed_by or "HR")
+            except Exception as auto_assess_err:
+                logger.warning(f"Auto-send assessment check notice: {auto_assess_err}")
 
         # ── REQ085: Combined Initial Interview Suggestion when candidate is shortlisted for 2+ positions ──
         if status_upper in ("SHORTLISTED", "SHORTLIST") and (getattr(db_application, "user_id", None) or db_application.candidate_email):
@@ -1833,6 +1768,69 @@ async def withdraw_hired_elsewhere(
         target=f"Application ID: {app.id}",
         details=f"HR marked application #{app.id} as 'Withdrawn – hired elsewhere in company'. Note: {reason}",
     )
+    return updated
+
+
+async def record_hr_decision(
+    db: AsyncSession,
+    application_id: int,
+    decision: str,
+    *,
+    note: Optional[str] = None,
+    message: Optional[str] = None,
+    actor_id: Optional[int] = None,
+    actor_email: str = "HR",
+    custom_email_subject: Optional[str] = None,
+    custom_email_message: Optional[str] = None,
+):
+    """
+    Phase 6 HR Decision: mark application as Selected or Not Selected
+    with an optional internal note and applicant-facing message.
+    - Not Selected preserves the applicant's feedback report view.
+    - Selected enables sending a formal Job Offer.
+    """
+    from datetime import datetime
+    from app.services.status_management_service import apply_application_status_change
+    from app.services.audit_service import record_activity
+
+    app = await JobApplicationRepository.get_by_id(db, application_id)
+    if not app:
+        raise LookupError("Application not found.")
+
+    norm_dec = (decision or "").strip().upper().replace(" ", "_")
+    if norm_dec not in ("SELECTED", "NOT_SELECTED"):
+        raise ValueError("Decision must be SELECTED or NOT_SELECTED.")
+
+    app.hr_decision = norm_dec
+    app.hr_decision_note = note
+    app.hr_decision_message = message
+    app.hr_decision_by = actor_email
+    app.hr_decision_at = datetime.utcnow()
+
+    target_status = "Selected" if norm_dec == "SELECTED" else "Not Selected"
+    updated = await apply_application_status_change(
+        db=db,
+        application=app,
+        new_status=target_status,
+        changed_by=actor_email,
+        change_type="manual",
+        reason=message or note or f"HR decision: {target_status}",
+        send_email=True,
+        send_notification=True,
+        custom_email_subject=custom_email_subject,
+        custom_email_message=custom_email_message or message,
+    )
+
+    try:
+        await record_activity(
+            db=db,
+            user_id=actor_id,
+            action=f"HR_DECISION_{norm_dec}",
+            target=f"Application ID: {application_id}",
+            details=f"HR recorded decision {target_status} for {app.candidate_name}. Note: {note or 'none'}",
+        )
+    except Exception:
+        pass
     return updated
 
 

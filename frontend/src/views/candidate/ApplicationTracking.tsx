@@ -43,6 +43,7 @@ import Sidebar from '../../components/layout/Sidebar';
 import HelpTooltip from '../../components/common/HelpTooltip';
 import CandidateRescheduleModal, { isInterviewMissed } from '../../components/modals/candidate/CandidateRescheduleModal';
 import ApplicationThreadPanel from '../../components/chat/ApplicationThreadPanel';
+import CandidateAssessmentOfferPanel from '../../components/candidate/CandidateAssessmentOfferPanel';
 import { getJoinButtonLabel, resolveMeetingPlatform } from '../../utils/meetingPlatform';
 import { ApplicationThreadItem } from '../../services/chatService';
 import { computeApplicationTracker } from '../../utils/applicationTracker';
@@ -152,13 +153,15 @@ const ApplicationTracking: React.FC = () => {
     }
   );
 
-  // Compute canonical 5-stage tracker from status history + interviews (fixes skipped stages on display!)
+  // Compute canonical 8-stage tracker from status history + interviews
   const tracker = useMemo(() => {
     if (!activeApplication) return null;
     return computeApplicationTracker({
       status: activeApplication.rawStatus || activeApplication.originalData?.status || activeApplication.status,
       statusHistory: statusHistory || [],
       interviews: interviews || [],
+      assessmentStatus: activeApplication.originalData?.assessment_status || null,
+      assessmentEnabled: activeApplication.originalData?.job?.assessment_enabled ?? null,
       createdAt: activeApplication.originalData?.created_at || null,
       resolvedAt: activeApplication.originalData?.resolved_at || activeApplication.resolvedAt || null,
       updatedAt: activeApplication.originalData?.updated_at || null,
@@ -337,9 +340,6 @@ const ApplicationTracking: React.FC = () => {
     location: activeApplication.originalData?.location || 'Sto. Tomas, Batangas',
     appliedDate: activeApplication.appliedDate || new Date().toLocaleDateString(),
     status: tracker.displayStatus,
-    matchScore: activeApplication.originalData?.match_score
-      ? Math.round(activeApplication.originalData.match_score)
-      : null,
     matchedSkills: Array.isArray(activeApplication.originalData?.matched_skills)
       ? activeApplication.originalData.matched_skills
       : [],
@@ -469,11 +469,6 @@ const ApplicationTracking: React.FC = () => {
                     <span className="text-[10px] font-black font-mono text-slate-500 uppercase tracking-widest bg-slate-100 px-2 py-0.5 rounded-md">
                       ID: #ARA-88{activeApplication.id}
                     </span>
-                    {jobDetails.matchScore && (
-                      <span className="bg-emerald-50 text-emerald-700 border border-emerald-200/60 text-[10px] font-black px-2 py-0.5 rounded-md flex items-center gap-1 font-mono">
-                        <Sparkles size={11} /> {jobDetails.matchScore}% Match
-                      </span>
-                    )}
                   </div>
 
                   <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 tracking-tight leading-tight truncate">
@@ -543,20 +538,40 @@ const ApplicationTracking: React.FC = () => {
               </div>
             </div>
 
-            {/* End-State & Hold Callout Banners (excluding Withdrawn which replaces the tracker below) */}
+            {/* End-State & Hold Callout Banners */}
             {isPassed && (
               <div className="mt-5 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
                 <Award size={20} className="text-emerald-600 shrink-0 mt-0.5" />
                 <div className="space-y-1 text-xs">
                   <p className="font-black text-emerald-900 text-sm">
-                    Passed Initial Interview – Endorsed for next stage
+                    Passed Initial Interview
                   </p>
                   <p className="text-emerald-800 leading-relaxed">
-                    Congratulations! Our HR team will contact you outside the system regarding the next steps. This application is now read-only, while your history and messages remain viewable and you can still apply to other open positions.
+                    Congratulations! You passed the initial interview. Watch this page for your job-specific assessment or final interview invitation from Mariwasa HR.
                   </p>
                 </div>
               </div>
             )}
+
+            {/* Assessment Action & Job Offer Panel */}
+            <div className="mt-5">
+              <CandidateAssessmentOfferPanel
+                applicationId={Number(activeApplication.id)}
+                status={
+                  activeApplication.rawStatus ||
+                  activeApplication.originalData?.status ||
+                  activeApplication.status
+                }
+                assessmentStatus={activeApplication.originalData?.assessment_status || null}
+                hrDecision={activeApplication.originalData?.hr_decision || null}
+                hrDecisionMessage={activeApplication.originalData?.hr_decision_message || null}
+                isWithdrawn={isWithdrawn}
+                onUpdated={() => {
+                  refetchApplications();
+                  refetchHistory();
+                }}
+              />
+            </div>
 
             {isNotSelected && (
               <div className="mt-5 p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-3">
@@ -747,13 +762,17 @@ const ApplicationTracking: React.FC = () => {
                     const isActive = stage.state === 'active';
                     const isNA = stage.state === 'not_applicable';
                     const isUpcoming = stage.state === 'upcoming';
-                    const isInterviewStage = stage.key === 'interview_scheduled';
-                    const isResultStage = stage.key === 'initial_interview_result';
+                    const latestIvStage = String(latestInterview?.stage || 'INITIAL').toUpperCase();
+                    const isResultStage =
+                      stage.key === 'initial_interview' ||
+                      stage.key === 'decision' ||
+                      stage.key === 'offer';
                     const showInterviewCard =
                       !isWithdrawn &&
-                      isInterviewStage &&
                       latestInterview &&
-                      !isInterviewCanceled;
+                      !isInterviewCanceled &&
+                      ((stage.key === 'initial_interview' && latestIvStage !== 'FINAL') ||
+                        (stage.key === 'final_interview' && latestIvStage === 'FINAL'));
 
                     return (
                       <div
@@ -869,9 +888,7 @@ const ApplicationTracking: React.FC = () => {
                             >
                               {stage.key === 'submitted'
                                 ? `Your application was received for ${jobDetails.role} with reference #ARA-88${activeApplication.id}.`
-                                : stage.key === 'under_review' && jobDetails.matchScore && !isUpcoming && !isNA && !stage.skipped
-                                  ? `The hiring team reviewed your resume with a fit score of ${jobDetails.matchScore}%.`
-                                  : stage.subtitle}
+                                : stage.subtitle}
                             </p>
 
                             {/* Verified skills on Under Review stage */}
@@ -1146,7 +1163,7 @@ const ApplicationTracking: React.FC = () => {
                       </span>
                     ) : isPassed ? (
                       <span>
-                        Congratulations on passing your initial interview! HR will contact you outside the system regarding the next steps.
+                        Congratulations on passing your initial interview! Watch this page for your job-specific assessment or final interview schedule.
                       </span>
                     ) : isNotSelected ? (
                       <span>
@@ -1325,24 +1342,14 @@ const ApplicationTracking: React.FC = () => {
             </div>
 
             <div className="space-y-4">
-              {jobDetails.matchScore ? (
-                <div className="flex items-center justify-between p-4 bg-rose-50/60 rounded-2xl border border-rose-100">
-                  <div>
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-[#D10043] block">How well you fit this job</span>
-                      <HelpTooltip text="This score compares the skills and experience on your resume with the job requirements." />
-                    </div>
-                    <span className="text-2xl font-black text-slate-900 font-mono">{jobDetails.matchScore}%</span>
-                  </div>
-                  <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                    {jobDetails.matchScore >= 70 ? 'Strong match' : 'Evaluated'}
-                  </span>
-                </div>
-              ) : (
-                <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/60 text-center">
-                  <span className="text-xs font-bold text-slate-700">Currently being reviewed by the hiring team</span>
-                </div>
-              )}
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/60">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#D10043] block mb-1">
+                  Qualification Summary
+                </span>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Below is a summary of your verified qualifications and skills for this position.
+                </p>
+              </div>
 
               {jobDetails.matchedSkills.length > 0 && (
                 <div>

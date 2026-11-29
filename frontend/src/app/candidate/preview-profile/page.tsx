@@ -1,7 +1,7 @@
 'use client';
 
-import CandidatePreviewAndVerify from '../../../views/candidate/CandidatePreviewAndVerify';
+import LegacyApplyRedirect from '../../../components/application/LegacyApplyRedirect';
 
-export default function CandidatePreviewProfilePageRoute() {
-  return <CandidatePreviewAndVerify />;
+export default function LegacyCandidatePreviewGeneralRoute() {
+  return <LegacyApplyRedirect mode="general" />;
 }

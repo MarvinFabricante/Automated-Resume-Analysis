@@ -1,7 +1,7 @@
 'use client';
 
-import ApplyForJobPage from '../../../views/publicPages/jobApplicationPages/ApplyForJobPage';
+import LegacyApplyRedirect from '../../../components/application/LegacyApplyRedirect';
 
-export default function ApplyJobPageRoute() {
-  return <ApplyForJobPage />;
+export default function LegacyApplyRoute() {
+  return <LegacyApplyRedirect mode="specific" />;
 }

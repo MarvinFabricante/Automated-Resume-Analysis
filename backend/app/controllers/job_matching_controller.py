@@ -11,16 +11,13 @@ router = APIRouter(prefix="/matching", tags=["Job Matching"])
 
 def _sanitize_for_applicant(match: dict) -> dict:
     """
-    Applicants must not see numeric weights or the scoring formula.
-    Replace formulaic score_explanation with a plain-language focus hint when applicable.
+    Applicants NEVER see match percentages, numeric scores, weights, or scoring formulas.
+    Strip every numeric score field and keep only plain-language qualification summaries.
     """
     if not isinstance(match, dict):
         return match
-    cleaned = dict(match)
-    weights = cleaned.pop("applied_weights", None) or {}
-    cleaned.pop("weights_source", None)
-    cleaned.pop("nlp_baseline_score", None)
-    cleaned.pop("gemini_semantic_score", None)
+    from app.services.eligibility_flow_service import sanitize_application_for_applicant
+    cleaned = sanitize_application_for_applicant(match)
 
     if isinstance(cleaned.get("criteria_evaluations"), dict):
         sanitized_evals = {}
@@ -33,69 +30,39 @@ def _sanitize_for_applicant(match: dict) -> dict:
                     "reason": v.get("reason"),
                 }
         cleaned["criteria_evaluations"] = sanitized_evals
-
-    if isinstance(cleaned.get("score_breakdown"), list):
-        sanitized_breakdown = []
-        for item in cleaned["score_breakdown"]:
-            if isinstance(item, dict):
-                sanitized_breakdown.append({
-                    "criterion": item.get("criterion"),
-                    "key": item.get("key"),
-                    "score": item.get("score"),
-                    "status": item.get("status"),
-                    "explanation": item.get("explanation"),
-                })
-        cleaned["score_breakdown"] = sanitized_breakdown
-
-    focus_parts = []
-    if weights.get("certifications", 10) >= 20:
-        focus_parts.append("certifications and trainings")
-    if weights.get("skills", 40) >= 50:
-        focus_parts.append("technical skills")
-    if weights.get("experience", 30) >= 40:
-        focus_parts.append("relevant work experience")
-    if weights.get("education", 15) >= 25:
-        focus_parts.append("educational background")
-
-    if focus_parts:
-        cleaned["score_explanation"] = f"This job puts extra focus on {' and '.join(focus_parts)}."
-    else:
-        cleaned["score_explanation"] = None
     return cleaned
 
 
-@router.post("/match-resume", response_model=MatchResponse)
+@router.post("/match-resume")
 async def match_resume_file(
     file: UploadFile = File(...),
     use_ai: bool = True,
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Upload a resume file, parse it, and match against all active jobs using
-    token-efficient Hybrid NLP + single-call Top-K Gemini semantic analysis.
+    Upload a resume file, parse it, and return percentage-free job fit summaries for Active jobs.
     """
     extracted_data = await resume_service.parse_resume_file(db, file)
     if not extracted_data:
         raise HTTPException(status_code=400, detail="Failed to parse resume.")
-    
-    results = await job_matching_service.match_resume_to_all_jobs(db, extracted_data, use_ai=use_ai)
-    return MatchResponse(results=[_sanitize_for_applicant(r) for r in results])
 
-@router.post("/match-data", response_model=MatchResponse)
+    results = await job_matching_service.match_resume_to_all_jobs(db, extracted_data, use_ai=False)
+    return {"results": [_sanitize_for_applicant(r) for r in results]}
+
+@router.post("/match-data")
 async def match_resume_data(
     resume_data: ResumeMatchRequest,
     use_ai: bool = True,
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Match already-parsed resume data against all active jobs using
-    token-efficient Hybrid NLP + single-call Top-K Gemini semantic analysis.
+    Match structured data against Active jobs (percentage-free applicant output).
     """
     data_dict = resume_data.model_dump()
-    results = await job_matching_service.match_resume_to_all_jobs(db, data_dict, use_ai=use_ai)
-    return MatchResponse(results=[_sanitize_for_applicant(r) for r in results])
+    results = await job_matching_service.match_resume_to_all_jobs(db, data_dict, use_ai=False)
+    return {"results": [_sanitize_for_applicant(r) for r in results]}
 
-@router.post("/match-data/{job_id}", response_model=JobMatchResult)
+@router.post("/match-data/{job_id}")
 async def match_resume_to_single_job(
     job_id: str,
     resume_data: ResumeMatchRequest,
@@ -103,11 +70,10 @@ async def match_resume_to_single_job(
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Match already-parsed resume data against a single specific job using
-    grounded Hybrid NLP + Gemini Flash-Lite semantic analysis (set `use_ai=false` for pure NLP).
+    Match structured data against a single specific job (percentage-free applicant output).
     """
     data_dict = resume_data.model_dump()
-    result = await job_matching_service.match_resume_to_job(db, data_dict, job_id, use_ai=use_ai)
+    result = await job_matching_service.match_resume_to_job(db, data_dict, job_id, use_ai=False)
     if not result:
         raise HTTPException(status_code=404, detail="Job not found.")
     return _sanitize_for_applicant(result)

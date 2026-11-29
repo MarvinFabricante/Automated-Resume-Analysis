@@ -1,7 +1,7 @@
 'use client';
 
-import CandidateSmartUpload from '../../../../views/candidate/CandidateSmartUpload';
+import LegacyApplyRedirect from '../../../../components/application/LegacyApplyRedirect';
 
-export default function CandidateUploadResumeWithJobIdPageRoute() {
-  return <CandidateSmartUpload />;
+export default function LegacyCandidateUploadJobRoute() {
+  return <LegacyApplyRedirect mode="specific" />;
 }

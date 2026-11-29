@@ -1,7 +1,7 @@
 'use client';
 
-import CandidateSmartMatchResult from '../../../views/candidate/CandidateSmartMatchResult';
+import LegacyApplyRedirect from '../../../components/application/LegacyApplyRedirect';
 
-export default function CandidateSmartMatchesPageRoute() {
-  return <CandidateSmartMatchResult />;
+export default function LegacyCandidateSmartMatchesRoute() {
+  return <LegacyApplyRedirect mode="general" />;
 }

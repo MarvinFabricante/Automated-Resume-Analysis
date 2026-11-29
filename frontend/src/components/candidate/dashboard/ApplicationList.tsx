@@ -20,6 +20,9 @@ import {
   isWithdrawnStatus,
   isPassedStatus,
   isNotSelectedStatus,
+  isResolvedStatus,
+  normalizeAppStatus,
+  getStageIndexForNormalizedStatus,
   extractWithdrawalInfo,
 } from '@/utils/applicationTracker';
 
@@ -27,8 +30,11 @@ const STAGE_LABELS = [
   'Submitted',
   'Under Review',
   'Shortlisted',
-  'Interview Scheduled',
-  'Initial Interview Result',
+  'Initial Interview',
+  'Assessment',
+  'Final Interview',
+  'Decision',
+  'Offer',
 ];
 
 interface ApplicationListProps {
@@ -43,7 +49,7 @@ const ApplicationList: React.FC<ApplicationListProps> = ({ applications = [], th
   const getGroup = (app: any): 'active' | 'completed' | 'withdrawn' => {
     const raw = app.rawStatus || app.status || '';
     if (isWithdrawnStatus(raw)) return 'withdrawn';
-    if (isPassedStatus(raw) || isNotSelectedStatus(raw)) return 'completed';
+    if (isResolvedStatus(raw)) return 'completed';
     if (app.group === 'withdrawn' || app.group === 'completed' || app.group === 'active') {
       return app.group;
     }
@@ -179,11 +185,13 @@ const ApplicationList: React.FC<ApplicationListProps> = ({ applications = [], th
         ) : (
           filteredApps.map((app) => {
             const rawStatus = app.rawStatus || app.status || '';
+            const normStatus = normalizeAppStatus(rawStatus);
             const isWithdrawn = isWithdrawnStatus(rawStatus);
             const isPassed = isPassedStatus(rawStatus);
             const isNotSelected = !isWithdrawn && isNotSelectedStatus(rawStatus);
-            const currentStep = Math.min(Math.max(app.step || 1, 1), 5);
-            const totalSteps = 5;
+            const stageIdx = getStageIndexForNormalizedStatus(normStatus);
+            const currentStep = stageIdx >= 0 ? stageIdx + 1 : Math.min(Math.max(app.step || 1, 1), 8);
+            const totalSteps = 8;
             const withdrawalInfo = isWithdrawn
               ? extractWithdrawalInfo({
                   status: rawStatus,
@@ -290,9 +298,9 @@ const ApplicationList: React.FC<ApplicationListProps> = ({ applications = [], th
                       <span className="text-slate-500 font-medium">Recruitment Progress</span>
                       <span className="text-slate-900 font-black flex items-center gap-1">
                         {isNotSelected ? (
-                          <span className="text-rose-600 font-bold">Initial Interview Result: Not selected</span>
+                          <span className="text-rose-600 font-bold">Decision: Not selected</span>
                         ) : isPassed ? (
-                          <span className="text-emerald-700 font-bold">Passed Initial Interview – Endorsed for next stage</span>
+                          <span className="text-emerald-700 font-bold">Passed Initial Interview</span>
                         ) : (
                           <>
                             <span>Stage {currentStep} of {totalSteps}:</span>
@@ -304,21 +312,19 @@ const ApplicationList: React.FC<ApplicationListProps> = ({ applications = [], th
                       </span>
                     </div>
 
-                    {/* Visual 5-Stage Stepper Nodes */}
-                    <div className="grid grid-cols-5 gap-1.5">
+                    {/* Visual 8-Stage Stepper Nodes */}
+                    <div className="grid grid-cols-8 gap-1">
                       {STAGE_LABELS.map((stageName, idx) => {
                         const stepNumber = idx + 1;
-                        const isCompleted = isPassed
-                          ? true
-                          : !isNotSelected && stepNumber < currentStep;
-                        const isCurrent = !isPassed && !isNotSelected && stepNumber === currentStep;
+                        const isCompleted = !isNotSelected && stepNumber < currentStep;
+                        const isCurrent = !isNotSelected && stepNumber === currentStep;
 
                         return (
                           <div key={stageName} className="flex flex-col gap-1">
                             <div
                               className={`h-2 rounded-full transition-all duration-300 ${
                                 isNotSelected
-                                  ? idx === 4 ? 'bg-rose-400' : 'bg-slate-200'
+                                  ? idx === 6 ? 'bg-rose-400' : 'bg-slate-200'
                                   : isCompleted
                                   ? 'bg-emerald-500'
                                   : isCurrent
@@ -327,9 +333,9 @@ const ApplicationList: React.FC<ApplicationListProps> = ({ applications = [], th
                               }`}
                             />
                             <span
-                              className={`hidden sm:block text-[9px] font-bold uppercase tracking-wider truncate text-center ${
+                              className={`hidden sm:block text-[8px] font-bold uppercase tracking-wider truncate text-center ${
                                 isNotSelected
-                                  ? idx === 4 ? 'text-rose-600' : 'text-slate-400'
+                                  ? idx === 6 ? 'text-rose-600' : 'text-slate-400'
                                   : isCurrent
                                   ? 'text-[#D10043]'
                                   : isCompleted
@@ -347,7 +353,7 @@ const ApplicationList: React.FC<ApplicationListProps> = ({ applications = [], th
                     {isPassed && (
                       <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-medium flex items-center gap-2">
                         <Award size={14} className="text-emerald-600 shrink-0" />
-                        <span>Passed Initial Interview – HR will contact you outside the system for the next steps.</span>
+                        <span>Passed Initial Interview — check your application details for assessment or final interview updates.</span>
                       </div>
                     )}
 

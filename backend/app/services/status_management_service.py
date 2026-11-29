@@ -18,8 +18,10 @@ logger = logging.getLogger(__name__)
 # Config constant per requirement: 8 seconds minimum view duration
 MIN_VIEW_DURATION_SECONDS = 8.0
 
-# Canonical status order index
+# Canonical status order index (Full Recruitment Pipeline)
 STATUS_RANK = {
+    "ELIGIBILITY CHECK PENDING": 1,
+    "PENDING_AI": 1,
     "SUBMITTED": 1,
     "PENDING": 1,
     "UNDER REVIEW": 2,
@@ -28,6 +30,7 @@ STATUS_RANK = {
     "SHORTLISTED": 3,
     "SHORTLIST": 3,
     "INTERVIEW SCHEDULED": 4,
+    "INITIAL INTERVIEW SCHEDULED": 4,
     "TECHNICAL INTERVIEW": 4,
     "INTERVIEW": 4,
     "INTERVIEWED": 5,
@@ -45,14 +48,31 @@ STATUS_RANK = {
     "PASSED INITIAL INTERVIEW": 6,
     "PASSED INITIAL INTERVIEW – ENDORSED FOR NEXT STAGE": 6,
     "PASSED": 6,
-    "ACCEPTED": 6,
+    "ASSESSMENT SENT": 7,
+    "ASSESSMENT IN PROGRESS": 7,
+    "ASSESSMENT COMPLETED": 8,
+    "ASSESSMENT SUBMITTED": 8,
+    "ASSESSMENT REVIEWED": 9,
+    "FINAL INTERVIEW SCHEDULED": 10,
+    "FINAL INTERVIEW": 10,
+    "FINAL INTERVIEW COMPLETED": 11,
+    "SELECTED": 12,
+    "ACCEPTED": 12,
+    "OFFER SENT": 13,
+    "OFFER": 13,
+    "OFFER ACCEPTED": 14,
+    "HIRED": 14,
+    "OFFER DECLINED": 0,
+    "OFFER EXPIRED": 0,
 }
 
 RESOLVED_CANONICAL_STATUSES = {
-    "Passed initial interview",
     "Not Selected",
     "Withdrawn by applicant",
     "Withdrawn – hired elsewhere in company",
+    "Offer Accepted",
+    "Offer Declined",
+    "Offer Expired",
 }
 
 WITHDRAWN_CANONICAL_STATUSES = {
@@ -65,13 +85,15 @@ def normalize_status(status: Optional[str]) -> str:
     if not status:
         return "Submitted"
     s = status.strip().upper()
+    if s in ("ELIGIBILITY CHECK PENDING", "PENDING_AI"):
+        return "Eligibility check pending"
     if s in ("SUBMITTED", "PENDING"):
         return "Submitted"
     if s in ("UNDER REVIEW", "REVIEWED", "SCREENED"):
         return "Under Review"
     if s in ("SHORTLISTED", "SHORTLIST"):
         return "Shortlisted"
-    if s in ("INTERVIEW SCHEDULED", "TECHNICAL INTERVIEW", "INTERVIEW"):
+    if s in ("INTERVIEW SCHEDULED", "INITIAL INTERVIEW SCHEDULED", "TECHNICAL INTERVIEW", "INTERVIEW"):
         return "Interview Scheduled"
     if s == "INTERVIEWED":
         return "Interviewed"
@@ -92,16 +114,35 @@ def normalize_status(status: Optional[str]) -> str:
         "PASSED INITIAL INTERVIEW – ENDORSED FOR NEXT STAGE",
         "PASSED INITIAL INTERVIEW - ENDORSED FOR NEXT STAGE",
         "PASSED",
-        "ACCEPTED",
     ):
         return "Passed initial interview"
+    if s in ("ASSESSMENT SENT", "ASSESSMENT_SENT", "ASSESSMENT IN PROGRESS", "ASSESSMENT_IN_PROGRESS"):
+        return "Assessment Sent"
+    if s in ("ASSESSMENT COMPLETED", "ASSESSMENT_COMPLETED", "ASSESSMENT SUBMITTED", "ASSESSMENT_SUBMITTED"):
+        return "Assessment Completed"
+    if s in ("ASSESSMENT REVIEWED", "ASSESSMENT_REVIEWED"):
+        return "Assessment Reviewed"
+    if s in ("FINAL INTERVIEW SCHEDULED", "FINAL_INTERVIEW_SCHEDULED", "FINAL INTERVIEW"):
+        return "Final Interview Scheduled"
+    if s in ("FINAL INTERVIEW COMPLETED", "FINAL_INTERVIEW_COMPLETED"):
+        return "Final Interview Completed"
+    if s in ("SELECTED", "ACCEPTED"):
+        return "Selected"
+    if s in ("OFFER SENT", "OFFER_SENT", "OFFER"):
+        return "Offer Sent"
+    if s in ("OFFER ACCEPTED", "OFFER_ACCEPTED", "HIRED"):
+        return "Offer Accepted"
+    if s in ("OFFER DECLINED", "OFFER_DECLINED"):
+        return "Offer Declined"
+    if s in ("OFFER EXPIRED", "OFFER_EXPIRED"):
+        return "Offer Expired"
     return status.title()
 
 
 def get_status_display_label(status: Optional[str]) -> str:
     norm = normalize_status(status)
     if norm == "Passed initial interview":
-        return "Passed Initial Interview – Endorsed for next stage"
+        return "Passed Initial Interview"
     if norm == "Not Selected":
         return "Not selected"
     return norm
@@ -120,8 +161,22 @@ def is_passed_status(status: Optional[str]) -> bool:
 
 
 def is_shortlist_eligible_status(status: Optional[str]) -> bool:
-    """Withdrawn, Passed, and Not Selected applications are excluded from shortlisting."""
-    return not is_resolved_status(status)
+    """Withdrawn, resolved, and post-initial-interview applications are excluded from initial shortlisting."""
+    norm = normalize_status(status)
+    if is_resolved_status(norm):
+        return False
+    if norm in (
+        "Passed initial interview",
+        "Assessment Sent",
+        "Assessment Completed",
+        "Assessment Reviewed",
+        "Final Interview Scheduled",
+        "Final Interview Completed",
+        "Selected",
+        "Offer Sent",
+    ):
+        return False
+    return True
 
 
 def validate_status_transition(
@@ -212,6 +267,16 @@ async def sync_roster_items_for_application_status(
         "Interview Scheduled": "Interview Scheduled",
         "Interviewed": "Interviewed",
         "Passed initial interview": "Passed initial interview",
+        "Assessment Sent": "Assessment Sent",
+        "Assessment Completed": "Assessment Completed",
+        "Assessment Reviewed": "Assessment Reviewed",
+        "Final Interview Scheduled": "Final Interview Scheduled",
+        "Final Interview Completed": "Final Interview Completed",
+        "Selected": "Selected",
+        "Offer Sent": "Offer Sent",
+        "Offer Accepted": "Offer Accepted",
+        "Offer Declined": "Offer Declined",
+        "Offer Expired": "Offer Expired",
         "Not Selected": "Not selected",
     }
     target_stage = stage_map.get(new_norm)
@@ -358,11 +423,23 @@ async def apply_application_status_change(
         try:
             display_label = get_status_display_label(new_norm)
             if new_norm == "Passed initial interview":
-                notif_title = "Passed Initial Interview – Endorsed for next stage"
+                notif_title = f"Passed Initial Interview: {job_title}"
                 notif_msg = (
-                    f"Congratulations! Your application for {job_title} passed the initial interview and has been endorsed for the next stage. "
-                    "HR will contact you outside the system for the next steps."
+                    f"Congratulations! You passed the initial interview for {job_title}. "
+                    "Watch your portal for the next stage (assessment or final interview)."
                 )
+            elif new_norm == "Assessment Sent":
+                notif_title = f"Job Assessment Ready: {job_title}"
+                notif_msg = f"Your job-specific assessment for {job_title} is now available in your application tracker."
+            elif new_norm == "Final Interview Scheduled":
+                notif_title = f"Final Interview Scheduled: {job_title}"
+                notif_msg = f"Your final interview for {job_title} has been scheduled. Check your tracker for full details."
+            elif new_norm == "Selected":
+                notif_title = f"Congratulations! Selected for {job_title}"
+                notif_msg = f"HR has selected your application for {job_title}. A formal job offer will be sent in your portal."
+            elif new_norm == "Offer Sent":
+                notif_title = f"Job Offer Received: {job_title}"
+                notif_msg = f"You have received a formal job offer for {job_title}. Open your tracker to review and respond."
             elif new_norm == "Not Selected":
                 notif_title = f"Application Update: {job_title}"
                 reason_suffix = f" ({reason})" if reason else ""
@@ -425,6 +502,10 @@ async def apply_application_status_change(
         pass
 
     return application
+
+
+# Alias used by Phase 6 assessment & offer services
+transition_application_status = apply_application_status_change
 
 async def handle_application_viewed_event(
     db: AsyncSession,

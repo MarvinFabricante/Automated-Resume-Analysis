@@ -337,9 +337,9 @@ const CareersPage: React.FC = () => {
                 onClick={() => {
                   const role = localStorage.getItem('role');
                   if (role === 'CANDIDATE') {
-                    navigate(`/candidate/upload-resume/${job.job_id}`);
+                    navigate(`/candidate/apply/${job.job_id}`);
                   } else {
-                    navigate(`/apply/${job.job_id}`, { state: { job } });
+                    navigate(`/login?redirect=${encodeURIComponent(`/candidate/apply/${job.job_id}`)}`);
                   }
                 }}
                 className="job-card bg-white p-5 sm:p-6 md:p-8 rounded-2xl sm:rounded-[32px] border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 group flex flex-col relative overflow-hidden cursor-pointer will-change-transform"
@@ -407,9 +407,9 @@ const CareersPage: React.FC = () => {
                       e.stopPropagation();
                       const role = localStorage.getItem('role');
                       if (role === 'CANDIDATE') {
-                        navigate(`/candidate/upload-resume/${job.job_id}`);
+                        navigate(`/candidate/apply/${job.job_id}`);
                       } else {
-                        navigate(`/apply/${job.job_id}`, { state: { job } });
+                        navigate(`/login?redirect=${encodeURIComponent(`/candidate/apply/${job.job_id}`)}`);
                       }
                     }}
                     disabled={!job.is_active}

@@ -190,8 +190,8 @@ const Sidebar: React.FC = () => {
               badgeColor: 'bg-[#D60041] text-white',
             },
             {
-              label: 'Upload Resume',
-              path: '/candidate/smart-upload',
+              label: 'Find Matching Jobs',
+              path: '/candidate/general-apply',
               icon: <FileUp size={18} />,
             },
             { label: 'My Applications', path: '/candidate/applicationtracking', icon: <FileText size={18} /> },

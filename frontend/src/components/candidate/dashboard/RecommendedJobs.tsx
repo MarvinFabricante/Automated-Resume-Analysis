@@ -68,7 +68,7 @@ const RecommendedJobs: React.FC<RecommendedJobsProps> = ({ onBookmarkChange }) =
   const handleApply = (jobId: string | number | undefined) => {
     setIsModalOpen(false);
     if (jobId) {
-      navigate(`/candidate/upload-resume/${jobId}`);
+      navigate(`/candidate/apply/${jobId}`);
     } else {
       navigate('/candidate/findjobs');
     }

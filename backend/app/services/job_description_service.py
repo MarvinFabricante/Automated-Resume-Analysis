@@ -99,6 +99,9 @@ async def create_job(db: AsyncSession, job: JobCreate):
     raw_status = (job_data.get("status") or ("ACTIVE" if job_data.get("is_active", True) else "DRAFT")).strip().upper()
     if raw_status not in VALID_JOB_STATUSES:
         raw_status = "ACTIVE"
+    if raw_status == "ACTIVE" and job_data.get("assessment_enabled"):
+        # New job with assessment enabled must start as DRAFT until HR approves the assessment
+        raw_status = "DRAFT"
     job_data["status"] = raw_status
     job_data["is_active"] = raw_status == "ACTIVE"
     # Every new job starts with the default weights unless the admin already adjusted them.
@@ -306,6 +309,10 @@ async def transition_job_lifecycle_status(
         raise ValueError(
             f"Cannot transition job opening from '{old_status}' to '{new_status}'."
         )
+
+    if new_status == "ACTIVE":
+        from app.services.assessment_service import ensure_job_assessment_ready_for_active
+        await ensure_job_assessment_ready_for_active(db, db_job)
 
     now = datetime.utcnow()
     closed_at = now if new_status == "CLOSED" else None

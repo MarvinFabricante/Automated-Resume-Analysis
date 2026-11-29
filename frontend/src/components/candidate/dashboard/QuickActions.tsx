@@ -17,9 +17,9 @@ const QuickActions: React.FC = () => {
     },
     {
       icon: FileUp,
-      label: 'Upload Resume',
-      desc: 'Find jobs that fit you best',
-      path: '/candidate/smart-upload',
+      label: 'Find Matching Jobs',
+      desc: 'Build profile & see matching roles',
+      path: '/candidate/general-apply',
       iconColor: 'text-[#D10043]',
       iconBg: 'bg-rose-50 border-rose-100',
       hoverBorder: 'hover:border-rose-200'

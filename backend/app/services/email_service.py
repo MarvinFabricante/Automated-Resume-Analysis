@@ -851,23 +851,78 @@ async def send_application_status_update_email(
         "PASSED INITIAL INTERVIEW – ENDORSED FOR NEXT STAGE",
         "PASSED INITIAL INTERVIEW - ENDORSED FOR NEXT STAGE",
     ):
-        badge_text = "ENDORSED FOR NEXT STAGE"
+        badge_text = "PASSED INITIAL INTERVIEW"
         badge_style = "background-color: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0;"
         header_gradient = "linear-gradient(135deg, #059669 0%, #064e3b 100%)"
-        header_title = "Passed Initial Interview – Endorsed for Next Stage"
+        header_title = "Passed Initial Interview"
         subject = f"Congratulations: Passed Initial Interview for {job_title} | Mariwasa Siam Ceramics"
-        status_pill_label = "Passed Initial Interview – Endorsed for next stage"
+        status_pill_label = "Passed Initial Interview"
         intro_paragraph = (
             f"Congratulations! You passed the initial interview for <strong>{html.escape(job_title)}</strong> "
-            "and have been endorsed for the next stage of hiring."
+            "and are moving forward to the next stage of our recruitment process."
         )
         body_content = ""
         next_steps_title = "What Happens Next"
         next_steps = [
-            "HR will contact you directly by email or phone with the next schedule and requirements.",
-            "Your application history and message thread remain viewable in read-only mode on your portal.",
+            "Check your Mariwasa Recruitment portal for your job-specific assessment or final interview schedule.",
+            "You can continue tracking all upcoming stages and HR updates directly in your account.",
         ]
-        cta_label = "View Application History &rarr;"
+        cta_label = "View Application Tracker &rarr;"
+
+    elif status_clean in ("ASSESSMENT SENT", "ASSESSMENT_SENT"):
+        badge_text = "ASSESSMENT ASSIGNED"
+        badge_style = "background-color: #fef2f2; color: #991b1b; border: 1px solid #fecaca;"
+        header_gradient = "linear-gradient(135deg, #D60041 0%, #830027 100%)"
+        header_title = "Job-Specific Assessment Ready"
+        subject = f"Action Required: Job Assessment for {job_title} | Mariwasa Siam Ceramics"
+        status_pill_label = "Assessment Sent"
+        intro_paragraph = (
+            f"A job-specific assessment has been assigned for your <strong>{html.escape(job_title)}</strong> application."
+        )
+        body_content = ""
+        next_steps_title = "What To Do"
+        next_steps = [
+            "Log in to your Mariwasa Recruitment portal to take the assessment before the deadline.",
+            "You have one attempt with autosave enabled — answer honestly on your own.",
+        ]
+        cta_label = "Open My Application &rarr;"
+
+    elif status_clean in ("SELECTED",):
+        badge_text = "SELECTED"
+        badge_style = "background-color: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0;"
+        header_gradient = "linear-gradient(135deg, #059669 0%, #064e3b 100%)"
+        header_title = "Congratulations! You Have Been Selected"
+        subject = f"Congratulations: Selected for {job_title} | Mariwasa Siam Ceramics"
+        status_pill_label = "Selected"
+        intro_paragraph = (
+            f"We are pleased to share that you have been <strong>Selected</strong> for the "
+            f"<strong>{html.escape(job_title)}</strong> position at Mariwasa Siam Ceramics."
+        )
+        body_content = ""
+        next_steps_title = "What Happens Next"
+        next_steps = [
+            "HR will send your formal job offer directly in your Mariwasa Recruitment portal.",
+            "Watch your portal to review and accept or decline the offer.",
+        ]
+        cta_label = "View Application Portal &rarr;"
+
+    elif status_clean in ("OFFER SENT", "OFFER_SENT"):
+        badge_text = "JOB OFFER SENT"
+        badge_style = "background-color: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0;"
+        header_gradient = "linear-gradient(135deg, #059669 0%, #064e3b 100%)"
+        header_title = "Your Formal Job Offer Is Ready"
+        subject = f"Job Offer: {job_title} | Mariwasa Siam Ceramics"
+        status_pill_label = "Offer Sent"
+        intro_paragraph = (
+            f"Your formal job offer for <strong>{html.escape(job_title)}</strong> is ready to review in your portal."
+        )
+        body_content = ""
+        next_steps_title = "Next Steps"
+        next_steps = [
+            "Log in to your portal to review the position details, salary, start date, and offer expiry.",
+            "Accept or decline the offer before it expires. Contract signing and onboarding will be coordinated with HR outside the system after acceptance.",
+        ]
+        cta_label = "Review Job Offer &rarr;"
 
     elif status_clean in ("ON HOLD", "ON_HOLD"):
         badge_text = "APPLICATION ON HOLD"

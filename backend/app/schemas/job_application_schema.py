@@ -70,6 +70,21 @@ class JobApplicationBase(BaseModel):
     import_origin: Optional[str] = None
     imported_by: Optional[str] = None
 
+    # Full-Recruitment Remodel Fields (Phases 2-6)
+    form_snapshot: Optional[Dict[str, Any]] = None
+    field_sources: Optional[Dict[str, str]] = None
+    followup_questions: Optional[List[Dict[str, Any]]] = None
+    followup_answers: Optional[List[Dict[str, Any]]] = None
+    eligibility_evaluation_id: Optional[int] = None
+    eligibility_inputs_hash: Optional[str] = None
+    eligibility_snapshot: Optional[Dict[str, Any]] = None
+    assessment_status: Optional[str] = None
+    hr_decision: Optional[str] = None
+    hr_decision_note: Optional[str] = None
+    hr_decision_message: Optional[str] = None
+    hr_decision_by: Optional[str] = None
+    hr_decision_at: Optional[datetime] = None
+
     @field_validator("years_experience", "total_experience_months", mode="before")
     @classmethod
     def coerce_optional_int(cls, v: Any) -> Optional[int]:
@@ -116,6 +131,14 @@ class ApplicationResumeRequest(BaseModel):
 
 class HiredElsewhereWithdrawRequest(BaseModel):
     note: Optional[str] = None
+
+
+class HRDecisionRequest(BaseModel):
+    decision: str  # "SELECTED" | "NOT_SELECTED"
+    note: Optional[str] = None
+    message: Optional[str] = None
+    custom_email_subject: Optional[str] = None
+    custom_email_message: Optional[str] = None
 
 class JobApplicationViewedEvent(BaseModel):
     view_duration_seconds: float
@@ -194,8 +217,9 @@ class JobApplicationResponse(JobApplicationBase):
     @computed_field
     @property
     def is_read_only(self) -> bool:
-        from app.services.status_management_service import is_passed_status, is_withdrawn_status
-        return is_passed_status(self.status) or is_withdrawn_status(self.status)
+        from app.services.status_management_service import is_withdrawn_status, normalize_status
+        norm = normalize_status(self.status)
+        return is_withdrawn_status(norm) or norm in ("Offer Accepted", "Offer Declined", "Offer Expired")
 
     @computed_field
     @property

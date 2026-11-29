@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, Enum, JSON, DateTime
+from sqlalchemy import Column, Integer, String, Boolean, Enum, JSON, DateTime, Float
 import enum
 from app.utils.database import Base
 from sqlalchemy.orm import relationship
@@ -38,6 +38,13 @@ class JobDescription(Base):
     # Per-job scoring priorities (fractions summing to 1.0). NULL = inherit the
     # global default weights from System Settings.
     scoring_weights = Column(JSON, nullable=True)
+
+    # Full-Recruitment Remodel Extensions (Phase 2 & 6)
+    eligibility_threshold = Column(Float, nullable=False, default=80.0)
+    required_documents = Column(JSON, nullable=True, default=list)
+    assessment_enabled = Column(Boolean, nullable=False, default=False)
+    assessment_auto_send = Column(Boolean, nullable=False, default=False)
+    active_assessment_id = Column(Integer, nullable=True)
 
     # Relationships
     applications = relationship("JobApplication", back_populates="job", cascade="all, delete-orphan")

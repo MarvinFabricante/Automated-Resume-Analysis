@@ -45,6 +45,10 @@ class JobBase(BaseModel):
     experience_requirements: Optional[str] = None
     is_active: bool = True
     status: Optional[str] = "ACTIVE"
+    eligibility_threshold: Optional[float] = Field(default=80.0, ge=0.0, le=100.0)
+    required_documents: Optional[list[str]] = Field(default_factory=list)
+    assessment_enabled: Optional[bool] = False
+    assessment_auto_send: Optional[bool] = False
 
     @field_validator(
         "skills_requirements",
@@ -74,6 +78,7 @@ class JobResponse(JobBase):
     applicant_count: Optional[int] = None
     closed_at: Optional[datetime] = None
     archived_at: Optional[datetime] = None
+    active_assessment_id: Optional[int] = None
 
     @field_validator("status", mode="before")
     @classmethod
@@ -110,6 +115,10 @@ class JobUpdate(BaseModel):
     is_active: Optional[bool] = None
     # Send explicit null to drop custom weights and inherit the global default again.
     scoring_weights: Optional[JobScoringWeights] = None
+    eligibility_threshold: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+    required_documents: Optional[list[str]] = None
+    assessment_enabled: Optional[bool] = None
+    assessment_auto_send: Optional[bool] = None
 
     @field_validator(
         "skills_requirements",

@@ -42,6 +42,10 @@ interface FormDataState {
   education_requirements: string;
   experience_requirements: string;
   certifications_requirements: string;
+  eligibility_threshold: number;
+  required_documents_text: string;
+  assessment_enabled: boolean;
+  assessment_auto_send: boolean;
   is_active: boolean;
   scoring_weights: JobScoringWeights;
 }
@@ -76,6 +80,10 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSucc
     education_requirements: '',
     experience_requirements: '',
     certifications_requirements: '',
+    eligibility_threshold: 80,
+    required_documents_text: '',
+    assessment_enabled: false,
+    assessment_auto_send: false,
     is_active: true,
     scoring_weights: { ...DEFAULT_JOB_SCORING_WEIGHTS }
   });
@@ -180,10 +188,19 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSucc
         education_requirements: cleanRequirementInput(formData.education_requirements),
         experience_requirements: cleanRequirementInput(formData.experience_requirements),
         certifications_requirements: cleanRequirementInput(formData.certifications_requirements),
+        eligibility_threshold: Number(formData.eligibility_threshold) || 80,
+        required_documents: formData.required_documents_text
+          .split(',')
+          .map((d) => d.trim())
+          .filter(Boolean),
+        assessment_enabled: formData.assessment_enabled,
+        assessment_auto_send: formData.assessment_auto_send,
+        is_active: formData.assessment_enabled ? false : formData.is_active,
       };
+      const { required_documents_text: _reqTxt, ...cleanPayload } = normalizedForm;
       const payload = isAdmin
-        ? { ...normalizedForm, scoring_weights: effectiveWeights }
-        : (({ scoring_weights: _ignored, ...rest }) => rest)(normalizedForm);
+        ? { ...cleanPayload, scoring_weights: effectiveWeights }
+        : (({ scoring_weights: _ignored, ...rest }) => rest)(cleanPayload);
       const result = await createJob(payload).unwrap();
       
       setStatus({ type: 'success', message: 'Job posting has been created successfully!' });
@@ -198,6 +215,10 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSucc
           description: '', skills_requirements: '', 
           education_requirements: '', experience_requirements: '',
           certifications_requirements: '',
+          eligibility_threshold: 80,
+          required_documents_text: '',
+          assessment_enabled: false,
+          assessment_auto_send: false,
           is_active: true,
           scoring_weights: { ...globalDefaultWeights }
         });
@@ -553,6 +574,79 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSucc
                       emptyStateText="None required."
                       chipClassName="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 text-slate-700 text-[11px] font-bold rounded-full border border-slate-200"
                     />
+                  </div>
+                </div>
+
+                {/* Eligibility Threshold, Required Documents & Assessment Toggle */}
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-3">
+                  <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                    Eligibility &amp; Job-Specific Assessment
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Eligibility Threshold (%) — default 80
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={formData.eligibility_threshold}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            eligibility_threshold: Number(e.target.value) || 80,
+                          }))
+                        }
+                        className={inputClasses()}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Required Documents (comma-separated, optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.required_documents_text}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            required_documents_text: e.target.value,
+                          }))
+                        }
+                        placeholder="e.g., PRC License, Transcript of Records"
+                        className={inputClasses()}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4 pt-1">
+                    <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={formData.assessment_enabled}
+                        onChange={(e) =>
+                          setFormData((prev) => ({ ...prev, assessment_enabled: e.target.checked }))
+                        }
+                        className="h-4 w-4 rounded border-slate-300 text-[#d81159]"
+                      />
+                      Require job-specific assessment (saves as Draft until HR generates &amp; approves questions)
+                    </label>
+                    {formData.assessment_enabled && (
+                      <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={formData.assessment_auto_send}
+                          onChange={(e) =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              assessment_auto_send: e.target.checked,
+                            }))
+                          }
+                          className="h-4 w-4 rounded border-slate-300 text-[#d81159]"
+                        />
+                        Auto-send after Passed Initial Interview
+                      </label>
+                    )}
                   </div>
                 </div>
 
