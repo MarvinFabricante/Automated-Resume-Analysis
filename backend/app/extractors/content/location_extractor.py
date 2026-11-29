@@ -220,6 +220,13 @@ def parse_philippine_address(raw_text: str) -> Dict[str, Any]:
             # False-positive guard: institution suffix
             if re.search(r'^\s*(?:National\s+High\s+School|High\s+School|Science\s+High\s+School|University|College|Hospital)', following_str, re.I):
                 continue
+            # False-positive guard: street/avenue/road/subdivision/building names (e.g., "Lapu-Lapu Street, Quezon City")
+            if re.search(
+                r'^\s*(?:Street|St\.?|Avenue|Ave\.?|Road|Rd\.?|Boulevard|Blvd\.?|Drive|Dr\.?|Lane|Ln\.?|Highway|Hwy\.?|Extension|Ext\.?|Subd\.?|Subdivision|Village|Compound|Cpd\.?|Building|Bldg\.?|Tower|Plaza|Circle|Corner)\b',
+                following_str,
+                re.I,
+            ):
+                continue
             # False-positive guard: "QC" in Quality Control role/skill contexts vs Quezon City
             if alias.upper() == "QC":
                 matched_tok = text_without_zip[span[0]:span[1]]

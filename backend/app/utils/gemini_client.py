@@ -42,7 +42,7 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 DEFAULT_GEMINI_API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
-DEFAULT_GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.5-flash-lite")
+DEFAULT_GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash")
 
 _PROJECT_NUM_RE = re.compile(r"\bprojects/(\d{6,})\b")
 _PROJECT_SLUG_RE = re.compile(r"^projects/([a-z][a-z0-9\-]{4,30})$")
@@ -239,7 +239,15 @@ def load_gemini_models_from_env(env: Optional[Dict[str, str]] = None) -> List[st
         cleaned = item.removeprefix("models/")
         if cleaned and cleaned not in models:
             models.append(cleaned)
-    return models or list(DEFAULT_GEMINI_MODELS)
+    if not models:
+        return list(DEFAULT_GEMINI_MODELS)
+    # If env only specifies legacy Gemini 2.5 models (deprecated for new keys),
+    # append current live Gemini 3.5 fallbacks automatically so calls never dead-end on 404.
+    if all("2.5" in m.lower() for m in models):
+        for fb in DEFAULT_GEMINI_MODELS:
+            if fb not in models:
+                models.append(fb)
+    return models
 
 
 def parse_retry_after_header(value: Optional[str]) -> Optional[float]:
@@ -687,12 +695,18 @@ class GeminiClient:
 
         effective_budget = self._default_thinking_budget if thinking_budget is None else thinking_budget
         model_lower = model_name.lower()
-        if (
-            include_thinking_config
-            and effective_budget is not None
-            and ("2.5" in model_lower or "gemini-3" in model_lower)
-        ):
-            gen_config["thinkingConfig"] = {"thinkingBudget": int(effective_budget)}
+        if include_thinking_config and effective_budget is not None:
+            if "2.5" in model_lower:
+                gen_config["thinkingConfig"] = {"thinkingBudget": int(effective_budget)}
+            elif (
+                "gemini-3" in model_lower
+                or "gemini-4" in model_lower
+                or "flash-lite-latest" in model_lower
+            ):
+                if int(effective_budget) == 0:
+                    gen_config["thinkingConfig"] = {"thinkingLevel": "minimal"}
+                elif int(effective_budget) <= 1024:
+                    gen_config["thinkingConfig"] = {"thinkingLevel": "low"}
 
         payload: Dict[str, Any] = {
             "contents": [
@@ -918,7 +932,7 @@ class GeminiClient:
                         if (
                             isinstance(err, GeminiBadRequestError)
                             and include_thinking
-                            and "thinking" in str(err).lower()
+                            and ("thinking" in str(err).lower() or "invalid argument" in str(err).lower())
                         ):
                             include_thinking = False
                             self._key_manager.record_retry()
@@ -1158,7 +1172,7 @@ class GeminiClient:
                         if (
                             isinstance(err, GeminiBadRequestError)
                             and include_thinking
-                            and "thinking" in str(err).lower()
+                            and ("thinking" in str(err).lower() or "invalid argument" in str(err).lower())
                         ):
                             include_thinking = False
                             self._key_manager.record_retry()

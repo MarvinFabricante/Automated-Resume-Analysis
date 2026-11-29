@@ -1032,12 +1032,12 @@ interface InfoItemProps {
 
 const InfoItem: React.FC<InfoItemProps> = ({ icon, label, value }) => (
   <div className="flex items-start gap-3 bg-slate-50 p-4 rounded-2xl border border-transparent hover:border-slate-100 transition-colors">
-    <div className="mt-0.5 text-slate-400 bg-white p-1.5 rounded-lg shadow-sm border border-slate-100">
+    <div className="mt-0.5 text-slate-400 bg-white p-1.5 rounded-lg shadow-sm border border-slate-100 shrink-0">
       {icon}
     </div>
-    <div>
+    <div className="min-w-0 flex-1">
       <p className="text-[10px] font-bold uppercase text-slate-400 tracking-wider mb-0.5">{label}</p>
-      <p className="font-bold text-slate-800">{value}</p>
+      <p className="font-bold text-slate-800 break-words whitespace-normal leading-snug">{value || "Not specified"}</p>
     </div>
   </div>
 );

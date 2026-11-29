@@ -86,6 +86,8 @@ _CORE_HEADING_PATTERNS: Dict[str, re.Pattern] = {
         r"teaching\s+experience|research\s+experience|teaching\s*(?:&|and|/)\s*research\s+experience|"
         r"research\s*(?:&|and|/)\s*teaching\s+experience|administrative\s+experience|"
         r"consulting\s+experience|clinical\s+experience|sea\s+service(?:\s+record)?|"
+        r"book\s+writing\s+experience|paper\s+presentation\s+experience|"
+        r"speaker\s+experience|external\s+panelist\s+experience|coordinators?\s+assignment|"
         r"karanasan\s+sa\s+trabaho|mga\s+karanasan\s+sa\s+trabaho|"
         r"kasaysayan\s+ng\s+trabaho|karanasan)$",
         re.IGNORECASE,
@@ -127,6 +129,8 @@ _SUPPORTING_HEADING_PATTERNS: Dict[str, re.Pattern] = {
         r"licenses?\s*(?:&|and|/)\s*eligibilit(?:y|ies)|"
         r"eligibilit(?:y|ies)|government\s+eligibilit(?:y|ies)|"
         r"trainings?\s*(?:&|and|/)\s*certifications?|"
+        r"trainings?\s*(?:&|and|/)\s*certificates?|"
+        r"certification\s+training\s*(?:&|and|/)\s*examinations?|"
         r"certifications?\s*(?:&|and|/)\s*trainings?|"
         r"certifications?\s*(?:&|and|/)\s*awards?|"
         r"certifications?\s*(?:&|and|/)\s*achievements?|"
@@ -158,8 +162,8 @@ _SUPPORTING_HEADING_PATTERNS: Dict[str, re.Pattern] = {
         re.IGNORECASE,
     ),
     "PERSONAL": re.compile(
-        r"^(?:personal\s+information|personal\s+details|personal\s+data|"
-        r"contact\s+information|contact\s+details|contact|biodata|bio[\s\-]data|"
+        r"^(?:personal\s+information|personal\s+details|personal\s+data|personal\s+background|"
+        r"contact\s+information|contact\s+details|contact|home\s+address|biodata|bio[\s\-]data|"
         r"applicant\s+information|candidate\s+information|"
         r"impormasyong\s+personal|personal\s+na\s+impormasyon|datos\s+personal)$",
         re.IGNORECASE,
@@ -187,13 +191,17 @@ _SUPPORTING_HEADING_PATTERNS: Dict[str, re.Pattern] = {
     ),
     "AFFILIATIONS": re.compile(
         r"^(?:affiliations?|professional\s+affiliations?|memberships?|"
-        r"professional\s+memberships?|organizations?)$",
+        r"professional\s+memberships?|professional\s+organization\s+memberships?|"
+        r"international\s+organization\s+memberships?|local\s+organization\s+memberships?|"
+        r"participation\s+in\s+a?\s*professional\s+conferences?|organizations?)$",
         re.IGNORECASE,
     ),
     "PUBLICATIONS": re.compile(
         r"^(?:publications?|research\s+publications?|selected\s+publications?|"
         r"peer[\s\-]reviewed\s+publications?|journal\s+publications?|published\s+papers?|"
-        r"conference\s+papers?|conference\s+presentations?|presentations?|patents?|research\s+outputs?)$",
+        r"published\s+works?|conference\s+papers?|conference\s+presentations?|"
+        r"paper\s+presentation(?:\s+experience)?|book\s+writing(?:\s+experience)?|"
+        r"presentations?|patents?|research\s+outputs?)$",
         re.IGNORECASE,
     ),
 }
@@ -431,7 +439,8 @@ _NON_RESUME_RULES: Dict[str, Dict[str, Any]] = {
                         r"graduate\s+thesis|doctoral\s+dissertation|dissertation\s+manuscript|"
                         r"capstone\s+project\s+(?:documentation|manuscript|paper|report|proposal)|"
                         r"thesis\s+proposal|capstone\s+proposal|research\s+proposal|"
-                        r"research\s+paper|term\s+paper|laboratory\s+report|lab\s+report|"
+                        r"research\s+paper(?!\s+(?:technical\s+)?(?:reviewer|presenter|evaluator|editor))|"
+                        r"term\s+paper|laboratory\s+report|lab\s+report|"
                         r"feasibility\s+study|business\s+plan|project\s+proposal|"
                         r"annual\s+report|financial\s+report|incident\s+report|"
                         r"ojt\s+narrative\s+report|practicum\s+(?:narrative\s+)?report|"
@@ -500,7 +509,7 @@ _NON_RESUME_RULES: Dict[str, Dict[str, Any]] = {
                         r"for\s+having\s+successfully\s+completed|given\s+this\s+\d{1,2}(?:st|nd|rd|th)?\s+day\s+of)\b", re.IGNORECASE), 9.0),
             (re.compile(r"\b(?:office\s+of\s+the\s+registrar|university\s+registrar|"
                         r"general\s+weighted\s+average|grading\s+system|tuition\s+fee|"
-                        r"miscellaneous\s+fee|subject\s+code|course\s+code|units\s+earned|"
+                        r"miscellaneous\s+fee|subject\s+code|course\s+code|"
                         r"remarks\s*:\s*passed)\b", re.IGNORECASE), 3.5),
         ],
     },
@@ -663,7 +672,7 @@ _DISTINCT_THESIS_SECTION_CUES: List[Tuple[str, re.Pattern]] = [
     ("significance_of_the_study", re.compile(r"\b(?:significance\s+of\s+the\s+study|kahalagahan\s+ng\s+pag[\s\-]aaral)\b", re.IGNORECASE)),
     ("definition_of_terms", re.compile(r"\b(?:(?:operational\s+)?definition\s+of\s+terms|katuturan\s+ng\s+mga\s+talakay)\b", re.IGNORECASE)),
     ("hypothesis_of_the_study", re.compile(r"\b(?:null\s+hypothesis|alternative\s+hypothesis|hypothes(?:is|es)\s+of\s+the\s+study|research\s+hypothes(?:is|es))\b", re.IGNORECASE)),
-    ("research_methodology", re.compile(r"\b(?:research\s+methodology|research\s+design|research\s+locale|locale\s+of\s+the\s+study|research\s+instrument|data\s+gathering\s+procedure|sampling\s+(?:technique|method|design)|population\s+and\s+sampling|respondents?\s+of\s+the\s+study|statistical\s+treatment\s+of\s+data|materials\s+and\s+methods|disenyo\s+ng\s+pananaliksik|metodolohiya\s+ng\s+pananaliksik)\b", re.IGNORECASE)),
+    ("research_methodology", re.compile(r"\b(?:research\s+methodology|research\s+design|research\s+locale|locale\s+of\s+the\s+study|research\s+instrument(?!\s+validator)|data\s+gathering\s+procedure|sampling\s+(?:technique|method|design)|population\s+and\s+sampling|respondents?\s+of\s+the\s+study|statistical\s+treatment\s+of\s+data|materials\s+and\s+methods|disenyo\s+ng\s+pananaliksik|metodolohiya\s+ng\s+pananaliksik)\b", re.IGNORECASE)),
     ("results_and_discussion", re.compile(r"\b(?:results?\s+and\s+discussion|presentation,?\s+analysis,?\s+and\s+interpretation\s+of\s+data|findings\s+and\s+discussion|experimental\s+results?|evaluation\s+results?|resulta\s+at\s+diskusyon)\b", re.IGNORECASE)),
     ("summary_conclusions_recommendations", re.compile(r"\b(?:summary\s+of\s+findings|summary,?\s+conclusions?,?\s+and\s+recommendations?|conclusions?\s+and\s+recommendations?|buod,?\s+konklusyon\s+at\s+rekomendasyon|konklusyon\s+at\s+rekomendasyon)\b", re.IGNORECASE)),
     ("thesis_evaluation_metrics", re.compile(r"\b(?:likert\s+scale|weighted\s+mean|slovins?\s+formula|cronbach'?s?\s+alpha|iso(?:/iec)?\s*25010|system\s+usability\s+scale)\b", re.IGNORECASE)),
@@ -855,16 +864,25 @@ def _analyze_academic_manuscript_signals(
         signals.append("academic_paper:figure_table_caption(1)(+2.0)")
 
     adviser_hits = _ADVISER_OR_PROPONENT_RE.findall(text)
+    top_35_text = "\n".join(lines[:35])
+    has_top_contact = bool(_EMAIL_RE.search(top_35_text) or _PHONE_RE.search(top_35_text))
     has_standalone_cv_top = (
         not boilerplate_matches
         and len(distinct_chapters) == 0
         and len(matched_thesis_cues) == 0
         and first_appendix_line_idx is None
-        and bool(
-            re.search(
-                r"\b(?:curriculum\s+vitae|c\.?\s*v\.?|r[eé]sum[eé]|personal\s+data\s+sheet)\b",
-                "\n".join(lines[:10]),
-                re.IGNORECASE,
+        and (
+            bool(
+                re.search(
+                    r"\b(?:curriculum\s+vitae|c\.?\s*v\.?|r[eé]sum[eé]|personal\s+data\s+sheet)\b",
+                    "\n".join(lines[:10]),
+                    re.IGNORECASE,
+                )
+            )
+            or (
+                first_core_line_idx is not None
+                and first_core_line_idx < 45
+                and has_top_contact
             )
         )
     )
@@ -1280,6 +1298,12 @@ def _build_rejection_message(
     )
 
 
+_ACADEMIC_CV_PROFILE_ID_RE = re.compile(
+    r"\b(?:orcid(?:\s*no\.?|\s*id)?|scopus\s+author\s+id|researchgate|google\s+scholar)\b",
+    re.IGNORECASE,
+)
+
+
 def _looks_like_explicit_long_cv(text: str, page_count: Optional[int], filename: Optional[str] = None) -> bool:
     """
     Allow comprehensive genuine academic/executive CVs up to 20 pages while still
@@ -1292,12 +1316,16 @@ def _looks_like_explicit_long_cv(text: str, page_count: Optional[int], filename:
         return False
     if _THESIS_UNMISTAKABLE_BOILERPLATE_RE.search(stripped) or _CHAPTER_HEADING_RE.search(stripped):
         return False
-    top_chunk = stripped[:2200]
+    top_chunk = stripped[:2400]
     if re.search(r"\b(?:table\s+of\s+contents|user(?:'?s)?\s+manual|operations\s+manual|software\s+requirements?\s+specification)\b", top_chunk, re.IGNORECASE):
         return False
     has_cv_marker = bool(
         re.search(r"\b(?:curriculum\s+vitae|c\.?\s*v\.?|personal\s+data\s+sheet|csc\s+form\s+212)\b", top_chunk, re.IGNORECASE)
         or (filename and re.search(r"\b(?:cv|curriculum[\s_\-]?vitae)\b", filename, re.IGNORECASE))
+        or (
+            re.search(r"^\s*(?:education|work\s+experience|professional\s+experience|objective)\s*$", top_chunk, re.IGNORECASE | re.MULTILINE)
+            and (_ACADEMIC_CV_PROFILE_ID_RE.search(top_chunk) or re.search(r"^\s*(?:work\s+experience|professional\s+experience)\s*$", top_chunk, re.IGNORECASE | re.MULTILINE))
+        )
     )
     has_contact = bool(_EMAIL_RE.search(top_chunk) or _PHONE_RE.search(top_chunk))
     return has_cv_marker and has_contact
@@ -1440,6 +1468,7 @@ def validate_resume_document(
     cv_filename_hint = bool(
         filename and re.search(r"\b(?:cv|curriculum[\s_\-]?vitae)\b", os.path.basename(filename), re.IGNORECASE)
     )
+    has_academic_profile_ids = bool(_ACADEMIC_CV_PROFILE_ID_RE.search(top_region))
     is_explicit_cv = (
         not academic_analysis["has_embedded_cv_appendix"]
         and not academic_analysis["hard_veto"]
@@ -1447,6 +1476,8 @@ def validate_resume_document(
             bool(re.search(r"\b(?:curriculum\s+vitae|c\.?\s*v\.?)\b", top_title_block, re.IGNORECASE))
             or (cv_filename_hint and len(core_headings) >= 2)
             or (len(core_headings) >= 2 and "PUBLICATIONS" in supporting_headings)
+            or (len(core_headings) >= 2 and has_academic_profile_ids)
+            or (len(core_headings) >= 2 and len(supporting_headings) >= 3)
         )
     )
 
@@ -1588,6 +1619,16 @@ def validate_resume_document(
         and word_count < (9500 if is_explicit_cv else 5500)
     )
 
+    # Academic bibliography / DOI citations should NOT penalize genuine academic/research CVs
+    # listing their own published papers under a Publications section.
+    is_genuine_academic_cv_with_pubs = (
+        (is_explicit_cv or "PUBLICATIONS" in supporting_headings or has_academic_profile_ids)
+        and len(core_headings) >= 2
+        and (valid_name or has_personal_email or has_phone)
+        and not academic_analysis["hard_veto"]
+        and not academic_analysis["has_embedded_cv_appendix"]
+    )
+
     for cat_key, cfg in _NON_RESUME_RULES.items():
         cat_pts = 0.0
         if cat_key == "certificate_or_official_record" or has_strong_resume_body:
@@ -1600,7 +1641,7 @@ def validate_resume_document(
                 negative_signals.append(f"{cat_key}:title_match(+{weight:.1f})")
             elif cat_key in ("manual_or_guide", "academic_paper", "financial_document", "legal_or_correspondence", "misc_non_resume") and pat.search(text[:3500]):
                 if has_strong_resume_body:
-                    # Inside a structured resume body, a lone keyword like "user manual",
+                    # Inside a structured resume/CV body, a lone keyword like "user manual",
                     # "standard operating procedure", or "balance sheet" is likely a job duty;
                     # treat as a soft signal only (requires corroborating non-resume structure).
                     sub_w = 2.0
@@ -1610,6 +1651,8 @@ def validate_resume_document(
                 negative_signals.append(f"{cat_key}:early_match(+{sub_w:.1f})")
 
         for pat, weight in cfg["body_patterns"]:
+            if cat_key == "academic_paper" and is_genuine_academic_cv_with_pubs and "doi" in pat.pattern:
+                continue
             if pat.search(text):
                 cat_pts += weight
                 negative_signals.append(f"{cat_key}:body_match(+{weight:.1f})")
@@ -1625,15 +1668,6 @@ def validate_resume_document(
         )
         negative_signals.extend(academic_analysis["signals"])
 
-    # Academic bibliography references boost academic_paper negative score, EXCEPT on genuine
-    # academic/research CVs listing their own published papers under a Publications section.
-    is_genuine_academic_cv_with_pubs = (
-        (is_explicit_cv or "PUBLICATIONS" in supporting_headings)
-        and len(core_headings) >= 2
-        and (valid_name or has_personal_email or has_phone)
-        and not academic_analysis["hard_veto"]
-        and not academic_analysis["has_embedded_cv_appendix"]
-    )
     if has_academic_refs and not is_genuine_academic_cv_with_pubs:
         category_scores["academic_paper"] = category_scores.get("academic_paper", 0.0) + 3.5
         negative_signals.append("academic_paper:academic_references(+3.5)")
@@ -1937,8 +1971,8 @@ def fast_precheck_non_resume(
         filename=filename,
     )
     is_short_with_strong_positive = (
-        (p_cnt is None or p_cnt <= 6)
-        and word_count < 3500
+        (p_cnt is None or p_cnt <= 20)
+        and word_count < 9000
         and float(quick.get("score") or 0.0) > 0.0
         and quick["reason_code"] not in ("blank_form", "document_too_long", "detected_thesis_manuscript")
     )

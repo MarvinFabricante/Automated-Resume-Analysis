@@ -374,3 +374,242 @@ def test_nlp_plus_gemini_merges_and_maximizes_cv_and_resume_extraction():
     assert "Additional CV Highlights:" in prompt
     assert "Kiln Defect Reduction Analytics" in prompt
     assert "DOLE-BOSH" in prompt
+
+
+def test_faculty_12_page_cv_without_cv_title_and_qa_resume_both_accepted():
+    """
+    Regression test modeled directly on real panelist PDFs:
+    1. 12-page Assistant Professor academic CV with NO literal 'Curriculum Vitae' title,
+       mentioning 'Capstone Adviser', 'Research Instrument Validator', 'Research paper
+       technical reviewer', '33 units earned (Dissertation writing)', 'Thesis 2 Final Defense',
+       ISBNs, and DOIs — MUST be accepted as a valid CV (NOT rejected as Thesis Manuscript).
+    2. 1-page Software QA Tester resume mentioning 'Release Notes' — MUST be accepted.
+    """
+    faculty_pages = [
+        (
+            "RONINA R. CAOILI-TAYUAN\n"
+            "Assistant Professor\n"
+            "OBJECTIVE\n"
+            "To make a meaningful contribution to the success of a higher education institution.\n"
+            "ORCID No.: https://orcid.org/0000-0003-2158-0916\n"
+            "SCOPUS Author ID 57204647596\n"
+            "CONTACT\n"
+            "PHONE: (+63) 9177220803\n"
+            "EMAIL: rctayuan@ust.edu.ph roninaricardocaoili@gmail.com\n"
+            "HOME ADDRESS\n"
+            "Commonwealth, Quezon City 1126, Manila, Philippines\n"
+            "EDUCATION\n"
+            "Doctor of Information Technology (DIT)\n"
+            "September 2019 - Present\n"
+            "*33 units earned, AY2021-2022 (Dissertation writing)\n"
+            "De La Salle University - Manila\n"
+            "Master of Science in Computer Science (MSCS) | Mapua University | 2007 - 2010\n"
+            "Bachelor of Science in Computer Engineering (BSCpE) | Mapua University | 1997 - 2002\n"
+            "WORK EXPERIENCE\n"
+            "University of Santo Tomas (Assistant Professor) | November 6, 2013 - Present\n"
+            "Colegio de San Juan de Letran (Director) | June 15, 2009 - May 31, 2015\n"
+            "Mapua University (Faculty) | October 8, 2007 - May 31, 2009\n"
+        ),
+        (
+            "SUMMARY OF QUALIFICATIONS\n"
+            "• Computer literate in C++, Java, SAP Business 1, Oracle, MySQL, IoT, Software Engineering\n"
+            "• Capstone Adviser\n"
+            "• Research paper technical reviewer for International Conferences\n"
+            "• Microsoft Certified Professional: Systems Engineer/Administrator\n"
+            "COORDINATORS ASSIGNMENT\n"
+            "Regular Member - Scientific Panel Members | University of Santo Tomas | 2024 - Present\n"
+            "TRAINING AND CERTIFICATES\n"
+            "Google Certified Educator Level 1 | May 15, 2026\n"
+        ),
+        (
+            "CERTIFICATION TRAINING AND EXAMINATIONS\n"
+            "Gemini Certified Educator | May 12, 2026 - May 12, 2029\n"
+            "Microsoft Certified IT Professional | May 27, 2013 - Present\n"
+            "BOOK WRITING EXPERIENCE\n"
+            "IT Application Tools in Business (ISBN: 978-971-98-1580-8) | C&E Publishing\n"
+            "Database Management System Essentials | Lecture and Laboratory Manual\n"
+        ),
+        (
+            "PAPER PRESENTATION EXPERIENCE\n"
+            "Assessing Machine Learning Algorithms for Data-Driven Rice Yield Prediction | Nov 15, 2025\n"
+            "RESEARCH PUBLICATION\n"
+            "International Journal of Innovation, Management and Technology\n"
+            "Manuscript received December 18, 2023; accepted February 23, 2024; published August 13, 2024\n"
+            "DOI: 10.18178/ijimt.2024.15.3.964 | Google Scholar: 3 citations\n"
+        ),
+        (
+            "PARTICIPATION IN A PROFESSIONAL CONFERENCE\n"
+            "SESSION CHAIR | TECHNICAL COMMITTEE MEMBER AND REVIEWER\n"
+            "RESEARCH INSTRUMENT VALIDATOR\n"
+            "Trinity University of Asia | June 18, 2024\n"
+        ),
+        (
+            "RESEARCH EXPERIENCE\n"
+            "Author/Co-Author | University of Santo Tomas | 2018 - 2025\n"
+            "EXTERNAL PANELIST EXPERIENCE\n"
+            "Information Technology (IT) & Computer Science (CS) Thesis 2 Final Defense\n"
+            "External Panel Member | STI Academic Center, Cainta, Rizal\n"
+        ),
+        "SPEAKER EXPERIENCE\nResource Speaker | FEU Institute of Technology | June 8, 2024\n",
+        "PROFESSIONAL ORGANIZATION MEMBERSHIP\nInstitute of Computer Engineers of the Philippines\n",
+        "LOCAL ORGANIZATION MEMBERSHIP\nPhilippine Society of Information Technology Educators (PSITE)\n",
+        "PERSONAL BACKGROUND\nBirthdate : August 3, 1980\nAge : 45 years old\nMarital Status : Married\nReligion : Roman Catholic\n",
+        "ADDITIONAL SEMINARS\nFaculty Research Colloquium | Mapua University | 2022\n",
+        "REFERENCES\nDr. Jonathan W. L. Salvacion | Dean, Graduate School | Mapua University | (02) 8247-5000\n",
+    ]
+
+    qa_pages = [
+        (
+            "CASELYN PARAYAOAN\n"
+            "SOFTWARE QA TESTER\n"
+            "CONTACT\n"
+            "(+63) 966-880-7703 | crparayaoan@gmail.com | Brgy.172, Pasay City, Philippines\n"
+            "EDUCATION\n"
+            "FEU INSTITUTE OF TECHNOLOGY | 2018 - 2022\n"
+            "Bachelor of Science in Computer Science with Specialization in Software Engineering\n"
+            "SKILLS\n"
+            "Manual Testing: Functional, Non-Functional, UAT, Smoke, Regression\n"
+            "Automation: Cypress, Python, Playwright\n"
+            "WORK EXPERIENCE\n"
+            "QA Software Tester | iRely Philippines | Dec 2022 - Present\n"
+            "• Performed automated testing using Playwright through Azure DevOps CI/CD pipelines.\n"
+            "• Built installers and prepared end-of-day Release Notes summarizing JIRA fixes.\n"
+            "Software QA | Achieve Without Borders Inc. | Sep 2021 - Nov 2022\n"
+            "• Executed end-to-end Cypress automation scripts for ERP applications.\n"
+        )
+    ]
+
+    fac_pdf = _write_multipage_pdf(faculty_pages, prefix="ronina_faculty_cv_")
+    qa_pdf = _write_multipage_pdf(qa_pages, prefix="caselyn_qa_resume_")
+    try:
+        with patch("app.services.gemini_service.should_invoke_gemini_for_resume", return_value=(False, "local_only")):
+            fac_res = process_resume(fac_pdf, "pdf")
+            qa_res = process_resume(qa_pdf, "pdf")
+    finally:
+        os.unlink(fac_pdf)
+        os.unlink(qa_pdf)
+
+    assert fac_res["is_valid_resume"] is True, fac_res.get("resume_validation")
+    assert fac_res["page_count"] == 12
+    assert fac_res["document_type"] == "cv"
+    assert "ronina" in (fac_res.get("fullname") or "").lower()
+
+    assert qa_res["is_valid_resume"] is True, qa_res.get("resume_validation")
+    assert "caselyn" in (qa_res.get("fullname") or "").lower()
+
+
+def test_gemini_literal_overrides_location_relevance_noise_pruning_and_thinking_level():
+    """
+    Regression test verifying:
+    1) Philippine street names like 'Lapu-Lapu Street, Quezon City' are NOT misparsed as 'Lapu-Lapu City, Cebu'.
+    2) Gemini literal extraction overrides wrong local location/name/title/degree/institution,
+       recomputes experience relevance, prunes address/building noise from skills, and drops
+       garbled local education & company-less bogus work entries.
+    3) Gemini 3.5 models send thinkingLevel='minimal' (not deprecated thinkingBudget=0).
+    """
+    from app.extractors.content.location_extractor import parse_philippine_address
+    from app.extractors.resume_processor import _apply_gemini_verification_and_enrichment
+    from app.utils.gemini_client import GeminiClient
+    from app.utils.gemini_key_manager import GeminiKeyManager
+
+    # 1. Local street-name guard
+    parsed_addr = parse_philippine_address(
+        "Block 21 Lot 25 Lapu-Lapu Street, Brgy. Batasan Hills, Commonwealth, Quezon City 1126, Manila, Philippines"
+    )
+    assert "lapu-lapu" not in (parsed_addr.get("normalized_location") or "").lower()
+    assert "quezon" in (parsed_addr.get("normalized_location") or "").lower()
+
+    # 2. Gemini 3.5 thinkingConfig payload check
+    km = GeminiKeyManager(["fake-key-1234567890"])
+    client = GeminiClient(km, models=["gemini-3.5-flash-lite"])
+    payload = client._build_payload(prompt="hi", model_name="gemini-3.5-flash-lite", thinking_budget=0)
+    assert payload["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "minimal"}
+
+    # 3. Gemini literal override of garbled two-column CV local snapshot
+    extracted = {
+        "fullname": "To Make A. Meaningful Contribution To",
+        "email": "rctayuan@ust.edu.ph",
+        "phone": "+63 917 722 0803",
+        "location": "Lapu-Lapu City, Cebu",
+        "job_title": "University of Santo Tomas",
+        "company": "Institute of Information and Computing Sciences",
+        "years_experience": 19,
+        "relevance": "19+ years of experience as University of Santo Tomas",
+        "degree": "excellence.",
+        "institution": "ORCID No.:",
+        "highest_educational_attainment": "Tertiary / College",
+        "skills_list": ["C++", "Java", "QuickBooks & Xero", "G/F Main Building", "España Boulevard", "Manila"],
+        "skills": "C++ | Java | QuickBooks & Xero | G/F Main Building | España Boulevard | Manila",
+        "certifications_list": [],
+        "certifications": "",
+        "work_experiences": [
+            {"job_title": "University of Santo Tomas", "company_name": "Institute of Information and Computing Sciences"},
+            {"job_title": "Gemini Certified Educator", "company_name": ""},
+        ],
+        "education_entries": [
+            {"degree_or_course": "excellence.", "institution_name": "ORCID No.:"},
+        ],
+    }
+    validation = {"is_resume": True, "confidence": 0.99, "document_subtype": "cv", "metrics": {"core_headings": ["EDUCATION", "EXPERIENCE"]}}
+    gemini_payload = {
+        "is_resume": True,
+        "document_type": "cv",
+        "confidence": 0.99,
+        "reason": "Academic faculty CV.",
+        "ai_summary": "Assistant Professor at University of Santo Tomas with 19 years of teaching and research experience.",
+        "career_domain": "Academic / Higher Education",
+        "seniority_level": "Senior",
+        "corrected_fullname": "Ronina R. Caoili-Tayuan",
+        "corrected_email": "rctayuan@ust.edu.ph",
+        "corrected_phone": "+63 917 722 0803",
+        "corrected_location": "Quezon City, Metro Manila, Philippines",
+        "corrected_job_title": "Assistant Professor",
+        "corrected_company": "University of Santo Tomas",
+        "corrected_years_experience": 19,
+        "corrected_degree": "Doctor of Information Technology (DIT)",
+        "corrected_institution": "De La Salle University - Manila",
+        "corrected_highest_attainment": "Doctorate",
+        "extracted_skills": ["Machine Learning", "MySQL", "Software Engineering"],
+        "inferred_skills": ["Academic Research"],
+        "false_positive_skills": ["QuickBooks & Xero"],
+        "extracted_certifications": ["Microsoft Certified Professional", "Google Certified Educator Level 1"],
+        "work_experiences": [
+            {"job_title": "Assistant Professor", "company_name": "University of Santo Tomas", "start_date": "Nov 2013", "end_date": "Present", "responsibilities": ["Teaches IT and research courses."]},
+        ],
+        "education_entries": [
+            {"degree_or_course": "Doctor of Information Technology (DIT)", "institution_name": "De La Salle University - Manila", "year": "2019 - Present"},
+            {"degree_or_course": "Master of Science in Computer Science (MSCS)", "institution_name": "Mapua University", "year": "2007 - 2010"},
+        ],
+        "gemini_model": "gemini-3.5-flash-lite",
+        "cached": False,
+    }
+    with patch("app.services.gemini_service.should_invoke_gemini_for_resume", return_value=(True, "smart_verify_and_enhance")), \
+         patch("app.services.gemini_service.gemini_verify_and_enhance_resume", return_value=gemini_payload):
+        _apply_gemini_verification_and_enrichment(
+            raw_text="RONINA R. CAOILI-TAYUAN Assistant Professor University of Santo Tomas",
+            extracted_data=extracted,
+            validation=validation,
+            file_signals={"page_count": 12},
+            file_path="/tmp/CV_RCTayuan.pdf",
+        )
+
+    assert extracted["fullname"] == "Ronina R. Caoili-Tayuan"
+    assert extracted["location"] == "Quezon City, Metro Manila, Philippines"
+    assert extracted["job_title"] == "Assistant Professor"
+    assert extracted["company"] == "University of Santo Tomas"
+    assert "Assistant Professor" in extracted["relevance"]
+    assert "University of Santo Tomas" not in extracted["relevance"]
+    assert extracted["degree"] == "Doctor of Information Technology (DIT)"
+    assert extracted["institution"] == "De La Salle University - Manila"
+    assert extracted["highest_educational_attainment"] == "Doctorate"
+    assert "QuickBooks & Xero" not in extracted["skills_list"]
+    assert "G/F Main Building" not in extracted["skills_list"]
+    assert "España Boulevard" not in extracted["skills_list"]
+    assert "Manila" not in extracted["skills_list"]
+    assert "Machine Learning" in extracted["skills_list"]
+    assert "Microsoft Certified Professional" in extracted["certifications_list"]
+    # Garbled local education & company-less work fragments dropped
+    assert all(e.get("degree_or_course") != "excellence." for e in extracted["education_entries"])
+    assert all(w.get("job_title") != "Gemini Certified Educator" for w in extracted["work_experiences"])
+
+
