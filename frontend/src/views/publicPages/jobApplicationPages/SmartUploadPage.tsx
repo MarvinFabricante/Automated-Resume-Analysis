@@ -282,7 +282,7 @@ const SmartUploadPage: React.FC = () => {
                   Smart Application <span className="text-[#D60041]">Portal</span>
                 </h1>
                 <p className="text-lg text-slate-500 font-medium max-w-2xl leading-relaxed">
-                  Not sure which role fits? Upload your resume and our AI will analyze your skills to match you with the perfect career opportunities at Mariwasa.
+                  Not sure which role fits? Upload your resume or CV and our NLP + Gemini AI will maximize extraction of your skills, experience, and credentials to match you with the best career opportunities at Mariwasa.
                 </p>
               </div>
             </div>

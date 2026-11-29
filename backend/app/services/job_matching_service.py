@@ -2678,6 +2678,24 @@ def calculate_match_score(
 
     # ── Rule-based scoring ────────────────────────────────────────────────────
     resume_skills = resume_data.get("skills", "")
+    # Combine NLP + Gemini extracted/inferred skills when present in list form
+    extra_skill_sources = (
+        list(resume_data.get("skills_list") or [])
+        + list(resume_data.get("ai_extracted_skills") or [])
+        + list(resume_data.get("ai_inferred_skills") or [])
+    )
+    if extra_skill_sources:
+        if isinstance(resume_skills, list):
+            base_items = [str(s).strip() for s in resume_skills if str(s).strip()]
+        else:
+            base_items = [s.strip() for s in re.split(r"[|,\n]+", str(resume_skills or "")) if s.strip()]
+        seen_sk = {s.lower() for s in base_items}
+        for sk in extra_skill_sources:
+            clean_sk = str(sk).strip()
+            if clean_sk and clean_sk.lower() not in seen_sk:
+                seen_sk.add(clean_sk.lower())
+                base_items.append(clean_sk)
+        resume_skills = " | ".join(base_items)
     job_skills = job.skills_requirements or ""
     skills_result = calculate_skills_match(resume_skills, job_skills, fuzzy_threshold=fuzzy_th)
     skill_rows = [r for r in requirement_evaluations if r["field"] == "skills"]
@@ -2781,12 +2799,23 @@ def calculate_match_score(
     )
     edu_status = education_result.get("status", STATUS_MEETS)
 
-    # Certifications matching (never fall back to skills — only actual certifications)
+    # Certifications matching (never fall back to skills — only actual certifications & accredited trainings)
     raw_certs = resume_data.get("certifications")
     if not raw_certs or (isinstance(raw_certs, str) and _is_no_cert_requirement(raw_certs)):
         raw_certs = resume_data.get("candidate_certifications") or resume_data.get("certifications_list") or ""
     if isinstance(raw_certs, str) and is_no_value(raw_certs):
         raw_certs = ""
+    # Also include accredited trainings/seminars extracted from CVs (e.g. DOLE-BOSH, TESDA, ISO trainings)
+    cv_trainings = resume_data.get("trainings_and_seminars") or []
+    if isinstance(cv_trainings, list) and cv_trainings:
+        training_items = [str(t).strip() for t in cv_trainings if str(t).strip() and not is_no_value(t)]
+        if training_items:
+            if isinstance(raw_certs, list):
+                raw_certs = list(raw_certs) + training_items
+            elif raw_certs:
+                raw_certs = f"{raw_certs} | " + " | ".join(training_items)
+            else:
+                raw_certs = " | ".join(training_items)
     certs_result = calculate_certifications_match(
         raw_certs,
         job_desc,

@@ -400,7 +400,7 @@ const CandidateSmartUploadPage: React.FC = () => {
 
                 <div className="space-y-1 min-w-0">
                   <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 tracking-tight leading-tight">
-                    Upload Your <span className="text-[#D10043]">Resume</span>
+                    Upload Your <span className="text-[#D10043]">Resume or CV</span>
                   </h1>
 
                   <p className="text-xs sm:text-sm text-slate-500 font-medium max-w-2xl leading-relaxed">

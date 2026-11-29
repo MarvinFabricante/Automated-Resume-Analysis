@@ -696,10 +696,10 @@ const CandidateSmartUpload: React.FC = () => {
                   </div>
 
                   <h3 className="text-xl sm:text-2xl font-black text-slate-900 mb-2">
-                    Upload Your Resume
+                    Upload Your Resume or CV
                   </h3>
                   <p className="text-slate-400 text-sm sm:text-base mb-8 max-w-md mx-auto font-medium">
-                    Drag and drop your document here, or browse your files to apply directly for {jobTitle}
+                    Drag and drop your Resume or Curriculum Vitae here, or browse your files to apply directly for {jobTitle}
                   </p>
 
                   <button
@@ -707,7 +707,7 @@ const CandidateSmartUpload: React.FC = () => {
                     className="inline-flex items-center gap-2 bg-slate-900 text-white px-8 sm:px-10 py-3.5 sm:py-4 rounded-2xl font-bold text-sm sm:text-base hover:bg-[#D10043] transition-all shadow-xl shadow-slate-200 active:scale-95"
                   >
                     <FileUp size={18} />
-                    Choose Resume Document
+                    Choose Resume or CV
                   </button>
 
                   <div className="mt-8 flex flex-wrap items-center justify-center gap-4 text-xs font-bold text-slate-400 uppercase tracking-wider">
