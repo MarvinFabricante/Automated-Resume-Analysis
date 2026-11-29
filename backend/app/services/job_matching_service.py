@@ -3152,7 +3152,10 @@ def calculate_match_score(
         score_explanation = (
             f"Hybrid ATS Rules ({round(rule_w * 100)}%) + Gemini Semantic AI ({round(ai_w * 100)}%): "
             f"Overall {final_match_pct}% (ATS Rule {nlp_baseline_pct}%, "
-            f"Gemini Semantic {gemini_result.get('ai_match_score', final_match_pct)}%)"
+            f"Gemini Semantic {gemini_result.get('ai_match_score', final_match_pct)}%) — "
+            f"Skills {round(blended_skills_score, 1)}%, Experience {round(blended_exp_score, 1)}%, "
+            f"Education {round(blended_edu_score, 1)}%, Certifications {round(blended_certs_score, 1)}%, "
+            f"Completeness {round(blended_completeness_score, 1)}%"
         )
     else:
         score_explanation = (
@@ -3165,6 +3168,8 @@ def calculate_match_score(
 
     # ── Build reason strings ──────────────────────────────────────────────────
     skills_reason = skills_result.get("reason", "")
+    education_reason_out = education_result.get("reason", "")
+    certifications_reason_out = certs_result.get("reason", "")
 
     experience_text = resume_experience
     exp_entries = [e.strip() for e in experience_text.split("|") if e.strip()] if experience_text else []
@@ -3192,6 +3197,17 @@ def calculate_match_score(
                     + experience_result["reason"]
                 ),
             )
+
+    # Synchronize rich Gemini per-criterion explanations onto *_reason fields (preserving strict status prefixes)
+    if gemini_result:
+        if gemini_result.get("skills_explanation") and skills_status != STATUS_NOT_REQUIRED:
+            skills_reason = format_criterion_reason(skills_status, gemini_result["skills_explanation"])
+        if gemini_result.get("experience_explanation") and exp_status != STATUS_NOT_REQUIRED:
+            experience_reason_strict = format_criterion_reason(exp_status, gemini_result["experience_explanation"])
+        if gemini_result.get("education_explanation") and edu_status != STATUS_NOT_REQUIRED:
+            education_reason_out = format_criterion_reason(edu_status, gemini_result["education_explanation"])
+        if gemini_result.get("certification_explanation") and certs_status != STATUS_NOT_REQUIRED:
+            certifications_reason_out = format_criterion_reason(certs_status, gemini_result["certification_explanation"])
 
     # ── Self-Improving ML Engine Evaluation & Feedback Logging ──
     ml_eval = None
@@ -3314,14 +3330,14 @@ def calculate_match_score(
             "weight": pct_edu,
             "has_requirement": bool(education_result.get("has_requirement", True)),
             "needs_manual_review": bool(education_result.get("needs_manual_review", False)),
-            "reason": education_result.get("reason", ""),
+            "reason": education_reason_out,
         },
         "certifications": {
             "status": certs_status,
             "score": round(blended_certs_score, 1),
             "weight": pct_certs,
             "has_requirement": bool(certs_result.get("has_requirement", True)),
-            "reason": certs_result.get("reason", ""),
+            "reason": certifications_reason_out,
         },
         "completeness": {
             "status": completeness_status,
@@ -3406,26 +3422,55 @@ def calculate_match_score(
                 eligibility_reasons.append(ai_reason)
             ai_eligibility_summary = ai_reason
 
-    from app.services.ai_analysis_service import build_deterministic_why_this_score
+    from app.services.ai_analysis_service import (
+        build_deterministic_score_derivation,
+        build_deterministic_why_this_score,
+        build_score_breakdown,
+    )
+    derivation_input = {
+        "match_percentage": final_match_pct,
+        "matched_skills": all_matched,
+        "missing_skills": all_missing,
+        "not_confirmed_skills": skills_result.get("not_confirmed", []),
+        "skills_score": round(blended_skills_score, 1),
+        "skills_status": skills_status,
+        "skills_explanation": skills_explanation,
+        "skills_reason": skills_reason,
+        "experience_score": round(blended_exp_score, 1),
+        "experience_status": exp_status,
+        "experience_explanation": experience_explanation,
+        "experience_reason": experience_reason_strict,
+        "experience_gaps": experience_gaps_text,
+        "relevance_level": relevance_level,
+        "education_score": round(blended_edu_score, 1),
+        "education_status": edu_status,
+        "education_explanation": education_explanation,
+        "education_reason": education_reason_out,
+        "certifications_score": round(blended_certs_score, 1),
+        "certifications_status": certs_status,
+        "certification_explanation": certification_explanation,
+        "certifications_reason": certifications_reason_out,
+        "completeness_score": round(blended_completeness_score, 1),
+        "completeness_explanation": completeness_explanation,
+        "applied_weights": {
+            "skills": pct_skills,
+            "experience": pct_exp,
+            "education": pct_edu,
+            "certifications": pct_certs,
+            "completeness": pct_completeness,
+        },
+    }
     why_this_score = (
         list(gemini_result["why_this_score"])
         if (gemini_result and gemini_result.get("why_this_score"))
-        else build_deterministic_why_this_score(
-            {
-                "matched_skills": all_matched,
-                "missing_skills": all_missing,
-                "not_confirmed_skills": skills_result.get("not_confirmed", []),
-                "skills_score": round(blended_skills_score, 1),
-                "experience_score": round(blended_exp_score, 1),
-                "experience_reason": experience_reason_strict,
-                "experience_gaps": experience_gaps_text,
-                "relevance_level": relevance_level,
-                "education_reason": education_result.get("reason", ""),
-                "certifications_reason": certs_result.get("reason", ""),
-                "certifications_status": certs_status,
-            }
-        )
+        else build_deterministic_why_this_score(derivation_input)
     )
+    score_derivation = (
+        str(gemini_result.get("score_derivation") or "").strip()
+        if gemini_result
+        else ""
+    ) or build_deterministic_score_derivation(derivation_input)
+    score_breakdown = build_score_breakdown(derivation_input)
 
     return {
         "job_id": job.get("job_id") if isinstance(job, dict) else getattr(job, "job_id", None),
@@ -3469,8 +3514,8 @@ def calculate_match_score(
         "skills_reason": skills_reason,
         "experience_reason": experience_reason_strict,
         "experience_relevance_summary": relevance_result.get("reason", ""),
-        "education_reason": education_result.get("reason", ""),
-        "certifications_reason": certs_result.get("reason", ""),
+        "education_reason": education_reason_out,
+        "certifications_reason": certifications_reason_out,
         "location_reason": location_result.get("reason", ""),
         # ── Experience ──
         "relevant_experience": relevant_experience,
@@ -3486,6 +3531,8 @@ def calculate_match_score(
         # ── AI / NLP Insights ──
         "recommendations": final_recommendations,
         "ai_summary": ai_summary,
+        "score_derivation": score_derivation,
+        "score_breakdown": score_breakdown,
         "why_this_score": why_this_score,
         "strengths": strengths,
         "weaknesses": weaknesses,
@@ -3555,6 +3602,8 @@ def nlp_analyze_match(resume_data: dict, job_data: dict, matching_config: Option
         "required_degree": result.get("required_degree"),
         "candidate_degree": result.get("candidate_degree"),
         "ai_summary": result["ai_summary"],
+        "score_derivation": result.get("score_derivation"),
+        "score_breakdown": result.get("score_breakdown"),
         "why_this_score": result.get("why_this_score", []),
         "strengths": result["strengths"],
         "weaknesses": result["weaknesses"],
@@ -3690,7 +3739,9 @@ def apply_gemini_enrichment_to_match_result(
 
     from app.services.ai_analysis_service import (
         _resolve_blend_weights,
+        build_deterministic_score_derivation,
         build_deterministic_why_this_score,
+        build_score_breakdown,
     )
 
     ai_w, rule_w = _resolve_blend_weights(matching_config)
@@ -3782,12 +3833,49 @@ def apply_gemini_enrichment_to_match_result(
         enriched["recommendations"] = list(gemini_result["recommendations"])
     if gemini_result.get("skills_explanation"):
         enriched["skills_explanation"] = gemini_result["skills_explanation"]
+        if enriched.get("skills_status") and enriched.get("skills_status") != STATUS_NOT_REQUIRED:
+            enriched["skills_reason"] = format_criterion_reason(
+                enriched["skills_status"], gemini_result["skills_explanation"]
+            )
     if gemini_result.get("experience_explanation"):
         enriched["experience_explanation"] = gemini_result["experience_explanation"]
+        if enriched.get("experience_status") and enriched.get("experience_status") != STATUS_NOT_REQUIRED:
+            enriched["experience_reason"] = format_criterion_reason(
+                enriched["experience_status"], gemini_result["experience_explanation"]
+            )
     if gemini_result.get("education_explanation"):
         enriched["education_explanation"] = gemini_result["education_explanation"]
+        if enriched.get("education_status") and enriched.get("education_status") != STATUS_NOT_REQUIRED:
+            enriched["education_reason"] = format_criterion_reason(
+                enriched["education_status"], gemini_result["education_explanation"]
+            )
     if gemini_result.get("certification_explanation"):
         enriched["certification_explanation"] = gemini_result["certification_explanation"]
+        if enriched.get("certifications_status") and enriched.get("certifications_status") != STATUS_NOT_REQUIRED:
+            enriched["certifications_reason"] = format_criterion_reason(
+                enriched["certifications_status"], gemini_result["certification_explanation"]
+            )
+
+    if isinstance(enriched.get("criteria_evaluations"), dict):
+        ce = dict(enriched["criteria_evaluations"])
+        for c_key, sc_key, rs_key in (
+            ("skills", "skills_score", "skills_reason"),
+            ("experience", "experience_score", "experience_reason"),
+            ("education", "education_score", "education_reason"),
+            ("certifications", "certifications_score", "certifications_reason"),
+        ):
+            if isinstance(ce.get(c_key), dict):
+                row = dict(ce[c_key])
+                if enriched.get(sc_key) is not None:
+                    row["score"] = round(float(enriched[sc_key]), 1)
+                if enriched.get(rs_key):
+                    row["reason"] = enriched[rs_key]
+                ce[c_key] = row
+        enriched["criteria_evaluations"] = ce
+
+    derivation_text = str(gemini_result.get("score_derivation") or "").strip()
+    enriched["score_derivation"] = derivation_text or build_deterministic_score_derivation(enriched)
+    enriched["score_breakdown"] = build_score_breakdown(enriched)
 
     min_score = float(enriched.get("minimum_match_score") or 30.0)
     meets_threshold = final_match_pct >= min_score
@@ -3832,7 +3920,10 @@ def apply_gemini_enrichment_to_match_result(
     enriched["score_explanation"] = (
         f"Hybrid ATS Rules ({round(rule_w * 100)}%) + Gemini Semantic AI ({round(ai_w * 100)}%): "
         f"Overall {final_match_pct}% (ATS Rule {round(nlp_overall, 1)}%, "
-        f"Gemini Semantic {gemini_result.get('ai_match_score', final_match_pct)}%)"
+        f"Gemini Semantic {gemini_result.get('ai_match_score', final_match_pct)}%) — "
+        f"Skills {enriched.get('skills_score', 0)}%, Experience {enriched.get('experience_score', 0)}%, "
+        f"Education {enriched.get('education_score', 0)}%, Certifications {enriched.get('certifications_score', 0)}%, "
+        f"Completeness {enriched.get('completeness_score', 0)}%"
     )
     enriched["ai_powered"] = True
     enriched["model_used"] = "gemini"

@@ -426,10 +426,10 @@ const CandidatePreviewAndVerify: React.FC = () => {
       certifications_score: activeMatch?.certifications_score || 0,
       completeness_score: activeMatch?.completeness_score ?? data?.completeness_score ?? undefined,
       applied_weights: activeMatch?.applied_weights ?? undefined,
-      skills_reason: activeMatch?.skills_reason || "",
-      experience_reason: activeMatch?.experience_reason || "",
-      education_reason: activeMatch?.education_reason || "",
-      certifications_reason: activeMatch?.certifications_reason || "",
+      skills_reason: activeMatch?.skills_reason || activeMatch?.skills_explanation || "",
+      experience_reason: activeMatch?.experience_reason || activeMatch?.experience_explanation || "",
+      education_reason: activeMatch?.education_reason || activeMatch?.education_explanation || "",
+      certifications_reason: activeMatch?.certifications_reason || activeMatch?.certification_explanation || "",
       matched_skills: toStringArray(activeMatch?.matched_skills),
       missing_skills: toStringArray(activeMatch?.missing_skills),
       relevant_experience: activeMatch?.relevant_experience || "",
@@ -437,7 +437,14 @@ const CandidatePreviewAndVerify: React.FC = () => {
       required_degree: activeMatch?.required_degree || "",
       candidate_degree: activeMatch?.candidate_degree || "",
       recommendations: toStringArray(activeMatch?.recommendations),
-      ai_summary: activeMatch?.ai_summary || "",
+      ai_summary: (() => {
+        const base = String(activeMatch?.ai_summary || "").trim();
+        const deriv = String(activeMatch?.score_derivation || "").trim();
+        if (deriv && !base.toLowerCase().includes(deriv.toLowerCase())) {
+          return base ? `${base}\n\nHow This Match Score Was Reached:\n${deriv}` : deriv;
+        }
+        return base || deriv;
+      })(),
       strengths: toStringArray(activeMatch?.strengths),
       weaknesses: toStringArray(activeMatch?.weaknesses),
       ai_powered: Boolean(activeMatch?.ai_powered),
@@ -644,59 +651,114 @@ const CandidatePreviewAndVerify: React.FC = () => {
             {/* Match Analysis section */}
             {activeMatch && (
               <div className="bg-white border border-slate-100 rounded-[32px] p-8 shadow-sm space-y-6">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3 text-[#D60041]">
                     <div className="p-2.5 bg-pink-50 rounded-xl">
                       <Target size={20} />
                     </div>
-                    <h2 className="font-bold uppercase tracking-widest text-xs">Job Match Analysis</h2>
+                    <div>
+                      <h2 className="font-bold uppercase tracking-widest text-xs">Job Match Analysis</h2>
+                      {activeMatch.ai_powered && (
+                        <span className="inline-flex items-center gap-1 mt-0.5 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
+                          <Sparkles size={10} />
+                          Hybrid NLP + Gemini AI
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="bg-[#D60041] text-white px-5 py-2 rounded-2xl text-sm font-black shadow-lg shadow-pink-100">
-                    {getMatchTier(activeMatch.match_percentage)} ({activeMatch.match_percentage}%)
+                    {getMatchTier(activeMatch.match_percentage)} ({Math.round(Number(activeMatch.match_percentage || 0))}%)
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                {(activeMatch.ai_summary || activeMatch.score_derivation) && (
+                  <div className="space-y-3">
+                    {activeMatch.ai_summary && (
+                      <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                        <p className="text-[11px] font-black uppercase tracking-wider text-slate-900 mb-1 flex items-center gap-1.5">
+                          <Sparkles size={12} className="text-[#D60041]" />
+                          Comprehensive Match Assessment
+                        </p>
+                        <p className="text-xs text-slate-700 font-medium leading-relaxed whitespace-pre-line break-words">
+                          {formatSecondPersonText(activeMatch.ai_summary, state?.formData?.fullName || data?.fullname)}
+                        </p>
+                      </div>
+                    )}
+                    {activeMatch.score_derivation && (
+                      <div className="p-4 bg-indigo-50/60 rounded-2xl border border-indigo-100">
+                        <p className="text-[11px] font-black uppercase tracking-wider text-indigo-950 mb-1 flex items-center gap-1.5">
+                          <Sparkles size={12} className="text-indigo-600" />
+                          How You Reached {Math.round(Number(activeMatch.match_percentage || 0))}% Match
+                        </p>
+                        <p className="text-xs text-slate-700 font-medium leading-relaxed whitespace-pre-line break-words">
+                          {formatSecondPersonText(activeMatch.score_derivation, state?.formData?.fullName || data?.fullname)}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {Array.isArray(activeMatch.why_this_score) && activeMatch.why_this_score.length > 0 && (
+                  <div className="p-4 bg-rose-50/40 rounded-2xl border border-rose-100 space-y-1.5">
+                    <p className="text-[11px] font-black uppercase tracking-wider text-slate-900">
+                      Key Drivers Behind Your Score
+                    </p>
+                    <ul className="space-y-1">
+                      {activeMatch.why_this_score.map((reason: string, idx: number) => (
+                        <li key={idx} className="text-xs text-slate-700 leading-relaxed flex items-start gap-2">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#D60041] shrink-0 mt-1.5" />
+                          <span className="break-words">{formatSecondPersonText(reason, state?.formData?.fullName || data?.fullname)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {[
                     {
                       label: 'Skills',
+                      score: activeMatch.skills_score,
                       status: resolveCriterionStatus({
                         explicitStatus: activeMatch.skills_status,
                         reason: activeMatch.skills_reason,
                         score: activeMatch.skills_score,
                       }),
-                      reason: activeMatch.skills_reason,
+                      reason: activeMatch.skills_explanation || activeMatch.skills_reason,
                       icon: <Cpu size={16} />,
                     },
                     {
                       label: 'Experience',
+                      score: activeMatch.experience_score,
                       status: resolveCriterionStatus({
                         explicitStatus: activeMatch.experience_status,
                         reason: activeMatch.experience_reason,
                         score: activeMatch.experience_score,
                         isBelowMinimum: Boolean(activeMatch.experience_below_minimum),
                       }),
-                      reason: activeMatch.experience_reason,
+                      reason: activeMatch.experience_explanation || activeMatch.experience_reason,
                       icon: <Briefcase size={16} />,
                     },
                     {
                       label: 'Education',
+                      score: activeMatch.education_score,
                       status: resolveCriterionStatus({
                         explicitStatus: activeMatch.education_status,
                         reason: activeMatch.education_reason,
                         score: activeMatch.education_score,
                       }),
-                      reason: activeMatch.education_reason,
+                      reason: activeMatch.education_explanation || activeMatch.education_reason,
                       icon: <GraduationCap size={16} />,
                     },
                     {
                       label: 'Certifications',
+                      score: activeMatch.certifications_score,
                       status: resolveCriterionStatus({
                         explicitStatus: activeMatch.certifications_status,
                         reason: activeMatch.certifications_reason,
                         score: activeMatch.certifications_score,
                       }),
-                      reason: activeMatch.certifications_reason,
+                      reason: activeMatch.certification_explanation || activeMatch.certifications_reason,
                       icon: <Award size={16} />,
                     },
                   ].map((item, idx) => {
@@ -706,14 +768,23 @@ const CandidatePreviewAndVerify: React.FC = () => {
                       state?.formData?.fullName || data?.fullname
                     );
                     return (
-                      <div key={idx} className="bg-slate-50/50 p-5 rounded-[24px] border border-slate-100/50 flex flex-col items-center text-center">
-                        <div className={`${style.textClass} mb-2`}>{item.icon}</div>
-                        <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">{item.label}</span>
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${style.badgeClass}`}>
-                          {item.status}
-                        </span>
+                      <div key={idx} className="bg-slate-50/70 p-5 rounded-[24px] border border-slate-100/70 flex flex-col gap-2 text-left">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2">
+                            <span className={style.textClass}>{item.icon}</span>
+                            <span className="text-[11px] font-black uppercase tracking-wider text-slate-700">{item.label}</span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-white text-slate-900 border border-slate-200">
+                              {Math.round(Number(item.score ?? 0))}%
+                            </span>
+                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${style.badgeClass}`}>
+                              {item.status}
+                            </span>
+                          </div>
+                        </div>
                         {cleanReason && (
-                          <p className="text-[11px] text-slate-600 font-medium mt-2 leading-snug">
+                          <p className="text-xs text-slate-600 font-medium leading-relaxed break-words">
                             {cleanReason}
                           </p>
                         )}

@@ -209,21 +209,46 @@ const CandidateSmartMatchResult: React.FC = () => {
                 )}
               </div>
               <div className="text-slate-600 space-y-6 relative z-10">
-                <p className="text-lg leading-relaxed">
+                <p className="text-lg leading-relaxed whitespace-pre-line break-words">
                   <strong className="text-slate-900">Why "{sortedMatches[0].job_title}" is your top match ({Math.round(sortedMatches[0].match_percentage)}%):</strong>{' '}
                   {formatSecondPersonText(sortedMatches[0].ai_summary, candidateFullName) || "Your background and skills closely match what this role asks for."}
                 </p>
 
+                {sortedMatches[0].score_derivation && (
+                  <div className="p-5 bg-indigo-50/60 rounded-2xl border border-indigo-100 space-y-2">
+                    <p className="text-xs font-black uppercase tracking-wider text-indigo-950">
+                      How You Reached {Math.round(sortedMatches[0].match_percentage)}% Match
+                    </p>
+                    <p className="text-sm text-slate-700 leading-relaxed font-medium whitespace-pre-line break-words">
+                      {formatSecondPersonText(sortedMatches[0].score_derivation, candidateFullName)}
+                    </p>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[
+                    { label: 'Skills', score: sortedMatches[0].skills_score },
+                    { label: 'Experience', score: sortedMatches[0].experience_score },
+                    { label: 'Education', score: sortedMatches[0].education_score },
+                    { label: 'Certifications', score: sortedMatches[0].certifications_score },
+                  ].map((pillar) => (
+                    <div key={pillar.label} className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-500">{pillar.label}</span>
+                      <span className="text-sm font-black text-slate-900">{Math.round(Number(pillar.score ?? 0))}%</span>
+                    </div>
+                  ))}
+                </div>
+
                 {Array.isArray(sortedMatches[0].why_this_score) && sortedMatches[0].why_this_score.length > 0 && (
                   <div className="p-5 bg-rose-50/40 rounded-2xl border border-rose-100 space-y-2">
                     <p className="text-xs font-black uppercase tracking-wider text-slate-900">
-                      Key reasons behind this match result
+                      Key reasons behind your {Math.round(sortedMatches[0].match_percentage)}% match result
                     </p>
                     <ul className="space-y-1.5">
-                      {sortedMatches[0].why_this_score.slice(0, 4).map((reason: string, idx: number) => (
+                      {sortedMatches[0].why_this_score.map((reason: string, idx: number) => (
                         <li key={idx} className="text-sm text-slate-700 leading-relaxed flex items-start gap-2">
                           <span className="w-1.5 h-1.5 rounded-full bg-[#D60041] shrink-0 mt-2" />
-                          <span>{formatSecondPersonText(reason, candidateFullName)}</span>
+                          <span className="break-words">{formatSecondPersonText(reason, candidateFullName)}</span>
                         </li>
                       ))}
                     </ul>
@@ -294,22 +319,48 @@ const CandidateSmartMatchResult: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Summary with 3-line clamp for consistent card heights */}
-                      <div className="mb-6 p-4 bg-slate-50 rounded-2xl border border-slate-100/80 relative z-10">
-                        <p className="text-xs text-slate-700 leading-relaxed font-medium mb-3 line-clamp-3">
+                      {/* Full Summary & Score Breakdown (No Truncation) */}
+                      <div className="mb-6 p-4 bg-slate-50 rounded-2xl border border-slate-100/80 relative z-10 space-y-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700">
+                            Skills {Math.round(Number(match.skills_score ?? 0))}%
+                          </span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700">
+                            Exp {Math.round(Number(match.experience_score ?? 0))}%
+                          </span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700">
+                            Edu {Math.round(Number(match.education_score ?? 0))}%
+                          </span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700">
+                            Certs {Math.round(Number(match.certifications_score ?? 0))}%
+                          </span>
+                          {match.ai_powered && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-700">
+                              Gemini AI
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-700 leading-relaxed font-medium break-words">
                           {summaryText}
                         </p>
+                        {match.score_derivation && (
+                          <div className="p-3 bg-indigo-50/50 rounded-xl border border-indigo-100/80">
+                            <p className="text-[10px] font-black uppercase tracking-wider text-indigo-900 mb-1">
+                              How You Reached {Math.round(match.match_percentage)}%
+                            </p>
+                            <p className="text-[11px] text-slate-700 leading-relaxed font-medium break-words">
+                              {formatSecondPersonText(match.score_derivation, candidateFullName)}
+                            </p>
+                          </div>
+                        )}
                         {match.matched_skills && match.matched_skills.length > 0 && (
                           <div className="flex flex-wrap items-center gap-1.5 pt-1">
                             <span className="text-[10px] font-bold text-emerald-700 mr-1">Skills you have:</span>
-                            {match.matched_skills.slice(0, 4).map((sk: string, i: number) => (
+                            {match.matched_skills.map((sk: string, i: number) => (
                               <span key={i} className="text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100 px-2 py-0.5 rounded-md">
                                 {sk}
                               </span>
                             ))}
-                            {match.matched_skills.length > 4 && (
-                              <span className="text-[10px] text-slate-400 font-medium">+{match.matched_skills.length - 4} more</span>
-                            )}
                           </div>
                         )}
                       </div>
@@ -341,7 +392,7 @@ const CandidateSmartMatchResult: React.FC = () => {
                         >
                           <span className="flex items-center gap-2">
                             <Target size={16} className="text-[#D60041]" />
-                            <span>View Detailed Analysis</span>
+                            <span>View Full Score Breakdown &amp; AI Analysis</span>
                           </span>
                           <ArrowRight size={16} className="text-slate-400" />
                         </button>
