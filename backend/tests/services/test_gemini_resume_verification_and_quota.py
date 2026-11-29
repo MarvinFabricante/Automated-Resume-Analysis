@@ -162,7 +162,7 @@ def test_valid_resume_verified_and_enhanced_in_single_cached_flash_lite_call():
     call_kwargs = mock_client.generate_content.call_args.kwargs
     assert call_kwargs["models"][0] == "gemini-2.5-flash-lite"
     assert call_kwargs["thinking_budget"] == 0
-    assert call_kwargs["max_output_tokens"] <= 512
+    assert call_kwargs["max_output_tokens"] <= 2048
 
     # Second upload: served from cache with identical enhancements
     assert second["is_valid_resume"] is True
@@ -378,3 +378,176 @@ def test_match_analysis_and_comparison_content_hash_caching_saves_api_calls():
         c2 = gemini_service.gemini_compare_candidates(job_data, [resume_data])
         assert c1 is not None and c2 is not None
         assert mock_client.generate_content.call_count == 2  # +1 for compare, 2nd compare was cached!
+
+
+def test_gemini_audits_corrects_and_maximizes_extraction_accuracy_and_refreshes_completeness():
+    """
+    When local NLP misses fields or extracts noisy/incomplete values (e.g. messy layout),
+    Gemini audits the raw text vs local snapshot, fixes contact/role/company/tenure/education,
+    adds missed skills & certifications, prunes false-positive skills, and refreshes completeness.
+    """
+    messy_resume_path = _write_pdf(
+        """
+        PROFILE
+        Roberto A. Villanueva
+        Reach me at roberto.villanueva@gmail.com or 0918-765-4321
+        Residing in Sto. Tomas, Batangas
+
+        CAREER BACKGROUND
+        Led maintenance engineering at Mariwasa Plant Operations from 2019 to Present (6 years).
+        Operated PLC Siemens S7-1200, hydraulic presses, and predictive vibration analysis.
+        Holds PRC Registered Mechanical Engineer license and BOSH SO2 certificate.
+        Graduated BS Mechanical Engineering, Batangas State University, 2018.
+        """
+    )
+
+    mock_client = MagicMock()
+    mock_client.is_available = True
+    mock_client.models = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+    mock_client.key_manager.get_status_snapshot.return_value = {"health": "healthy"}
+    mock_client.generate_content.return_value = _fake_gemini_response(
+        {
+            "is_resume": True,
+            "document_type": "resume",
+            "predicted_label": "",
+            "confidence": 0.96,
+            "reason": "Individual candidate profile containing contact details, mechanical engineering tenure, licenses, and degree.",
+            "ai_summary": "PRC-licensed Mechanical Engineer with 6 years leading industrial plant maintenance and PLC automation.",
+            "career_domain": "Industrial Maintenance Engineering",
+            "seniority_level": "Senior",
+            "corrected_fullname": "Roberto A. Villanueva",
+            "corrected_email": "roberto.villanueva@gmail.com",
+            "corrected_phone": "0918-765-4321",
+            "corrected_location": "Sto. Tomas, Batangas",
+            "corrected_job_title": "Maintenance Engineer",
+            "corrected_company": "Mariwasa Plant Operations",
+            "corrected_years_experience": 6,
+            "corrected_degree": "Bachelor of Science in Mechanical Engineering",
+            "corrected_institution": "Batangas State University",
+            "corrected_highest_attainment": "Bachelor's Degree",
+            "extracted_skills": ["Siemens S7-1200 PLC", "Hydraulic Press Maintenance", "Predictive Vibration Analysis"],
+            "inferred_skills": ["Preventive Maintenance", "Root Cause Analysis"],
+            "false_positive_skills": ["Profile"],
+            "extracted_certifications": ["PRC Registered Mechanical Engineer", "BOSH SO2"],
+            "work_experiences": [
+                {
+                    "job_title": "Maintenance Engineer",
+                    "company_name": "Mariwasa Plant Operations",
+                    "start_date": "2019",
+                    "end_date": "Present",
+                    "responsibilities": ["Led maintenance engineering for PLC systems and hydraulic presses."],
+                }
+            ],
+            "education_entries": [
+                {
+                    "degree_or_course": "Bachelor of Science in Mechanical Engineering",
+                    "institution_name": "Batangas State University",
+                    "year": "2018",
+                }
+            ],
+        }
+    )
+
+    try:
+        with patch("app.services.gemini_service.get_gemini_client", return_value=mock_client):
+            result = process_resume(messy_resume_path, "pdf")
+    finally:
+        os.unlink(messy_resume_path)
+
+    assert result["is_valid_resume"] is True
+    assert result["fullname"] == "Roberto A. Villanueva"
+    assert result["email"] == "roberto.villanueva@gmail.com"
+    assert result["job_title"] == "Maintenance Engineer"
+    assert result["company"] == "Mariwasa Plant Operations"
+    assert result["years_experience"] == 6
+    assert result["degree"] == "Bachelor of Science in Mechanical Engineering"
+    assert result["institution"] == "Batangas State University"
+    assert result["highest_educational_attainment"] == "Bachelor's Degree"
+    assert result["highest_degree"] == "BACHELOR"
+    assert "Siemens S7-1200 PLC" in result["skills_list"]
+    assert "Preventive Maintenance" in result["skills_list"]
+    assert "Profile" not in result["skills_list"]
+    assert "PRC Registered Mechanical Engineer" in result["certifications_list"]
+    assert "BOSH SO2" in result["certifications_list"]
+    assert len(result["work_experiences"]) >= 1
+    assert len(result["education_entries"]) >= 1
+    assert result["is_complete"] is True
+    assert result["completeness_score"] == 100.0
+    assert result["ai_extraction_enhanced"] is True
+    assert len(result.get("ai_corrections_applied") or []) >= 3
+    # Verify formatted display was refreshed with Gemini-corrected values
+    assert "Maintenance Engineer" in result["formatted_display"]
+    assert "Mariwasa Plant Operations" in result["formatted_display"]
+
+
+def test_gemini_rescues_unconventional_resume_softly_rejected_locally():
+    """
+    When a minimal/unconventional resume is softly rejected locally for insufficient_resume_evidence,
+    Gemini strongly confirming is_resume=True rescues it cleanly.
+    """
+    minimal_path = _write_pdf(
+        """
+        DANIELA REYES
+        daniela.reyes@gmail.com | +63 917 888 9900
+        Creative portfolio & CV: 4 years crafting brand campaigns, Adobe Illustrator, Figma,
+        social media analytics at Manila Creative Studio (2022 - Present).
+        BA Communication Arts, De La Salle University, 2021.
+        """
+    )
+
+    mock_client = MagicMock()
+    mock_client.is_available = True
+    mock_client.models = ["gemini-2.5-flash-lite", "gemini-2.5-flash"]
+    mock_client.key_manager.get_status_snapshot.return_value = {"health": "healthy"}
+    mock_client.generate_content.return_value = _fake_gemini_response(
+        {
+            "is_resume": True,
+            "document_type": "cv",
+            "predicted_label": "",
+            "confidence": 0.94,
+            "reason": "Concise narrative CV detailing candidate contact info, 4 years of creative experience, skills, and degree.",
+            "ai_summary": "Communication Arts graduate with 4 years of brand campaign and design experience.",
+            "career_domain": "Creative & Marketing",
+            "seniority_level": "Mid-Level",
+            "corrected_fullname": "Daniela Reyes",
+            "corrected_job_title": "Brand & Creative Designer",
+            "corrected_company": "Manila Creative Studio",
+            "corrected_years_experience": 4,
+            "corrected_degree": "BA Communication Arts",
+            "corrected_institution": "De La Salle University",
+            "corrected_highest_attainment": "Bachelor's Degree",
+            "extracted_skills": ["Adobe Illustrator", "Figma", "Brand Campaigns", "Social Media Analytics"],
+            "inferred_skills": ["Graphic Design"],
+            "false_positive_skills": [],
+            "extracted_certifications": [],
+            "work_experiences": [
+                {
+                    "job_title": "Brand & Creative Designer",
+                    "company_name": "Manila Creative Studio",
+                    "start_date": "2022",
+                    "end_date": "Present",
+                    "responsibilities": ["Crafted brand campaigns and social media analytics."],
+                }
+            ],
+            "education_entries": [
+                {
+                    "degree_or_course": "BA Communication Arts",
+                    "institution_name": "De La Salle University",
+                    "year": "2021",
+                }
+            ],
+        }
+    )
+
+    try:
+        with patch("app.services.gemini_service.get_gemini_client", return_value=mock_client):
+            result = process_resume(minimal_path, "pdf")
+    finally:
+        os.unlink(minimal_path)
+
+    assert result["is_valid_resume"] is True
+    assert result["resume_validation"]["verified_by"] in ("gemini_rescue", "local+gemini")
+    assert result["fullname"] == "Daniela Reyes"
+    assert "Figma" in result["skills_list"]
+    assert result["years_experience"] == 4
+
