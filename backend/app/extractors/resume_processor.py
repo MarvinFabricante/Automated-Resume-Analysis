@@ -8,6 +8,228 @@ from .resume_validator import fast_precheck_non_resume, validate_resume_document
 logger = logging.getLogger(__name__)
 
 
+def _norm_key(val: str) -> str:
+    import re
+    return re.sub(r"[^a-z0-9]+", " ", str(val or "").lower()).strip()
+
+
+def _looks_like_garbled_edu_entry(entry: dict) -> bool:
+    """Detect obvious local NLP education extraction garbage (e.g. degree='excellence.', institution='ORCID No.:')."""
+    import re
+    deg = str(entry.get("degree_or_course") or entry.get("degree") or "").strip()
+    inst = str(entry.get("institution_name") or entry.get("institution") or "").strip()
+    combined = f"{deg} {inst}".strip()
+    if not combined:
+        return True
+    if deg and len(deg.split()) == 1 and deg.endswith(".") and not re.search(
+        r"^(?:bs|ba|ms|ma|phd|ph\.d|dit|mscs|bsit|bscs|bscpe|mba|md|jd|ll\.b)\.?$", deg, re.I
+    ):
+        return True
+    if inst and re.search(r"\b(?:orcid|scopus|researchgate|linkedin|github|email|phone|contact)\b", inst, re.I):
+        return True
+    if deg and re.search(r"\b(?:orcid|scopus|researchgate|objective|contact|home\s+address)\b", deg, re.I):
+        return True
+    return False
+
+
+def _merge_work_experiences(local_work: list, gemini_work: list) -> tuple[list, bool]:
+    """
+    Hybrid NLP + Gemini work experience merge:
+    - Prioritizes Gemini's cleanly separated, literally extracted roles/employers first.
+    - Enriches matching Gemini entries with any extra dates/responsibilities from local NLP.
+    - Preserves non-duplicate valid local NLP entries not already captured by Gemini, while
+      dropping obvious local swaps (e.g. where local NLP put a university/employer name in job_title).
+    """
+    if not gemini_work:
+        return list(local_work or []), False
+
+    clean_gemini: list[dict] = []
+    for gw in gemini_work:
+        if not isinstance(gw, dict):
+            continue
+        g_title = (gw.get("job_title") or gw.get("role") or "").strip()
+        g_comp = (gw.get("company_name") or gw.get("company") or "").strip()
+        if not g_title and not g_comp:
+            continue
+        clean_gemini.append(dict(gw))
+
+    if not clean_gemini:
+        return list(local_work or []), False
+
+    gemini_companies_norm = {
+        _norm_key(gw.get("company_name") or gw.get("company") or "")
+        for gw in clean_gemini
+        if _norm_key(gw.get("company_name") or gw.get("company") or "")
+    }
+
+    merged: list[dict] = [dict(gw) for gw in clean_gemini]
+    extra_local: list[dict] = []
+
+    for lw in (local_work or []):
+        if not isinstance(lw, dict):
+            continue
+        l_title = (lw.get("job_title") or lw.get("role") or "").strip()
+        l_comp = (lw.get("company_name") or lw.get("company") or "").strip()
+        if not l_title and not l_comp:
+            continue
+        l_t_norm = _norm_key(l_title)
+        l_c_norm = _norm_key(l_comp)
+
+        matched_entry = None
+        for gw in merged:
+            g_t_norm = _norm_key(gw.get("job_title") or gw.get("role") or "")
+            g_c_norm = _norm_key(gw.get("company_name") or gw.get("company") or "")
+            title_match = bool(g_t_norm and l_t_norm and (g_t_norm == l_t_norm or g_t_norm in l_t_norm or l_t_norm in g_t_norm))
+            comp_match = bool(g_c_norm and l_c_norm and (g_c_norm == l_c_norm or g_c_norm in l_c_norm or l_c_norm in g_c_norm))
+            swapped_match = bool(l_t_norm and g_c_norm and (l_t_norm == g_c_norm or l_t_norm in g_c_norm or g_c_norm in l_t_norm))
+            if (title_match and (comp_match or not l_c_norm or not g_c_norm)) or (comp_match and not l_t_norm) or swapped_match:
+                matched_entry = gw
+                break
+
+        if matched_entry is not None:
+            if lw.get("start_date") and not matched_entry.get("start_date"):
+                matched_entry["start_date"] = lw["start_date"]
+            if lw.get("end_date") and not matched_entry.get("end_date"):
+                matched_entry["end_date"] = lw["end_date"]
+            existing_resps = list(matched_entry.get("responsibilities") or matched_entry.get("highlights") or [])
+            seen_r = {_norm_key(r) for r in existing_resps if r}
+            for resp in (lw.get("responsibilities") or lw.get("highlights") or []):
+                rn = _norm_key(resp)
+                if rn and rn not in seen_r and len(existing_resps) < 8:
+                    seen_r.add(rn)
+                    existing_resps.append(resp)
+            if existing_resps:
+                matched_entry["responsibilities"] = existing_resps
+        else:
+            # Skip garbled local entries when Gemini already extracted authoritative work history:
+            # 1) company_name is empty or looks like a date (e.g. "May 15, 2026")
+            # 2) job_title is actually a known employer/company name, a certification, or a research paper title
+            import re as _re_wk
+            _DATE_LIKE_RE = _re_wk.compile(
+                r"^(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
+                r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b[\s,\d\-–—]*|"
+                r"\d{4}\s*[-–—/]\s*(?:\d{4}|present|current)|\d{1,2}/\d{1,2}/\d{2,4})$",
+                _re_wk.I,
+            )
+            _PAPER_OR_CERT_WORK_RE = _re_wk.compile(
+                r"(?i)(?:^(?:assessing|exploring|towards|toward|investigating|evaluating|predicting|"
+                r"analyzing|developing|designing|a\s+study|an\s+analysis|comparative\s+study|music\s+discovery)\b|"
+                r"\b(?:certified\s+educator|certified\s+faculty|certified\s+professional|data-driven|"
+                r"covid-19|rice\s+yield|journal\s+of|proceedings\s+of|international\s+conference)\b|"
+                r"^university,\s*[a-z]{2,}$)"
+            )
+            if not l_c_norm or _DATE_LIKE_RE.match(l_comp):
+                continue
+            if len(l_title) > 65 or len(l_comp) > 75:
+                continue
+            if _PAPER_OR_CERT_WORK_RE.search(l_title) or _PAPER_OR_CERT_WORK_RE.search(l_comp):
+                continue
+            if l_t_norm and any(l_t_norm == gc or l_t_norm in gc or gc in l_t_norm for gc in gemini_companies_norm):
+                continue
+            extra_local.append(dict(lw))
+
+    merged.extend(extra_local)
+    return merged[:25], True
+
+
+def _merge_education_entries(local_edu: list, gemini_edu: list) -> tuple[list, bool]:
+    """
+    Hybrid NLP + Gemini education merge:
+    - Prioritizes Gemini's clean, literally extracted degrees/institutions (highest first).
+    - Enriches matching entries with any extra year/honors from local NLP.
+    - Retains valid non-duplicate local entries while filtering out garbled fragments
+      (e.g. degree='excellence.', institution='ORCID No.:').
+    """
+    if not gemini_edu:
+        return list(local_edu or []), False
+
+    clean_gemini: list[dict] = []
+    for ge in gemini_edu:
+        if not isinstance(ge, dict):
+            continue
+        g_deg = (ge.get("degree_or_course") or ge.get("degree") or "").strip()
+        g_inst = (ge.get("institution_name") or ge.get("institution") or "").strip()
+        if not g_deg and not g_inst:
+            continue
+        clean_gemini.append(dict(ge))
+
+    if not clean_gemini:
+        return list(local_edu or []), False
+
+    merged: list[dict] = [dict(ge) for ge in clean_gemini]
+    extra_local: list[dict] = []
+
+    for le in (local_edu or []):
+        if not isinstance(le, dict) or _looks_like_garbled_edu_entry(le):
+            continue
+        l_deg = (le.get("degree_or_course") or le.get("degree") or "").strip()
+        l_inst = (le.get("institution_name") or le.get("institution") or "").strip()
+        if not l_deg and not l_inst:
+            continue
+        l_d_norm = _norm_key(l_deg)
+        l_i_norm = _norm_key(l_inst)
+
+        matched_entry = None
+        for ge in merged:
+            g_d_norm = _norm_key(ge.get("degree_or_course") or ge.get("degree") or "")
+            g_i_norm = _norm_key(ge.get("institution_name") or ge.get("institution") or "")
+            deg_match = bool(g_d_norm and l_d_norm and (g_d_norm == l_d_norm or g_d_norm in l_d_norm or l_d_norm in g_d_norm))
+            inst_match = bool(g_i_norm and l_i_norm and (g_i_norm == l_i_norm or g_i_norm in l_i_norm or l_i_norm in g_i_norm))
+            if (deg_match and (inst_match or not l_i_norm or not g_i_norm)) or (inst_match and not l_d_norm):
+                matched_entry = ge
+                break
+
+        if matched_entry is not None:
+            if (le.get("year") or le.get("end_year")) and not (matched_entry.get("year") or matched_entry.get("end_year")):
+                matched_entry["year"] = le.get("year") or le.get("end_year")
+            if le.get("honors") and not matched_entry.get("honors"):
+                matched_entry["honors"] = le["honors"]
+        else:
+            extra_local.append(dict(le))
+
+    merged.extend(extra_local)
+    return merged[:12], True
+
+
+def _merge_str_lists(local_items: list, gemini_items: list, max_items: int = 15) -> tuple[list, bool]:
+    merged = [str(x).strip() for x in (local_items or []) if str(x).strip()]
+    seen = {_norm_key(x) for x in merged}
+    changed = False
+    for g in (gemini_items or []):
+        clean = str(g).strip()
+        k = _norm_key(clean)
+        if clean and k and k not in seen and len(merged) < max_items:
+            seen.add(k)
+            merged.append(clean)
+            changed = True
+    return merged, changed
+
+
+def _merge_projects(local_projects: list, gemini_projects: list, max_items: int = 10) -> tuple[list, bool]:
+    merged: list[dict] = []
+    seen: set[str] = set()
+    # Prefer rich structured Gemini project objects when titles collide with raw local bullet lines
+    for gp in (gemini_projects or []):
+        if isinstance(gp, dict) and (gp.get("name") or "").strip():
+            k = _norm_key(gp["name"])
+            if k and k not in seen:
+                seen.add(k)
+                merged.append(dict(gp))
+    changed = bool(merged)
+    for lp in (local_projects or []):
+        lp_name = (lp.get("name") if isinstance(lp, dict) else str(lp)).strip()
+        k = _norm_key(lp_name)
+        if not k:
+            continue
+        if any(k == s or k in s or s in k for s in seen):
+            continue
+        seen.add(k)
+        merged.append(dict(lp) if isinstance(lp, dict) else {"name": lp_name, "role": "", "technologies": [], "summary": "", "source": "local_nlp"})
+        if len(merged) >= max_items:
+            break
+    return merged[:max_items], changed
+
+
 def _apply_gemini_verification_and_enrichment(
     raw_text: str,
     extracted_data: dict,
@@ -167,16 +389,18 @@ def _apply_gemini_verification_and_enrichment(
         validation["verified_by"] = "gemini_rescue"
         validation["gemini_cached"] = bool(gemini_res.get("cached"))
         validation["gemini_model"] = gemini_res.get("gemini_model")
-        validation["detected_document_type"] = g_doc_type if g_doc_type in ("resume", "cv", "biodata") else "resume"
+        rescued_subtype = g_doc_type if g_doc_type in ("resume", "cv", "biodata") else "resume"
+        validation["detected_document_type"] = "resume"
+        validation["document_subtype"] = rescued_subtype
         validation["reason_code"] = "gemini_verified_resume"
         validation["confidence"] = round(g_conf, 2)
         validation["gemini_reason"] = g_reason
-        validation["message"] = "Valid resume document verified."
+        validation["message"] = "Valid CV document verified." if rescued_subtype == "cv" else "Valid resume document verified."
         pos_sigs = list(validation.get("positive_signals") or [])
         pos_sigs.append(f"gemini_verified:{g_doc_type}(conf={g_conf:.2f})")
         validation["positive_signals"] = pos_sigs
 
-    # Case 3: Document is a confirmed resume -> apply Gemini accuracy corrections & semantic enrichments
+    # Case 3: Document is a confirmed Resume / CV / Biodata -> maximize extraction by merging NLP + Gemini
     if validation.get("is_resume"):
         if validation.get("verified_by") == "local_deterministic":
             validation["verified_by"] = "local+gemini"
@@ -185,6 +409,14 @@ def _apply_gemini_verification_and_enrichment(
         if g_reason:
             validation["gemini_reason"] = g_reason
 
+        resolved_doc_type = (
+            g_doc_type
+            if g_doc_type in ("resume", "cv", "biodata")
+            else (validation.get("document_subtype") or "resume")
+        )
+        validation["document_subtype"] = resolved_doc_type
+        extracted_data["document_type"] = resolved_doc_type
+        extracted_data["extraction_engine"] = "nlp+gemini"
         extracted_data["ai_extraction_enhanced"] = True
         extracted_data["ai_gemini_model"] = gemini_res.get("gemini_model")
         extracted_data["ai_extraction_cached"] = bool(gemini_res.get("cached"))
@@ -214,7 +446,22 @@ def _apply_gemini_verification_and_enrichment(
             if not (extracted_data.get("summary") or "").strip():
                 extracted_data["summary"] = gemini_res["ai_summary"]
 
-        # 3a. Prune obvious false-positive skills flagged by Gemini, then merge missed + inferred skills
+        # 3a. Prune obvious false-positive skills (Gemini-flagged + address/date/header/org/prose noise),
+        #     then merge missed + inferred skills
+        import re as _re_sk
+        _LOCAL_SKILL_NOISE_RE = _re_sk.compile(
+            r"(?i)(?:\b(?:g/f|ground\s+floor|\d+(?:st|nd|rd|th)\s+floor|main\s+building|building|bldg\.?|"
+            r"boulevard|blvd\.?|street|st\.?|avenue|ave\.?|brgy\.?|barangay|subdivision|subd\.?|"
+            r"quezon\s+city|metro\s+manila|pasay\s+city|makati\s+city|cebu\s+city|davao\s+city|"
+            r"orcid|scopus|researchgate|coordinators?\s+assignment|ethics\s+review\s+committee|"
+            r"department\s+of\b|college\s+of\b|institute\s+of\b|edtech\s+center|"
+            r"contributing\s+to\b|collaborator/assistant)\b|"
+            r"^(?:manila|philippines|cebu|davao|cavite|laguna|bulacan|rizal|information|assurance)$|"
+            r"^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
+            r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s*\d{0,4}$|"
+            r"^\d{1,4}(?:\s*[-–—]\s*\d{1,4})?$|"
+            r"\b(?:seminars?\s+coordinator|relations?\s+coordinator|elearning\s+specialist)\b)"
+        )
         existing_list = list(extracted_data.get("skills_list") or [])
         false_positives = {
             str(fp).strip().lower()
@@ -222,8 +469,14 @@ def _apply_gemini_verification_and_enrichment(
             if str(fp).strip()
         }
         skills_changed = False
-        if false_positives and existing_list:
-            filtered = [s for s in existing_list if str(s).strip().lower() not in false_positives]
+        if existing_list:
+            filtered = [
+                s for s in existing_list
+                if str(s).strip().lower() not in false_positives
+                and not _LOCAL_SKILL_NOISE_RE.search(str(s).strip())
+                and not (str(s).strip().isupper() and len(str(s).strip().split()) >= 2 and len(str(s).strip()) >= 14)
+                and len(str(s).strip().split()) <= 6
+            ]
             if len(filtered) < len(existing_list):
                 existing_list = filtered
                 skills_changed = True
@@ -276,27 +529,51 @@ def _apply_gemini_verification_and_enrichment(
                 cert_str = " | ".join(existing_certs)
                 extracted_data["certifications"] = cert_str
                 extracted_data["candidate_certifications"] = cert_str
+                # Keep structured certifications_details synchronized for UI review views
+                existing_details = extracted_data.get("certifications_details")
+                if isinstance(existing_details, dict):
+                    detail_list = list(existing_details.get("certifications") or [])
+                    seen_det = {
+                        str(d.get("name") or d.get("title") or "").strip().lower()
+                        for d in detail_list
+                        if isinstance(d, dict)
+                    }
+                    for ac in added_certs:
+                        if ac.lower() not in seen_det:
+                            seen_det.add(ac.lower())
+                            detail_list.append({"name": ac, "issuer": "", "year": "", "source": "gemini_verified"})
+                    existing_details["certifications"] = detail_list
+                    existing_details["total_count"] = len(detail_list)
                 corrections_applied.append("certifications")
 
-        # 3c. Audit & correct personal/contact fields (fill missing OR replace invalid/garbled local values)
+        # 3c. Audit & correct personal/contact fields using Gemini's literal extraction
         corr_name = (gemini_res.get("corrected_fullname") or "").strip()
-        if corr_name and not is_no_value(corr_name) and is_valid_name(corr_name):
-            local_name = (extracted_data.get("fullname") or "").strip()
-            if not local_name or not is_valid_name(local_name) or local_name.lower() != corr_name.lower():
-                extracted_data["fullname"] = corr_name
-                extracted_data["name"] = corr_name
-                extracted_data["candidate_name"] = corr_name
-                corrections_applied.append("fullname")
+        if corr_name and not is_no_value(corr_name):
+            import re as _re
+            name_words = corr_name.split()
+            plausible_gemini_name = is_valid_name(corr_name) or (
+                2 <= len(name_words) <= 7
+                and len(corr_name) <= 100
+                and "@" not in corr_name
+                and not _re.search(r"\d", corr_name)
+                and all(_re.match(r"^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\.\-\']*$", w.rstrip(",")) for w in name_words)
+            )
+            if plausible_gemini_name:
+                local_name = (extracted_data.get("fullname") or "").strip()
+                if not local_name or not is_valid_name(local_name) or local_name.lower() != corr_name.lower():
+                    extracted_data["fullname"] = corr_name
+                    extracted_data["name"] = corr_name
+                    extracted_data["candidate_name"] = corr_name
+                    corrections_applied.append("fullname")
 
         corr_email = _clean_email(gemini_res.get("corrected_email") or "")
         if corr_email and is_valid_email(corr_email):
             local_email = (extracted_data.get("email") or "").strip()
-            if not local_email or not is_valid_email(local_email):
+            if not local_email or not is_valid_email(local_email) or local_email.lower() != corr_email.lower():
                 extracted_data["email"] = corr_email
                 extracted_data["candidate_email"] = corr_email
-                emails_list = list(extracted_data.get("emails") or [])
-                if corr_email not in emails_list:
-                    emails_list.insert(0, corr_email)
+                emails_list = [e for e in (extracted_data.get("emails") or []) if str(e).strip().lower() != corr_email.lower()]
+                emails_list.insert(0, corr_email)
                 extracted_data["emails"] = emails_list
                 extracted_data["all_emails"] = emails_list
                 corrections_applied.append("email")
@@ -304,12 +581,11 @@ def _apply_gemini_verification_and_enrichment(
         corr_phone = _clean_phone(gemini_res.get("corrected_phone") or "")
         if corr_phone and is_valid_phone(corr_phone):
             local_phone = (extracted_data.get("phone") or "").strip()
-            if not local_phone or not is_valid_phone(local_phone):
+            if not local_phone or not is_valid_phone(local_phone) or local_phone != corr_phone:
                 extracted_data["phone"] = corr_phone
                 extracted_data["candidate_phone"] = corr_phone
-                phones_list = list(extracted_data.get("phones") or [])
-                if corr_phone not in phones_list:
-                    phones_list.insert(0, corr_phone)
+                phones_list = [p for p in (extracted_data.get("phones") or []) if str(p).strip() != corr_phone]
+                phones_list.insert(0, corr_phone)
                 extracted_data["phones"] = phones_list
                 extracted_data["all_phones"] = phones_list
                 corrections_applied.append("phone")
@@ -317,11 +593,11 @@ def _apply_gemini_verification_and_enrichment(
         corr_location = (gemini_res.get("corrected_location") or "").strip()
         if corr_location and not is_no_value(corr_location):
             local_loc = (extracted_data.get("location") or "").strip()
-            if not local_loc or local_loc.lower() == "philippines":
+            if not local_loc or local_loc.lower() != corr_location.lower():
                 extracted_data["location"] = corr_location
                 corrections_applied.append("location")
 
-        # 3d. Audit & correct job title, company, years_experience, and structured work_experiences
+        # 3d. Audit & correct job title, company, years_experience, and MERGE structured work_experiences (NLP + Gemini)
         corr_title = (gemini_res.get("corrected_job_title") or "").strip()
         if corr_title and not is_no_value(corr_title):
             local_title = (extracted_data.get("job_title") or "").strip()
@@ -350,28 +626,33 @@ def _apply_gemini_verification_and_enrichment(
 
         gemini_work = gemini_res.get("work_experiences") or []
         local_work = extracted_data.get("work_experiences") or []
-        if gemini_work and (not local_work or all(not (w.get("job_title") or w.get("role")) for w in local_work)):
-            extracted_data["work_experiences"] = gemini_work
-            if not (extracted_data.get("experience") or "").strip():
-                exp_parts = []
-                for w in gemini_work:
-                    seg = f"{w.get('job_title', '')} at {w.get('company_name', '')}".strip(" at")
-                    dates = f"{w.get('start_date', '')} - {w.get('end_date', '')}".strip(" -")
-                    if dates:
-                        seg = f"{seg} ({dates})"
-                    if seg:
-                        exp_parts.append(seg)
-                if exp_parts:
-                    extracted_data["experience"] = " | ".join(exp_parts)
-            if not (extracted_data.get("job_title") or "").strip() and gemini_work[0].get("job_title"):
-                extracted_data["job_title"] = gemini_work[0]["job_title"]
-                extracted_data["candidate_job_title"] = gemini_work[0]["job_title"]
-            if not (extracted_data.get("company") or "").strip() and gemini_work[0].get("company_name"):
-                extracted_data["company"] = gemini_work[0]["company_name"]
-                extracted_data["candidate_company"] = gemini_work[0]["company_name"]
+        merged_work, work_changed = _merge_work_experiences(local_work, gemini_work)
+        if work_changed and merged_work:
+            extracted_data["work_experiences"] = merged_work
+            exp_parts = []
+            for w in merged_work:
+                role_txt = (w.get("job_title") or w.get("role") or "").strip()
+                comp_txt = (w.get("company_name") or w.get("company") or "").strip()
+                seg = f"{role_txt} at {comp_txt}".strip(" at") if (role_txt or comp_txt) else ""
+                dates = f"{w.get('start_date', '')} - {w.get('end_date', '')}".strip(" -")
+                if dates:
+                    seg = f"{seg} ({dates})"
+                resps = w.get("responsibilities") or w.get("highlights") or []
+                if resps:
+                    seg = f"{seg} - Responsibilities: {'; '.join(str(r) for r in resps[:3])}"
+                if seg:
+                    exp_parts.append(seg)
+            if exp_parts:
+                extracted_data["experience"] = " | ".join(exp_parts[:25])
+            if not (extracted_data.get("job_title") or "").strip() and merged_work[0].get("job_title"):
+                extracted_data["job_title"] = merged_work[0]["job_title"]
+                extracted_data["candidate_job_title"] = merged_work[0]["job_title"]
+            if not (extracted_data.get("company") or "").strip() and merged_work[0].get("company_name"):
+                extracted_data["company"] = merged_work[0]["company_name"]
+                extracted_data["candidate_company"] = merged_work[0]["company_name"]
             corrections_applied.append("work_experiences")
 
-        # 3e. Audit & correct degree, institution, highest attainment, and structured education_entries
+        # 3e. Audit & correct degree, institution, highest attainment, and MERGE structured education_entries (NLP + Gemini)
         corr_deg = (gemini_res.get("corrected_degree") or "").strip()
         if corr_deg and not is_no_value(corr_deg):
             local_deg = (extracted_data.get("degree") or "").strip()
@@ -410,22 +691,29 @@ def _apply_gemini_verification_and_enrichment(
 
         gemini_edu = gemini_res.get("education_entries") or []
         local_edu = extracted_data.get("education_entries") or []
-        if gemini_edu and not local_edu:
-            extracted_data["education_entries"] = gemini_edu
-            if not (extracted_data.get("education") or "").strip():
-                edu_parts = []
-                for e in gemini_edu:
-                    seg = " - ".join(p for p in (e.get("degree_or_course"), e.get("institution_name"), e.get("year")) if p)
-                    if seg:
-                        edu_parts.append(seg)
-                if edu_parts:
-                    extracted_data["education"] = " | ".join(edu_parts)
-            if not (extracted_data.get("degree") or "").strip() and gemini_edu[0].get("degree_or_course"):
-                extracted_data["degree"] = gemini_edu[0]["degree_or_course"]
-                extracted_data["candidate_degree"] = gemini_edu[0]["degree_or_course"]
-            if not (extracted_data.get("institution") or "").strip() and gemini_edu[0].get("institution_name"):
-                extracted_data["institution"] = gemini_edu[0]["institution_name"]
-                extracted_data["college"] = gemini_edu[0]["institution_name"]
+        merged_edu, edu_changed = _merge_education_entries(local_edu, gemini_edu)
+        if edu_changed and merged_edu:
+            extracted_data["education_entries"] = merged_edu
+            edu_parts = []
+            for e in merged_edu:
+                yr_val = e.get("year") or f"{e.get('start_year', '')} - {e.get('end_year', '')}".strip(" -")
+                seg = " - ".join(
+                    p for p in (
+                        e.get("degree_or_course") or e.get("degree"),
+                        e.get("institution_name") or e.get("institution"),
+                        yr_val,
+                    ) if p
+                )
+                if seg:
+                    edu_parts.append(seg)
+            if edu_parts:
+                extracted_data["education"] = " | ".join(edu_parts[:12])
+            if not (extracted_data.get("degree") or "").strip() and merged_edu[0].get("degree_or_course"):
+                extracted_data["degree"] = merged_edu[0]["degree_or_course"]
+                extracted_data["candidate_degree"] = merged_edu[0]["degree_or_course"]
+            if not (extracted_data.get("institution") or "").strip() and merged_edu[0].get("institution_name"):
+                extracted_data["institution"] = merged_edu[0]["institution_name"]
+                extracted_data["college"] = merged_edu[0]["institution_name"]
             corrections_applied.append("education_entries")
 
         if not (extracted_data.get("education") or "").strip() and (extracted_data.get("degree") or extracted_data.get("institution")):
@@ -433,10 +721,57 @@ def _apply_gemini_verification_and_enrichment(
                 p for p in (extracted_data.get("degree"), extracted_data.get("institution")) if p
             )
 
+        # 3f. Merge extended CV & resume sections (projects, seminars, awards, languages, publications, affiliations, links, achievements)
+        merged_projects, proj_changed = _merge_projects(
+            extracted_data.get("projects") or [],
+            gemini_res.get("projects") or [],
+            max_items=10,
+        )
+        if merged_projects:
+            extracted_data["projects"] = merged_projects
+            if proj_changed:
+                corrections_applied.append("projects")
+
+        for field_name, cap in (
+            ("trainings_and_seminars", 15),
+            ("awards_and_honors", 12),
+            ("languages", 10),
+            ("publications", 12),
+            ("professional_affiliations", 10),
+            ("links_and_profiles", 8),
+            ("key_achievements", 8),
+        ):
+            merged_field, field_changed = _merge_str_lists(
+                extracted_data.get(field_name) or [],
+                gemini_res.get(field_name) or [],
+                max_items=cap,
+            )
+            if merged_field:
+                extracted_data[field_name] = merged_field
+            if field_changed:
+                corrections_applied.append(field_name)
+
         extracted_data["ai_corrections_applied"] = corrections_applied
 
-        # 3f. Re-synchronize completeness flags & formatted display when Gemini corrected/filled fields
-        if corrections_applied:
+        # 3g. Recompute experience relevance summary whenever job_title, company, years, or skills were refined
+        if any(k in corrections_applied for k in ("job_title", "company", "years_experience", "work_experiences", "extracted_skills", "pruned_false_positive_skills")):
+            try:
+                from .content.experience_extractor import extract_relevance
+                refreshed_years = int(extracted_data.get("years_experience") or 0)
+                refreshed_title = (extracted_data.get("job_title") or "").strip()
+                refreshed_skills = (
+                    " | ".join(extracted_data.get("skills_list") or [])
+                    if isinstance(extracted_data.get("skills_list"), list)
+                    else str(extracted_data.get("skills") or "")
+                )
+                recomputed_rel = extract_relevance(raw_text, refreshed_years, refreshed_title, refreshed_skills)
+                if recomputed_rel:
+                    extracted_data["relevance"] = recomputed_rel
+            except Exception:
+                pass
+
+        # 3h. Re-synchronize completeness flags & formatted display when Gemini corrected/filled fields
+        if corrections_applied or resolved_doc_type == "cv":
             _refresh_completeness_and_display(extracted_data)
 
     return validation
@@ -878,6 +1213,12 @@ def process_resume(file_path: str, file_extension: str) -> dict:
     )
     extracted_data["is_valid_resume"] = validation["is_resume"]
     extracted_data["resume_validation"] = validation
+    if not extracted_data.get("document_type"):
+        extracted_data["document_type"] = validation.get("document_subtype") or (
+            "resume" if validation.get("is_resume") else validation.get("detected_document_type", "non_resume")
+        )
+    if not extracted_data.get("extraction_engine"):
+        extracted_data["extraction_engine"] = "nlp+gemini" if extracted_data.get("ai_extraction_enhanced") else "nlp_local"
     # Refresh local display aliases in case Gemini corrected/gap-filled fields
     fullname = extracted_data.get("fullname", "")
     email = extracted_data.get("email", "")

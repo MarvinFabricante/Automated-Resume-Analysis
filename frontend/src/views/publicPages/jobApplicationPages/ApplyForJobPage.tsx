@@ -710,8 +710,8 @@ const ApplyForJobPage: React.FC = () => {
                 <div className="w-16 h-16 sm:w-20 sm:h-20 bg-slate-100 text-slate-400 group-hover:text-[#D60041] group-hover:bg-pink-50 rounded-2xl sm:rounded-3xl mb-4 sm:mb-6 flex items-center justify-center mx-auto transition-all duration-300">
                   <FileUp size={32} />
                 </div>
-                <h3 className="text-base sm:text-lg font-bold mb-1">Upload Resume</h3>
-                <p className="text-slate-400 text-xs sm:text-sm mb-6 sm:mb-8 font-medium">Drag and drop or click to browse (PDF, DOCX, or TXT)</p>
+                <h3 className="text-base sm:text-lg font-bold mb-1">Upload Resume or CV</h3>
+                <p className="text-slate-400 text-xs sm:text-sm mb-6 sm:mb-8 font-medium">Drag and drop or click to browse your Resume or Curriculum Vitae (PDF, DOCX, or TXT)</p>
                 <span className="inline-flex items-center bg-slate-900 text-white px-6 sm:px-8 py-3 sm:py-3.5 rounded-xl sm:rounded-2xl font-bold text-xs sm:text-sm hover:bg-[#D60041] transition-colors shadow-md">
                   Select Document
                 </span>

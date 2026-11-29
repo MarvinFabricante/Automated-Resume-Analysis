@@ -400,7 +400,7 @@ const CandidateSmartUploadPage: React.FC = () => {
 
                 <div className="space-y-1 min-w-0">
                   <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 tracking-tight leading-tight">
-                    Upload Your <span className="text-[#D10043]">Resume</span>
+                    Upload Your <span className="text-[#D10043]">Resume or CV</span>
                   </h1>
 
                   <p className="text-xs sm:text-sm text-slate-500 font-medium max-w-2xl leading-relaxed">
@@ -708,78 +708,105 @@ const CandidateSmartUploadPage: React.FC = () => {
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 min-w-0">
                               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">
                                 Candidate Name
                               </span>
-                              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                                {extractedData.fullname || fullname}
+                              <p className="text-xs sm:text-sm font-bold text-slate-900 break-words whitespace-normal leading-snug">
+                                {extractedData.fullname || fullname || 'Not detected'}
                               </p>
                             </div>
-                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 min-w-0">
                               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">
-                                Email
+                                Email Address
                               </span>
-                              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                                {extractedData.email || email}
+                              <p className="text-xs sm:text-sm font-bold text-slate-900 break-words whitespace-normal leading-snug">
+                                {extractedData.email || email || 'Not detected'}
                               </p>
                             </div>
-                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 min-w-0">
+                              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">
+                                Phone Number
+                              </span>
+                              <p className="text-xs sm:text-sm font-bold text-slate-900 break-words whitespace-normal leading-snug">
+                                {extractedData.phone || 'Not detected'}
+                              </p>
+                            </div>
+                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 min-w-0">
+                              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">
+                                Location
+                              </span>
+                              <p className="text-xs sm:text-sm font-bold text-slate-900 break-words whitespace-normal leading-snug">
+                                {extractedData.location || 'Not detected'}
+                              </p>
+                            </div>
+                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 min-w-0">
                               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">
                                 Role / Title
                               </span>
-                              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                                {extractedData.job_title || extractedData.candidate_job_title || 'Role Recorded'}
+                              <p className="text-xs sm:text-sm font-bold text-slate-900 break-words whitespace-normal leading-snug">
+                                {extractedData.job_title || extractedData.candidate_job_title || 'Not detected'}
                               </p>
                             </div>
-                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 min-w-0">
                               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">
                                 Company
                               </span>
-                              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                                {extractedData.company || extractedData.candidate_company || 'Company Recorded'}
+                              <p className="text-xs sm:text-sm font-bold text-slate-900 break-words whitespace-normal leading-snug">
+                                {extractedData.company || extractedData.candidate_company || 'Not detected'}
                               </p>
                             </div>
-                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 min-w-0">
                               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">
                                 Experience
                               </span>
-                              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                                {extractedData.years_experience
-                                  ? `${extractedData.years_experience} Years`
-                                  : 'Experience Recorded'}
+                              <p className="text-xs sm:text-sm font-bold text-slate-900 break-words whitespace-normal leading-snug">
+                                {extractedData.relevance
+                                  ? extractedData.relevance
+                                  : extractedData.years_experience
+                                    ? `${extractedData.years_experience} Years`
+                                    : 'Not detected'}
                               </p>
                             </div>
-                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 min-w-0">
                               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">
                                 Degree
                               </span>
-                              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                                {extractedData.degree || extractedData.highest_degree || 'Degree Recorded'}
+                              <p className="text-xs sm:text-sm font-bold text-slate-900 break-words whitespace-normal leading-snug">
+                                {extractedData.degree || extractedData.highest_degree || 'Not detected'}
+                              </p>
+                            </div>
+                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 min-w-0">
+                              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">
+                                Institution / College
+                              </span>
+                              <p className="text-xs sm:text-sm font-bold text-slate-900 break-words whitespace-normal leading-snug">
+                                {extractedData.institution || extractedData.college || 'Not detected'}
                               </p>
                             </div>
                           </div>
 
                           {/* Skills Preview */}
-                          {extractedData.skills && (
+                          {((Array.isArray(extractedData.skills_list) && extractedData.skills_list.length > 0) || extractedData.skills) && (
                             <div className="pt-2">
                               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
                                 Identified Skills
                               </span>
                               <div className="flex flex-wrap gap-1.5">
-                                {(typeof extractedData.skills === 'string'
-                                  ? extractedData.skills.split(/[|,\n]+/)
-                                  : Array.isArray(extractedData.skills)
-                                    ? extractedData.skills
-                                    : []
+                                {(Array.isArray(extractedData.skills_list) && extractedData.skills_list.length > 0
+                                  ? extractedData.skills_list
+                                  : typeof extractedData.skills === 'string'
+                                    ? extractedData.skills.split(/[|,\n]+/)
+                                    : Array.isArray(extractedData.skills)
+                                      ? extractedData.skills
+                                      : []
                                 )
                                   .filter(Boolean)
-                                  .slice(0, 10)
                                   .map((skill: string, sIdx: number) => (
                                     <span
                                       key={sIdx}
-                                      className="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200/50"
+                                      className="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200/50 break-words whitespace-normal"
                                     >
                                       {skill.trim()}
                                     </span>

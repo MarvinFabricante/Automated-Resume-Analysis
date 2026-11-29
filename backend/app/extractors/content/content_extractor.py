@@ -254,6 +254,95 @@ def _post_process(data: dict) -> dict:
     return data
 
 
+def _extract_section_bullet_items(section_text: str, max_items: int = 15) -> list[str]:
+    if not section_text or not section_text.strip():
+        return []
+    items: list[str] = []
+    seen: set[str] = set()
+    for raw_ln in section_text.splitlines():
+        clean = re.sub(r'^(?:[•\-–—▪►✓*·]|\(?\d{1,2}[\.\)])\s*', '', raw_ln.strip()).strip()
+        if len(clean) < 3:
+            continue
+        if re.match(r'^(?:none|n/?a|not\s+applicable)$', clean, re.I):
+            continue
+        key = clean.lower()
+        if key not in seen:
+            seen.add(key)
+            items.append(clean[:220])
+            if len(items) >= max_items:
+                break
+    return items
+
+
+def _extract_profile_links(text: str, max_items: int = 8) -> list[str]:
+    if not text:
+        return []
+    url_re = re.compile(
+        r'(?:https?://)?(?:www\.)?(?:'
+        r'linkedin\.com/in/[A-Za-z0-9\-_%./]+|'
+        r'github\.com/[A-Za-z0-9\-_.]+(?:/[A-Za-z0-9\-_.]+)?|'
+        r'gitlab\.com/[A-Za-z0-9\-_.]+|'
+        r'orcid\.org/[0-9\-X]+|'
+        r'scholar\.google\.[a-z.]+/citations[^\s,;)]+|'
+        r'behance\.net/[A-Za-z0-9\-_.]+|'
+        r'dribbble\.com/[A-Za-z0-9\-_.]+|'
+        r'kaggle\.com/[A-Za-z0-9\-_.]+'
+        r')',
+        re.IGNORECASE,
+    )
+    links: list[str] = []
+    seen: set[str] = set()
+    for m in url_re.finditer(text):
+        u = m.group(0).rstrip('.,;)>]')
+        key = u.lower()
+        if key not in seen:
+            seen.add(key)
+            links.append(u[:180])
+            if len(links) >= max_items:
+                break
+    return links
+
+
+def _extract_cv_additional_sections(text: str, sections: dict) -> dict:
+    """
+    Extract rich CV and resume sections locally via NLP/section parsing:
+    projects, trainings & seminars, awards & honors, languages, publications,
+    professional affiliations, and profile links.
+    """
+    raw_projects = _extract_section_bullet_items(sections.get("PROJECTS", ""), max_items=10)
+    projects = [{"name": p, "role": "", "technologies": [], "summary": "", "source": "local_nlp"} for p in raw_projects]
+
+    trainings = _extract_section_bullet_items(sections.get("TRAINING", ""), max_items=15)
+    awards = _extract_section_bullet_items(sections.get("AWARDS", ""), max_items=12)
+
+    raw_langs = sections.get("LANGUAGES", "")
+    languages: list[str] = []
+    if raw_langs and raw_langs.strip():
+        seen_lang: set[str] = set()
+        for piece in re.split(r'[\n,|•;]+', raw_langs):
+            clean = re.sub(r'^[\-–—▪►✓*·\s]+', '', piece.strip()).strip()
+            if 2 <= len(clean) <= 60 and clean.lower() not in seen_lang:
+                seen_lang.add(clean.lower())
+                languages.append(clean)
+                if len(languages) >= 10:
+                    break
+
+    publications = _extract_section_bullet_items(sections.get("PUBLICATIONS", ""), max_items=12)
+    affiliations = _extract_section_bullet_items(sections.get("AFFILIATIONS", ""), max_items=10)
+    links = _extract_profile_links(text, max_items=8)
+
+    return {
+        "projects": projects,
+        "trainings_and_seminars": trainings,
+        "awards_and_honors": awards,
+        "languages": languages,
+        "publications": publications,
+        "professional_affiliations": affiliations,
+        "links_and_profiles": links,
+        "key_achievements": [],
+    }
+
+
 def _cross_validate(data: dict, sections: dict) -> dict:
     """
     Cross-validate extracted data using section awareness.
@@ -1145,6 +1234,9 @@ def extract_content(text: str) -> dict:
         "certifications": certifications_str,
         "certifications_list": certifications_list,
         "certifications_details": certifications_details,
+
+        # Rich CV & Extended Profile Sections (merged further with Gemini when available)
+        **_extract_cv_additional_sections(text, sections),
     }
 
     # Run unified NLP engine for NER entities
@@ -1303,12 +1395,49 @@ def format_resume_display(data: dict) -> str:
     elif data.get("certifications"):
         lines.append(f"  • Credentials: {data.get('certifications')}")
 
-    # 6. Executive Summary
-    lines.append("\n[6. SYNTHESIZED EXECUTIVE SUMMARY]")
-    lines.append(f"  {data.get('summary', 'No summary generated.')}")
+    # 6. Extended CV & Profile Highlights (Projects, Seminars, Awards, Publications, Languages, Affiliations)
+    ext_lines: list[str] = []
+    if data.get("document_type"):
+        doc_lbl = {"cv": "Curriculum Vitae (CV)", "biodata": "Biodata / PDS", "resume": "Resume"}.get(
+            str(data["document_type"]).lower(), str(data["document_type"])
+        )
+        ext_lines.append(f"  • Document Type:     {doc_lbl}")
+    if data.get("career_domain") or data.get("seniority_level"):
+        dom_str = " | ".join(p for p in (data.get("career_domain"), data.get("seniority_level")) if p)
+        ext_lines.append(f"  • Domain / Level:    {dom_str}")
+    if data.get("projects"):
+        proj_names = [
+            (p.get("name") if isinstance(p, dict) else str(p))
+            for p in data["projects"][:6]
+            if (p.get("name") if isinstance(p, dict) else str(p))
+        ]
+        if proj_names:
+            ext_lines.append(f"  • Projects ({len(data['projects'])}):        {'; '.join(proj_names)}")
+    if data.get("trainings_and_seminars"):
+        ext_lines.append(f"  • Trainings/Seminars:{'; '.join(str(x) for x in data['trainings_and_seminars'][:6])}")
+    if data.get("awards_and_honors"):
+        ext_lines.append(f"  • Awards & Honors:   {'; '.join(str(x) for x in data['awards_and_honors'][:6])}")
+    if data.get("publications"):
+        ext_lines.append(f"  • Publications ({len(data['publications'])}):   {'; '.join(str(x) for x in data['publications'][:5])}")
+    if data.get("languages"):
+        ext_lines.append(f"  • Languages:         {', '.join(str(x) for x in data['languages'][:8])}")
+    if data.get("professional_affiliations"):
+        ext_lines.append(f"  • Affiliations:      {', '.join(str(x) for x in data['professional_affiliations'][:6])}")
+    if data.get("links_and_profiles"):
+        ext_lines.append(f"  • Links / Profiles:  {', '.join(str(x) for x in data['links_and_profiles'][:5])}")
+    if data.get("key_achievements"):
+        ext_lines.append(f"  • Key Achievements:  {'; '.join(str(x) for x in data['key_achievements'][:5])}")
 
-    # 7. Completeness Assessment
-    lines.append("\n[7. COMPLETENESS ASSESSMENT]")
+    if ext_lines:
+        lines.append("\n[6. EXTENDED CV & PROFILE HIGHLIGHTS]")
+        lines.extend(ext_lines)
+
+    # 7. Executive Summary
+    lines.append("\n[7. SYNTHESIZED EXECUTIVE SUMMARY]")
+    lines.append(f"  {data.get('ai_summary') or data.get('summary') or 'No summary generated.'}")
+
+    # 8. Completeness Assessment
+    lines.append("\n[8. COMPLETENESS ASSESSMENT]")
     lines.append(f"  • Completeness Status: {data.get('completeness_status', 'Complete')}")
     lines.append(f"  • Completeness Score:  {data.get('completeness_score', 100.0)}%")
     lines.append(f"  • Flagged Incomplete:  {'Yes' if data.get('is_incomplete') else 'No'}")

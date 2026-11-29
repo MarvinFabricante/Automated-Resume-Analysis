@@ -282,7 +282,7 @@ const SmartUploadPage: React.FC = () => {
                   Smart Application <span className="text-[#D60041]">Portal</span>
                 </h1>
                 <p className="text-lg text-slate-500 font-medium max-w-2xl leading-relaxed">
-                  Not sure which role fits? Upload your resume and our AI will analyze your skills to match you with the perfect career opportunities at Mariwasa.
+                  Not sure which role fits? Upload your resume or CV and our NLP + Gemini AI will maximize extraction of your skills, experience, and credentials to match you with the best career opportunities at Mariwasa.
                 </p>
               </div>
             </div>
@@ -391,7 +391,7 @@ const SmartUploadPage: React.FC = () => {
                       <FileText size={32} />
                     </div>
                     <div className="min-w-0">
-                      <h4 className="text-lg sm:text-xl font-black text-slate-900 truncate mb-1">{file.name}</h4>
+                      <h4 className="text-lg sm:text-xl font-black text-slate-900 break-words whitespace-normal mb-1">{file.name}</h4>
                       <p className="text-xs sm:text-sm text-slate-500 font-bold uppercase tracking-wider">
                         {(file.size / (1024 * 1024)).toFixed(2)} MB • Analysis Ready
                       </p>
@@ -521,7 +521,7 @@ const SmartUploadPage: React.FC = () => {
                             />
                           </div>
                         )}
-                        <div className="flex-1">
+                        <div className="flex-1 min-w-0">
                           <h5 className="text-[10px] font-black uppercase tracking-[0.2em] text-[#D60041] mb-4">Extracted Profile Data</h5>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6">
                             {[
@@ -536,11 +536,15 @@ const SmartUploadPage: React.FC = () => {
                               { label: "Degree", value: extractedData?.degree || extractedData?.highest_degree },
                               { label: "Institution / College", value: extractedData?.institution || extractedData?.college }
                             ].map((item, idx) => (
-                              <div key={idx} className="space-y-1">
-                                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{item.label}</span>
-                                <p className="text-sm font-bold text-slate-900 truncate">
-                                  {item.value || "null"}
-                                </p>
+                              <div key={idx} className="space-y-1 min-w-0">
+                                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 block">{item.label}</span>
+                                {item.value ? (
+                                  <p className="text-sm font-bold text-slate-900 break-words whitespace-normal leading-snug">
+                                    {item.value}
+                                  </p>
+                                ) : (
+                                  <p className="text-sm font-semibold text-slate-400 italic">Not detected</p>
+                                )}
                               </div>
                             ))}
                           </div>
@@ -554,12 +558,12 @@ const SmartUploadPage: React.FC = () => {
                               : (extractedData?.certifications ? String(extractedData.certifications).split(' | ').map((s: string) => s.trim()).filter(Boolean) : []);
                             return (
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6 pt-6 border-t border-slate-200/70">
-                                <div className="space-y-2">
+                                <div className="space-y-2 min-w-0">
                                   <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 block">Skills ({skillItems.length})</span>
                                   {skillItems.length > 0 ? (
                                     <div className="flex flex-wrap gap-1.5">
-                                      {skillItems.slice(0, 12).map((sk, idx) => (
-                                        <span key={idx} className="px-2.5 py-1 rounded-lg bg-white text-slate-700 border border-slate-200 text-xs font-semibold">
+                                      {skillItems.map((sk, idx) => (
+                                        <span key={idx} className="px-2.5 py-1 rounded-lg bg-white text-slate-700 border border-slate-200 text-xs font-semibold break-words whitespace-normal">
                                           {sk}
                                         </span>
                                       ))}
@@ -568,12 +572,12 @@ const SmartUploadPage: React.FC = () => {
                                     <p className="text-sm font-bold text-slate-400 italic">Not detected</p>
                                   )}
                                 </div>
-                                <div className="space-y-2">
+                                <div className="space-y-2 min-w-0">
                                   <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 block">Certifications & Achievements ({certItems.length})</span>
                                   {certItems.length > 0 ? (
                                     <div className="flex flex-wrap gap-1.5">
                                       {certItems.map((cert, idx) => (
-                                        <span key={idx} className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 text-xs font-semibold">
+                                        <span key={idx} className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 text-xs font-semibold break-words whitespace-normal">
                                           {cert}
                                         </span>
                                       ))}

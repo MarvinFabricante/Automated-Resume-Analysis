@@ -80,9 +80,14 @@ _CORE_HEADING_PATTERNS: Dict[str, re.Pattern] = {
         r"ojt(?:\s+experience)?|practicum(?:\s+experience)?|apprenticeship|"
         r"work\s*(?:&|and|/)\s*internship(?:\s+experience)?|"
         r"experience\s*(?:&|and|/)\s*internships?|"
-        r"experience\s*(?:&|and|/)\s*employment|work\s+background|"
-        r"academic\s+appointments|professional\s+appointments|teaching\s+experience|"
-        r"research\s+experience|clinical\s+experience|sea\s+service(?:\s+record)?|"
+        r"experience\s*(?:&|and|/)\s*employment|work\s+background|professional\s+history|"
+        r"employment\s+summary|career\s+highlights?|"
+        r"academic\s+appointments|professional\s+appointments|academic\s+experience|"
+        r"teaching\s+experience|research\s+experience|teaching\s*(?:&|and|/)\s*research\s+experience|"
+        r"research\s*(?:&|and|/)\s*teaching\s+experience|administrative\s+experience|"
+        r"consulting\s+experience|clinical\s+experience|sea\s+service(?:\s+record)?|"
+        r"book\s+writing\s+experience|paper\s+presentation\s+experience|"
+        r"speaker\s+experience|external\s+panelist\s+experience|coordinators?\s+assignment|"
         r"karanasan\s+sa\s+trabaho|mga\s+karanasan\s+sa\s+trabaho|"
         r"kasaysayan\s+ng\s+trabaho|karanasan)$",
         re.IGNORECASE,
@@ -124,6 +129,8 @@ _SUPPORTING_HEADING_PATTERNS: Dict[str, re.Pattern] = {
         r"licenses?\s*(?:&|and|/)\s*eligibilit(?:y|ies)|"
         r"eligibilit(?:y|ies)|government\s+eligibilit(?:y|ies)|"
         r"trainings?\s*(?:&|and|/)\s*certifications?|"
+        r"trainings?\s*(?:&|and|/)\s*certificates?|"
+        r"certification\s+training\s*(?:&|and|/)\s*examinations?|"
         r"certifications?\s*(?:&|and|/)\s*trainings?|"
         r"certifications?\s*(?:&|and|/)\s*awards?|"
         r"certifications?\s*(?:&|and|/)\s*achievements?|"
@@ -133,25 +140,30 @@ _SUPPORTING_HEADING_PATTERNS: Dict[str, re.Pattern] = {
     ),
     "TRAINING": re.compile(
         r"^(?:trainings?|seminars?|workshops?|seminars?\s*(?:&|and|/)\s*trainings?|"
-        r"trainings?\s*(?:&|and|/)\s*seminars?|seminars?\s+attended|"
-        r"trainings?\s+attended|professional\s+development|pagsasanay|mga\s+pagsasanay)$",
+        r"trainings?\s*(?:&|and|/)\s*seminars?|workshops?\s*(?:&|and|/)\s*seminars?|"
+        r"conferences?\s*(?:&|and|/)\s*workshops?|conferences?\s+attended|seminars?\s+attended|"
+        r"trainings?\s+attended|professional\s+development|continuing\s+education|"
+        r"pagsasanay|mga\s+pagsasanay)$",
         re.IGNORECASE,
     ),
     "PROJECTS": re.compile(
-        r"^(?:projects?|personal\s+projects?|academic\s+projects?|"
+        r"^(?:projects?|personal\s+projects?|academic\s+projects?|capstone\s+projects?|"
         r"relevant\s+projects?|key\s+projects?|work\s+projects?|portfolio|"
+        r"research\s+projects?|research\s+interests?|research\s+summary|selected\s+research|"
         r"featured\s+projects?|notable\s+projects?|project\s+highlights?)$",
         re.IGNORECASE,
     ),
     "RESUME_SUMMARY": re.compile(
         r"^(?:professional\s+summary|career\s+objective|career\s+summary|"
         r"career\s+profile|personal\s+profile|personal\s+statement|about\s+me|"
-        r"professional\s+profile|objective|layunin|layunin\s+sa\s+trabaho|tungkol\s+sa\s+akin)$",
+        r"professional\s+profile|executive\s+summary|executive\s+profile|"
+        r"research\s+profile|candidate\s+profile|biographical\s+sketch|"
+        r"objective|layunin|layunin\s+sa\s+trabaho|tungkol\s+sa\s+akin)$",
         re.IGNORECASE,
     ),
     "PERSONAL": re.compile(
-        r"^(?:personal\s+information|personal\s+details|personal\s+data|"
-        r"contact\s+information|contact\s+details|contact|biodata|bio[\s\-]data|"
+        r"^(?:personal\s+information|personal\s+details|personal\s+data|personal\s+background|"
+        r"contact\s+information|contact\s+details|contact|home\s+address|biodata|bio[\s\-]data|"
         r"applicant\s+information|candidate\s+information|"
         r"impormasyong\s+personal|personal\s+na\s+impormasyon|datos\s+personal)$",
         re.IGNORECASE,
@@ -163,7 +175,9 @@ _SUPPORTING_HEADING_PATTERNS: Dict[str, re.Pattern] = {
     ),
     "AWARDS": re.compile(
         r"^(?:awards?|achievements?|honors?|honors?\s*(?:&|and|/)\s*awards?|"
-        r"awards?\s*(?:&|and|/)\s*achievements?|accomplishments?|recognitions?)$",
+        r"awards?\s*(?:&|and|/)\s*achievements?|accomplishments?|recognitions?|"
+        r"grants?|fellowships?|grants?\s*(?:&|and|/)\s*fellowships?|"
+        r"scholarships?|scholarships?\s*(?:&|and|/)\s*awards?|distinctions?)$",
         re.IGNORECASE,
     ),
     "VOLUNTEER": re.compile(
@@ -177,11 +191,17 @@ _SUPPORTING_HEADING_PATTERNS: Dict[str, re.Pattern] = {
     ),
     "AFFILIATIONS": re.compile(
         r"^(?:affiliations?|professional\s+affiliations?|memberships?|"
-        r"professional\s+memberships?|organizations?)$",
+        r"professional\s+memberships?|professional\s+organization\s+memberships?|"
+        r"international\s+organization\s+memberships?|local\s+organization\s+memberships?|"
+        r"participation\s+in\s+a?\s*professional\s+conferences?|organizations?)$",
         re.IGNORECASE,
     ),
     "PUBLICATIONS": re.compile(
-        r"^(?:publications?|research\s+publications?|selected\s+publications?)$",
+        r"^(?:publications?|research\s+publications?|selected\s+publications?|"
+        r"peer[\s\-]reviewed\s+publications?|journal\s+publications?|published\s+papers?|"
+        r"published\s+works?|conference\s+papers?|conference\s+presentations?|"
+        r"paper\s+presentation(?:\s+experience)?|book\s+writing(?:\s+experience)?|"
+        r"presentations?|patents?|research\s+outputs?)$",
         re.IGNORECASE,
     ),
 }
@@ -193,9 +213,12 @@ _LEADING_INDEX_RE = re.compile(r"^(?:(?:\d{1,2}|[ivxlc]{1,4})[\.\)\-:]\s+)", re.
 
 # Explicit standalone resume / CV / biodata document header
 _EXPLICIT_RESUME_TITLE_RE = re.compile(
-    r"^(?:curriculum\s+vitae|r[eé]sum[eé]|bio[\s\-]?data|personal\s+data\s+sheet|"
-    r"c\.?\s*v\.?|(?:[A-Z][A-Za-zÀ-ÿ.\-\s]{2,40}\s*[-–—|:]\s*(?:r[eé]sum[eé]|curriculum\s+vitae|bio[\s\-]?data|cv))|"
-    r"(?:(?:r[eé]sum[eé]|curriculum\s+vitae)\s+of\s+[A-Z][A-Za-zÀ-ÿ.\-\s]{2,40}))$",
+    r"^(?:(?:academic|professional|executive|europass|personal)\s+)?(?:curriculum\s+vitae|r[eé]sum[eé]|bio[\s\-]?data|"
+    r"personal\s+data\s+sheet(?:\s*\(?pds\)?)?|csc\s+form\s+(?:no\.?\s*)?212|c\.?\s*v\.?|"
+    r"r[eé]sum[eé]\s*/\s*c\.?\s*v\.?|c\.?\s*v\.?\s*/\s*r[eé]sum[eé])"
+    r"(?:\s*[-–—|:(]\s*[A-Z][A-Za-zÀ-ÿ.\-\s]{2,45}\)?)?$|"
+    r"^(?:[A-Z][A-Za-zÀ-ÿ.\-\s]{2,40}(?:'s)?\s*(?:[-–—|:]\s*)?(?:r[eé]sum[eé]|curriculum\s+vitae|bio[\s\-]?data|c\.?\s*v\.?))$|"
+    r"^(?:(?:r[eé]sum[eé]|curriculum\s+vitae)\s+of\s+[A-Z][A-Za-zÀ-ÿ.\-\s]{2,40})$",
     re.IGNORECASE,
 )
 
@@ -416,7 +439,8 @@ _NON_RESUME_RULES: Dict[str, Dict[str, Any]] = {
                         r"graduate\s+thesis|doctoral\s+dissertation|dissertation\s+manuscript|"
                         r"capstone\s+project\s+(?:documentation|manuscript|paper|report|proposal)|"
                         r"thesis\s+proposal|capstone\s+proposal|research\s+proposal|"
-                        r"research\s+paper|term\s+paper|laboratory\s+report|lab\s+report|"
+                        r"research\s+paper(?!\s+(?:technical\s+)?(?:reviewer|presenter|evaluator|editor))|"
+                        r"term\s+paper|laboratory\s+report|lab\s+report|"
                         r"feasibility\s+study|business\s+plan|project\s+proposal|"
                         r"annual\s+report|financial\s+report|incident\s+report|"
                         r"ojt\s+narrative\s+report|practicum\s+(?:narrative\s+)?report|"
@@ -485,7 +509,7 @@ _NON_RESUME_RULES: Dict[str, Dict[str, Any]] = {
                         r"for\s+having\s+successfully\s+completed|given\s+this\s+\d{1,2}(?:st|nd|rd|th)?\s+day\s+of)\b", re.IGNORECASE), 9.0),
             (re.compile(r"\b(?:office\s+of\s+the\s+registrar|university\s+registrar|"
                         r"general\s+weighted\s+average|grading\s+system|tuition\s+fee|"
-                        r"miscellaneous\s+fee|subject\s+code|course\s+code|units\s+earned|"
+                        r"miscellaneous\s+fee|subject\s+code|course\s+code|"
                         r"remarks\s*:\s*passed)\b", re.IGNORECASE), 3.5),
         ],
     },
@@ -648,7 +672,7 @@ _DISTINCT_THESIS_SECTION_CUES: List[Tuple[str, re.Pattern]] = [
     ("significance_of_the_study", re.compile(r"\b(?:significance\s+of\s+the\s+study|kahalagahan\s+ng\s+pag[\s\-]aaral)\b", re.IGNORECASE)),
     ("definition_of_terms", re.compile(r"\b(?:(?:operational\s+)?definition\s+of\s+terms|katuturan\s+ng\s+mga\s+talakay)\b", re.IGNORECASE)),
     ("hypothesis_of_the_study", re.compile(r"\b(?:null\s+hypothesis|alternative\s+hypothesis|hypothes(?:is|es)\s+of\s+the\s+study|research\s+hypothes(?:is|es))\b", re.IGNORECASE)),
-    ("research_methodology", re.compile(r"\b(?:research\s+methodology|research\s+design|research\s+locale|locale\s+of\s+the\s+study|research\s+instrument|data\s+gathering\s+procedure|sampling\s+(?:technique|method|design)|population\s+and\s+sampling|respondents?\s+of\s+the\s+study|statistical\s+treatment\s+of\s+data|materials\s+and\s+methods|disenyo\s+ng\s+pananaliksik|metodolohiya\s+ng\s+pananaliksik)\b", re.IGNORECASE)),
+    ("research_methodology", re.compile(r"\b(?:research\s+methodology|research\s+design|research\s+locale|locale\s+of\s+the\s+study|research\s+instrument(?!\s+validator)|data\s+gathering\s+procedure|sampling\s+(?:technique|method|design)|population\s+and\s+sampling|respondents?\s+of\s+the\s+study|statistical\s+treatment\s+of\s+data|materials\s+and\s+methods|disenyo\s+ng\s+pananaliksik|metodolohiya\s+ng\s+pananaliksik)\b", re.IGNORECASE)),
     ("results_and_discussion", re.compile(r"\b(?:results?\s+and\s+discussion|presentation,?\s+analysis,?\s+and\s+interpretation\s+of\s+data|findings\s+and\s+discussion|experimental\s+results?|evaluation\s+results?|resulta\s+at\s+diskusyon)\b", re.IGNORECASE)),
     ("summary_conclusions_recommendations", re.compile(r"\b(?:summary\s+of\s+findings|summary,?\s+conclusions?,?\s+and\s+recommendations?|conclusions?\s+and\s+recommendations?|buod,?\s+konklusyon\s+at\s+rekomendasyon|konklusyon\s+at\s+rekomendasyon)\b", re.IGNORECASE)),
     ("thesis_evaluation_metrics", re.compile(r"\b(?:likert\s+scale|weighted\s+mean|slovins?\s+formula|cronbach'?s?\s+alpha|iso(?:/iec)?\s*25010|system\s+usability\s+scale)\b", re.IGNORECASE)),
@@ -840,9 +864,33 @@ def _analyze_academic_manuscript_signals(
         signals.append("academic_paper:figure_table_caption(1)(+2.0)")
 
     adviser_hits = _ADVISER_OR_PROPONENT_RE.findall(text)
-    if adviser_hits:
+    top_35_text = "\n".join(lines[:35])
+    has_top_contact = bool(_EMAIL_RE.search(top_35_text) or _PHONE_RE.search(top_35_text))
+    has_standalone_cv_top = (
+        not boilerplate_matches
+        and len(distinct_chapters) == 0
+        and len(matched_thesis_cues) == 0
+        and first_appendix_line_idx is None
+        and (
+            bool(
+                re.search(
+                    r"\b(?:curriculum\s+vitae|c\.?\s*v\.?|r[eé]sum[eé]|personal\s+data\s+sheet)\b",
+                    "\n".join(lines[:10]),
+                    re.IGNORECASE,
+                )
+            )
+            or (
+                first_core_line_idx is not None
+                and first_core_line_idx < 45
+                and has_top_contact
+            )
+        )
+    )
+    if adviser_hits and not has_standalone_cv_top:
         score += 3.5
         signals.append(f"academic_paper:adviser_or_proponent({len(adviser_hits)})(+3.5)")
+    elif has_standalone_cv_top:
+        adviser_hits = []
 
     # Cross-signal hard vetos for IMRaD / partial thesis / proposal manuscripts
     has_strong_corroborator = bool(
@@ -1250,6 +1298,39 @@ def _build_rejection_message(
     )
 
 
+_ACADEMIC_CV_PROFILE_ID_RE = re.compile(
+    r"\b(?:orcid(?:\s*no\.?|\s*id)?|scopus\s+author\s+id|researchgate|google\s+scholar)\b",
+    re.IGNORECASE,
+)
+
+
+def _looks_like_explicit_long_cv(text: str, page_count: Optional[int], filename: Optional[str] = None) -> bool:
+    """
+    Allow comprehensive genuine academic/executive CVs up to 20 pages while still
+    fast-rejecting blank scans, 15+ page thesis manuscripts, and user manuals.
+    """
+    if not isinstance(page_count, int) or page_count > 20:
+        return False
+    stripped = (text or "").strip()
+    if len(stripped) < 150:
+        return False
+    if _THESIS_UNMISTAKABLE_BOILERPLATE_RE.search(stripped) or _CHAPTER_HEADING_RE.search(stripped):
+        return False
+    top_chunk = stripped[:2400]
+    if re.search(r"\b(?:table\s+of\s+contents|user(?:'?s)?\s+manual|operations\s+manual|software\s+requirements?\s+specification)\b", top_chunk, re.IGNORECASE):
+        return False
+    has_cv_marker = bool(
+        re.search(r"\b(?:curriculum\s+vitae|c\.?\s*v\.?|personal\s+data\s+sheet|csc\s+form\s+212)\b", top_chunk, re.IGNORECASE)
+        or (filename and re.search(r"\b(?:cv|curriculum[\s_\-]?vitae)\b", filename, re.IGNORECASE))
+        or (
+            re.search(r"^\s*(?:education|work\s+experience|professional\s+experience|objective)\s*$", top_chunk, re.IGNORECASE | re.MULTILINE)
+            and (_ACADEMIC_CV_PROFILE_ID_RE.search(top_chunk) or re.search(r"^\s*(?:work\s+experience|professional\s+experience)\s*$", top_chunk, re.IGNORECASE | re.MULTILINE))
+        )
+    )
+    has_contact = bool(_EMAIL_RE.search(top_chunk) or _PHONE_RE.search(top_chunk))
+    return has_cv_marker and has_contact
+
+
 def validate_resume_document(
     raw_text: str,
     extracted_data: Optional[Dict[str, Any]] = None,
@@ -1304,7 +1385,8 @@ def validate_resume_document(
         page_count = signals["page_count"]
 
     # ── Hard Gate 2: Extreme page count even before text length check (e.g. 50-page scanned thesis) ──
-    if isinstance(page_count, int) and page_count >= 15:
+    # Allow explicit genuine CVs up to 20 pages (academic/executive CVs with publications & seminars).
+    if isinstance(page_count, int) and page_count >= 15 and not _looks_like_explicit_long_cv(text, page_count, filename):
         return {
             "is_resume": False,
             "confidence": 0.99,
@@ -1383,7 +1465,21 @@ def validate_resume_document(
             positive_signals.append("explicit_resume_title(+3.5)")
             break
 
-    is_explicit_cv = bool(re.search(r"\bcurriculum\s+vitae\b", top_title_block, re.IGNORECASE)) and not academic_analysis["has_embedded_cv_appendix"]
+    cv_filename_hint = bool(
+        filename and re.search(r"\b(?:cv|curriculum[\s_\-]?vitae)\b", os.path.basename(filename), re.IGNORECASE)
+    )
+    has_academic_profile_ids = bool(_ACADEMIC_CV_PROFILE_ID_RE.search(top_region))
+    is_explicit_cv = (
+        not academic_analysis["has_embedded_cv_appendix"]
+        and not academic_analysis["hard_veto"]
+        and (
+            bool(re.search(r"\b(?:curriculum\s+vitae|c\.?\s*v\.?)\b", top_title_block, re.IGNORECASE))
+            or (cv_filename_hint and len(core_headings) >= 2)
+            or (len(core_headings) >= 2 and "PUBLICATIONS" in supporting_headings)
+            or (len(core_headings) >= 2 and has_academic_profile_ids)
+            or (len(core_headings) >= 2 and len(supporting_headings) >= 3)
+        )
+    )
 
     # ── 3. Top-Anchored Candidate Identity & Contact Signals ─────────────────
     fullname = (data.get("fullname") or data.get("candidate_name") or "").strip()
@@ -1513,16 +1609,24 @@ def validate_resume_document(
             break
     cert_top_block = "\n".join(top_lines[:cert_safe_end])
 
-    # Strong resume body indicator: prevents legitimate job-duty mentions inside
-    # Experience/Skills/Projects (e.g. "authored user manuals & SOPs", "prepared balance sheets
-    # and income statements", "drafted employment contracts") from triggering a standalone
-    # non-resume title veto on a genuine 1-6 page resume.
+    # Strong resume / CV body indicator: prevents legitimate job-duty or publication mentions
+    # inside Experience/Skills/Projects/Publications from triggering standalone non-resume vetoes.
     has_strong_resume_body = (
         len(core_headings) >= 2
         and (has_personal_email or has_phone or valid_name)
         and not academic_analysis["has_embedded_cv_appendix"]
-        and (page_count is None or page_count <= 6)
-        and word_count < 3500
+        and (page_count is None or page_count <= (20 if is_explicit_cv else 10))
+        and word_count < (9500 if is_explicit_cv else 5500)
+    )
+
+    # Academic bibliography / DOI citations should NOT penalize genuine academic/research CVs
+    # listing their own published papers under a Publications section.
+    is_genuine_academic_cv_with_pubs = (
+        (is_explicit_cv or "PUBLICATIONS" in supporting_headings or has_academic_profile_ids)
+        and len(core_headings) >= 2
+        and (valid_name or has_personal_email or has_phone)
+        and not academic_analysis["hard_veto"]
+        and not academic_analysis["has_embedded_cv_appendix"]
     )
 
     for cat_key, cfg in _NON_RESUME_RULES.items():
@@ -1537,7 +1641,7 @@ def validate_resume_document(
                 negative_signals.append(f"{cat_key}:title_match(+{weight:.1f})")
             elif cat_key in ("manual_or_guide", "academic_paper", "financial_document", "legal_or_correspondence", "misc_non_resume") and pat.search(text[:3500]):
                 if has_strong_resume_body:
-                    # Inside a structured resume body, a lone keyword like "user manual",
+                    # Inside a structured resume/CV body, a lone keyword like "user manual",
                     # "standard operating procedure", or "balance sheet" is likely a job duty;
                     # treat as a soft signal only (requires corroborating non-resume structure).
                     sub_w = 2.0
@@ -1547,6 +1651,8 @@ def validate_resume_document(
                 negative_signals.append(f"{cat_key}:early_match(+{sub_w:.1f})")
 
         for pat, weight in cfg["body_patterns"]:
+            if cat_key == "academic_paper" and is_genuine_academic_cv_with_pubs and "doi" in pat.pattern:
+                continue
             if pat.search(text):
                 cat_pts += weight
                 negative_signals.append(f"{cat_key}:body_match(+{weight:.1f})")
@@ -1562,8 +1668,7 @@ def validate_resume_document(
         )
         negative_signals.extend(academic_analysis["signals"])
 
-    # Academic bibliography references boost academic_paper negative score
-    if has_academic_refs:
+    if has_academic_refs and not is_genuine_academic_cv_with_pubs:
         category_scores["academic_paper"] = category_scores.get("academic_paper", 0.0) + 3.5
         negative_signals.append("academic_paper:academic_references(+3.5)")
 
@@ -1641,22 +1746,24 @@ def validate_resume_document(
             category_scores["misc_non_resume"] = category_scores.get("misc_non_resume", 0.0) + 7.5
             negative_signals.append(f"misc_non_resume:source_code_or_data({code_lines}/{len(lines)})(+7.5)")
 
-    # Excessive length / page count penalty (allow legitimate multi-page resumes 2-10 pages!)
+    # Excessive length / page count penalty (allow legitimate multi-page resumes 2-10 pages
+    # and comprehensive academic/executive CVs up to 20 pages!)
     has_strong_multipage_resume_structure = (
         len(core_headings) >= 2
         and (valid_name or has_personal_email or has_phone)
         and (not academic_analysis["has_embedded_cv_appendix"])
     )
+    is_valid_long_cv = bool(is_explicit_cv and has_strong_multipage_resume_structure and not academic_analysis["hard_veto"])
     length_penalty = 0.0
     if page_count is not None:
-        if page_count >= 14 or (page_count >= 11 and not is_explicit_cv and not has_strong_multipage_resume_structure):
+        if (page_count >= 21) or (page_count >= 14 and not is_valid_long_cv) or (page_count >= 11 and not is_explicit_cv and not has_strong_multipage_resume_structure):
             length_penalty += 8.0
             negative_signals.append(f"excessive_pages({page_count})(+8.0)")
         elif page_count >= 9 and not is_explicit_cv and not has_strong_multipage_resume_structure:
             length_penalty += 4.0
             negative_signals.append(f"many_pages({page_count})(+4.0)")
 
-    if word_count >= 5500:
+    if (word_count >= 9500) or (word_count >= 5500 and not is_valid_long_cv):
         length_penalty += 8.0
         negative_signals.append(f"excessive_words({word_count})(+8.0)")
     elif word_count >= 3800 and not is_explicit_cv and not has_strong_multipage_resume_structure:
@@ -1710,6 +1817,15 @@ def validate_resume_document(
     detected_type = "resume"
     reason_code = "valid_resume"
 
+    top_neg_has_title_match = any(
+        sig.startswith(f"{top_neg_cat}:title_match") for sig in negative_signals
+    )
+    neg_cat_reject_threshold = (
+        9.0
+        if (has_strong_resume_body and not top_neg_has_title_match and positive_score >= 15.0 and net_score >= 8.0)
+        else 6.5
+    )
+
     if is_blank_form:
         is_resume = False
         detected_type = "misc_non_resume"
@@ -1724,15 +1840,19 @@ def validate_resume_document(
         else:
             detected_type = "academic_paper"
             reason_code = "detected_thesis_manuscript" if academic_analysis["is_thesis_specific"] else "detected_academic_paper"
-    elif top_neg_cat_score >= 6.5:
+    elif top_neg_cat_score >= neg_cat_reject_threshold:
         is_resume = False
         detected_type = top_neg_cat
         reason_code = f"detected_{top_neg_cat}"
-    elif (isinstance(page_count, int) and page_count >= 15) or word_count >= 6000:
+    elif (
+        (isinstance(page_count, int) and page_count >= 15 and not is_valid_long_cv)
+        or (word_count >= 6000 and not is_valid_long_cv)
+        or word_count >= 9500
+    ):
         is_resume = False
         detected_type = top_neg_cat if top_neg_cat_score >= 2.5 else "academic_paper"
         reason_code = "document_too_long"
-    elif length_penalty >= 8.0 and not (is_explicit_cv and len(core_headings) >= 3 and top_neg_cat_score < 2.0):
+    elif length_penalty >= 8.0 and not (is_explicit_cv and len(core_headings) >= 2 and top_neg_cat_score < 2.5):
         is_resume = False
         detected_type = top_neg_cat if top_neg_cat_score >= 2.5 else "manual_or_guide"
         reason_code = "document_too_long"
@@ -1763,9 +1883,10 @@ def validate_resume_document(
         reason_code = "insufficient_resume_evidence"
 
     # Compute bounded confidence [0.0, 1.0]
+    document_subtype = "cv" if is_explicit_cv else ("biodata" if has_biodata_fields else "resume")
     if is_resume:
         confidence = round(min(0.99, max(0.55, 0.55 + (net_score / 25.0))), 2)
-        message = "Valid resume document verified."
+        message = "Valid CV document verified." if document_subtype == "cv" else "Valid resume document verified."
     else:
         confidence = round(min(0.99, max(0.60, 0.60 + (max(negative_score, 6.0 - positive_score) / 20.0))), 2)
         message = _build_rejection_message(detected_type, reason_code)
@@ -1777,6 +1898,7 @@ def validate_resume_document(
         "positive_score": round(positive_score, 2),
         "negative_score": round(negative_score, 2),
         "detected_document_type": detected_type,
+        "document_subtype": document_subtype if is_resume else detected_type,
         "reason_code": reason_code,
         "message": message,
         "positive_signals": positive_signals,
@@ -1823,8 +1945,8 @@ def fast_precheck_non_resume(
     text = (raw_text or "").strip()
 
     # Immediate rejection for extremely long files (e.g. 15+ page scanned/text thesis manuscript or manual)
-    # even before running OCR/pdfminer across dozens of pages.
-    if isinstance(p_cnt, int) and p_cnt >= 15:
+    # even before running OCR/pdfminer across dozens of pages — EXCEPT genuine explicit CVs up to 20 pages.
+    if isinstance(p_cnt, int) and p_cnt >= 15 and not _looks_like_explicit_long_cv(text, p_cnt, filename):
         return validate_resume_document(
             raw_text=text,
             extracted_data={},
@@ -1849,8 +1971,8 @@ def fast_precheck_non_resume(
         filename=filename,
     )
     is_short_with_strong_positive = (
-        (p_cnt is None or p_cnt <= 6)
-        and word_count < 3500
+        (p_cnt is None or p_cnt <= 20)
+        and word_count < 9000
         and float(quick.get("score") or 0.0) > 0.0
         and quick["reason_code"] not in ("blank_form", "document_too_long", "detected_thesis_manuscript")
     )
