@@ -27,9 +27,13 @@ test('fallback includes every unresolved requirement without substring matches o
 
 test('backend grouped items and possible-match evidence survive question normalization', () => {
   const items = [{ field: 'skills', requirement: 'CRM software', status: 'Possible match', evidence: ['Kustomer'] }];
-  const questions = deriveClarificationQuestions({ job, matchData: { job_id: 'JOB-1', followup_questions: [
-    { id: 'crm', field: 'skills', type: 'requirement_group', question: 'Confirm skills', items },
-  ] } }, form);
+  const questions = deriveClarificationQuestions({
+    job, matchData: {
+      job_id: 'JOB-1', followup_questions: [
+        { id: 'crm', field: 'skills', type: 'requirement_group', question: 'Confirm skills', items },
+      ]
+    }
+  }, form);
   assert.deepEqual(questions[0].items, items);
   const allItems = questions.flatMap(q => q.items || []).map(item => item.requirement);
   assert.ok(allItems.includes('Data Entry'));
@@ -37,9 +41,13 @@ test('backend grouped items and possible-match evidence survive question normali
 });
 
 test('legacy text questions cannot suppress the full requirement checklist', () => {
-  const questions = deriveClarificationQuestions({ job, matchData: { job_id: 'JOB-1', followup_questions: [
-    { id: 'clarify_job_1_skills', field: 'skills', question: 'Do you know A, B, C, D or E?' },
-  ] } }, form);
+  const questions = deriveClarificationQuestions({
+    job, matchData: {
+      job_id: 'JOB-1', followup_questions: [
+        { id: 'clarify_job_1_skills', field: 'skills', question: 'Do you know A, B, C, D or E?' },
+      ]
+    }
+  }, form);
   const requirements = questions.flatMap(q => q.items || []).map(item => item.requirement);
   assert.ok(requirements.includes('CRM software'));
   assert.ok(requirements.includes('Data Entry'));
@@ -47,10 +55,16 @@ test('legacy text questions cannot suppress the full requirement checklist', () 
 });
 
 test('partial groups keep their answer ids and merge missing items without duplicates', () => {
-  const questions = deriveClarificationQuestions({ job, matchData: { job_id: 'JOB-1', followup_questions: [
-    { id: 'clarify_job_1_skills', field: 'skills', type: 'requirement_group', question: 'Confirm skills',
-      items: [{ field: 'skills', requirement: 'CRM software', status: 'Possible match', evidence: ['Kustomer'] }] },
-  ] } }, form);
+  const questions = deriveClarificationQuestions({
+    job, matchData: {
+      job_id: 'JOB-1', followup_questions: [
+        {
+          id: 'clarify_job_1_skills', field: 'skills', type: 'requirement_group', question: 'Confirm skills',
+          items: [{ field: 'skills', requirement: 'CRM software', status: 'Possible match', evidence: ['Kustomer'] }]
+        },
+      ]
+    }
+  }, form);
   const groups = questions.filter(q => q.type === 'requirement_group' && q.field === 'skills');
   assert.equal(groups.length, 1);
   assert.equal(groups[0].items.length, 7);
@@ -66,11 +80,15 @@ test('partial groups keep their answer ids and merge missing items without dupli
 
 test('confident server certification evidence is not asked again by fallback coverage', () => {
   const target = { ...job, certifications_requirements: 'safety training (OSHA or BOSH)' };
-  const questions = deriveClarificationQuestions({ job: target, matchData: { job_id: 'JOB-1', followup_questions: [
-    { id: 'old', field: 'relevance', question: 'Describe your role' },
-  ], requirement_evaluations: [
-    { field: 'certifications', requirement: 'safety training (OSHA or BOSH)', source: 'Resume', status: 'Meets requirement' },
-  ] } }, form);
+  const questions = deriveClarificationQuestions({
+    job: target, matchData: {
+      job_id: 'JOB-1', followup_questions: [
+        { id: 'old', field: 'relevance', question: 'Describe your role' },
+      ], requirement_evaluations: [
+        { field: 'certifications', requirement: 'safety training (OSHA or BOSH)', source: 'Resume', status: 'Meets requirement' },
+      ]
+    }
+  }, form);
   assert.ok(!questions.some(q => q.field === 'certifications'));
 });
 
