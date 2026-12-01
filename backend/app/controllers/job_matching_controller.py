@@ -64,6 +64,44 @@ def _sanitize_for_applicant(match: dict) -> dict:
                 if item
             ]
 
+    for score_key in (
+        "match_percentage",
+        "skills_score",
+        "experience_score",
+        "education_score",
+        "certifications_score",
+        "completeness_score",
+        "location_score",
+        "minimum_match_score",
+        "score_derivation",
+        "why_this_score",
+    ):
+        cleaned[score_key] = None
+
+    for text_key in (
+        "ai_summary",
+        "skills_reason",
+        "experience_reason",
+        "education_reason",
+        "certifications_reason",
+        "location_reason",
+        "skills_explanation",
+        "experience_explanation",
+        "education_explanation",
+        "certification_explanation",
+        "ai_eligibility_summary",
+    ):
+        if cleaned.get(text_key):
+            cleaned[text_key] = strip_percentages_and_scores(str(cleaned[text_key]))
+
+    for list_key in ("recommendations", "strengths", "weaknesses", "eligibility_reasons", "requirement_gaps"):
+        if isinstance(cleaned.get(list_key), list):
+            cleaned[list_key] = [
+                strip_percentages_and_scores(str(item))
+                for item in cleaned[list_key]
+                if item
+            ]
+
     if isinstance(cleaned.get("criteria_evaluations"), dict):
         sanitized_evals = {}
         for k, v in cleaned["criteria_evaluations"].items():
