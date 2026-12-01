@@ -14,6 +14,7 @@ from app.schemas.job_application_schema import (
     PostPassActionRequest,
     ApplicationResumeRequest,
     HiredElsewhereWithdrawRequest,
+    HRDecisionRequest,
 )
 from app.services import job_application_service
 from app.services.status_management_service import (
@@ -28,8 +29,8 @@ from app.utils.cache import cache_response, invalidate_application_dashboard_cac
 
 router = APIRouter(prefix="/applications", tags=["Job Applications"], redirect_slashes=False)
 
-@router.post("", response_model=JobApplicationResponse, status_code=status.HTTP_201_CREATED)
-@router.post("/", response_model=JobApplicationResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", status_code=status.HTTP_201_CREATED)
+@router.post("/", status_code=status.HTTP_201_CREATED)
 async def create_job_application(
     application_in: JobApplicationCreate, 
     duplicate_policy: Optional[str] = None,
@@ -177,7 +178,7 @@ async def get_candidate_comparison(job_id: int):
         raise HTTPException(status_code=404, detail="Comparison not found or still processing.")
     return cached_result
 
-@router.get("/my", response_model=List[JobApplicationResponse])
+@router.get("/my")
 async def get_my_applications(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
@@ -195,7 +196,7 @@ async def get_my_applications(
     return [sanitize_application_for_applicant(a) for a in apps]
 
 
-@router.get("/candidate/{email}", response_model=List[JobApplicationResponse])
+@router.get("/candidate/{email}")
 async def get_applications_for_candidate(
     email: str,
     db: AsyncSession = Depends(get_db),
@@ -208,7 +209,8 @@ async def get_applications_for_candidate(
     from app.services.eligibility_flow_service import is_hr_or_admin, sanitize_application_for_applicant
 
     raw_param = (email or "").strip()
-    if current_user and (current_user.get("role") or "CANDIDATE").upper() == "CANDIDATE":
+
+    if current_user and role == "CANDIDATE":
         auth_uid = current_user.get("id")
         auth_email = (current_user.get("sub") or current_user.get("email") or "").strip().lower()
         if auth_uid:
@@ -657,6 +659,37 @@ async def withdraw_hired_elsewhere_endpoint(
     await clear_cache_pattern("app_interviews*")
     await clear_cache_pattern("cand_interviews*")
     await clear_cache_pattern("calendar_events*")
+    return updated
+
+
+@router.post("/{application_id}/decision", response_model=JobApplicationResponse)
+async def record_hr_decision_endpoint(
+    application_id: int,
+    payload: HRDecisionRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """Phase 6 HR Decision: mark application as Selected or Not Selected with optional note and message."""
+    if (current_user.get("role") or "").upper() not in ("HR", "ADMIN"):
+        raise HTTPException(status_code=403, detail="Only HR or Admin users may record hiring decisions.")
+    try:
+        updated = await job_application_service.record_hr_decision(
+            db=db,
+            application_id=application_id,
+            decision=payload.decision,
+            note=payload.note,
+            message=payload.message,
+            actor_id=current_user.get("id"),
+            actor_email=current_user.get("sub") or current_user.get("email") or "HR",
+            custom_email_subject=payload.custom_email_subject,
+            custom_email_message=payload.custom_email_message,
+        )
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    await invalidate_application_dashboard_caches(application_id)
     return updated
 
 

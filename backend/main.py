@@ -581,8 +581,42 @@ app.include_router(phase7_evaluation_router)
 async def root():
     logger.info("API Documentation: http://127.0.0.1:8000/docs")
     return {
-        "message": "Automated Resume Analysis with Job Recommendation!",
-        "docs_url": "http://127.0.0.1:8000/docs"
+        "message": "Mariwasa Recruitment System API",
+        "status": "ok",
+        "docs_url": "http://127.0.0.1:8000/docs",
+    }
+
+
+@app.get("/health", tags=["Health"])
+async def health_check():
+    """Non-sensitive service health check (DB, Redis, Gemini readiness — zero secrets)."""
+    from app.services.gemini_service import get_gemini_status
+    from app.utils.redis_client import is_redis_available
+
+    db_ok = True
+    try:
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+    except Exception:
+        db_ok = False
+
+    redis_ok = False
+    try:
+        redis_ok = await is_redis_available()
+    except Exception:
+        redis_ok = False
+
+    gem = get_gemini_status()
+    return {
+        "status": "ok" if db_ok else "degraded",
+        "database": "ok" if db_ok else "error",
+        "redis": "ok" if redis_ok else "degraded",
+        "ai": {
+            "enabled": bool(gem.get("enabled")),
+            "configured": bool(gem.get("configured")),
+            "health": gem.get("health"),
+            "model": (gem.get("models") or [None])[0],
+        },
     }
 
 

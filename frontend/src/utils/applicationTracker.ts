@@ -122,6 +122,7 @@ const INACTIVE_INTERVIEW_STATUSES = new Set([
 
 export function normalizeAppStatus(status?: string | null): string {
   const s = String(status || '').trim().toUpperCase();
+  if (s === 'ELIGIBILITY CHECK PENDING' || s === 'PENDING_AI') return 'Eligibility check pending';
   if (!s || s === 'SUBMITTED' || s === 'PENDING') return 'Submitted';
   if (s === 'UNDER REVIEW' || s === 'REVIEWED' || s === 'SCREENED') return 'Under Review';
   if (s === 'SHORTLISTED' || s === 'SHORTLIST') return 'Shortlisted';
@@ -208,6 +209,11 @@ export function isPassedStatus(status?: string | null): boolean {
   );
 }
 
+export function isSelectedStatus(status?: string | null): boolean {
+  const norm = normalizeAppStatus(status);
+  return norm === 'Selected' || norm === 'Offer Sent' || norm === 'Offer Accepted';
+}
+
 export function isNotSelectedStatus(status?: string | null): boolean {
   return normalizeAppStatus(status) === 'Not Selected';
 }
@@ -255,6 +261,7 @@ export function getDisplayStatusLabel(status?: string | null): string {
 export function getStageIndexForNormalizedStatus(normStatus: string): number {
   switch (normStatus) {
     case 'Submitted':
+    case 'Eligibility check pending':
       return 0;
     case 'Under Review':
       return 1;
@@ -319,9 +326,7 @@ export function extractWithdrawalInfo(params: {
 
   const norm = normalizeAppStatus(status);
   const sorted = sortHistoryAsc(statusHistory);
-  const withdrawEntry = [...sorted]
-    .reverse()
-    .find((h) => isWithdrawnStatus(h.new_status));
+  const withdrawEntry = [...sorted].reverse().find((h) => isWithdrawnStatus(h.new_status));
 
   const rawReason = String(withdrawEntry?.reason || '').trim();
   const rawReasonLower = rawReason.toLowerCase();
@@ -398,6 +403,11 @@ export function computeApplicationTracker(
   const resolved = withdrawn || notSelected || offerTerminal;
   const onHold = normStatus === 'On Hold';
   const nowMs = now.getTime();
+
+  const normAssessStatus = String(assessmentStatus || '').trim().toUpperCase();
+  const assessmentNotRequired =
+    normAssessStatus === 'NOT_REQUIRED' ||
+    (assessmentEnabled === false && !['SENT', 'IN_PROGRESS', 'SUBMITTED', 'REVIEWED'].includes(normAssessStatus));
 
   const sortedHistory = sortHistoryAsc(statusHistory);
   const hasHistory = sortedHistory.length > 0;
@@ -506,7 +516,7 @@ export function computeApplicationTracker(
       }
     }
     if ((interviews || []).length > 0) {
-      maxReached = Math.max(maxReached, 3);
+      maxReached = Math.max(maxReached, hasFinalInterview ? 5 : 3);
     }
 
     const stages: ComputedTrackerStage[] = TRACKER_STAGE_DEFINITIONS.map((def) => {
@@ -598,6 +608,8 @@ export function computeApplicationTracker(
     } else if (initialInterviews.length > 0) {
       maxReachedBeforeDecision = Math.max(maxReachedBeforeDecision, 3);
     }
+    if (hasFinalInterview) maxReachedBeforeDecision = Math.max(maxReachedBeforeDecision, 5);
+    else if (hasInitialInterview) maxReachedBeforeDecision = Math.max(maxReachedBeforeDecision, 3);
 
     const stages: ComputedTrackerStage[] = TRACKER_STAGE_DEFINITIONS.map((def) => {
       if (def.key === 'decision') {
@@ -965,7 +977,7 @@ export function computeApplicationTracker(
     isResolved: false,
     isActive: true,
     isOnHold: onHold,
-    isReadOnly: false,
+    isReadOnly: isTerminalOffer,
     currentStageIndex,
     completedStagesCount: stages.filter((s) => s.state === 'done').length,
     totalStages: TRACKER_STAGE_DEFINITIONS.length,
