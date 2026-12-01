@@ -440,6 +440,9 @@ async def start_specific_job_flow(
 
     profile = await structured_profile_service.get_or_create_profile(db, user_id)
     serialized_profile = await structured_profile_service.serialize_profile(db, profile)
+    # Each new job application starts fresh with no pre-attached documents from prior applications
+    serialized_profile["documents"] = []
+    serialized_profile["draft_step"] = 1
 
     return {
         "job": serialize_job_for_applicant(job),
@@ -1333,6 +1336,9 @@ async def start_general_application_flow(
 
     profile = await structured_profile_service.get_or_create_profile(db, user_id)
     serialized_profile = await structured_profile_service.serialize_profile(db, profile)
+    # Start General Application with an empty documents list so prior uploads do not carry over
+    serialized_profile["documents"] = []
+    serialized_profile["draft_step"] = 1
 
     return {
         "profile": serialized_profile,

@@ -443,6 +443,7 @@ const SpecificJobApplyFlow: React.FC = () => {
               requiredDocuments={job?.required_documents || []}
               finalButtonLabel="Continue"
               submittingFinal={savingForm}
+              startWithEmptyDocuments={true}
               applicationSessionKey={`job_${jobId}`}
               onComplete={handleFormComplete}
               onProfileChange={setProfile}

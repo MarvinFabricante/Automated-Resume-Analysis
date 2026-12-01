@@ -92,6 +92,7 @@ interface AccountFormData {
   email: string;
   phone: string;
   location: string;
+  address: string;
   current_job_title: string;
   current_company: string;
   bio: string;
@@ -156,6 +157,7 @@ const AccountSettings: React.FC = () => {
     email: '',
     phone: '',
     location: '',
+    address: '',
     current_job_title: '',
     current_company: '',
     bio: '',
@@ -211,6 +213,7 @@ const AccountSettings: React.FC = () => {
         email: data.email || userEmail || '',
         phone: data.phone || '',
         location: data.location || '',
+        address: data.address || '',
         current_job_title: data.current_job_title || data.position || '',
         current_company: data.current_company || data.company_name || '',
         bio: data.bio || '',
@@ -351,6 +354,7 @@ const AccountSettings: React.FC = () => {
       if (userRole === 'CANDIDATE') {
         updatePayload = {
           ...updatePayload,
+          address: formData.address.trim(),
           current_job_title: formData.current_job_title.trim(),
           current_company: formData.current_company.trim(),
           highest_degree: formData.highest_degree.trim(),
@@ -859,7 +863,7 @@ const AccountSettings: React.FC = () => {
                         {/* Location */}
                         <div className="space-y-1.5 sm:space-y-2">
                           <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
-                            Location / Address
+                            City / Province
                           </label>
                           <input
                             type="text"
@@ -870,6 +874,23 @@ const AccountSettings: React.FC = () => {
                             className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
                           />
                         </div>
+
+                        {/* Complete Address (Candidate) */}
+                        {userRole === 'CANDIDATE' && (
+                          <div className="space-y-1.5 sm:space-y-2 sm:col-span-2">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
+                              Complete Address
+                            </label>
+                            <input
+                              type="text"
+                              name="address"
+                              value={formData.address}
+                              onChange={handleInputChange}
+                              placeholder="House/Unit No., Street, Barangay, City/Municipality, Province"
+                              className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                            />
+                          </div>
+                        )}
 
                         {/* ROLE-SPECIFIC FIELDS: CANDIDATE */}
                         {userRole === 'CANDIDATE' && (

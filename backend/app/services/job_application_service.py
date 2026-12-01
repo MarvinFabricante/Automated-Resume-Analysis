@@ -491,6 +491,29 @@ async def create_job_application(
             except Exception:
                 account_email = None
 
+        # Candidate Identity Ownership Gate: prevent submitting another individual's name via direct API
+        if auth_user_id:
+            from app.services import resume_ownership_service
+            reg_user = await resume_ownership_service.get_registered_user(db, int(auth_user_id))
+            if reg_user:
+                names_to_verify = []
+                cand_name_in = (getattr(application_in, "candidate_name", None) or "").strip()
+                if cand_name_in:
+                    names_to_verify.append(cand_name_in)
+                snap = getattr(application_in, "form_snapshot", None)
+                if isinstance(snap, dict):
+                    snap_name = str((snap.get("personal_info") or {}).get("full_name") or "").strip()
+                    if snap_name and snap_name not in names_to_verify:
+                        names_to_verify.append(snap_name)
+                for submitted_name in names_to_verify:
+                    name_check = await resume_ownership_service.validate_submitted_name_ownership(
+                        registered_name=getattr(reg_user, "fullname", "") or "",
+                        submitted_name=submitted_name,
+                        registered_email=getattr(reg_user, "email", "") or "",
+                        registered_phone=getattr(reg_user, "phone", "") or "",
+                    )
+                    resume_ownership_service.raise_for_ownership_failure(name_check)
+
     # ── Duplicate Detection (REQ: Limit / TC-RES-016) ───────────────────────────
     # Withdrawn applications do NOT count as active duplicates (reapplication cooldown still applies below).
     from app.services.status_management_service import is_withdrawn_status as _is_wd_status

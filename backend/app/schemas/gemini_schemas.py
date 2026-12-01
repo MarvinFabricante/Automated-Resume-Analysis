@@ -500,6 +500,54 @@ class OpenAnswerScoreSuggestion(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Resume Ownership / Candidate Identity Verification
+# ---------------------------------------------------------------------------
+
+class ResumeOwnershipVerificationOutput(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    verdict: Literal["match", "mismatch", "ambiguous"] = "ambiguous"
+    confidence: float = Field(default=0.5, ge=0.0, le=1.0)
+    extracted_owner_name: str = ""
+    extracted_email: str = ""
+    extracted_phone: str = ""
+    reasoning: str = ""
+    matched_signals: List[str] = Field(default_factory=list)
+    mismatch_signals: List[str] = Field(default_factory=list)
+
+    @field_validator("verdict", mode="before")
+    @classmethod
+    def _normalize_verdict(cls, v: Any) -> str:
+        s = str(v or "ambiguous").strip().lower()
+        if s in ("match", "same", "same_person", "verified"):
+            return "match"
+        if s in ("mismatch", "different", "different_person", "rejected"):
+            return "mismatch"
+        return "ambiguous"
+
+    @field_validator("confidence", mode="before")
+    @classmethod
+    def _clamp_confidence(cls, v: Any) -> float:
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return 0.5
+        return max(0.0, min(1.0, round(f, 3)))
+
+    @field_validator("extracted_owner_name", "extracted_email", "extracted_phone", "reasoning", mode="before")
+    @classmethod
+    def _clean_fields(cls, v: Any) -> str:
+        return clean_non_invented_str(v, max_len=240)
+
+    @field_validator("matched_signals", "mismatch_signals", mode="before")
+    @classmethod
+    def _clean_signals(cls, v: Any) -> List[str]:
+        if not isinstance(v, list):
+            return []
+        return [clean_non_invented_str(item, max_len=120) for item in v if clean_non_invented_str(item, max_len=120)][:8]
+
+
+# ---------------------------------------------------------------------------
 # Generic Service Envelope & Health Check
 # ---------------------------------------------------------------------------
 

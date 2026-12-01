@@ -2,12 +2,14 @@ import os
 import shutil
 import time
 import tempfile
+from typing import Optional
 from fastapi import UploadFile, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.extractors.resume_processor import process_resume
 from app.models.resume import Resume
 from app.schemas.resume_schema import ResumeCreate, ResumeUpdate
 from app.services.notification_service import create_notification
+from app.services import resume_ownership_service
 from app.repositories.resume_repository import ResumeRepository
 from app.utils.file_validator import validate_file_content
 
@@ -15,7 +17,11 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-async def parse_resume_file(db: AsyncSession, file: UploadFile) -> dict:
+async def parse_resume_file(
+    db: AsyncSession,
+    file: UploadFile,
+    current_user: Optional[dict] = None,
+) -> dict:
     """
     Saves the uploaded file to Supabase Storage and parses it using the extractors.
     Falls back to local storage if Supabase is unavailable.
@@ -86,6 +92,34 @@ async def parse_resume_file(db: AsyncSession, file: UploadFile) -> dict:
             )
 
         logger.info(f"Successfully extracted data for {extracted_data.get('fullname', 'unknown')}")
+
+        # Resume Ownership Validation Gate for authenticated candidates
+        # (HR / Admin callers remain unrestricted so HR can upload physical resumes of applicants)
+        if (
+            current_user
+            and (current_user.get("role") or "CANDIDATE").upper() == "CANDIDATE"
+            and current_user.get("id")
+        ):
+            reg_user = await resume_ownership_service.get_registered_user(db, int(current_user["id"]))
+            if reg_user:
+                raw_text = str(extracted_data.get("raw_text") or "").strip()
+                if not raw_text:
+                    try:
+                        from app.extractors.file.file_extractor import extract_file_content
+                        raw_text = (extract_file_content(tmp_file_path, file_extension) or "").strip()
+                    except Exception:
+                        raw_text = ""
+                ownership = await resume_ownership_service.validate_resume_ownership(
+                    registered_name=getattr(reg_user, "fullname", "") or "",
+                    registered_email=getattr(reg_user, "email", "") or "",
+                    registered_phone=getattr(reg_user, "phone", "") or "",
+                    raw_text=raw_text,
+                    extracted_name=str(extracted_data.get("fullname") or "").strip(),
+                    extracted_email=str(extracted_data.get("email") or "").strip(),
+                    extracted_phone=str(extracted_data.get("phone") or "").strip(),
+                    allow_gemini=True,
+                )
+                resume_ownership_service.raise_for_ownership_failure(ownership)
 
         # Upload to Supabase Storage
         supabase_url = None

@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status, File, UploadFile, Request
 import shutil
 import os
+from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 
 from app.utils.database import get_db
+from app.utils.auth import get_optional_current_user
 from app.schemas.candidate_schema import CandidateCreate, CandidateResponse, CandidateUpdate
 from app.services import candidate_service, resume_service
 from app.utils.limiter import limiter
@@ -58,6 +60,20 @@ async def get_profile(candidate_id: int, db: AsyncSession = Depends(get_db)):
     data.applications_count = apps_count
     data.offers_count = offers_count
     data.interviews_count = interviews_count
+    try:
+        from sqlalchemy import select
+        from app.models.applicant_profile import ApplicantProfile
+
+        ap_res = await db.execute(
+            select(ApplicantProfile.personal_info).where(ApplicantProfile.user_id == candidate_id)
+        )
+        ap_personal = ap_res.scalar_one_or_none()
+        if isinstance(ap_personal, dict):
+            addr = str(ap_personal.get("address") or "").strip()
+            if addr:
+                data.address = addr
+    except Exception:
+        pass
     return data
 
 @router.put("/profile/{candidate_id}", response_model=CandidateResponse)
@@ -148,11 +164,18 @@ async def register_candidate(
 
 @router.post("/parse-resume", tags=["Candidates"])
 @limiter.limit("60/minute")
-async def parse_resume(request: Request, file: UploadFile = File(...), db: AsyncSession = Depends(get_db)):
+async def parse_resume(
+    request: Request,
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[dict] = Depends(get_optional_current_user),
+):
     """
-    Test endpoint to parse an uploaded resume and return extracted data.
+    Parse an uploaded resume and return extracted data.
+    When called by an authenticated candidate, enforces resume ownership validation
+    before storing the file or notifying HR.
     """
-    extracted_data = await resume_service.parse_resume_file(db, file)
+    extracted_data = await resume_service.parse_resume_file(db, file, current_user=current_user)
     if not extracted_data:
         raise HTTPException(status_code=400, detail="Failed to parse resume or unsupported file type.")
     

@@ -14,6 +14,7 @@ class CandidateUpdate(BaseModel):
     email: Optional[EmailStr] = None
     phone: Optional[str] = None
     location: Optional[str] = None
+    address: Optional[str] = None
     current_job_title: Optional[str] = None
     current_company: Optional[str] = None
     bio: Optional[str] = None
@@ -34,6 +35,7 @@ class CandidateResponse(BaseModel):
     # Profile Fields
     phone: Optional[str] = None
     location: Optional[str] = None
+    address: Optional[str] = None
     current_job_title: Optional[str] = None
     current_company: Optional[str] = None
     bio: Optional[str] = None

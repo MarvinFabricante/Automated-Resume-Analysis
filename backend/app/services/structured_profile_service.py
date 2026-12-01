@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.applicant_profile import ApplicantProfile
 from app.models.candidate import Candidate
 from app.models.user import User
-from app.services import consent_service, gemini_service
+from app.services import consent_service, gemini_service, resume_ownership_service
 from app.utils.file_validator import validate_file_content
 
 logger = logging.getLogger(__name__)
@@ -77,10 +77,37 @@ async def serialize_profile(db: AsyncSession, profile: ApplicantProfile) -> Dict
     user_res = await db.execute(select(User).where(User.id == profile.user_id))
     user = user_res.scalar_one_or_none()
     account_email = (getattr(user, "email", "") or "") if user else ""
+    account_fullname = (getattr(user, "fullname", "") or "").strip() if user else ""
+    account_phone = (getattr(user, "phone", "") or "").strip() if user else ""
+    account_location = (getattr(user, "location", "") or "").strip() if user else ""
+    account_bio = (getattr(user, "bio", "") or "").strip() if user else ""
 
     personal = dict(profile.personal_info or {})
+    sources = dict(profile.field_sources or {})
     if account_email:
         personal["contact_email"] = account_email
+
+    # Real-time account identity sync: ensure Full Name in the form always reflects
+    # the registered candidate account when empty or stale/mismatched.
+    if account_fullname and not resume_ownership_service._is_placeholder_name(account_fullname):
+        existing_name = str(personal.get("full_name") or "").strip()
+        if not existing_name:
+            personal["full_name"] = account_fullname
+            sources.pop("personal.full_name", None)
+        else:
+            det_verdict, _, _ = resume_ownership_service.compare_names_deterministic(
+                account_fullname, existing_name
+            )
+            if det_verdict == "mismatch":
+                personal["full_name"] = account_fullname
+                sources.pop("personal.full_name", None)
+
+    if not str(personal.get("phone") or "").strip() and account_phone:
+        personal["phone"] = account_phone
+    if not str(personal.get("location") or "").strip() and account_location:
+        personal["location"] = account_location
+    if not str(personal.get("summary") or "").strip() and account_bio:
+        personal["summary"] = account_bio
 
     return {
         "id": profile.id,
@@ -95,7 +122,7 @@ async def serialize_profile(db: AsyncSession, profile: ApplicantProfile) -> Dict
         "availability": dict(profile.availability or {}),
         "expected_salary": profile.expected_salary,
         "documents": list(profile.documents or []),
-        "field_sources": dict(profile.field_sources or {}),
+        "field_sources": sources,
         "uncertain_fields": list(profile.uncertain_fields or []),
         "ai_consent_given": bool(profile.ai_consent_given),
         "ai_consent_at": profile.ai_consent_at,
@@ -115,7 +142,10 @@ async def _sync_legacy_candidate_summary(db: AsyncSession, profile: ApplicantPro
         user = user_res.scalar_one_or_none()
         personal = profile.personal_info or {}
         if user:
-            if str(personal.get("full_name") or "").strip():
+            if (
+                str(personal.get("full_name") or "").strip()
+                and resume_ownership_service._is_placeholder_name(getattr(user, "fullname", ""))
+            ):
                 user.fullname = str(personal["full_name"]).strip()
             if str(personal.get("phone") or "").strip():
                 user.phone = str(personal["phone"]).strip()
@@ -168,9 +198,20 @@ async def upsert_profile(
             existing_sources[canon_k] = str(v)
 
     if payload.get("personal_info") is not None:
+        incoming_personal = payload["personal_info"] or {}
+        submitted_full_name = str(incoming_personal.get("full_name") or "").strip()
+        if user and submitted_full_name:
+            name_check = await resume_ownership_service.validate_submitted_name_ownership(
+                registered_name=getattr(user, "fullname", "") or "",
+                submitted_name=submitted_full_name,
+                registered_email=account_email,
+                registered_phone=getattr(user, "phone", "") or "",
+            )
+            resume_ownership_service.raise_for_ownership_failure(name_check)
+
         old_personal = dict(profile.personal_info or {})
         merged_personal = dict(old_personal)
-        for k, v in (payload["personal_info"] or {}).items():
+        for k, v in incoming_personal.items():
             if k == "contact_email":
                 continue  # Never overwrite login account email
             str_v = str(v or "")
@@ -365,11 +406,21 @@ async def upload_supporting_document(
     if not is_valid:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err)
 
+    normalized_doc_type = (doc_type or "other").strip().lower()
+    ownership = await resume_ownership_service.validate_supporting_document_for_user(
+        db,
+        user_id,
+        file_bytes,
+        orig_name,
+        doc_type=normalized_doc_type,
+    )
+    resume_ownership_service.raise_for_ownership_failure(ownership)
+
     url, storage_path = await _store_uploaded_document(file_bytes, orig_name)
     profile = await get_or_create_profile(db, user_id)
     docs = list(profile.documents or [])
     entry = {
-        "type": (doc_type or "other").strip().lower(),
+        "type": normalized_doc_type,
         "filename": orig_name,
         "url": url,
         "storage_path": storage_path,
@@ -448,22 +499,8 @@ async def autofill_profile_from_resume(
     if not is_valid:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err)
 
-    # Save document first so it stays attached even if auto-fill degrades to manual entry
-    file_url, storage_path = await _store_uploaded_document(file_bytes, orig_name)
-    docs = [d for d in (profile.documents or []) if isinstance(d, dict) and d.get("type") != "resume"]
-    docs.insert(
-        0,
-        {
-            "type": "resume",
-            "filename": orig_name,
-            "url": file_url,
-            "storage_path": storage_path,
-            "uploaded_at": datetime.utcnow().isoformat() + "Z",
-        },
-    )
-    profile.documents = docs
-
-    # Extract raw text from temp file
+    # Extract raw text BEFORE storing the file so unverified or mismatched resumes
+    # are never persisted to storage or attached to the candidate's HR-visible profile.
     tmp_dir = tempfile.mkdtemp()
     tmp_path = os.path.join(tmp_dir, f"resume.{file_ext}")
     raw_text = ""
@@ -482,6 +519,28 @@ async def autofill_profile_from_resume(
         except OSError:
             pass
 
+    user_res = await db.execute(select(User).where(User.id == user_id))
+    user = user_res.scalar_one_or_none()
+    registered_name = (getattr(user, "fullname", "") or "") if user else ""
+    account_email = (getattr(user, "email", "") or "") if user else ""
+    registered_phone = (getattr(user, "phone", "") or "") if user else ""
+
+    async def _attach_verified_resume_document() -> List[Dict[str, Any]]:
+        file_url, storage_path = await _store_uploaded_document(file_bytes, orig_name)
+        new_docs = [d for d in (profile.documents or []) if isinstance(d, dict) and d.get("type") != "resume"]
+        new_docs.insert(
+            0,
+            {
+                "type": "resume",
+                "filename": orig_name,
+                "url": file_url,
+                "storage_path": storage_path,
+                "uploaded_at": datetime.utcnow().isoformat() + "Z",
+            },
+        )
+        profile.documents = new_docs
+        return new_docs
+
     task_res = await gemini_service.extract_resume_to_form_for_user(
         db,
         user_id,
@@ -491,6 +550,34 @@ async def autofill_profile_from_resume(
     )
 
     if not task_res.ok or not isinstance(task_res.data, dict):
+        # Gemini extraction failed — still run deterministic ownership check before attaching
+        ownership = await resume_ownership_service.validate_resume_ownership(
+            registered_name=registered_name,
+            registered_email=account_email,
+            registered_phone=registered_phone,
+            raw_text=raw_text,
+            page_images_b64=page_images or None,
+            allow_gemini=False,
+        )
+        if ownership.status == "mismatch":
+            resume_ownership_service.raise_for_ownership_failure(ownership)
+        if not ownership.allowed:
+            return {
+                "ok": False,
+                "autofill_ok": False,
+                "manual_fallback": True,
+                "used_vision_ocr": bool(page_images),
+                "cached": False,
+                "error_category": "ownership_verification_unavailable",
+                "message": ownership.user_message,
+                "filled_fields": [],
+                "skipped_typed_fields": [],
+                "uncertain_fields": [],
+                "resume_document": None,
+                "profile": await serialize_profile(db, profile),
+            }
+
+        docs = await _attach_verified_resume_document()
         profile.updated_at = datetime.utcnow()
         await _sync_legacy_candidate_summary(db, profile)
         await db.commit()
@@ -516,9 +603,6 @@ async def autofill_profile_from_resume(
 
     extracted = task_res.data
     if extracted.get("is_resume") is False:
-        profile.updated_at = datetime.utcnow()
-        await db.commit()
-        await db.refresh(profile)
         return {
             "ok": False,
             "autofill_ok": False,
@@ -530,9 +614,48 @@ async def autofill_profile_from_resume(
             "filled_fields": [],
             "skipped_typed_fields": [],
             "uncertain_fields": [],
-            "resume_document": docs[0],
+            "resume_document": None,
             "profile": await serialize_profile(db, profile),
         }
+
+    # Resume Ownership Validation Gate (before storing file or populating profile)
+    ext_personal_check = extracted.get("personal") or {}
+    ownership = await resume_ownership_service.validate_resume_ownership(
+        registered_name=registered_name,
+        registered_email=account_email,
+        registered_phone=registered_phone,
+        raw_text=raw_text,
+        extracted_name=str(ext_personal_check.get("full_name") or "").strip(),
+        extracted_email=str(ext_personal_check.get("email") or "").strip(),
+        extracted_phone=str(ext_personal_check.get("phone") or "").strip(),
+        page_images_b64=page_images or None,
+        allow_gemini=True,
+    )
+    if ownership.status == "mismatch":
+        resume_ownership_service.raise_for_ownership_failure(ownership)
+    if not ownership.allowed:
+        err_cat = (
+            "ownership_verification_unavailable"
+            if ownership.status == "verification_unavailable"
+            else "ownership_ambiguous"
+        )
+        return {
+            "ok": False,
+            "autofill_ok": False,
+            "manual_fallback": True,
+            "used_vision_ocr": bool(page_images),
+            "cached": task_res.cached,
+            "error_category": err_cat,
+            "message": ownership.user_message,
+            "filled_fields": [],
+            "skipped_typed_fields": [],
+            "uncertain_fields": [],
+            "resume_document": None,
+            "profile": await serialize_profile(db, profile),
+        }
+
+    # Ownership verified — now persist the resume document to storage & profile
+    docs = await _attach_verified_resume_document()
 
     # Best-effort canonical normalization (PII-free, falls back deterministically)
     norm_res = await asyncio.to_thread(
@@ -546,10 +669,6 @@ async def autofill_profile_from_resume(
         ],
     )
     norm_data = norm_res.data if isinstance(norm_res.data, dict) else {}
-
-    user_res = await db.execute(select(User).where(User.id == user_id))
-    user = user_res.scalar_one_or_none()
-    account_email = (getattr(user, "email", "") or "") if user else ""
 
     existing_personal = dict(profile.personal_info or {})
     existing_sources = dict(profile.field_sources or {})
