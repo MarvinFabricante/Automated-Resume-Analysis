@@ -49,14 +49,22 @@ const GoogleCallback: React.FC = () => {
       // Broadcast login to notify all other open windows/tabs to log out immediately
       broadcastAuthLogin(userId ? Number(userId) : null, email || '', role);
 
-      // Redirect based on return_to or role
-      const returnTo = searchParams.get('return_to');
-      if (returnTo && returnTo.startsWith('/')) {
-        window.location.href = returnTo;
-        return;
+      // Redirect based on return_to (or saved post_auth_redirect for candidates) or role
+      const normRole = (role || '').toUpperCase();
+      const storedRedirect =
+        typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('post_auth_redirect') : null;
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem('post_auth_redirect');
       }
 
-      const normRole = (role || '').toUpperCase();
+      const rawReturnTo = searchParams.get('return_to') || (normRole === 'CANDIDATE' ? storedRedirect : null);
+      if (rawReturnTo && rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//')) {
+        if (normRole !== 'CANDIDATE' || rawReturnTo.startsWith('/candidate/')) {
+          window.location.href = rawReturnTo;
+          return;
+        }
+      }
+
       if (normRole === 'ADMIN') {
         window.location.href = '/admin/dashboard';
       } else if (normRole === 'HR') {

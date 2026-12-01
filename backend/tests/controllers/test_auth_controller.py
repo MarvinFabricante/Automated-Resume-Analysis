@@ -261,3 +261,93 @@ async def test_hr_calendar_sync_persists_with_refresh_token_and_auto_upgrades_on
     assert cancel_res.status_code in (302, 307)
     assert "/auth/callback?" in cancel_res.headers["location"]
     assert "token=" in cancel_res.headers["location"]
+
+
+@pytest.mark.asyncio
+async def test_google_login_blocks_unregistered_guest_and_preserves_job_redirect(client, db_session):
+    from datetime import datetime, timedelta
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock, patch
+    from sqlalchemy import select
+    from app.models.user import User
+    from app.services import auth_service
+
+    # 1. Service layer raises AccountNotRegisteredError and does NOT auto-create a user
+    with pytest.raises(auth_service.AccountNotRegisteredError):
+        await auth_service.login_with_google(
+            db=db_session,
+            email="newguest@gmail.com",
+            fullname="New Guest",
+            picture="",
+            google_credentials="",
+            target_role="auto",
+        )
+    res_user = await db_session.execute(select(User).where(User.email == "newguest@gmail.com"))
+    assert res_user.scalar_one_or_none() is None
+
+    # 2. /auth/google/callback redirects unregistered Google login to /login with code=GOOGLE_ACCOUNT_NOT_REGISTERED and redirect preserved
+    fake_creds = SimpleNamespace(
+        token="tok_guest",
+        refresh_token=None,
+        expiry=datetime.utcnow() + timedelta(hours=1),
+        scopes=["openid", "email", "profile"],
+        to_json=lambda: '{"token": "tok_guest"}',
+    )
+    fake_user_resp = MagicMock()
+    fake_user_resp.json.return_value = {"email": "newguest@gmail.com", "name": "New Guest", "picture": ""}
+
+    with patch(
+        "app.controllers.auth_controller.exchange_code_for_credentials",
+        return_value=(
+            fake_creds,
+            {
+                "flow_type": "login",
+                "role": "auto",
+                "redirect_uri": "http://localhost:8080/api/auth/google/callback",
+                "return_to": "/candidate/apply/JOB013",
+            },
+        ),
+    ), patch("app.controllers.auth_controller.requests.get", return_value=fake_user_resp):
+        cb_res = await client.get("/auth/google/callback?code=abc&state=st_unreg", follow_redirects=False)
+
+    assert cb_res.status_code in (302, 307)
+    loc = cb_res.headers["location"]
+    assert "/login?" in loc
+    assert "code=GOOGLE_ACCOUNT_NOT_REGISTERED" in loc
+    assert "email=newguest%40gmail.com" in loc
+    assert "redirect=%2Fcandidate%2Fapply%2FJOB013" in loc
+
+    # 3. Candidate Google registration (/auth/google/candidate-register?return_to=...) preserves return_to and forwards it to /auth/callback
+    with patch("app.utils.google_auth._save_pending_flow") as mock_save, \
+         patch("app.controllers.auth_controller.get_candidate_google_auth_url", wraps=__import__("app.utils.google_auth", fromlist=["get_candidate_google_auth_url"]).get_candidate_google_auth_url) as mock_cand_url:
+        reg_init = await client.get(
+            "/auth/google/candidate-register?origin=http://localhost:8080&return_to=/candidate/apply/JOB013",
+            follow_redirects=False,
+        )
+    assert reg_init.status_code in (302, 307)
+    assert mock_cand_url.called
+    assert mock_cand_url.call_args.kwargs.get("return_to") == "/candidate/apply/JOB013"
+    assert mock_save.called
+    assert mock_save.call_args[0][1]["return_to"] == "/candidate/apply/JOB013"
+
+    with patch(
+        "app.controllers.auth_controller.exchange_code_for_credentials",
+        return_value=(
+            fake_creds,
+            {
+                "flow_type": "candidate_register",
+                "role": "candidate",
+                "redirect_uri": "http://localhost:8080/api/auth/google/callback",
+                "return_to": "/candidate/apply/JOB013",
+            },
+        ),
+    ), patch("app.controllers.auth_controller.requests.get", return_value=fake_user_resp):
+        reg_cb = await client.get("/auth/google/callback?code=abc&state=st_reg", follow_redirects=False)
+
+    assert reg_cb.status_code in (302, 307)
+    reg_loc = reg_cb.headers["location"]
+    assert "/auth/callback?" in reg_loc
+    assert "return_to=%2Fcandidate%2Fapply%2FJOB013" in reg_loc
+    created_user = await db_session.execute(select(User).where(User.email == "newguest@gmail.com"))
+    assert created_user.scalar_one_or_none() is not None
+

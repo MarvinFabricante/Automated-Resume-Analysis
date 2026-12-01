@@ -37,6 +37,16 @@ class DeactivatedAccountExistsError(Exception):
     pass
 
 
+class AccountNotRegisteredError(Exception):
+    """Raised when a guest attempts Google Sign-In with an email that has no registered account yet."""
+    def __init__(self, email: str, message: str = ""):
+        self.email = email
+        super().__init__(
+            message
+            or f"No candidate account was found for {email}. You need to create a candidate account first before signing in with Google."
+        )
+
+
 OTP_EXPIRY_MINUTES = 10
 OTP_MAX_ATTEMPTS = 5
 OTP_RESEND_SECONDS = 60
@@ -504,7 +514,10 @@ async def login_with_google(
                 "Administrator accounts must be created by an Administrator."
             )
         else:
-            role = "CANDIDATE"
+            raise AccountNotRegisteredError(
+                email,
+                f"No candidate account was found for {email}. You need to create a candidate account first before signing in with Google.",
+            )
 
         try:
             new_user = await register_user(db, email, "password", role, fullname or email.split("@")[0])

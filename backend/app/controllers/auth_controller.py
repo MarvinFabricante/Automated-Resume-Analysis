@@ -17,7 +17,7 @@ from app.schemas.user_schema import (
 )
 from app.utils.auth import get_current_user, get_optional_current_user, verify_password
 from app.services import auth_service
-from app.services.auth_service import DuplicateEmailError, DeactivatedAccountExistsError
+from app.services.auth_service import DuplicateEmailError, DeactivatedAccountExistsError, AccountNotRegisteredError
 
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -583,7 +583,7 @@ async def check_email_role(request: Request, email: str, db: AsyncSession = Depe
     return {"exists": False, "role": "CANDIDATE", "is_authorized_staff": False}
 
 @router.get("/google/candidate-register")
-async def google_candidate_register(request: Request, origin: str = None):
+async def google_candidate_register(request: Request, origin: str = None, return_to: str = None):
     """
     Dedicated endpoint for candidate Google OAuth registration.
     Handles ONLY user authentication and account creation.
@@ -591,13 +591,17 @@ async def google_candidate_register(request: Request, origin: str = None):
     """
     base_origin = _public_origin_from_request(request, origin)
     redirect_uri = _redirect_uri_for_origin(base_origin)
-    url, state = get_candidate_google_auth_url(flow_type="candidate_register", redirect_uri=redirect_uri)
+    url, state = get_candidate_google_auth_url(
+        flow_type="candidate_register",
+        redirect_uri=redirect_uri,
+        return_to=return_to,
+    )
     return RedirectResponse(url)
 
 @router.get("/google/register")
-async def google_register(request: Request, origin: str = None):
+async def google_register(request: Request, origin: str = None, return_to: str = None):
     """Alias for candidate Google registration."""
-    return await google_candidate_register(request, origin)
+    return await google_candidate_register(request, origin, return_to=return_to)
 
 @router.get("/google/login")
 async def google_login(
@@ -648,11 +652,26 @@ async def google_login(
                 login_hint=hint_clean,
             )
         elif norm_role == "admin":
-            url, state = get_admin_google_auth_url(flow_type="link_account", redirect_uri=redirect_uri, user_id=user_id)
+            url, state = get_admin_google_auth_url(
+                flow_type="link_account",
+                redirect_uri=redirect_uri,
+                user_id=user_id,
+                return_to=return_to,
+            )
         else:
-            url, state = get_candidate_google_auth_url(flow_type="link_account", redirect_uri=redirect_uri, user_id=user_id)
+            url, state = get_candidate_google_auth_url(
+                flow_type="link_account",
+                redirect_uri=redirect_uri,
+                user_id=user_id,
+                return_to=return_to,
+            )
     elif flow in ["candidate_register", "register"]:
-        url, state = get_candidate_google_auth_url(flow_type="candidate_register", redirect_uri=redirect_uri, user_id=user_id)
+        url, state = get_candidate_google_auth_url(
+            flow_type="candidate_register",
+            redirect_uri=redirect_uri,
+            user_id=user_id,
+            return_to=return_to,
+        )
     elif norm_role == "hr" or flow == "hr_login":
         url, state = get_hr_google_auth_url(
             flow_type="hr_login",
@@ -662,11 +681,27 @@ async def google_login(
             login_hint=hint_clean,
         )
     elif norm_role == "admin" or flow == "admin_login":
-        url, state = get_admin_google_auth_url(flow_type="admin_login", redirect_uri=redirect_uri, user_id=user_id)
+        url, state = get_admin_google_auth_url(
+            flow_type="admin_login",
+            redirect_uri=redirect_uri,
+            user_id=user_id,
+            return_to=return_to,
+        )
     elif norm_role == "candidate":
-        url, state = get_candidate_google_auth_url(flow_type="candidate_login", redirect_uri=redirect_uri, user_id=user_id)
+        url, state = get_candidate_google_auth_url(
+            flow_type="candidate_login",
+            redirect_uri=redirect_uri,
+            user_id=user_id,
+            return_to=return_to,
+        )
     else:
-        url, state = get_google_auth_url(role="auto", flow_type="login", redirect_uri=redirect_uri, user_id=user_id)
+        url, state = get_google_auth_url(
+            role="auto",
+            flow_type="login",
+            redirect_uri=redirect_uri,
+            user_id=user_id,
+            return_to=return_to,
+        )
 
     return RedirectResponse(url)
 
@@ -681,6 +716,7 @@ async def google_callback(
     base_url = _public_origin_from_request(request)
     flow_type = "login"
     role_requested = "auto"
+    return_to = None
     try:
         if error or not code:
             from app.utils.google_auth import _pop_pending_flow
@@ -723,6 +759,7 @@ async def google_callback(
         if isinstance(flow_info, dict):
             flow_type = flow_info.get("flow_type", "login")
             role_requested = flow_info.get("role", "auto")
+            return_to = flow_info.get("return_to")
             flow_redirect = flow_info.get("redirect_uri")
             if flow_redirect:
                 try:
@@ -871,6 +908,16 @@ async def google_callback(
         traceback.print_exc()
         if isinstance(e, DeactivatedAccountExistsError):
             return RedirectResponse(f"{base_url}/register?recovery=1&code=ACCOUNT_DEACTIVATED")
+        if isinstance(e, AccountNotRegisteredError):
+            q = {
+                "code": "GOOGLE_ACCOUNT_NOT_REGISTERED",
+                "email": e.email or "",
+            }
+            if return_to and str(return_to).startswith("/") and not str(return_to).startswith("//"):
+                q["redirect"] = str(return_to)
+            return RedirectResponse(f"{base_url}/login?{urlencode(q)}")
         error_msg = urllib.parse.quote(str(e))
         target_path = "/register" if flow_type in ["candidate_register", "register"] else "/login"
+        if return_to and str(return_to).startswith("/") and not str(return_to).startswith("//"):
+            return RedirectResponse(f"{base_url}{target_path}?error={error_msg}&redirect={urllib.parse.quote(str(return_to))}")
         return RedirectResponse(f"{base_url}{target_path}?error={error_msg}")
