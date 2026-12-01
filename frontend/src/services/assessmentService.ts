@@ -118,6 +118,31 @@ export interface OpenAnswerSuggestionResponse {
   requires_hr_confirmation: boolean;
 }
 
+export interface NativeAssessmentFormItem {
+  kind: 'section' | 'question';
+  question_id?: string;
+  title: string;
+  description?: string;
+  required?: boolean;
+  question_type?: 'RADIO' | 'CHECKBOX' | 'DROP_DOWN' | 'SHORT_TEXT' | 'PARAGRAPH' | 'SCALE' | 'DATE' | 'TIME';
+  options?: string[];
+  has_other?: boolean;
+  low?: number;
+  high?: number;
+  low_label?: string;
+  high_label?: string;
+}
+
+export interface NativeAssessmentFormSchema {
+  available: boolean;
+  form_title: string;
+  form_description: string;
+  candidate_email: string;
+  application_code: string;
+  questions: NativeAssessmentFormItem[];
+  fallback_reason?: string | null;
+}
+
 const assessmentService = {
   async getConfig(): Promise<AssessmentSetupConfig> {
     const res = await api.get('/assessments/config');
@@ -166,6 +191,23 @@ const assessmentService = {
     const sanitized = sanitizeAssessmentForApplicantView(res.data);
     if (!sanitized) {
       throw new Error('Assessment submission check failed.');
+    }
+    return sanitized;
+  },
+
+  async getMyFormSchema(applicationId: number | string): Promise<NativeAssessmentFormSchema> {
+    const res = await api.get(`/assessments/my/${applicationId}/form-schema`);
+    return res.data;
+  },
+
+  async submitMyNativeAssessment(
+    applicationId: number | string,
+    answers: Record<string, string[]>
+  ): Promise<SanitizedApplicantAssessment> {
+    const res = await api.post(`/assessments/my/${applicationId}/submit-native`, { answers });
+    const sanitized = sanitizeAssessmentForApplicantView(res.data);
+    if (!sanitized) {
+      throw new Error('Assessment submission failed.');
     }
     return sanitized;
   },

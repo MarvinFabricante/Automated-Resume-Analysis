@@ -155,8 +155,32 @@ class ApplicantAssessmentView(BaseModel):
     assigned_at: datetime
     started_at: Optional[datetime] = None
     submitted_at: Optional[datetime] = None
+    candidate_email: Optional[str] = None
     embed_url: str
     open_in_new_tab_url: str
+
+
+class NativeAssessmentFormSchemaResponse(BaseModel):
+    """
+    Sanitized Google Form schema rendered natively inside the Candidate Dashboard.
+    NEVER includes grading keys, correct answers, or point values.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    available: bool = False
+    form_title: str = ""
+    form_description: str = ""
+    candidate_email: str = ""
+    application_code: str = ""
+    questions: List[Dict[str, Any]] = Field(default_factory=list)
+    fallback_reason: Optional[str] = None
+
+
+class NativeAssessmentSubmitRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    answers: Dict[str, List[str]] = Field(default_factory=dict)
 
 
 class OpenAnswerGradeItem(BaseModel):
