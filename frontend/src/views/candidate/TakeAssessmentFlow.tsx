@@ -27,7 +27,9 @@ import {
 import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
 import ReminderModal, { ReminderTipsButton } from '../../components/application/ReminderModal';
-import assessmentService from '../../services/assessmentService';
+import assessmentService, {
+  NativeAssessmentFormSchema,
+} from '../../services/assessmentService';
 import {
   ASSESSMENT_STATUS_STEPS,
   SanitizedApplicantAssessment,
@@ -48,6 +50,10 @@ const TakeAssessmentFlow: React.FC = () => {
   const [rulesAcknowledged, setRulesAcknowledged] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [nativeSchema, setNativeSchema] = useState<NativeAssessmentFormSchema | null>(null);
+  const [loadingNativeSchema, setLoadingNativeSchema] = useState(false);
+  const [nativeAnswers, setNativeAnswers] = useState<Record<string, string[]>>({});
+  const [submittingNative, setSubmittingNative] = useState(false);
 
   const storageKey = `${REMINDER_STORAGE_PREFIX}${applicationId}`;
 
@@ -68,6 +74,13 @@ const TakeAssessmentFlow: React.FC = () => {
         setRulesAcknowledged(true);
         setShowRulesModal(false);
       } else {
+        setLoadingNativeSchema(true);
+        assessmentService
+          .getMyFormSchema(applicationId)
+          .then((schema) => setNativeSchema(schema))
+          .catch(() => setNativeSchema(null))
+          .finally(() => setLoadingNativeSchema(false));
+
         const seen =
           typeof window !== 'undefined' && window.localStorage.getItem(storageKey) === '1';
         if (seen) {
@@ -138,6 +151,55 @@ const TakeAssessmentFlow: React.FC = () => {
       );
     } finally {
       setConfirming(false);
+    }
+  };
+
+  const setSingleAnswer = (questionId: string, value: string) => {
+    setNativeAnswers((prev) => ({
+      ...prev,
+      [questionId]: value ? [value] : [],
+    }));
+  };
+
+  const toggleCheckboxAnswer = (questionId: string, option: string) => {
+    setNativeAnswers((prev) => {
+      const current = prev[questionId] || [];
+      const exists = current.includes(option);
+      return {
+        ...prev,
+        [questionId]: exists ? current.filter((v) => v !== option) : [...current, option],
+      };
+    });
+  };
+
+  const handleSubmitNativeAssessment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!applicationId || !nativeSchema) return;
+
+    const missingRequired = nativeSchema.questions.find(
+      (q) =>
+        q.kind === 'question' &&
+        q.required &&
+        q.question_id &&
+        !(nativeAnswers[q.question_id] || []).some((v) => v.trim().length > 0)
+    );
+    if (missingRequired) {
+      toast.error(`Please answer the required question: ${missingRequired.title}`);
+      return;
+    }
+
+    setSubmittingNative(true);
+    try {
+      const updated = await assessmentService.submitMyNativeAssessment(applicationId, nativeAnswers);
+      setAssessment(updated);
+      toast.success('Assessment submitted successfully!');
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.detail ||
+          'Could not submit your assessment right now. Please try again.'
+      );
+    } finally {
+      setSubmittingNative(false);
     }
   };
 
@@ -373,16 +435,252 @@ const TakeAssessmentFlow: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Embedded Google Form (shown after instructions modal is acknowledged) */}
+                  {/* Embedded Assessment Form (Native In-App Form when Forms API is connected, else Google Form iframe fallback) */}
                   {rulesAcknowledged ? (
-                    <div className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
-                      <iframe
-                        src={assessment.embed_url}
-                        title="Position Assessment Form"
-                        data-testid="assessment-google-form-iframe"
-                        className="w-full h-[680px] border-0 bg-white"
-                      />
-                    </div>
+                    loadingNativeSchema ? (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-8 flex items-center justify-center gap-2.5 text-sm text-slate-600">
+                        <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+                        <span>Loading assessment questions...</span>
+                      </div>
+                    ) : nativeSchema?.available ? (
+                      <form
+                        onSubmit={handleSubmitNativeAssessment}
+                        data-testid="native-embedded-assessment-form"
+                        className="space-y-5"
+                      >
+                        {/* Form Header + Auto-linked Candidate Identity */}
+                        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+                          <div className="h-2 bg-[#D10043]" />
+                          <div className="p-5 sm:p-6 space-y-3">
+                            <h2 className="text-lg sm:text-xl font-bold text-slate-900">
+                              {nativeSchema.form_title || assessment.job_title || 'Assessment'}
+                            </h2>
+                            {nativeSchema.form_description && (
+                              <p className="text-sm text-slate-600 whitespace-pre-line">
+                                {nativeSchema.form_description}
+                              </p>
+                            )}
+                            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                Signed in as {nativeSchema.candidate_email || 'your candidate account'}
+                              </span>
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 font-mono font-semibold">
+                                Code: {nativeSchema.application_code} (Auto-linked)
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Questions */}
+                        <div className="space-y-4">
+                          {nativeSchema.questions.map((item, idx) => {
+                            if (item.kind === 'section') {
+                              return (
+                                <div
+                                  key={`sec-${idx}`}
+                                  className="rounded-xl border border-slate-200 bg-slate-50 p-4 sm:p-5"
+                                >
+                                  {item.title && (
+                                    <h3 className="text-base font-bold text-slate-900">{item.title}</h3>
+                                  )}
+                                  {item.description && (
+                                    <p className="text-xs sm:text-sm text-slate-600 mt-1 whitespace-pre-line">
+                                      {item.description}
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            }
+
+                            const qid = item.question_id || `q-${idx}`;
+                            const selected = nativeAnswers[qid] || [];
+                            const qType = item.question_type || 'SHORT_TEXT';
+
+                            return (
+                              <div
+                                key={qid}
+                                className="rounded-xl border border-slate-200 bg-white p-5 space-y-3"
+                              >
+                                <div>
+                                  <p className="text-sm sm:text-base font-semibold text-slate-900">
+                                    {item.title}
+                                    {item.required && <span className="text-rose-600 ml-1">*</span>}
+                                  </p>
+                                  {item.description && (
+                                    <p className="text-xs text-slate-500 mt-1 whitespace-pre-line">
+                                      {item.description}
+                                    </p>
+                                  )}
+                                </div>
+
+                                {qType === 'RADIO' && (
+                                  <div className="space-y-2 pt-1">
+                                    {(item.options || []).map((opt) => (
+                                      <label
+                                        key={opt}
+                                        className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                                          selected[0] === opt
+                                            ? 'border-[#D10043] bg-rose-50/40'
+                                            : 'border-slate-200 hover:bg-slate-50'
+                                        }`}
+                                      >
+                                        <input
+                                          type="radio"
+                                          name={`q_${qid}`}
+                                          value={opt}
+                                          checked={selected[0] === opt}
+                                          onChange={() => setSingleAnswer(qid, opt)}
+                                          className="mt-0.5 accent-[#D10043]"
+                                        />
+                                        <span className="text-sm text-slate-800">{opt}</span>
+                                      </label>
+                                    ))}
+                                  </div>
+                                )}
+
+                                {qType === 'CHECKBOX' && (
+                                  <div className="space-y-2 pt-1">
+                                    {(item.options || []).map((opt) => (
+                                      <label
+                                        key={opt}
+                                        className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                                          selected.includes(opt)
+                                            ? 'border-[#D10043] bg-rose-50/40'
+                                            : 'border-slate-200 hover:bg-slate-50'
+                                        }`}
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={selected.includes(opt)}
+                                          onChange={() => toggleCheckboxAnswer(qid, opt)}
+                                          className="mt-0.5 accent-[#D10043]"
+                                        />
+                                        <span className="text-sm text-slate-800">{opt}</span>
+                                      </label>
+                                    ))}
+                                  </div>
+                                )}
+
+                                {qType === 'DROP_DOWN' && (
+                                  <select
+                                    value={selected[0] || ''}
+                                    onChange={(e) => setSingleAnswer(qid, e.target.value)}
+                                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#D10043]"
+                                  >
+                                    <option value="">Select an answer...</option>
+                                    {(item.options || []).map((opt) => (
+                                      <option key={opt} value={opt}>
+                                        {opt}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+
+                                {qType === 'SCALE' && (
+                                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                                    {item.low_label && (
+                                      <span className="text-xs text-slate-500 mr-1">{item.low_label}</span>
+                                    )}
+                                    {Array.from(
+                                      { length: Math.max(1, (item.high || 5) - (item.low || 1) + 1) },
+                                      (_, i) => String((item.low || 1) + i)
+                                    ).map((val) => (
+                                      <button
+                                        key={val}
+                                        type="button"
+                                        onClick={() => setSingleAnswer(qid, val)}
+                                        className={`w-10 h-10 rounded-xl border text-sm font-bold cursor-pointer transition-colors ${
+                                          selected[0] === val
+                                            ? 'border-[#D10043] bg-[#D10043] text-white'
+                                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                                        }`}
+                                      >
+                                        {val}
+                                      </button>
+                                    ))}
+                                    {item.high_label && (
+                                      <span className="text-xs text-slate-500 ml-1">{item.high_label}</span>
+                                    )}
+                                  </div>
+                                )}
+
+                                {qType === 'PARAGRAPH' && (
+                                  <textarea
+                                    rows={4}
+                                    value={selected[0] || ''}
+                                    onChange={(e) => setSingleAnswer(qid, e.target.value)}
+                                    placeholder="Type your answer here..."
+                                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#D10043]"
+                                  />
+                                )}
+
+                                {(qType === 'SHORT_TEXT' || qType === 'DATE' || qType === 'TIME') && (
+                                  <input
+                                    type={qType === 'DATE' ? 'date' : qType === 'TIME' ? 'time' : 'text'}
+                                    value={selected[0] || ''}
+                                    onChange={(e) => setSingleAnswer(qid, e.target.value)}
+                                    placeholder="Type your answer here..."
+                                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#D10043]"
+                                  />
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                          <p className="text-xs text-slate-500">
+                            Your answers will be submitted directly under <strong>{nativeSchema.candidate_email}</strong> with code <strong>{nativeSchema.application_code}</strong>.
+                          </p>
+                          <button
+                            type="submit"
+                            disabled={submittingNative}
+                            data-testid="submit-native-assessment-btn"
+                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D10043] hover:bg-slate-900 text-white text-xs sm:text-sm font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                          >
+                            {submittingNative ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="w-4 h-4" />
+                            )}
+                            <span>{submittingNative ? 'Submitting...' : 'Submit Assessment'}</span>
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <>
+                        <div className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                          <iframe
+                            src={assessment.embed_url}
+                            title="Position Assessment Form"
+                            data-testid="assessment-google-form-iframe"
+                            className="w-full h-[680px] border-0 bg-white"
+                          />
+                        </div>
+
+                        {/* Footer Action: "I have submitted" (for external Google Form fallback) */}
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                          <p className="text-xs text-slate-500">
+                            After clicking <strong>Submit</strong> inside the Google Form above, click <strong>I have submitted</strong> so we can verify your response right away.
+                          </p>
+                          <button
+                            type="button"
+                            disabled={confirming}
+                            onClick={handleConfirmSubmitted}
+                            data-testid="confirm-assessment-submitted-btn"
+                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#D10043] hover:bg-slate-900 text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                          >
+                            {confirming ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="w-4 h-4" />
+                            )}
+                            <span>{confirming ? 'Checking submission...' : 'I have submitted'}</span>
+                          </button>
+                        </div>
+                      </>
+                    )
                   ) : (
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-8 text-center space-y-3">
                       <ClipboardCheck className="w-8 h-8 text-slate-600 mx-auto" />
@@ -398,27 +696,6 @@ const TakeAssessmentFlow: React.FC = () => {
                       </button>
                     </div>
                   )}
-
-                  {/* Footer Action: "I have submitted" */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-                    <p className="text-xs text-slate-500">
-                      After clicking <strong>Submit</strong> inside the Google Form above, click <strong>I have submitted</strong> so we can verify your response right away.
-                    </p>
-                    <button
-                      type="button"
-                      disabled={confirming}
-                      onClick={handleConfirmSubmitted}
-                      data-testid="confirm-assessment-submitted-btn"
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#D10043] hover:bg-slate-900 text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
-                    >
-                      {confirming ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <CheckCircle2 className="w-4 h-4" />
-                      )}
-                      <span>{confirming ? 'Checking submission...' : 'I have submitted'}</span>
-                    </button>
-                  </div>
                 </div>
               )}
             </>

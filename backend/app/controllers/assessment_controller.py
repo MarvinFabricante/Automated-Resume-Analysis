@@ -25,6 +25,8 @@ from app.schemas.assessment_schema import (
     GradeOpenAnswersRequest,
     HRAssessmentDetailResponse,
     ManualAssessmentScoreRequest,
+    NativeAssessmentFormSchemaResponse,
+    NativeAssessmentSubmitRequest,
     ResolveReviewItemRequest,
     SuggestOpenAnswerScoreRequest,
     TestGoogleFormConnectionRequest,
@@ -123,7 +125,12 @@ async def list_my_assessments(
             await db.execute(select(JobDescription).where(JobDescription.id.in_(job_ids)))
         ).scalars().all()
     }
-    return [assessment_service.serialize_assessment_for_applicant(a, jobs.get(a.job_id)) for a in asgs]
+    return [
+        assessment_service.serialize_assessment_for_applicant(
+            a, jobs.get(a.job_id), candidate_email=uemail or None
+        )
+        for a in asgs
+    ]
 
 
 @router.get("/my/{application_id}", response_model=ApplicantAssessmentView)
@@ -132,10 +139,15 @@ async def get_my_assessment(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    asg, _, job = await assessment_service._verify_applicant_owns_assignment(
+    asg, app_obj, job = await assessment_service._verify_applicant_owns_assignment(
         db, application_id, current_user
     )
-    return assessment_service.serialize_assessment_for_applicant(asg, job)
+    cand_email = (
+        (current_user.get("sub") or current_user.get("email") or "").strip().lower()
+        or (getattr(app_obj, "candidate_email", "") or "").strip().lower()
+        or None
+    )
+    return assessment_service.serialize_assessment_for_applicant(asg, job, candidate_email=cand_email)
 
 
 @router.post("/my/{application_id}/start", response_model=ApplicantAssessmentView)
@@ -157,6 +169,40 @@ async def confirm_my_assessment_submitted(
 ):
     return await assessment_service.applicant_confirm_submitted(
         db, application_id=application_id, current_user=current_user
+    )
+
+
+@router.get("/my/{application_id}/form-schema", response_model=NativeAssessmentFormSchemaResponse)
+async def get_my_assessment_form_schema(
+    application_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    Fetch sanitized Google Form questions for native in-app rendering
+    (zero Google iframe sign-in blockers, automatically bound to the candidate's account email).
+    """
+    return await assessment_service.get_native_form_schema_for_applicant(
+        db, application_id=application_id, current_user=current_user
+    )
+
+
+@router.post("/my/{application_id}/submit-native", response_model=ApplicantAssessmentView)
+async def submit_my_native_assessment(
+    application_id: int,
+    body: NativeAssessmentSubmitRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    Submit answers from the native embedded assessment form directly into the system,
+    auto-linked to the authenticated candidate's account email and application code.
+    """
+    return await assessment_service.submit_native_assessment_for_applicant(
+        db,
+        application_id=application_id,
+        answers=body.answers,
+        current_user=current_user,
     )
 
 

@@ -638,19 +638,32 @@ def build_applicant_form_urls(
     form_url: str,
     prefill_entry: Optional[str],
     application_code: str,
+    candidate_email: Optional[str] = None,
 ) -> Tuple[str, str]:
     """
     Build (`embed_url`, `open_in_new_tab_url`) for the applicant's Take Assessment screen,
-    prefilling `application_code` when `prefill_entry` (e.g. `entry.123456`) is known.
+    prefilling `application_code` when `prefill_entry` (e.g. `entry.123456`) is known
+    and binding `authuser` to the candidate's registered Google account email so Google
+    automatically selects the right account instead of asking to switch accounts.
     """
     parsed = urlparse(form_url)
-    base_params = [(k, v) for (k, v) in parse_qsl(parsed.query or "", keep_blank_values=True) if not k.startswith("entry.")]
+    base_params = [
+        (k, v)
+        for (k, v) in parse_qsl(parsed.query or "", keep_blank_values=True)
+        if not k.startswith("entry.") and k.lower() not in ("authuser", "emailaddress")
+    ]
 
     clean_entry = (prefill_entry or "").strip()
     if not clean_entry:
         clean_entry = extract_prefill_entry_from_url(form_url) or ""
 
     tab_params = list(base_params)
+    is_google_docs = (parsed.netloc or "").lower() == "docs.google.com"
+    clean_email = (candidate_email or "").strip().lower()
+    if is_google_docs and clean_email:
+        tab_params.append(("authuser", clean_email))
+        tab_params.append(("emailAddress", clean_email))
+
     if clean_entry:
         if ("usp", "pp_url") not in tab_params:
             tab_params.append(("usp", "pp_url"))
@@ -659,7 +672,7 @@ def build_applicant_form_urls(
     open_tab_url = urlunparse(parsed._replace(query=urlencode(tab_params)))
 
     embed_params = list(tab_params)
-    if (parsed.netloc or "").lower() == "docs.google.com" and ("embedded", "true") not in embed_params:
+    if is_google_docs and ("embedded", "true") not in embed_params:
         embed_params.append(("embedded", "true"))
     embed_url = urlunparse(parsed._replace(query=urlencode(embed_params)))
     return embed_url, open_tab_url
@@ -787,16 +800,23 @@ async def assign_assessment_to_application(
 def serialize_assessment_for_applicant(
     assignment: AssessmentAssignment,
     job: Optional[JobDescription] = None,
+    candidate_email: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Serialize an `AssessmentAssignment` for the applicant:
     NEVER includes `assessment_score`, points, `raw_answers`, or HR notes.
     Once `Submitted` or `Scored`, sets `completed=True` and `completed_label="Assessment completed"`.
     """
+    resolved_email = (
+        (candidate_email or "").strip().lower()
+        or (getattr(assignment, "respondent_email", None) or "").strip().lower()
+        or None
+    )
     embed_url, open_tab_url = build_applicant_form_urls(
         assignment.form_url,
         assignment.prefill_entry,
         assignment.application_code,
+        candidate_email=resolved_email,
     )
     st = assignment.status or "Assigned"
     is_done = st in ("Submitted", "Scored")
@@ -819,6 +839,7 @@ def serialize_assessment_for_applicant(
         "assigned_at": assignment.assigned_at,
         "started_at": assignment.started_at,
         "submitted_at": assignment.applicant_submitted_at or assignment.synced_at,
+        "candidate_email": resolved_email,
         "embed_url": embed_url,
         "open_in_new_tab_url": open_tab_url,
     }
@@ -1897,3 +1918,594 @@ async def process_assessment_deadlines_and_polling(db: AsyncSession) -> Dict[str
         "reminders_sent": reminders_sent,
         "expired_hr_alerts": expired_hr_alerts,
     }
+
+
+# ---------------------------------------------------------------------------
+# Native In-App Embedded Google Form Rendering & Submission (Zero Iframe Sign-In)
+# ---------------------------------------------------------------------------
+
+def _is_email_question_title(title: Optional[str]) -> bool:
+    t = re.sub(r"\s+", " ", str(title or "").strip().lower())
+    return t in {"email", "email address", "your email", "e-mail", "e-mail address"}
+
+
+async def _fetch_form_meta_for_assignment(
+    db: AsyncSession,
+    assignment: AssessmentAssignment,
+) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """
+    Fetch the live Google Form structure via Google Forms API using HR OAuth
+    credentials (preferred) or the configured Service Account.
+    """
+    form_id = (assignment.form_id or "").strip() or extract_google_form_id(assignment.form_url or "")
+    if not form_id:
+        return None, "missing_form_id"
+
+    hr_users = await _find_hr_oauth_forms_users(db)
+    last_err = None
+    for hr_u in hr_users:
+        try:
+            meta, updated_creds = await asyncio.to_thread(
+                _fetch_google_form_metadata_with_oauth_sync,
+                hr_u.google_credentials,
+                form_id,
+            )
+            if updated_creds and updated_creds != hr_u.google_credentials:
+                hr_u.google_credentials = updated_creds
+                await db.commit()
+            if isinstance(meta, dict):
+                return meta, None
+        except Exception as exc:
+            last_err = str(exc)
+
+    sa = get_google_forms_service_account_info()
+    if sa.get("configured"):
+        try:
+            meta = await asyncio.to_thread(_fetch_google_form_metadata_sync, form_id)
+            if isinstance(meta, dict):
+                return meta, None
+        except Exception as exc:
+            last_err = str(exc)
+
+    return None, last_err or "google_forms_api_unavailable"
+
+
+def _fetch_public_viewform_schema_sync(form_url: str) -> Optional[Dict[str, Any]]:
+    """
+    Fallback reader for public Google Forms (`viewform` URL) when Google Forms API
+    cannot access the form (e.g. form not yet shared with HR OAuth account).
+    Parses `FB_PUBLIC_LOAD_DATA_` into the same sanitized native question list so
+    candidates can always complete the assessment natively inside the app without
+    hitting cross-origin Google iframe sign-in blockers.
+    """
+    if not form_url or "docs.google.com/forms" not in form_url.lower():
+        return None
+    try:
+        import requests as _requests
+        resp = _requests.get(
+            form_url,
+            timeout=12,
+            headers={"User-Agent": "Mozilla/5.0 (compatible; MariwasaAssessmentLoader/1.0)"},
+        )
+        if resp.status_code != 200 or not resp.text:
+            return None
+        match = re.search(
+            r"FB_PUBLIC_LOAD_DATA_\s*=\s*(\[.*?\]);\s*</script>",
+            resp.text,
+            re.DOTALL,
+        )
+        if not match:
+            return None
+        data = json.loads(match.group(1))
+        if not isinstance(data, list) or len(data) < 2 or not isinstance(data[1], list):
+            return None
+
+        form_body = data[1]
+        form_desc = str(form_body[0] or "").strip() if len(form_body) > 0 else ""
+        raw_items = form_body[1] if len(form_body) > 1 and isinstance(form_body[1], list) else []
+        form_title = (
+            str(form_body[8] or "").strip()
+            if len(form_body) > 8 and form_body[8]
+            else "Position Assessment"
+        )
+
+        questions: List[Dict[str, Any]] = []
+        type_map = {
+            0: "SHORT_TEXT",
+            1: "PARAGRAPH",
+            2: "RADIO",
+            3: "DROP_DOWN",
+            4: "CHECKBOX",
+            5: "SCALE",
+            9: "DATE",
+            10: "TIME",
+        }
+
+        for item in raw_items:
+            if not isinstance(item, list) or len(item) < 4:
+                continue
+            item_title = str(item[1] or "").strip()
+            item_desc = str(item[2] or "").strip()
+            item_type = item[3]
+            sub_entries = item[4] if len(item) > 4 and isinstance(item[4], list) else []
+
+            if item_type in (6, 8):
+                if item_title or item_desc:
+                    questions.append(
+                        {"kind": "section", "title": item_title, "description": item_desc}
+                    )
+                continue
+
+            if item_type == 7 and sub_entries:
+                # Multiple-choice / Checkbox Grid
+                if item_title or item_desc:
+                    questions.append(
+                        {"kind": "section", "title": item_title, "description": item_desc}
+                    )
+                for sub in sub_entries:
+                    if not isinstance(sub, list) or len(sub) < 3:
+                        continue
+                    qid = str(sub[0])
+                    raw_opts = sub[1] if isinstance(sub[1], list) else []
+                    options = [
+                        str(o[0]).strip()
+                        for o in raw_opts
+                        if isinstance(o, list) and len(o) > 0 and str(o[0] or "").strip()
+                    ]
+                    required = bool(sub[2])
+                    row_title = (
+                        str(sub[3][0]).strip()
+                        if len(sub) > 3 and isinstance(sub[3], list) and sub[3]
+                        else item_title
+                    )
+                    is_cb_grid = bool(
+                        len(sub) > 11 and isinstance(sub[11], list) and sub[11] and sub[11][0] == 1
+                    )
+                    questions.append(
+                        {
+                            "kind": "question",
+                            "question_id": qid,
+                            "title": row_title or item_title or "Question",
+                            "description": "",
+                            "required": required,
+                            "question_type": "CHECKBOX" if is_cb_grid else "RADIO",
+                            "options": options,
+                            "has_other": False,
+                        }
+                    )
+                continue
+
+            if item_type not in type_map or not sub_entries:
+                continue
+            if _is_application_code_title(item_title) or _is_email_question_title(item_title):
+                continue
+
+            first_sub = sub_entries[0]
+            if not isinstance(first_sub, list) or len(first_sub) < 1:
+                continue
+            qid = str(first_sub[0])
+            raw_opts = first_sub[1] if len(first_sub) > 1 and isinstance(first_sub[1], list) else []
+            required = bool(first_sub[2]) if len(first_sub) > 2 else False
+            q_type = type_map[item_type]
+
+            q_desc: Dict[str, Any] = {
+                "kind": "question",
+                "question_id": qid,
+                "title": item_title or "Question",
+                "description": item_desc,
+                "required": required,
+                "question_type": q_type,
+            }
+
+            if q_type in ("RADIO", "CHECKBOX", "DROP_DOWN"):
+                options: List[str] = []
+                has_other = False
+                for opt in raw_opts:
+                    if not isinstance(opt, list) or not opt:
+                        continue
+                    is_other_flag = len(opt) > 4 and opt[4] == 1
+                    if is_other_flag:
+                        has_other = True
+                    else:
+                        val = str(opt[0] or "").strip()
+                        if val:
+                            options.append(val)
+                q_desc["options"] = options
+                q_desc["has_other"] = has_other
+            elif q_type == "SCALE":
+                nums = [
+                    int(opt[0])
+                    for opt in raw_opts
+                    if isinstance(opt, list) and opt and str(opt[0]).lstrip("-").isdigit()
+                ]
+                labels = first_sub[3] if len(first_sub) > 3 and isinstance(first_sub[3], list) else []
+                q_desc["low"] = min(nums) if nums else 1
+                q_desc["high"] = max(nums) if nums else 5
+                q_desc["low_label"] = str(labels[0] or "").strip() if len(labels) > 0 else ""
+                q_desc["high_label"] = str(labels[1] or "").strip() if len(labels) > 1 else ""
+
+            questions.append(q_desc)
+
+        if not any(q.get("kind") == "question" for q in questions):
+            return None
+
+        return {
+            "form_title": form_title,
+            "form_description": form_desc,
+            "questions": questions,
+        }
+    except Exception as exc:
+        logger.debug("Public viewform parse skipped: %s", exc)
+        return None
+
+
+def _build_sanitized_native_questions(form_meta: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """
+    Convert Google Form `items` into clean, applicant-safe question descriptors.
+    Strictly strips ALL grading keys, correct answers, and point values.
+    Skips auto-linked `Application code` and standalone `Email` questions so
+    the candidate's registered account identity is automatically attached.
+    """
+    out: List[Dict[str, Any]] = []
+    for item in (form_meta.get("items") or []):
+        if not isinstance(item, dict):
+            continue
+        item_title = str(item.get("title") or "").strip()
+        item_desc = str(item.get("description") or "").strip()
+
+        if isinstance(item.get("pageBreakItem"), dict) or isinstance(item.get("textItem"), dict):
+            if item_title or item_desc:
+                out.append(
+                    {
+                        "kind": "section",
+                        "title": item_title,
+                        "description": item_desc,
+                    }
+                )
+            continue
+
+        if isinstance(item.get("questionItem"), dict):
+            q_obj = item["questionItem"].get("question")
+            if not isinstance(q_obj, dict):
+                continue
+            qid = str(q_obj.get("questionId") or "").strip()
+            if not qid:
+                continue
+            if _is_application_code_title(item_title) or _is_email_question_title(item_title):
+                continue
+
+            q_desc: Dict[str, Any] = {
+                "kind": "question",
+                "question_id": qid,
+                "title": item_title or "Question",
+                "description": item_desc,
+                "required": bool(q_obj.get("required")),
+            }
+
+            if isinstance(q_obj.get("choiceQuestion"), dict):
+                cq = q_obj["choiceQuestion"]
+                ctype = str(cq.get("type") or "RADIO").upper()
+                options: List[str] = []
+                has_other = False
+                for opt in (cq.get("options") or []):
+                    if not isinstance(opt, dict):
+                        continue
+                    if opt.get("isOther"):
+                        has_other = True
+                    else:
+                        val = str(opt.get("value") or "").strip()
+                        if val:
+                            options.append(val)
+                q_desc.update(
+                    {
+                        "question_type": ctype if ctype in ("RADIO", "CHECKBOX", "DROP_DOWN") else "RADIO",
+                        "options": options,
+                        "has_other": has_other,
+                    }
+                )
+            elif isinstance(q_obj.get("textQuestion"), dict):
+                tq = q_obj["textQuestion"]
+                q_desc["question_type"] = "PARAGRAPH" if tq.get("paragraph") else "SHORT_TEXT"
+            elif isinstance(q_obj.get("scaleQuestion"), dict):
+                sq = q_obj["scaleQuestion"]
+                q_desc.update(
+                    {
+                        "question_type": "SCALE",
+                        "low": int(sq.get("low") or 1),
+                        "high": int(sq.get("high") or 5),
+                        "low_label": str(sq.get("lowLabel") or "").strip(),
+                        "high_label": str(sq.get("highLabel") or "").strip(),
+                    }
+                )
+            elif isinstance(q_obj.get("dateQuestion"), dict):
+                q_desc["question_type"] = "DATE"
+            elif isinstance(q_obj.get("timeQuestion"), dict):
+                q_desc["question_type"] = "TIME"
+            else:
+                q_desc["question_type"] = "SHORT_TEXT"
+
+            out.append(q_desc)
+            continue
+
+        if isinstance(item.get("questionGroupItem"), dict):
+            grp = item["questionGroupItem"]
+            grid = grp.get("grid") if isinstance(grp.get("grid"), dict) else {}
+            cols = grid.get("columns") if isinstance(grid.get("columns"), dict) else {}
+            ctype = str(cols.get("type") or "RADIO").upper()
+            options = [
+                str(opt.get("value") or "").strip()
+                for opt in (cols.get("options") or [])
+                if isinstance(opt, dict) and str(opt.get("value") or "").strip()
+            ]
+            if item_title or item_desc:
+                out.append({"kind": "section", "title": item_title, "description": item_desc})
+            for sub_q in (grp.get("questions") or []):
+                if not isinstance(sub_q, dict):
+                    continue
+                qid = str(sub_q.get("questionId") or "").strip()
+                if not qid:
+                    continue
+                row_title = str((sub_q.get("rowQuestion") or {}).get("title") or "").strip() or item_title
+                out.append(
+                    {
+                        "kind": "question",
+                        "question_id": qid,
+                        "title": row_title,
+                        "description": "",
+                        "required": bool(sub_q.get("required")),
+                        "question_type": "CHECKBOX" if ctype == "CHECKBOX" else "RADIO",
+                        "options": options,
+                        "has_other": False,
+                    }
+                )
+
+    return out
+
+
+async def get_native_form_schema_for_applicant(
+    db: AsyncSession,
+    application_id: int,
+    current_user: dict,
+) -> Dict[str, Any]:
+    """Return the sanitized Google Form questions for native in-app rendering."""
+    asg, app_obj, _ = await _verify_applicant_owns_assignment(db, application_id, current_user)
+    acct_email = (
+        (current_user.get("sub") or current_user.get("email") or "").strip().lower()
+        or (getattr(app_obj, "candidate_email", "") or "").strip().lower()
+        or (getattr(asg, "respondent_email", "") or "").strip().lower()
+    )
+
+    form_meta, err = await _fetch_form_meta_for_assignment(db, asg)
+    if not form_meta:
+        # Fallback: load public viewform schema so the form still renders natively inside the app
+        # with zero Google iframe sign-in blockers and auto-linked candidate account identity.
+        pub_schema = await asyncio.to_thread(_fetch_public_viewform_schema_sync, asg.form_url or "")
+        if pub_schema:
+            return {
+                "available": True,
+                "form_title": pub_schema["form_title"],
+                "form_description": pub_schema["form_description"],
+                "candidate_email": acct_email,
+                "application_code": asg.application_code,
+                "questions": pub_schema["questions"],
+                "fallback_reason": None,
+            }
+        return {
+            "available": False,
+            "form_title": "",
+            "form_description": "",
+            "candidate_email": acct_email,
+            "application_code": asg.application_code,
+            "questions": [],
+            "fallback_reason": err or "google_forms_api_unavailable",
+        }
+
+    info = form_meta.get("info") if isinstance(form_meta.get("info"), dict) else {}
+    questions = _build_sanitized_native_questions(form_meta)
+    if not any(q.get("kind") == "question" for q in questions):
+        return {
+            "available": False,
+            "form_title": str(info.get("title") or "").strip(),
+            "form_description": str(info.get("description") or "").strip(),
+            "candidate_email": acct_email,
+            "application_code": asg.application_code,
+            "questions": [],
+            "fallback_reason": "no_renderable_questions",
+        }
+
+    return {
+        "available": True,
+        "form_title": str(info.get("title") or info.get("documentTitle") or "Position Assessment").strip(),
+        "form_description": str(info.get("description") or "").strip(),
+        "candidate_email": acct_email,
+        "application_code": asg.application_code,
+        "questions": questions,
+        "fallback_reason": None,
+    }
+
+
+async def submit_native_assessment_for_applicant(
+    db: AsyncSession,
+    application_id: int,
+    answers: Dict[str, List[str]],
+    current_user: dict,
+) -> Dict[str, Any]:
+    """
+    Grade and persist an applicant's native in-app assessment submission against
+    the live Google Form definition, strictly bound to the authenticated candidate's
+    account email and application code.
+    """
+    asg, app_obj, job = await _verify_applicant_owns_assignment(db, application_id, current_user)
+    if (asg.status or "") in ("Submitted", "Scored"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="You have already submitted this assessment.",
+        )
+
+    acct_email = (
+        (current_user.get("sub") or current_user.get("email") or "").strip().lower()
+        or (getattr(app_obj, "candidate_email", "") or "").strip().lower()
+        or (getattr(asg, "respondent_email", "") or "").strip().lower()
+    )
+
+    form_meta, err = await _fetch_form_meta_for_assignment(db, asg)
+
+    # Build full question map including correct answers when Forms API is available,
+    # or record all submitted answers cleanly for HR review when using public viewform fallback.
+    raw_answers: List[Dict[str, Any]] = []
+    auto_earned = 0.0
+    auto_max = 0.0
+    total_max = 0.0
+    has_unscored_open = False
+
+    if not form_meta:
+        pub_schema = await asyncio.to_thread(_fetch_public_viewform_schema_sync, asg.form_url or "")
+        if not pub_schema:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Could not verify assessment form right now. Please try again or use 'Open in a new tab'.",
+            )
+        for item in pub_schema["questions"]:
+            if item.get("kind") != "question":
+                continue
+            qid = str(item.get("question_id") or "").strip()
+            title_str = str(item.get("title") or "Question").strip()
+            if not qid:
+                continue
+            submitted_vals = [
+                str(v).strip()
+                for v in (answers.get(qid) or [])
+                if str(v or "").strip()
+            ]
+            if item.get("required") and not submitted_vals:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Please answer the required question: {title_str}",
+                )
+            raw_answers.append(
+                {
+                    "question_id": qid,
+                    "title": title_str,
+                    "answer_text": ", ".join(submitted_vals),
+                    "max_points": 0.0,
+                    "auto_points": None,
+                    "is_open_ended": True,
+                    "hr_points": None,
+                }
+            )
+        has_unscored_open = True
+    else:
+        def _grade_single_question(title_str: str, q_obj: Dict[str, Any]) -> None:
+            nonlocal auto_earned, auto_max, total_max, has_unscored_open
+            qid = str(q_obj.get("questionId") or "").strip()
+            if not qid:
+                return
+            if _is_application_code_title(title_str) or _is_email_question_title(title_str):
+                return
+
+            submitted_vals = [
+                str(v).strip()
+                for v in (answers.get(qid) or [])
+                if str(v or "").strip()
+            ]
+            if q_obj.get("required") and not submitted_vals:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Please answer the required question: {title_str or 'Required question'}",
+                )
+
+            grading = q_obj.get("grading") if isinstance(q_obj.get("grading"), dict) else {}
+            point_val = float(grading.get("pointValue") or 0.0)
+            correct_list = [
+                str(a.get("value") or "").strip()
+                for a in ((grading.get("correctAnswers") or {}).get("answers") or [])
+                if isinstance(a, dict) and str(a.get("value") or "").strip()
+            ]
+            has_correct = bool(correct_list)
+            is_text_q = isinstance(q_obj.get("textQuestion"), dict)
+            is_paragraph = bool((q_obj.get("textQuestion") or {}).get("paragraph")) if is_text_q else False
+            is_open_ended = is_text_q and (is_paragraph or not has_correct) and point_val > 0
+
+            total_max += point_val
+            auto_pts: Optional[float] = None
+
+            if is_open_ended:
+                has_unscored_open = True
+            elif point_val > 0 and has_correct:
+                auto_max += point_val
+                cq = q_obj.get("choiceQuestion") if isinstance(q_obj.get("choiceQuestion"), dict) else {}
+                is_checkbox = str(cq.get("type") or "").upper() == "CHECKBOX"
+                norm_sub = {v.lower() for v in submitted_vals}
+                norm_corr = {c.lower() for c in correct_list}
+                if is_checkbox:
+                    matched = bool(norm_sub) and norm_sub == norm_corr
+                else:
+                    matched = any(v in norm_corr for v in norm_sub)
+                auto_pts = point_val if matched else 0.0
+                auto_earned += auto_pts
+
+            raw_answers.append(
+                {
+                    "question_id": qid,
+                    "title": title_str or f"Question {qid}",
+                    "answer_text": ", ".join(submitted_vals),
+                    "max_points": point_val,
+                    "auto_points": auto_pts,
+                    "is_open_ended": is_open_ended,
+                    "hr_points": None,
+                }
+            )
+
+        for item in (form_meta.get("items") or []):
+            if not isinstance(item, dict):
+                continue
+            item_title = str(item.get("title") or "").strip()
+            if isinstance(item.get("questionItem"), dict):
+                q_obj = item["questionItem"].get("question")
+                if isinstance(q_obj, dict):
+                    _grade_single_question(item_title, q_obj)
+            elif isinstance(item.get("questionGroupItem"), dict):
+                for sub_q in (item["questionGroupItem"].get("questions") or []):
+                    if isinstance(sub_q, dict):
+                        sub_title = str((sub_q.get("rowQuestion") or {}).get("title") or item_title).strip()
+                        _grade_single_question(sub_title, sub_q)
+
+    now = datetime.utcnow()
+    response_id = f"native-{asg.id}-{secrets.token_hex(4)}"
+    _apply_parsed_submission_to_assignment(
+        asg,
+        response_id=response_id,
+        respondent_email=acct_email,
+        submitted_at=now,
+        raw_answers=raw_answers,
+        auto_earned=auto_earned,
+        auto_max=auto_max,
+        total_max=total_max,
+        has_unscored_open=has_unscored_open,
+        scoring_source="google_forms_api",
+    )
+
+    if app_obj is not None and asg.assessment_score is not None and hasattr(app_obj, "assessment_score"):
+        try:
+            app_obj.assessment_score = asg.assessment_score
+        except Exception:
+            pass
+
+    await db.commit()
+    await db.refresh(asg)
+
+    try:
+        cand_name = getattr(app_obj, "candidate_name", None) or acct_email or "A candidate"
+        job_title = getattr(job, "job_title", None) or f"Job #{asg.job_id}"
+        await create_notification(
+            db=db,
+            title="Assessment Submitted",
+            message=f"{cand_name} completed the assessment for '{job_title}' ({asg.status}).",
+            type="assessment_submitted",
+            target_role="HR",
+            sender_role="CANDIDATE",
+        )
+    except Exception:
+        pass
+
+    return serialize_assessment_for_applicant(asg, job, candidate_email=acct_email)
