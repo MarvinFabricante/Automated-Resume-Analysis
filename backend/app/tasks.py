@@ -598,10 +598,17 @@ def poll_google_forms_assessments_task() -> dict:
         from app.services.assessment_service import process_assessment_deadlines_and_polling
         from app.services.phase7_evaluation_service import expire_overdue_job_offers
 
+        poll_res: dict = {}
+        offer_res: dict = {}
         async with async_session() as db:
             poll_res = await process_assessment_deadlines_and_polling(db)
-            offer_res = await expire_overdue_job_offers(db)
-            return {**poll_res, **offer_res}
+        try:
+            async with async_session() as db2:
+                offer_res = await expire_overdue_job_offers(db2)
+        except Exception as offer_err:
+            logger.warning(f"[Celery] expire_overdue_job_offers skipped: {offer_err}")
+            offer_res = {"offer_expiry_error": str(offer_err)}
+        return {**poll_res, **offer_res}
 
     try:
         return _run_async_task(_run())

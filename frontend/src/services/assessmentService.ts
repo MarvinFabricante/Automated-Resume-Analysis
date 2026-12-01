@@ -1,4 +1,4 @@
-import api from './api';
+import api, { API_BASE_URL } from './api';
 import {
   SanitizedApplicantAssessment,
   sanitizeAssessmentForApplicantView,
@@ -7,6 +7,11 @@ import {
 export interface AssessmentSetupConfig {
   service_account_email: string;
   api_configured: boolean;
+  service_account_configured?: boolean;
+  oauth_connected?: boolean;
+  oauth_connected_email?: string | null;
+  oauth_needs_reconnect?: boolean;
+  auth_mode?: 'service_account' | 'oauth' | 'both' | 'none' | string;
   setup_instructions: string[];
 }
 
@@ -21,8 +26,29 @@ export interface TestGoogleFormConnectionResult {
   has_application_code_question?: boolean | null;
   form_title?: string | null;
   service_account_email: string;
+  auth_mode_used?: string | null;
   error_category?: string | null;
   message: string;
+}
+
+export function buildHrGoogleFormsConnectUrl(returnTo?: string): string {
+  const clientOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+  const targetPath =
+    returnTo ||
+    (typeof window !== 'undefined' ? window.location.pathname : '/hr/jobs');
+  let userIdParam = '';
+  let hintParam = '';
+  if (typeof window !== 'undefined') {
+    try {
+      const uid = window.localStorage.getItem('user_id');
+      const email = window.localStorage.getItem('user_email') || window.localStorage.getItem('email');
+      if (uid) userIdParam = `&user_id=${encodeURIComponent(uid)}`;
+      if (email && email.includes('@')) hintParam = `&login_hint=${encodeURIComponent(email)}`;
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return `${API_BASE_URL}/auth/google/login?flow=link_account&role=hr${userIdParam}${hintParam}&origin=${encodeURIComponent(clientOrigin)}&return_to=${encodeURIComponent(targetPath)}`;
 }
 
 export interface RawAssessmentAnswerItem {
@@ -161,9 +187,9 @@ const assessmentService = {
 
   async syncJobResponses(jobId: number | string): Promise<{
     ok: boolean;
-    matched_count: number;
-    duplicate_count: number;
-    unmatched_count: number;
+    matched_new?: number;
+    duplicates_flagged?: number;
+    unmatched_flagged?: number;
     error_category?: string | null;
     message: string;
   }> {
@@ -176,9 +202,9 @@ const assessmentService = {
     file: File
   ): Promise<{
     ok: boolean;
-    matched_count: number;
-    duplicate_count: number;
-    unmatched_count: number;
+    matched_new?: number;
+    duplicates_flagged?: number;
+    unmatched_flagged?: number;
     message: string;
   }> {
     const formData = new FormData();

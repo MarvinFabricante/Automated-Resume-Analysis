@@ -591,3 +591,198 @@ async def test_csv_fallback_manual_score_deadline_no_autoreject_and_retention_an
     assert dup_rev_after.respondent_email is None
     assert dup_rev_after.raw_payload is None
     assert dup_rev_after.is_anonymized is True
+
+
+@pytest.mark.asyncio
+async def test_hr_oauth_dual_auth_error_classification_and_edge_cases(client, db_session):
+    """
+    Verify seamless HR Google OAuth dual-auth for Google Forms API when no service account is configured:
+    - Calendar-only HR OAuth reports `oauth_needs_reconnect=True` and `forms_scope_missing` on test-connection
+    - HR OAuth with Forms scopes reports `api_configured=True`, `auth_mode="oauth"`, connects via OAuth,
+      syncs responses with `grade: {}` (no score key) kept as unscored open-ended, and matches linked User.email
+    - Google Cloud `SERVICE_DISABLED` / `accessNotConfigured` error is classified as `api_disabled`
+    """
+    import json
+
+    hr = await _make_hr(db_session, "hr.oauth.p6@mariwasa.com")
+    # 1. Calendar-only Google OAuth -> needs reconnect
+    hr.google_credentials = json.dumps(
+        {
+            "token": "fake-tok",
+            "refresh_token": "fake-ref",
+            "scopes": [
+                "openid",
+                "https://www.googleapis.com/auth/calendar",
+            ],
+        }
+    )
+    await db_session.commit()
+
+    cfg_cal_only = await client.get("/assessments/config", headers=_auth_headers(hr))
+    assert cfg_cal_only.status_code == 200
+    cfg_data = cfg_cal_only.json()
+    assert cfg_data["oauth_needs_reconnect"] is True
+    assert cfg_data["oauth_connected"] is False
+
+    tc_missing_scope = await client.post(
+        "/assessments/test-connection",
+        json={
+            "form_url": "https://docs.google.com/forms/d/e/1FAIpQLScOAuthTest1/viewform",
+            "form_id": "1OAuthFormId1234567890",
+        },
+        headers=_auth_headers(hr),
+    )
+    assert tc_missing_scope.status_code == 200
+    assert tc_missing_scope.json()["error_category"] == "forms_scope_missing"
+
+    # 2. Upgrade HR OAuth to include Forms read-only scopes
+    hr.google_credentials = json.dumps(
+        {
+            "token": "fake-tok-2",
+            "refresh_token": "fake-ref-2",
+            "scopes": [
+                "openid",
+                "https://www.googleapis.com/auth/calendar",
+                "https://www.googleapis.com/auth/forms.body.readonly",
+                "https://www.googleapis.com/auth/forms.responses.readonly",
+            ],
+        }
+    )
+    await db_session.commit()
+
+    cfg_oauth = await client.get("/assessments/config", headers=_auth_headers(hr))
+    assert cfg_oauth.status_code == 200
+    cfg_oauth_data = cfg_oauth.json()
+    assert cfg_oauth_data["api_configured"] is True
+    assert cfg_oauth_data["oauth_connected"] is True
+    assert cfg_oauth_data["oauth_connected_email"] == hr.email
+    assert cfg_oauth_data["auth_mode"] == "oauth"
+
+    fake_meta = {
+        "info": {"title": "OAuth Synced Quiz"},
+        "settings": {"quizSettings": {"isQuiz": True}},
+        "items": [
+            {
+                "title": "Application code",
+                "questionItem": {"question": {"questionId": "q_code", "textQuestion": {"paragraph": False}}},
+            },
+            {
+                "title": "MCQ 1",
+                "questionItem": {
+                    "question": {
+                        "questionId": "q_mcq",
+                        "grading": {"pointValue": 10, "correctAnswers": {"answers": [{"value": "A"}]}},
+                    }
+                },
+            },
+            {
+                "title": "Essay 1",
+                "questionItem": {
+                    "question": {
+                        "questionId": "q_essay",
+                        "textQuestion": {"paragraph": True},
+                        "grading": {"pointValue": 10},
+                    }
+                },
+            },
+        ],
+    }
+
+    with patch.object(
+        assessment_service,
+        "_fetch_google_form_metadata_with_oauth_sync",
+        return_value=(fake_meta, hr.google_credentials),
+    ):
+        tc_ok = await client.post(
+            "/assessments/test-connection",
+            json={
+                "form_url": "https://docs.google.com/forms/d/e/1FAIpQLScOAuthTest1/viewform",
+                "form_id": "1OAuthFormId1234567890",
+            },
+            headers=_auth_headers(hr),
+        )
+        assert tc_ok.status_code == 200
+        tc_ok_data = tc_ok.json()
+        assert tc_ok_data["ok"] is True
+        assert tc_ok_data["api_reachable"] is True
+        assert tc_ok_data["auth_mode_used"] == "oauth"
+        assert tc_ok_data["form_title"] == "OAuth Synced Quiz"
+
+    # 3. Sync via OAuth: response has NO application code (matches linked User.email even when resume email differs)
+    #    and essay has `grade: {}` (no `score` key) -> must remain unscored open-ended!
+    cand = await _make_candidate(db_session, "cand.google.login@gmail.com", "OAuth Cand")
+    job = JobDescription(
+        job_id="P6-OAUTH-01",
+        job_title="Tile Technician",
+        department="Production",
+        job_type="Full-Time",
+        location="Sto. Tomas, Batangas",
+        salary_range="25k-30k",
+        description="Operate kiln.",
+        skills_requirements="Kiln Safety",
+        assessment_form_url="https://docs.google.com/forms/d/e/1FAIpQLScOAuthTest1/viewform",
+        assessment_form_id="1OAuthFormId1234567890",
+        assessment_deadline_days=3,
+        assessment_auto_send=False,
+    )
+    db_session.add(job)
+    await db_session.commit()
+    await db_session.refresh(job)
+
+    app_row = JobApplication(
+        job_id=job.id,
+        user_id=cand.id,
+        candidate_name=cand.fullname,
+        candidate_email="cand.resume.different@example.com",
+        phone="09171234567",
+        location="Batangas",
+        status="Passed initial interview",
+        match_score=85.0,
+    )
+    db_session.add(app_row)
+    await db_session.commit()
+    await db_session.refresh(app_row)
+
+    assign_res = await client.post(
+        f"/assessments/applications/{app_row.id}/assign", headers=_auth_headers(hr)
+    )
+    assert assign_res.status_code == 200
+
+    fake_responses = [
+        {
+            "responseId": "resp_oauth_1",
+            "respondentEmail": "cand.google.login@gmail.com",
+            "createTime": "2026-12-01T10:00:00Z",
+            "answers": {
+                "q_mcq": {"textAnswers": {"answers": [{"value": "A"}]}, "grade": {"score": 10}},
+                "q_essay": {"textAnswers": {"answers": [{"value": "Follow lockout/tagout."}]}, "grade": {}},
+            },
+        }
+    ]
+    with patch.object(
+        assessment_service,
+        "_fetch_google_form_definition_and_responses_with_oauth_sync",
+        return_value=(fake_meta, fake_responses, hr.google_credentials),
+    ):
+        sync_res = await client.post(
+            f"/assessments/jobs/{job.job_id}/sync", headers=_auth_headers(hr)
+        )
+        assert sync_res.status_code == 200
+        sdata = sync_res.json()
+        assert sdata["ok"] is True
+        assert sdata["matched_new"] == 1
+
+    asg_detail = (
+        await client.get(f"/assessments/applications/{app_row.id}", headers=_auth_headers(hr))
+    ).json()["assessment"]
+    assert asg_detail["status"] == "Submitted"
+    assert asg_detail["has_unscored_open_ended"] is True
+    assert asg_detail["auto_earned_points"] == 10.0
+
+    # 4. Classify SERVICE_DISABLED / accessNotConfigured accurately
+    cat, msg = assessment_service._classify_google_api_error(
+        RuntimeError("HttpError 403: Google Forms API has not been used in project 123 or it is disabled (SERVICE_DISABLED)"),
+        "sa@example.iam.gserviceaccount.com",
+    )
+    assert cat == "api_disabled"
+    assert "Google Cloud Console" in msg

@@ -23,6 +23,15 @@ CALENDAR_SCOPES = [
     'https://www.googleapis.com/auth/calendar.events'
 ]
 
+# Read-only Google Forms scopes for HR assessment setup & response syncing.
+FORMS_SCOPES = [
+    'https://www.googleapis.com/auth/forms.body.readonly',
+    'https://www.googleapis.com/auth/forms.responses.readonly',
+]
+
+# Combined scopes requested when HR connects/links their Google account (Calendar + Forms).
+HR_GOOGLE_SCOPES = CALENDAR_SCOPES + FORMS_SCOPES
+
 # Legacy alias for backwards compatibility with calendar services
 SCOPES = CALENDAR_SCOPES
 
@@ -157,12 +166,13 @@ def get_candidate_google_auth_url(flow_type: str = "candidate_login", redirect_u
 def get_hr_google_auth_url(flow_type: str = "hr_login", redirect_uri: str = None, user_id: int = None, return_to: str = None, login_hint: str = None):
     """
     Generate Google OAuth URL specifically for HR staff.
-    Uses CALENDAR_SCOPES to allow Google Calendar synchronization for interview management.
+    Uses HR_GOOGLE_SCOPES (Calendar + read-only Google Forms) to allow Google Calendar
+    interview scheduling AND seamless Google Forms API assessment syncing.
     Requires the Google account to be registered/authorized in Google Console.
     """
     chosen_redirect_uri = redirect_uri or _get_redirect_uri()
     flow = _create_flow(
-        scopes=CALENDAR_SCOPES,
+        scopes=HR_GOOGLE_SCOPES,
         redirect_uri=chosen_redirect_uri
     )
     auth_kwargs = {
@@ -177,7 +187,7 @@ def get_hr_google_auth_url(flow_type: str = "hr_login", redirect_uri: str = None
         "verifier": flow.code_verifier,
         "flow_type": flow_type,
         "role": "hr",
-        "scopes": CALENDAR_SCOPES,
+        "scopes": HR_GOOGLE_SCOPES,
         "redirect_uri": chosen_redirect_uri,
         "user_id": user_id,
         "return_to": return_to
@@ -365,3 +375,79 @@ def get_calendar_service(credentials_json: str):
     except Exception as e:
         print(f"Error building calendar service: {e}")
         return None, credentials_json
+
+
+def has_google_forms_scopes(credentials_json: str) -> bool:
+    """Return True if stored Google OAuth credentials include read access to Google Forms body & responses."""
+    if not credentials_json:
+        return False
+    try:
+        creds_data = json.loads(credentials_json) if isinstance(credentials_json, str) else credentials_json
+        if not isinstance(creds_data, dict):
+            return False
+        scopes = creds_data.get("scopes") or []
+        if isinstance(scopes, str):
+            scopes = scopes.split()
+        scope_set = {str(s).strip() for s in scopes}
+        has_body = (
+            "https://www.googleapis.com/auth/forms.body.readonly" in scope_set
+            or "https://www.googleapis.com/auth/forms.body" in scope_set
+        )
+        has_responses = (
+            "https://www.googleapis.com/auth/forms.responses.readonly" in scope_set
+        )
+        return has_body and has_responses
+    except Exception:
+        return False
+
+
+def get_forms_service_from_oauth(credentials_json: str):
+    """
+    Build a Google Forms API v1 service client from a user's stored Google OAuth credentials.
+    Automatically refreshes expired access tokens if a refresh_token is present.
+    Returns `(service, refreshed_credentials_json)`.
+    Raises `RuntimeError("GOOGLE_OAUTH_EXPIRED")` if refresh fails or token is expired without refresh_token.
+    """
+    if not credentials_json:
+        return None, None
+    creds_data = json.loads(credentials_json) if isinstance(credentials_json, str) else dict(credentials_json)
+    if not isinstance(creds_data, dict):
+        return None, credentials_json
+    if not has_google_forms_scopes(creds_data):
+        return None, credentials_json
+    if not creds_data.get("refresh_token") and is_google_credentials_expired(credentials_json):
+        raise RuntimeError("GOOGLE_OAUTH_EXPIRED")
+
+    if creds_data.get("refresh_token") and not creds_data.get("client_id") and os.getenv("GOOGLE_CLIENT_ID"):
+        creds_data = dict(creds_data)
+        creds_data["client_id"] = os.getenv("GOOGLE_CLIENT_ID")
+        creds_data["client_secret"] = os.getenv("GOOGLE_CLIENT_SECRET", "")
+        creds_data.setdefault("token_uri", "https://oauth2.googleapis.com/token")
+
+    stored_scopes = creds_data.get("scopes") or FORMS_SCOPES
+    try:
+        creds = Credentials.from_authorized_user_info(creds_data, stored_scopes)
+    except Exception:
+        token = creds_data.get("token") or creds_data.get("access_token")
+        if not token:
+            return None, credentials_json
+        creds = Credentials(
+            token=token,
+            refresh_token=creds_data.get("refresh_token"),
+            token_uri=creds_data.get("token_uri") or "https://oauth2.googleapis.com/token",
+            client_id=creds_data.get("client_id") or os.getenv("GOOGLE_CLIENT_ID"),
+            client_secret=creds_data.get("client_secret") or os.getenv("GOOGLE_CLIENT_SECRET"),
+            scopes=stored_scopes,
+        )
+
+    if creds.expired and creds.refresh_token:
+        try:
+            creds.refresh(Request())
+        except Exception as ref_err:
+            raise RuntimeError(f"GOOGLE_OAUTH_EXPIRED: {ref_err}") from ref_err
+
+    if not creds.valid:
+        raise RuntimeError("GOOGLE_OAUTH_EXPIRED")
+
+    service = build("forms", "v1", credentials=creds, cache_discovery=False)
+    return service, creds.to_json()

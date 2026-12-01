@@ -53,20 +53,28 @@ def _require_staff(current_user: dict) -> dict:
 
 
 @router.get("/config", response_model=AssessmentSetupConfigResponse)
-async def get_assessment_config(current_user: dict = Depends(get_current_user)):
+async def get_assessment_config(
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
     _require_staff(current_user)
-    return assessment_service.get_assessment_setup_config()
+    return await assessment_service.get_assessment_setup_config_for_user(
+        db=db, current_user=current_user
+    )
 
 
 @router.post("/test-connection", response_model=TestGoogleFormConnectionResponse)
 async def test_form_connection(
     body: TestGoogleFormConnectionRequest,
+    db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
     _require_hr(current_user)
     return await assessment_service.test_google_form_connection(
         form_url=body.form_url,
         form_id=body.form_id,
+        db=db,
+        current_user=current_user,
     )
 
 
@@ -197,9 +205,13 @@ async def sync_job_responses(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    _require_hr(current_user)
+    actor = _require_hr(current_user)
     return await assessment_service.sync_job_google_form_responses(
-        db, job_id, raise_on_api_error=False
+        db,
+        job_id,
+        raise_on_api_error=False,
+        actor_user_id=actor.get("id"),
+        actor_email=actor.get("sub") or actor.get("email"),
     )
 
 

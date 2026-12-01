@@ -134,11 +134,136 @@ def get_google_forms_service_account_info() -> Dict[str, Any]:
 
 def get_assessment_setup_config() -> Dict[str, Any]:
     sa = get_google_forms_service_account_info()
+    sa_ok = bool(sa["api_configured"])
     return {
         "service_account_email": sa["service_account_email"],
-        "api_configured": bool(sa["api_configured"]),
+        "api_configured": sa_ok,
+        "service_account_configured": sa_ok,
+        "oauth_connected": False,
+        "oauth_connected_email": None,
+        "oauth_needs_reconnect": False,
+        "auth_mode": "service_account" if sa_ok else "none",
         "setup_instructions": list(SETUP_INSTRUCTIONS),
     }
+
+
+async def get_assessment_setup_config_for_user(
+    db: Optional[AsyncSession] = None,
+    current_user: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Return Google Forms API configuration status combining Service Account (env)
+    AND connected HR Google OAuth credentials (with Forms read-only scopes).
+    """
+    from app.utils.google_auth import has_google_forms_scopes
+
+    sa = get_google_forms_service_account_info()
+    sa_ok = bool(sa["api_configured"])
+
+    oauth_connected = False
+    oauth_email: Optional[str] = None
+    oauth_needs_reconnect = False
+
+    if db is not None:
+        uid = current_user.get("id") if isinstance(current_user, dict) else None
+        if uid:
+            u_obj = (await db.execute(select(User).where(User.id == int(uid)))).scalar_one_or_none()
+            if u_obj and getattr(u_obj, "google_credentials", None):
+                if has_google_forms_scopes(u_obj.google_credentials):
+                    oauth_connected = True
+                    oauth_email = u_obj.email
+                else:
+                    oauth_needs_reconnect = True
+
+        if not oauth_connected:
+            hr_users = (
+                await db.execute(
+                    select(User).where(
+                        User.role == "HR",
+                        User.google_credentials.isnot(None),
+                    )
+                )
+            ).scalars().all()
+            for hu in hr_users:
+                if has_google_forms_scopes(hu.google_credentials):
+                    oauth_connected = True
+                    oauth_email = hu.email
+                    break
+
+    if sa_ok and oauth_connected:
+        auth_mode = "both"
+    elif sa_ok:
+        auth_mode = "service_account"
+    elif oauth_connected:
+        auth_mode = "oauth"
+    else:
+        auth_mode = "none"
+
+    instructions = list(SETUP_INSTRUCTIONS)
+    if oauth_connected and not sa_ok:
+        instructions = [
+            "In Google Forms, open Settings and turn on 'Make this a quiz' with answer keys and point values.",
+            "Turn on 'Collect email addresses' / require sign-in if possible.",
+            "Add a Required Short-Answer question titled 'Application code' (0 points in quiz key).",
+            f"Make sure the Google Form is owned by or shared (Editor access) with your connected Google account ({oauth_email}).",
+            "Copy the Responder link (Send -> Link: docs.google.com/forms/.../viewform or forms.gle/...) and paste it below.",
+        ]
+
+    return {
+        "service_account_email": sa["service_account_email"],
+        "api_configured": bool(sa_ok or oauth_connected),
+        "service_account_configured": sa_ok,
+        "oauth_connected": oauth_connected,
+        "oauth_connected_email": oauth_email,
+        "oauth_needs_reconnect": oauth_needs_reconnect,
+        "auth_mode": auth_mode,
+        "setup_instructions": instructions,
+    }
+
+
+async def _find_hr_oauth_forms_users(
+    db: Optional[AsyncSession],
+    preferred_user_id: Optional[int] = None,
+    preferred_email: Optional[str] = None,
+) -> List[User]:
+    """Return HR users who have Google OAuth credentials with Forms read-only scopes, preferred user first."""
+    if db is None:
+        return []
+    from app.utils.google_auth import has_google_forms_scopes
+
+    rows = (
+        await db.execute(
+            select(User).where(
+                User.role == "HR",
+                User.google_credentials.isnot(None),
+            )
+        )
+    ).scalars().all()
+
+    eligible = [u for u in rows if has_google_forms_scopes(u.google_credentials)]
+    pref_em = (preferred_email or "").strip().lower()
+
+    def _priority(u: User) -> Tuple[int, int]:
+        if preferred_user_id is not None and int(u.id) == int(preferred_user_id):
+            return (0, u.id)
+        if pref_em and (u.email or "").strip().lower() == pref_em:
+            return (1, u.id)
+        return (2, u.id)
+
+    eligible.sort(key=_priority)
+    return eligible
+
+
+async def _user_has_calendar_only_oauth(
+    db: Optional[AsyncSession],
+    user_id: Optional[int],
+) -> bool:
+    if db is None or not user_id:
+        return False
+    from app.utils.google_auth import has_google_forms_scopes
+
+    u_obj = (await db.execute(select(User).where(User.id == int(user_id)))).scalar_one_or_none()
+    return bool(u_obj and u_obj.google_credentials and not has_google_forms_scopes(u_obj.google_credentials))
 
 
 def _build_forms_api_client():
@@ -164,6 +289,17 @@ def _fetch_google_form_metadata_sync(form_id: str) -> Dict[str, Any]:
     return service.forms().get(formId=form_id).execute()
 
 
+def _fetch_google_form_metadata_with_oauth_sync(credentials_json: str, form_id: str) -> Tuple[Dict[str, Any], Optional[str]]:
+    """Fetch form structure using an HR user's OAuth credentials."""
+    from app.utils.google_auth import get_forms_service_from_oauth
+
+    service, updated_creds = get_forms_service_from_oauth(credentials_json)
+    if service is None:
+        raise RuntimeError("GOOGLE_FORMS_OAUTH_NOT_CONFIGURED")
+    meta = service.forms().get(formId=form_id).execute()
+    return meta, updated_creds
+
+
 def _fetch_google_form_definition_and_responses_sync(form_id: str) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
     """Fetch form structure and all responses (`forms.get` + `forms.responses.list`) synchronously."""
     service = _build_forms_api_client()
@@ -182,31 +318,87 @@ def _fetch_google_form_definition_and_responses_sync(form_id: str) -> Tuple[Dict
     return form_meta, responses_all
 
 
-def _classify_google_api_error(exc: Exception, service_account_email: str) -> Tuple[str, str]:
+def _fetch_google_form_definition_and_responses_with_oauth_sync(
+    credentials_json: str, form_id: str
+) -> Tuple[Dict[str, Any], List[Dict[str, Any]], Optional[str]]:
+    """Fetch form structure and all responses using an HR user's OAuth credentials."""
+    from app.utils.google_auth import get_forms_service_from_oauth
+
+    service, updated_creds = get_forms_service_from_oauth(credentials_json)
+    if service is None:
+        raise RuntimeError("GOOGLE_FORMS_OAUTH_NOT_CONFIGURED")
+    form_meta = service.forms().get(formId=form_id).execute()
+    responses_all: List[Dict[str, Any]] = []
+    page_token: Optional[str] = None
+    while True:
+        req = service.forms().responses().list(formId=form_id, pageToken=page_token)
+        batch = req.execute() or {}
+        responses_all.extend(batch.get("responses") or [])
+        page_token = batch.get("nextPageToken")
+        if not page_token:
+            break
+    return form_meta, responses_all, updated_creds
+
+
+def _classify_google_api_error(
+    exc: Exception,
+    service_account_email: str,
+    oauth_email: Optional[str] = None,
+) -> Tuple[str, str]:
     msg_str = str(exc)
-    if "GOOGLE_FORMS_API_NOT_CONFIGURED" in msg_str:
+    msg_lower = msg_str.lower()
+    if "GOOGLE_FORMS_API_NOT_CONFIGURED" in msg_str or "GOOGLE_FORMS_OAUTH_NOT_CONFIGURED" in msg_str:
         return (
             "api_not_configured",
             (
-                "Google Forms API credentials are not configured on the server yet. "
-                "The responder link is valid — you can still upload the Google Forms CSV export or enter scores manually."
+                "Google Forms API is not connected yet. Connect an HR Google account (or configure a service account in .env) "
+                "to enable automatic response syncing — you can also upload the Google Forms CSV export or enter scores manually."
+            ),
+        )
+    if "GOOGLE_OAUTH_EXPIRED" in msg_str or "invalid_grant" in msg_lower or "refresherror" in msg_lower:
+        return (
+            "oauth_expired",
+            (
+                "Your Google OAuth connection has expired or been revoked. "
+                "Click 'Reconnect Google' to re-authorize Google Forms access."
+            ),
+        )
+    if (
+        "accessnotconfigured" in msg_lower
+        or "service_disabled" in msg_lower
+        or "has not been used in project" in msg_lower
+        or "forms.googleapis.com" in msg_lower and "disabled" in msg_lower
+    ):
+        return (
+            "api_disabled",
+            (
+                "The Google Forms API is not enabled in your Google Cloud project yet. "
+                "Enable 'Google Forms API' in Google Cloud Console (APIs & Services -> Library -> Google Forms API) and retry."
             ),
         )
     status_code = getattr(getattr(exc, "resp", None), "status", None)
-    if status_code == 403 or "403" in msg_str or "permission" in msg_str.lower():
+    if status_code == 401 or "401" in msg_str:
+        return (
+            "oauth_expired",
+            (
+                "Google authentication expired. Please click 'Reconnect Google' to refresh Google Forms permissions."
+            ),
+        )
+    actor_hint = oauth_email or service_account_email
+    if status_code == 403 or "403" in msg_str or "permission" in msg_lower:
         return (
             "permission_denied",
             (
                 f"Google Forms denied access. Please share the Google Form (Editor permission) "
-                f"with {service_account_email} and try again."
+                f"with {actor_hint} and try again."
             ),
         )
     if status_code == 404 or "404" in msg_str:
         return (
             "not_found",
             (
-                "Google Form not found via API. Check the Form ID (from the /forms/d/<FORM_ID>/edit URL) "
-                f"and ensure {service_account_email} has Editor access."
+                "Google Form not found via API. Check the Form ID (from the /forms/d/<FORM_ID>/edit URL, NOT /d/e/...) "
+                f"and ensure {actor_hint} has Editor access."
             ),
         )
     return (
@@ -277,10 +469,13 @@ async def test_google_form_connection(
     *,
     form_url: str,
     form_id: Optional[str] = None,
+    db: Optional[AsyncSession] = None,
+    current_user: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Validate responder link and test live Google Forms API access."""
+    """Validate responder link and test live Google Forms API access (Service Account or HR Google OAuth)."""
     sa = get_google_forms_service_account_info()
     sa_email = sa["service_account_email"]
+    sa_ok = bool(sa["api_configured"])
 
     try:
         normalized_url = validate_google_form_responder_url(form_url)
@@ -313,7 +508,27 @@ async def test_google_form_connection(
     prefill_entry = extract_prefill_entry_from_url(normalized_url)
     resolved_form_id = extract_form_id_from_url_or_raw(form_id) or extract_form_id_from_url_or_raw(normalized_url)
 
-    if not sa["api_configured"]:
+    uid = current_user.get("id") if isinstance(current_user, dict) else None
+    uemail = (current_user.get("sub") or current_user.get("email")) if isinstance(current_user, dict) else None
+    oauth_users = await _find_hr_oauth_forms_users(db, preferred_user_id=uid, preferred_email=uemail)
+
+    if not sa_ok and not oauth_users:
+        needs_reconnect = await _user_has_calendar_only_oauth(db, uid)
+        if needs_reconnect:
+            return {
+                "ok": True,
+                "link_valid": True,
+                "normalized_url": normalized_url,
+                "extracted_form_id": resolved_form_id,
+                "detected_prefill_entry": prefill_entry,
+                "api_reachable": False,
+                "service_account_email": sa_email,
+                "error_category": "forms_scope_missing",
+                "message": (
+                    "Responder link is valid. Click 'Reconnect Google for Forms' above to grant read-only Google Forms permission "
+                    "to your connected Google account so scores sync automatically."
+                ),
+            }
         return {
             "ok": True,
             "link_valid": True,
@@ -324,8 +539,8 @@ async def test_google_form_connection(
             "service_account_email": sa_email,
             "error_category": "api_not_configured",
             "message": (
-                "Responder link is valid. Google Forms API service account is not configured in .env yet — "
-                "responses can still be imported via Google Forms CSV export or scored manually by HR."
+                "Responder link is valid. Connect your HR Google account (or configure a Google service account in .env) "
+                "to enable automatic Forms API syncing — CSV upload and manual score entry also work."
             ),
         }
 
@@ -345,8 +560,37 @@ async def test_google_form_connection(
             ),
         }
 
-    try:
-        meta = await asyncio.to_thread(_fetch_google_form_metadata_sync, resolved_form_id)
+    meta: Optional[Dict[str, Any]] = None
+    last_exc: Optional[Exception] = None
+    used_oauth_email: Optional[str] = None
+    auth_used: Optional[str] = None
+
+    # 1. Try Service Account first if configured
+    if sa_ok:
+        try:
+            meta = await asyncio.to_thread(_fetch_google_form_metadata_sync, resolved_form_id)
+            auth_used = "service_account"
+        except Exception as exc:
+            last_exc = exc
+
+    # 2. Try HR Google OAuth credentials (primary if no SA, or fallback if SA got 403/404)
+    if meta is None and oauth_users:
+        for hu in oauth_users:
+            try:
+                meta, refreshed_json = await asyncio.to_thread(
+                    _fetch_google_form_metadata_with_oauth_sync, hu.google_credentials, resolved_form_id
+                )
+                used_oauth_email = hu.email
+                auth_used = "oauth"
+                if refreshed_json and refreshed_json != hu.google_credentials and db is not None:
+                    hu.google_credentials = refreshed_json
+                    await db.commit()
+                break
+            except Exception as exc:
+                last_exc = exc
+                used_oauth_email = hu.email
+
+    if meta is not None:
         is_quiz, has_code_q, _ = _parse_form_questions_map(meta)
         form_title = str((meta.get("info") or {}).get("title") or "Untitled Form")
         warnings: List[str] = []
@@ -355,6 +599,7 @@ async def test_google_form_connection(
         if not has_code_q:
             warnings.append("No 'Application code' short-answer question was detected.")
         suffix = f" Note: {' '.join(warnings)}" if warnings else " Quiz mode and 'Application code' field verified."
+        via_label = f" via {used_oauth_email}" if auth_used == "oauth" and used_oauth_email else ""
         return {
             "ok": True,
             "link_valid": True,
@@ -366,22 +611,27 @@ async def test_google_form_connection(
             "has_application_code_question": has_code_q,
             "form_title": form_title,
             "service_account_email": sa_email,
+            "auth_mode_used": auth_used,
             "error_category": None,
-            "message": f"Connected to '{form_title}'.{suffix}",
+            "message": f"Connected to '{form_title}'{via_label}.{suffix}",
         }
-    except Exception as exc:
-        err_cat, err_msg = _classify_google_api_error(exc, sa_email)
-        return {
-            "ok": False,
-            "link_valid": True,
-            "normalized_url": normalized_url,
-            "extracted_form_id": resolved_form_id,
-            "detected_prefill_entry": prefill_entry,
-            "api_reachable": False,
-            "service_account_email": sa_email,
-            "error_category": err_cat,
-            "message": err_msg,
-        }
+
+    err_cat, err_msg = _classify_google_api_error(
+        last_exc or RuntimeError("GOOGLE_FORMS_API_NOT_CONFIGURED"),
+        sa_email,
+        oauth_email=used_oauth_email,
+    )
+    return {
+        "ok": False,
+        "link_valid": True,
+        "normalized_url": normalized_url,
+        "extracted_form_id": resolved_form_id,
+        "detected_prefill_entry": prefill_entry,
+        "api_reachable": False,
+        "service_account_email": sa_email,
+        "error_category": err_cat,
+        "message": err_msg,
+    }
 
 
 def build_applicant_form_urls(
@@ -779,11 +1029,13 @@ async def sync_job_google_form_responses(
     job_id_or_pk: str | int,
     *,
     raise_on_api_error: bool = False,
+    actor_user_id: Optional[int] = None,
+    actor_email: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Fetch Google Form responses for `job_id_or_pk` via Google Forms API, match by `application_code`
-    (and respondent email when unambiguous), accept ONLY the FIRST valid response per application,
-    flag duplicates & unmatched responses in `AssessmentReviewItem`, and convert quiz points to 0–100.
+    Fetch Google Form responses for `job_id_or_pk` via Google Forms API (Service Account or HR Google OAuth),
+    match by `application_code` (and respondent email when unambiguous), accept ONLY the FIRST valid response
+    per application, flag duplicates & unmatched responses in `AssessmentReviewItem`, and convert quiz points to 0–100.
     """
     if isinstance(job_id_or_pk, int) or str(job_id_or_pk).isdigit():
         q = await db.execute(select(JobDescription).where(JobDescription.id == int(job_id_or_pk)))
@@ -799,7 +1051,13 @@ async def sync_job_google_form_responses(
     )
     assignments = list(asg_res.scalars().all())
     if not assignments:
-        return {"matched_new": 0, "duplicates_flagged": 0, "unmatched_flagged": 0, "message": "No assigned assessments for this job."}
+        return {
+            "ok": True,
+            "matched_new": 0,
+            "duplicates_flagged": 0,
+            "unmatched_flagged": 0,
+            "message": "No assigned assessments for this job.",
+        }
 
     form_id = (
         extract_form_id_from_url_or_raw(getattr(job, "assessment_form_id", None))
@@ -813,12 +1071,57 @@ async def sync_job_google_form_responses(
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
         return {"ok": False, "error_category": "missing_form_id", "message": msg}
 
+    form_meta: Optional[Dict[str, Any]] = None
+    raw_responses: List[Dict[str, Any]] = []
+    last_exc: Optional[Exception] = None
+    used_oauth_email: Optional[str] = None
+
+    # 1. Try Service Account first (also supports unit tests patching `_fetch_google_form_definition_and_responses_sync`)
     try:
         form_meta, raw_responses = await asyncio.to_thread(
             _fetch_google_form_definition_and_responses_sync, form_id
         )
     except Exception as exc:
-        err_cat, err_msg = _classify_google_api_error(exc, sa["service_account_email"])
+        last_exc = exc
+
+    # 2. Fallback to connected HR Google OAuth credentials with Forms scopes
+    if form_meta is None:
+        preferred_email = actor_email or next((a.assigned_by for a in assignments if a.assigned_by and "@" in a.assigned_by), None)
+        oauth_users = await _find_hr_oauth_forms_users(
+            db, preferred_user_id=actor_user_id, preferred_email=preferred_email
+        )
+        for hu in oauth_users:
+            try:
+                form_meta, raw_responses, refreshed_json = await asyncio.to_thread(
+                    _fetch_google_form_definition_and_responses_with_oauth_sync,
+                    hu.google_credentials,
+                    form_id,
+                )
+                used_oauth_email = hu.email
+                if refreshed_json and refreshed_json != hu.google_credentials:
+                    hu.google_credentials = refreshed_json
+                break
+            except Exception as exc:
+                last_exc = exc
+                used_oauth_email = hu.email
+
+    if form_meta is None:
+        if (
+            last_exc is not None
+            and "GOOGLE_FORMS_API_NOT_CONFIGURED" in str(last_exc)
+            and await _user_has_calendar_only_oauth(db, actor_user_id)
+        ):
+            err_cat = "forms_scope_missing"
+            err_msg = (
+                "Your Google account is connected for Calendar only. Click 'Reconnect Google for Forms' "
+                "to grant read-only Google Forms access so responses sync automatically."
+            )
+        else:
+            err_cat, err_msg = _classify_google_api_error(
+                last_exc or RuntimeError("GOOGLE_FORMS_API_NOT_CONFIGURED"),
+                sa["service_account_email"],
+                oauth_email=used_oauth_email,
+            )
         for a in assignments:
             if a.status in ("Assigned", "In progress", "Submitted") and not a.matched_response_id:
                 a.last_sync_error = err_msg
@@ -827,25 +1130,43 @@ async def sync_job_google_form_responses(
             raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=err_msg)
         return {"ok": False, "error_category": err_cat, "message": err_msg}
 
+    # Clear stale sync errors once API call succeeded
+    for a in assignments:
+        if a.last_sync_error:
+            a.last_sync_error = None
+
     _, _, questions_by_id = _parse_form_questions_map(form_meta)
 
     by_code: Dict[str, AssessmentAssignment] = {
         a.application_code.strip().upper(): a for a in assignments if a.application_code
     }
-    # Map lowercase candidate email -> assignment (only used if code missing and email is unique on this job)
+    # Map lowercase candidate email AND linked account User.email -> assignment (used if code missing & email is unique on this job)
     app_ids = [a.application_id for a in assignments]
     apps_rows = (
         await db.execute(select(JobApplication).where(JobApplication.id.in_(app_ids)))
     ).scalars().all()
+    user_ids = list({int(app_obj.user_id) for app_obj in apps_rows if getattr(app_obj, "user_id", None)})
+    user_email_by_id: Dict[int, str] = {}
+    if user_ids:
+        u_rows = (await db.execute(select(User.id, User.email).where(User.id.in_(user_ids)))).all()
+        user_email_by_id = {int(uid_row): str(em_row).strip().lower() for uid_row, em_row in u_rows if em_row}
+
     email_to_asg: Dict[str, List[AssessmentAssignment]] = {}
     asg_by_app_id = {a.application_id: a for a in assignments}
     for app_obj in apps_rows:
         asg_obj = asg_by_app_id.get(app_obj.id)
         if not asg_obj:
             continue
+        emails_for_app = set()
         em = (app_obj.candidate_email or "").strip().lower()
         if em:
-            email_to_asg.setdefault(em, []).append(asg_obj)
+            emails_for_app.add(em)
+        if getattr(app_obj, "user_id", None):
+            u_em = user_email_by_id.get(int(app_obj.user_id))
+            if u_em:
+                emails_for_app.add(u_em)
+        for email_key in emails_for_app:
+            email_to_asg.setdefault(email_key, []).append(asg_obj)
 
     # Sort responses chronologically so FIRST valid submission per application always wins
     sorted_responses = sorted(
@@ -894,6 +1215,13 @@ async def sync_job_google_form_responses(
                 for tv in ((ans_entry.get("textAnswers") or {}).get("answers") or [])
                 if tv.get("value") is not None
             ]
+            if not text_vals and isinstance(ans_entry.get("fileUploadAnswers"), dict):
+                file_items = ans_entry["fileUploadAnswers"].get("answers") or []
+                text_vals = [
+                    f"[File: {fi.get('fileName') or fi.get('fileId') or 'uploaded'}]"
+                    for fi in file_items
+                    if isinstance(fi, dict)
+                ]
             answer_str = ", ".join(text_vals).strip()
 
             if q_meta["is_app_code"]:
@@ -903,16 +1231,17 @@ async def sync_job_google_form_responses(
 
             q_max = float(q_meta.get("max_points") or 0.0)
             grade_obj = ans_entry.get("grade") if isinstance(ans_entry.get("grade"), dict) else None
-            earned_val = float(grade_obj.get("score") or 0.0) if grade_obj is not None else 0.0
+            has_grade_score = grade_obj is not None and grade_obj.get("score") is not None
+            earned_val = float(grade_obj.get("score") or 0.0) if has_grade_score else 0.0
             is_open = bool(q_meta.get("is_open_ended"))
 
             total_max += q_max
-            if is_open and grade_obj is None:
+            if is_open and not has_grade_score:
                 has_unscored_open = True
             else:
                 auto_earned += earned_val
                 auto_max += q_max
-                if is_open and grade_obj is not None:
+                if is_open and has_grade_score:
                     is_open = False  # Already graded in Google Forms
 
             parsed_answers.append(
@@ -1063,12 +1392,27 @@ async def import_google_forms_csv(
         else []
     )
     asg_by_app_id = {a.application_id: a for a in assignments}
+    csv_user_ids = list({int(app_obj.user_id) for app_obj in apps_rows if getattr(app_obj, "user_id", None)})
+    csv_user_email_by_id: Dict[int, str] = {}
+    if csv_user_ids:
+        u_rows = (await db.execute(select(User.id, User.email).where(User.id.in_(csv_user_ids)))).all()
+        csv_user_email_by_id = {int(uid_row): str(em_row).strip().lower() for uid_row, em_row in u_rows if em_row}
+
     email_to_asg: Dict[str, List[AssessmentAssignment]] = {}
     for app_obj in apps_rows:
         asg_obj = asg_by_app_id.get(app_obj.id)
+        if not asg_obj:
+            continue
+        emails_for_app = set()
         em = (app_obj.candidate_email or "").strip().lower()
-        if asg_obj and em:
-            email_to_asg.setdefault(em, []).append(asg_obj)
+        if em:
+            emails_for_app.add(em)
+        if getattr(app_obj, "user_id", None):
+            u_em = csv_user_email_by_id.get(int(app_obj.user_id))
+            if u_em:
+                emails_for_app.add(u_em)
+        for email_key in emails_for_app:
+            email_to_asg.setdefault(email_key, []).append(asg_obj)
 
     meta_cols = {c for c in (code_col, score_col, email_col, ts_col) if c}
     question_cols = [h for h in headers if h not in meta_cols]
@@ -1464,7 +1808,8 @@ async def process_assessment_deadlines_and_polling(db: AsyncSession) -> Dict[str
 
     # 1. Poll Google Forms API per distinct job (until deadline + 24h grace)
     polled_jobs = 0
-    if sa["api_configured"]:
+    oauth_users = await _find_hr_oauth_forms_users(db)
+    if sa["api_configured"] or oauth_users:
         active_job_ids = {
             a.job_id
             for a in pending

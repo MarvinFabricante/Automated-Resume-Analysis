@@ -13,11 +13,13 @@ import {
   Send,
   FileSpreadsheet,
   Sliders,
+  PlugZap,
 } from 'lucide-react';
 import assessmentService, {
   AssessmentReviewItem,
   HRAssessmentDetail,
   OpenAnswerSuggestionResponse,
+  buildHrGoogleFormsConnectUrl,
 } from '../../services/assessmentService';
 
 interface AssessmentHRPanelProps {
@@ -50,6 +52,7 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
   const [syncBanner, setSyncBanner] = useState<{
     kind: 'ok' | 'warn' | 'error';
     text: string;
+    errorCategory?: string | null;
   } | null>(null);
 
   const [openGradeInputs, setOpenGradeInputs] = useState<Record<string, string>>({});
@@ -131,8 +134,15 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
     try {
       const res = await assessmentService.syncJobResponses(resolvedJobId);
       setSyncBanner({
-        kind: res.ok ? 'ok' : res.error_category === 'permission_denied' ? 'error' : 'warn',
+        kind: res.ok
+          ? 'ok'
+          : ['permission_denied', 'api_disabled', 'not_found', 'oauth_expired'].includes(
+                res.error_category || ''
+              )
+            ? 'error'
+            : 'warn',
         text: res.message,
+        errorCategory: res.error_category,
       });
       await loadData();
     } catch (err: any) {
@@ -374,7 +384,7 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
       {/* Sync / Error Banner */}
       {(syncBanner || assessment?.last_sync_error) && (
         <div
-          className={`rounded-xl border p-3 text-xs flex items-start gap-2 ${
+          className={`rounded-xl border p-3 text-xs flex flex-wrap items-center justify-between gap-2 ${
             syncBanner?.kind === 'ok'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
               : syncBanner?.kind === 'warn'
@@ -382,12 +392,31 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
                 : 'bg-rose-50 border-rose-200 text-rose-900'
           }`}
         >
-          {syncBanner?.kind === 'ok' ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-          ) : (
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-          )}
-          <span>{syncBanner?.text || assessment?.last_sync_error}</span>
+          <div className="flex items-start gap-2 flex-1 min-w-0">
+            {syncBanner?.kind === 'ok' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            ) : syncBanner?.kind === 'warn' ? (
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            )}
+            <span>{syncBanner?.text || assessment?.last_sync_error}</span>
+          </div>
+          {!readOnly &&
+            ['api_not_configured', 'forms_scope_missing', 'oauth_expired'].includes(
+              syncBanner?.errorCategory || ''
+            ) && (
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.href = buildHrGoogleFormsConnectUrl();
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer shrink-0"
+              >
+                <PlugZap className="w-3.5 h-3.5" />
+                <span>Connect Google Forms</span>
+              </button>
+            )}
         </div>
       )}
 

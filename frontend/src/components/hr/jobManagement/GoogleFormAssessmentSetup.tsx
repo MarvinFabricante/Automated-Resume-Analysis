@@ -13,6 +13,7 @@ import {
 import assessmentService, {
   AssessmentSetupConfig,
   TestGoogleFormConnectionResult,
+  buildHrGoogleFormsConnectUrl,
 } from '../../../services/assessmentService';
 import {
   extractGoogleFormId,
@@ -60,10 +61,17 @@ const GoogleFormAssessmentSetup: React.FC<GoogleFormAssessmentSetupProps> = ({
     };
   }, []);
 
-  const serviceAccountEmail =
-    config?.service_account_email || 'google-forms-sync@mariwasa-recruitment.iam.gserviceaccount.com';
+  const serviceAccountConfigured = Boolean(config?.service_account_configured);
+  const oauthConnected = Boolean(config?.oauth_connected);
+  const oauthNeedsReconnect = Boolean(config?.oauth_needs_reconnect);
+  const serviceAccountEmail = config?.service_account_email || '';
+
+  const handleConnectGoogleForms = () => {
+    window.location.href = buildHrGoogleFormsConnectUrl();
+  };
 
   const handleCopyServiceAccount = async () => {
+    if (!serviceAccountEmail) return;
     try {
       await navigator.clipboard.writeText(serviceAccountEmail);
       setCopiedEmail(true);
@@ -169,8 +177,47 @@ const GoogleFormAssessmentSetup: React.FC<GoogleFormAssessmentSetupProps> = ({
         </span>
       </div>
 
-      {/* HR Setup Instructions & Service Account Email */}
+      {/* HR Setup Instructions & Google Forms API Connection Status */}
       <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5 text-xs text-slate-700">
+        {/* Live API Connection Banner */}
+        {config && (
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
+              config.api_configured
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : 'border-amber-200 bg-amber-50 text-amber-900'
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              {config.api_configured ? (
+                <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+              ) : (
+                <AlertCircle size={15} className="text-amber-600 shrink-0" />
+              )}
+              <span className="text-[11px] sm:text-xs font-semibold">
+                {oauthConnected
+                  ? `Google Forms API connected via ${config.oauth_connected_email || 'HR Google account'}`
+                  : serviceAccountConfigured
+                    ? 'Google Forms API connected via System Service Account'
+                    : oauthNeedsReconnect
+                      ? 'Reconnect your Google account once to grant read-only Google Forms access'
+                      : 'Connect your HR Google account to enable automatic Google Forms API syncing'}
+              </span>
+            </div>
+            {(!oauthConnected || oauthNeedsReconnect) && (
+              <button
+                type="button"
+                onClick={handleConnectGoogleForms}
+                data-testid="connect-google-forms-btn"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+              >
+                <PlugZap size={12} />
+                <span>{oauthNeedsReconnect ? 'Reconnect Google for Forms' : 'Connect Google Forms'}</span>
+              </button>
+            )}
+          </div>
+        )}
+
         <p className="font-bold text-slate-900">How to prepare your Google Form:</p>
         <ol className="list-decimal list-inside space-y-1 text-[11px] sm:text-xs text-slate-600 leading-relaxed">
           <li>
@@ -183,31 +230,45 @@ const GoogleFormAssessmentSetup: React.FC<GoogleFormAssessmentSetupProps> = ({
             Add a short-answer question titled <strong>Application code</strong> (you can paste a pre-filled responder link so the system pre-fills each applicant&apos;s code automatically).
           </li>
           <li>
-            Share the Google Form (<strong>Editor</strong> access) with the system service account email below so responses can be synced automatically:
+            {serviceAccountConfigured ? (
+              <>
+                Share the Google Form (<strong>Editor</strong> access) with the system service account email below (or own/share it with your connected HR Google account) so responses sync automatically:
+              </>
+            ) : oauthConnected ? (
+              <>
+                Ensure the Google Form is owned by or shared (<strong>Editor</strong> access) with <strong>{config?.oauth_connected_email}</strong> so responses sync automatically.
+              </>
+            ) : (
+              <>
+                Click <strong>{oauthNeedsReconnect ? 'Reconnect Google for Forms' : 'Connect Google Forms'}</strong> above so the system can read quiz scores from your Google Forms automatically (CSV upload and manual entry also work).
+              </>
+            )}
           </li>
         </ol>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-          <div className="min-w-0">
-            <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-              System Service Account Email
-            </span>
-            <code
-              data-testid="service-account-email"
-              className="text-xs font-mono text-slate-900 break-all"
+        {serviceAccountConfigured && serviceAccountEmail && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+            <div className="min-w-0">
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                System Service Account Email
+              </span>
+              <code
+                data-testid="service-account-email"
+                className="text-xs font-mono text-slate-900 break-all"
+              >
+                {serviceAccountEmail}
+              </code>
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyServiceAccount}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors cursor-pointer shrink-0"
             >
-              {serviceAccountEmail}
-            </code>
+              {copiedEmail ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+              <span>{copiedEmail ? 'Copied' : 'Copy email'}</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={handleCopyServiceAccount}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors cursor-pointer shrink-0"
-          >
-            {copiedEmail ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
-            <span>{copiedEmail ? 'Copied' : 'Copy email'}</span>
-          </button>
-        </div>
+        )}
       </div>
 
       {/* Responder Link + Test Connection */}
@@ -246,45 +307,65 @@ const GoogleFormAssessmentSetup: React.FC<GoogleFormAssessmentSetupProps> = ({
         </div>
         {error && <p className="text-xs font-medium text-red-600">{error}</p>}
 
-        {testResult && (
-          <div
-            data-testid="test-google-form-connection-result"
-            className={`rounded-xl border p-3 text-xs flex items-start gap-2.5 ${
-              testResult.ok
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                : testResult.link_valid && testResult.error_category === 'not_configured'
-                  ? 'bg-amber-50 border-amber-200 text-amber-900'
-                  : 'bg-rose-50 border-rose-200 text-rose-900'
-            }`}
-          >
-            {testResult.ok ? (
-              <CheckCircle2 size={15} className="text-emerald-600 shrink-0 mt-0.5" />
-            ) : (
-              <AlertCircle
-                size={15}
-                className={
-                  testResult.link_valid && testResult.error_category === 'not_configured'
-                    ? 'text-amber-600 shrink-0 mt-0.5'
-                    : 'text-rose-600 shrink-0 mt-0.5'
-                }
-              />
-            )}
-            <div className="space-y-1">
-              <p className="font-semibold leading-relaxed">{testResult.message}</p>
-              {testResult.form_title && (
-                <p className="text-[11px] opacity-85">
-                  Form: <strong>{testResult.form_title}</strong>
-                  {typeof testResult.is_quiz === 'boolean' &&
-                    ` • Quiz mode: ${testResult.is_quiz ? 'Yes' : 'Not enabled'}`}
-                  {typeof testResult.has_application_code_question === 'boolean' &&
-                    ` • "Application code" field: ${
-                      testResult.has_application_code_question ? 'Found' : 'Not detected'
-                    }`}
-                </p>
+        {testResult && (() => {
+          const isFullyConnected = Boolean(testResult.ok && testResult.api_reachable);
+          const isWarn =
+            !isFullyConnected &&
+            Boolean(testResult.link_valid) &&
+            ['api_not_configured', 'not_configured', 'missing_form_id', 'forms_scope_missing'].includes(
+              testResult.error_category || ''
+            );
+          const needsOauthConnect = ['api_not_configured', 'forms_scope_missing', 'oauth_expired'].includes(
+            testResult.error_category || ''
+          );
+          return (
+            <div
+              data-testid="test-google-form-connection-result"
+              className={`rounded-xl border p-3 text-xs flex items-start gap-2.5 ${
+                isFullyConnected
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : isWarn
+                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                    : 'bg-rose-50 border-rose-200 text-rose-900'
+              }`}
+            >
+              {isFullyConnected ? (
+                <CheckCircle2 size={15} className="text-emerald-600 shrink-0 mt-0.5" />
+              ) : (
+                <AlertCircle
+                  size={15}
+                  className={
+                    isWarn ? 'text-amber-600 shrink-0 mt-0.5' : 'text-rose-600 shrink-0 mt-0.5'
+                  }
+                />
               )}
+              <div className="space-y-1.5 flex-1">
+                <p className="font-semibold leading-relaxed">{testResult.message}</p>
+                {testResult.form_title && (
+                  <p className="text-[11px] opacity-85">
+                    Form: <strong>{testResult.form_title}</strong>
+                    {typeof testResult.is_quiz === 'boolean' &&
+                      ` • Quiz mode: ${testResult.is_quiz ? 'Yes' : 'Not enabled'}`}
+                    {typeof testResult.has_application_code_question === 'boolean' &&
+                      ` • "Application code" field: ${
+                        testResult.has_application_code_question ? 'Found' : 'Not detected'
+                      }`}
+                  </p>
+                )}
+                {needsOauthConnect && (
+                  <button
+                    type="button"
+                    onClick={handleConnectGoogleForms}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    <PlugZap size={12} />
+                    <span>Connect / Reconnect Google for Forms</span>
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* Form ID (for Google Forms API sync) & Prefill Entry Key */}

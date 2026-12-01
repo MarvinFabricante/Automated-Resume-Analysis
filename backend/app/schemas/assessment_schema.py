@@ -91,6 +91,11 @@ class AssessmentSetupConfigResponse(BaseModel):
 
     service_account_email: str
     api_configured: bool
+    service_account_configured: bool = False
+    oauth_connected: bool = False
+    oauth_connected_email: Optional[str] = None
+    oauth_needs_reconnect: bool = False
+    auth_mode: str = "none"  # service_account | oauth | both | none
     setup_instructions: List[str] = Field(default_factory=list)
 
 
@@ -114,6 +119,7 @@ class TestGoogleFormConnectionResponse(BaseModel):
     has_application_code_question: Optional[bool] = None
     form_title: Optional[str] = None
     service_account_email: str = ""
+    auth_mode_used: Optional[str] = None
     error_category: Optional[str] = None
     message: str
 
