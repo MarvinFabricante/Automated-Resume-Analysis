@@ -96,7 +96,10 @@ async def login(request: Request, user: UserLogin, db: AsyncSession = Depends(ge
             "role": data["role"],
             "fullname": data["fullname"],
             "user_id": data["user_id"],
-            "profile_image_url": data.get("profile_image_url")
+            "profile_image_url": data.get("profile_image_url"),
+            "has_calendar_sync": bool(data.get("has_calendar_sync")),
+            "has_forms_sync": bool(data.get("has_forms_sync")),
+            "google_connect_required": bool(data.get("google_connect_required")),
         }
     except HTTPException:
         raise
@@ -412,6 +415,12 @@ async def get_security_status(
         and "calendar" in user.google_credentials
         and (not is_google_expired or has_refresh)
     )
+    from app.utils.google_auth import has_google_forms_scopes
+    has_forms = bool(
+        user.google_credentials
+        and has_google_forms_scopes(user.google_credentials)
+        and (not is_google_expired or has_refresh)
+    )
 
     return {
         "email": user.email,
@@ -420,6 +429,7 @@ async def get_security_status(
         "is_google_linked": is_google_linked,
         "google_email": (linked_google_account or user.email) if is_google_linked else None,
         "has_calendar_sync": has_calendar,
+        "has_forms_sync": has_forms,
         "google_token_expired": is_google_expired,
         "has_custom_password": has_custom_password,
         "last_active": user.last_active.isoformat() if user.last_active else None
@@ -675,6 +685,16 @@ async def google_callback(
         if error or not code:
             from app.utils.google_auth import _pop_pending_flow
             pending = _pop_pending_flow(state) if state else {}
+            if pending.get("flow_type") in ("link_account", "link_google") and pending.get("return_to"):
+                flow_redirect = pending.get("redirect_uri")
+                if flow_redirect:
+                    parsed = urllib.parse.urlparse(flow_redirect)
+                    if parsed.scheme and parsed.netloc:
+                        base_url = f"{parsed.scheme}://{parsed.netloc}"
+                ret = str(pending["return_to"])
+                if ret.startswith("/"):
+                    sep = "&" if "?" in ret else "?"
+                    return RedirectResponse(f"{base_url}{ret}{sep}google_linked=skipped")
             if pending.get("flow_type") == "hr_calendar_upgrade" and pending.get("user_id"):
                 user = await AuthRepository.get_user_by_id_fresh(db, int(pending["user_id"]))
                 if user:
@@ -815,13 +835,13 @@ async def google_callback(
 
         return_to = flow_info.get("return_to") if isinstance(flow_info, dict) else None
 
-        # When an HR user logs in via universal Google Sign-In without Calendar permissions yet,
-        # automatically chain the HR Calendar authorization step so Google Calendar is connected
-        # to the HR module right away.
+        # When an HR user logs in via universal Google Sign-In without BOTH Calendar and Forms
+        # permissions yet, automatically chain the HR Google authorization step so both
+        # Google Calendar API and Google Forms API are connected immediately.
         if (
             flow_type == "login"
             and (data.get("role") or "").upper() == "HR"
-            and not data.get("has_calendar_sync")
+            and (not data.get("has_calendar_sync") or not data.get("has_forms_sync"))
         ):
             cal_redirect = flow_redirect or _redirect_uri_for_origin(base_url)
             cal_url, _ = get_hr_google_auth_url(

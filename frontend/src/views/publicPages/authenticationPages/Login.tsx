@@ -207,7 +207,16 @@ const Login: React.FC = () => {
     try {
       const response = await authService.login(normalizedEmail, password);
 
-      const { access_token, role: verifiedRole, fullname, user_id, profile_image_url } = response.data;
+      const {
+        access_token,
+        role: verifiedRole,
+        fullname,
+        user_id,
+        profile_image_url,
+        has_calendar_sync,
+        has_forms_sync,
+        google_connect_required,
+      } = response.data;
 
       // Invalidate old query cache so new user gets fresh state
       dispatch(apiSlice.util.resetApiState());
@@ -236,6 +245,25 @@ const Login: React.FC = () => {
       broadcastAuthLogin(user_id, normalizedEmail, verifiedRole);
 
       setVerifiedUserRole(verifiedRole);
+
+      // Automatically connect both Google Calendar and Google Forms APIs on HR login
+      // whenever either scope is not yet linked or has expired.
+      if (
+        (verifiedRole || '').toUpperCase() === 'HR' &&
+        (google_connect_required || !has_calendar_sync || !has_forms_sync)
+      ) {
+        const clientOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+        const hintParam = normalizedEmail.includes('@')
+          ? `&login_hint=${encodeURIComponent(normalizedEmail)}`
+          : '';
+        window.location.href =
+          `${API_BASE_URL}/auth/google/login?flow=link_account&role=hr` +
+          `&user_id=${encodeURIComponent(String(user_id))}` +
+          `&return_to=${encodeURIComponent('/hr/dashboard')}` +
+          `&origin=${encodeURIComponent(clientOrigin)}${hintParam}`;
+        return;
+      }
+
       handleRedirect(verifiedRole);
 
     } catch (err: any) {

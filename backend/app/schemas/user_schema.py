@@ -31,6 +31,9 @@ class Token(BaseModel):
     phone: Optional[str] = None
     location: Optional[str] = None
     bio: Optional[str] = None
+    has_calendar_sync: Optional[bool] = False
+    has_forms_sync: Optional[bool] = False
+    google_connect_required: Optional[bool] = False
 
 class UserResponse(BaseModel):
     id: int
@@ -41,6 +44,9 @@ class UserResponse(BaseModel):
     phone: Optional[str] = None
     location: Optional[str] = None
     bio: Optional[str] = None
+    has_calendar_sync: Optional[bool] = False
+    has_forms_sync: Optional[bool] = False
+    google_connect_required: Optional[bool] = False
     is_archived: bool = False
     is_online: bool = False
     last_active: Optional[object] = None

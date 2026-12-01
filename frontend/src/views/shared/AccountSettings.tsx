@@ -83,6 +83,7 @@ interface SecurityStatus {
   is_google_linked: boolean;
   google_email: string | null;
   has_calendar_sync: boolean;
+  has_forms_sync?: boolean;
   has_custom_password?: boolean;
   last_active: string | null;
 }
@@ -247,6 +248,7 @@ const AccountSettings: React.FC = () => {
           is_google_linked: !!res.data.is_google_linked,
           google_email: res.data.google_email || null,
           has_calendar_sync: !!res.data.has_calendar_sync,
+          has_forms_sync: !!res.data.has_forms_sync,
           has_custom_password: res.data.has_custom_password !== undefined ? !!res.data.has_custom_password : true,
           last_active: res.data.last_active || null
         };
@@ -1284,11 +1286,18 @@ const AccountSettings: React.FC = () => {
                           <div className="pt-2.5 border-t border-slate-200/60 text-xs text-slate-500 font-medium space-y-1">
                             <p>• This {userRole === 'ADMIN' ? 'Admin' : userRole === 'HR' ? 'HR' : 'Candidate'} account is registered to a Google account for 1-click Google Sign-In.</p>
                             {userRole === 'HR' && (
-                              securityStatus.has_calendar_sync ? (
-                                <p>• Google Calendar scheduling integration active for automated interview bookings.</p>
-                              ) : (
-                                <p className="text-amber-700 font-semibold">• Google Calendar sync is currently inactive or expired. Click &ldquo;Connect Google Calendar&rdquo; below to enable live calendar sync.</p>
-                              )
+                              <>
+                                {securityStatus.has_calendar_sync ? (
+                                  <p>• Google Calendar scheduling integration active for automated interview bookings.</p>
+                                ) : (
+                                  <p className="text-amber-700 font-semibold">• Google Calendar sync is currently inactive or expired. Click &ldquo;Connect Google Calendar &amp; Forms&rdquo; below to enable live sync.</p>
+                                )}
+                                {securityStatus.has_forms_sync ? (
+                                  <p>• Google Forms API integration active for automated assessment response syncing.</p>
+                                ) : (
+                                  <p className="text-amber-700 font-semibold">• Google Forms API sync is currently inactive or expired. Click &ldquo;Connect Google Calendar &amp; Forms&rdquo; below to enable live sync.</p>
+                                )}
+                              </>
                             )}
                           </div>
                         </div>
@@ -1315,8 +1324,8 @@ const AccountSettings: React.FC = () => {
                             className="w-full sm:w-auto px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 min-h-[44px] cursor-pointer"
                           >
                             <RefreshCw size={14} />{' '}
-                            {userRole === 'HR' && !securityStatus.has_calendar_sync
-                              ? 'Connect Google Calendar'
+                            {userRole === 'HR' && (!securityStatus.has_calendar_sync || !securityStatus.has_forms_sync)
+                              ? 'Connect Google Calendar & Forms'
                               : 'Reconnect / Switch Account'}
                           </button>
                           <button
