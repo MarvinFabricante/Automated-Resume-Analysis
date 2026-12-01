@@ -20,6 +20,7 @@ class Interview(Base):
     platform = Column(String, nullable=True)
     meeting_link = Column(String, nullable=True)
     location = Column(String, nullable=True)
+    interview_stage = Column(String(32), nullable=False, default="initial", server_default="initial")  # "initial" | "final"
     status = Column(String, default="SCHEDULED") # SCHEDULED, CONFIRMED, RESCHEDULE_REQUESTED, COMPLETED, CANCELED, NO_SHOW
     
     # Combined interview support (REQ085)

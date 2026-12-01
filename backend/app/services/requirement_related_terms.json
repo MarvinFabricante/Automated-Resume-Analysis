@@ -1,4 +1,10 @@
 {
   "crm software": ["Kustomer", "Zendesk", "Shopify admin", "Salesforce", "HubSpot", "CRM"],
-  "data entry": ["Excel", "order creation", "invoicing", "data encoding"]
+  "data entry": ["Excel", "order creation", "invoicing", "data encoding"],
+  "excel": ["Google Sheets", "Spreadsheets", "Microsoft Office", "MS Office", "Pivot Tables"],
+  "microsoft excel": ["Google Sheets", "Spreadsheets", "Microsoft Office", "MS Office", "Excel"],
+  "autocad": ["CAD", "SolidWorks", "Drafting", "SketchUp", "Technical Drawing"],
+  "iso 9001": ["Quality Management System", "QMS", "Quality Assurance", "Internal Audit"],
+  "sap": ["ERP", "Oracle NetSuite", "Enterprise Resource Planning", "Inventory System"],
+  "preventive maintenance": ["Equipment Maintenance", "Machine Troubleshooting", "Mechanical Repair"]
 }

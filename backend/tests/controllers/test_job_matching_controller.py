@@ -28,7 +28,7 @@ async def test_match_resume_data_endpoint(client, db_session):
         "location": "Taguig, Metro Manila"
     }
 
-    # Match against all active jobs
+    # 1. Applicant / unauthenticated caller NEVER receives match percentages
     res = await client.post("/matching/match-data", json=match_payload)
     assert res.status_code == 200
     data = res.json()
@@ -36,7 +36,30 @@ async def test_match_resume_data_endpoint(client, db_session):
     assert len(data["results"]) >= 1
     matched_job = next((j for j in data["results"] if j["job_id"] == "JOB-MATCH-CTRL-01"), None)
     assert matched_job is not None
-    assert matched_job["match_percentage"] > 0
+    assert matched_job["match_percentage"] is None
+
+    # 2. HR caller continues to receive numeric match_percentage
+    from app.models import HR
+    from app.utils.auth import create_access_token, hash_password
+    hr = HR(
+        fullname="HR Matcher",
+        email="hr.matcher@mariwasa.com",
+        password=hash_password("TestPass123!"),
+        role="HR",
+        company_name="Mariwasa Siam Ceramics",
+    )
+    db_session.add(hr)
+    await db_session.commit()
+    hr_token = create_access_token({"sub": hr.email, "email": hr.email, "id": hr.id, "role": "HR"})
+    hr_res = await client.post(
+        "/matching/match-data",
+        json=match_payload,
+        headers={"Authorization": f"Bearer {hr_token}"},
+    )
+    assert hr_res.status_code == 200
+    hr_matched = next((j for j in hr_res.json()["results"] if j["job_id"] == "JOB-MATCH-CTRL-01"), None)
+    assert hr_matched is not None
+    assert hr_matched["match_percentage"] > 0
 
 
 @pytest.mark.asyncio

@@ -37,8 +37,8 @@ import {
 } from '../../../utils/applicationTracker';
 import ApplicationStageTracker from '../../common/ApplicationStageTracker';
 import MessageApplicantModal from './MessageApplicantModal';
-import HRRecruitmentStagePanel from './HRRecruitmentStagePanel';
-import ScheduleInterviewModal from './ScheduleInterviewModal';
+import AssessmentHRPanel from '../../hr/AssessmentHRPanel';
+import Phase7EvaluationHRPanel from '../../hr/Phase7EvaluationHRPanel';
 import { getJoinButtonLabel } from '../../../utils/meetingPlatform';
 
 /* ─── Types & Interfaces ─── */
@@ -51,7 +51,7 @@ export interface ViewCandidateDetailsModalProps {
   onUpdateStatus?: (id: string | number, status: string) => Promise<any> | void;
 }
 
-type TabType = 'overview' | 'schedule_calls' | 'skills' | 'experience' | 'education' | 'recommendations' | 'all' | 'dossier';
+type TabType = 'overview' | 'schedule_calls' | 'assessment' | 'evaluation' | 'skills' | 'experience' | 'education' | 'recommendations' | 'all' | 'dossier';
 
 /* ─── Fit Tier Helper ─── */
 const getFitTier = (score: number) => {
@@ -387,17 +387,27 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
   const candidateCompany = candidate.company || 'Not provided';
   const currentStatus = candidate.status || 'Pending';
   const normalizedStatus = normalizeAppStatus(currentStatus);
+  const jobHasAssessmentForTracker =
+    candidate.job || fullApplication?.job
+      ? Boolean(
+          candidate.job?.assessment_form_url ||
+            fullApplication?.job?.assessment_form_url ||
+            candidate.job?.job_has_assessment ||
+            fullApplication?.job?.job_has_assessment
+        )
+      : true;
   const tracker = computeApplicationTracker({
     status: currentStatus,
     statusHistory,
     interviews: allCandidateInterviews,
+    jobHasAssessment: jobHasAssessmentForTracker,
     createdAt: candidate.created_at || candidate.date,
     resolvedAt: candidate.resolved_at || candidate.updated_at,
   });
   const isWithdrawn = tracker.isWithdrawn;
   const isPassed = tracker.isPassed;
   const isNotSelected = tracker.isNotSelected;
-  const canScheduleInterview = !isWithdrawn && !isPassed && !isNotSelected;
+  const canScheduleInterview = !isWithdrawn && !tracker.isResolved;
   const currentStageIdx = getStageIndexForNormalizedStatus(normalizedStatus);
   const selectStatusValue =
     normalizedStatus === 'SUBMITTED'
@@ -700,6 +710,8 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
       count: upcomingInterviews.length + messageLogs.length || undefined,
       icon: Calendar,
     },
+    { id: 'assessment', label: 'Assessment', icon: CheckCircle },
+    { id: 'evaluation', label: 'Scores, Decision & Offer', icon: BarChart3 },
     { id: 'skills', label: 'Skills Gap', count: missingSkills.length ? missingSkills.length : undefined, icon: Zap },
     { id: 'experience', label: 'Work History', count: candidate.work_experiences?.length || undefined, icon: Briefcase },
     { id: 'education', label: 'Education & Licenses', count: (candidate.education_entries?.length || 0) + extractedCertifications.length || undefined, icon: GraduationCap },
@@ -1415,6 +1427,16 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                 <span className={`inline-block px-3 py-1 rounded-full text-xs font-black border ${fitTier.badgeBg} ${fitTier.badgeText} ${fitTier.badgeBorder}`}>
                   {fitTier.label}
                 </span>
+                {(fullApplication?.below_minimum_proceeded || candidate?.below_minimum_proceeded || fullApplication?.eligibility_flag || candidate?.eligibility_flag) && (
+                  <div className="mt-2 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-900">
+                    <p>{fullApplication?.eligibility_flag || candidate?.eligibility_flag || 'Below minimum – applicant chose to proceed'}</p>
+                    {(fullApplication?.below_minimum_acknowledged_at || candidate?.below_minimum_acknowledged_at) && (
+                      <p className="text-[10px] font-normal text-amber-700 mt-0.5">
+                        Acknowledged {new Date(fullApplication?.below_minimum_acknowledged_at || candidate?.below_minimum_acknowledged_at).toLocaleString()}
+                      </p>
+                    )}
+                  </div>
+                )}
                 <p className="text-[10px] text-gray-400 font-semibold mt-1">
                   {candidate.ai_powered ? "AI + ATS Hybrid Analysis" : "ATS Automated Rule Analysis"}
                 </p>
@@ -2484,6 +2506,44 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   </div>
 
                   {renderRecommendedPositions(false)}
+                </div>
+              )}
+
+              {/* ══════════ PHASE 6: GOOGLE FORMS ASSESSMENT ══════════ */}
+              {(activeTab === 'assessment' || activeTab === 'all') && candidate.id && (
+                <div className="mt-6">
+                  <AssessmentHRPanel
+                    applicationId={candidate.id}
+                    jobId={candidate.job_id || candidate.job?.id || candidate.job?.job_id || null}
+                    jobHasAssessmentForm={
+                      candidate.job || fullApplication?.job
+                        ? Boolean(
+                            candidate.job?.assessment_form_url ||
+                              fullApplication?.job?.assessment_form_url
+                          )
+                        : true
+                    }
+                    candidateStatus={currentStatus}
+                    isWithdrawn={isWithdrawn}
+                  />
+                </div>
+              )}
+
+              {/* ══════════ PHASE 7: INTERVIEW RUBRIC, FINAL SCORE, DECISION & OFFER ══════════ */}
+              {(activeTab === 'evaluation' || activeTab === 'all') && candidate.id && (
+                <div className="mt-6">
+                  <Phase7EvaluationHRPanel
+                    applicationId={candidate.id}
+                    jobId={candidate.job_id || candidate.job?.id || candidate.job?.job_id || null}
+                    defaultPositionTitle={
+                      candidate.job?.job_title || candidate.job_title || candidate.preferredJob || ''
+                    }
+                    isWithdrawn={isWithdrawn}
+                    onStatusChanged={() => {
+                      refetchApplication();
+                      refetchHistory();
+                    }}
+                  />
                 </div>
               )}
 

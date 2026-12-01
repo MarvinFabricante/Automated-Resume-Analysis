@@ -2,14 +2,17 @@
 Pydantic v2 Schemas for Structured Gemini AI Tasks (Phase 1)
 ------------------------------------------------------------
 All Gemini responses are strictly validated through these schemas.
-Missing or uncertain fields stay empty (never invented).
+- Missing or uncertain fields stay empty (never invented or filled with placeholders).
+- Applicant-facing recommendations and follow-up questions never contain percentages or weights.
+- In-system assessment question generation is intentionally absent (assessments use Google Forms).
 """
 
 from __future__ import annotations
 
+from datetime import datetime
 import re
 from typing import Any, Dict, List, Literal, Optional
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 _PCT_OR_SCORE_RE = re.compile(
@@ -24,12 +27,77 @@ _SENSITIVE_ATTR_RE = re.compile(
     re.IGNORECASE,
 )
 
+_INVENTED_PLACEHOLDER_VALUES = {
+    "n/a",
+    "na",
+    "none",
+    "null",
+    "undefined",
+    "unknown",
+    "not specified",
+    "not provided",
+    "not available",
+    "not applicable",
+    "not mentioned",
+    "not stated",
+    "tbd",
+    "to be determined",
+    "-",
+    "--",
+    "...",
+    "<unknown>",
+    "[unknown]",
+}
+
+
+def clean_non_invented_str(value: Any, max_len: int = 240) -> str:
+    """Strip whitespace and reject LLM placeholder strings so missing values stay empty."""
+    if value is None:
+        return ""
+    text = str(value).strip()
+    if not text:
+        return ""
+    if text.lower().strip(" .,:;!?") in _INVENTED_PLACEHOLDER_VALUES:
+        return ""
+    return text[:max_len]
+
+
+def strip_percentages_from_text(text: str) -> str:
+    cleaned = _PCT_OR_SCORE_RE.sub("", str(text or ""))
+    cleaned = re.sub(r"\(\s*\)", "", cleaned)
+    return re.sub(r"\s{2,}", " ", cleaned).strip(" ,;:-")
+
+
+strip_percentages_and_scores = strip_percentages_from_text
+
 
 # ---------------------------------------------------------------------------
-# Task (a): Resume -> Structured Form Fields
+# Consent Request / Response Schemas
+# ---------------------------------------------------------------------------
+
+class AIConsentRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    consent_given: bool
+    version: str = Field(default="v1", max_length=32)
+
+
+class AIConsentStatusResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    user_id: int
+    ai_consent_given: bool
+    ai_consent_at: Optional[datetime] = None
+    ai_consent_version: str = "v1"
+
+
+# ---------------------------------------------------------------------------
+# Task (a): Resume -> Structured Form Fields (No Invented Fields)
 # ---------------------------------------------------------------------------
 
 class ExtractedPersonalInfo(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     full_name: str = ""
     email: str = ""
     phone: str = ""
@@ -39,9 +107,30 @@ class ExtractedPersonalInfo(BaseModel):
     linkedin_url: str = ""
     portfolio_url: str = ""
 
+    @field_validator(
+        "full_name",
+        "email",
+        "phone",
+        "location",
+        "address",
+        "linkedin_url",
+        "portfolio_url",
+        mode="before",
+    )
+    @classmethod
+    def _clean_short(cls, v: Any) -> str:
+        return clean_non_invented_str(v, max_len=240)
+
+    @field_validator("summary", mode="before")
+    @classmethod
+    def _clean_summary(cls, v: Any) -> str:
+        return clean_non_invented_str(v, max_len=1200)
+
 
 class ExtractedEducationEntry(BaseModel):
-    level: str = ""  # Elementary / High School / Senior High School / Vocational / Associate / Bachelor / Master / Doctorate
+    model_config = ConfigDict(extra="ignore")
+
+    level: str = ""
     degree_or_course: str = ""
     field_of_study: str = ""
     institution: str = ""
@@ -50,8 +139,24 @@ class ExtractedEducationEntry(BaseModel):
     is_current: bool = False
     honors: str = ""
 
+    @field_validator(
+        "level",
+        "degree_or_course",
+        "field_of_study",
+        "institution",
+        "start_year",
+        "end_year",
+        "honors",
+        mode="before",
+    )
+    @classmethod
+    def _clean_edu_str(cls, v: Any) -> str:
+        return clean_non_invented_str(v, max_len=200)
+
 
 class ExtractedWorkExperienceEntry(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     job_title: str = ""
     company: str = ""
     employment_type: str = ""
@@ -62,32 +167,90 @@ class ExtractedWorkExperienceEntry(BaseModel):
     duration_months: Optional[int] = Field(default=None, ge=0, le=720)
     responsibilities: List[str] = Field(default_factory=list)
 
+    @field_validator(
+        "job_title",
+        "company",
+        "employment_type",
+        "location",
+        "start_date",
+        "end_date",
+        mode="before",
+    )
+    @classmethod
+    def _clean_work_str(cls, v: Any) -> str:
+        return clean_non_invented_str(v, max_len=200)
+
+    @field_validator("responsibilities", mode="before")
+    @classmethod
+    def _clean_resps(cls, v: Any) -> List[str]:
+        if not isinstance(v, list):
+            return []
+        out: List[str] = []
+        for item in v:
+            s = clean_non_invented_str(item, max_len=350)
+            if s:
+                out.append(s)
+        return out[:15]
+
 
 class ExtractedSkillEntry(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     name: str
     proficiency: str = ""
 
 
 class ExtractedCertificationEntry(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     name: str
     issuer: str = ""
     year: str = ""
     credential_id: str = ""
     kind: Literal["certification", "license", "training", "seminar"] = "certification"
 
+    @field_validator("name", "issuer", "year", "credential_id", mode="before")
+    @classmethod
+    def _clean_cert_str(cls, v: Any) -> str:
+        return clean_non_invented_str(v, max_len=200)
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def _clean_kind(cls, v: Any) -> str:
+        k = str(v or "certification").strip().lower()
+        if k in {"certification", "license", "training", "seminar"}:
+            return k
+        return "certification"
+
 
 class ExtractedLanguageEntry(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     language: str
     proficiency: str = ""
 
+    @field_validator("language", "proficiency", mode="before")
+    @classmethod
+    def _clean_lang_str(cls, v: Any) -> str:
+        return clean_non_invented_str(v, max_len=80)
+
 
 class ExtractedAvailability(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     start_availability: str = ""
     work_setup: str = ""
     willing_to_relocate: Optional[bool] = None
 
+    @field_validator("start_availability", "work_setup", mode="before")
+    @classmethod
+    def _clean_avail_str(cls, v: Any) -> str:
+        return clean_non_invented_str(v, max_len=120)
+
 
 class ResumeFormExtractionOutput(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     is_resume: bool = True
     document_type: str = "resume"
     personal: ExtractedPersonalInfo = Field(default_factory=ExtractedPersonalInfo)
@@ -107,19 +270,96 @@ class ResumeFormExtractionOutput(BaseModel):
         cleaned: List[str] = []
         seen: set[str] = set()
         for item in v:
-            s = item.get("name", "") if isinstance(item, dict) else str(item or "")
-            s = s.strip()
+            raw = item.get("name", "") if isinstance(item, dict) else item
+            s = clean_non_invented_str(raw, max_len=80)
             if s and s.lower() not in seen:
                 seen.add(s.lower())
-                cleaned.append(s[:80])
+                cleaned.append(s)
         return cleaned[:60]
+
+    @field_validator("certifications_trainings", mode="before")
+    @classmethod
+    def _filter_empty_certs(cls, v: Any) -> List[Any]:
+        if not isinstance(v, list):
+            return []
+        out = []
+        for item in v:
+            if isinstance(item, dict):
+                if clean_non_invented_str(item.get("name", "")):
+                    out.append(item)
+            elif isinstance(item, str) and clean_non_invented_str(item):
+                out.append({"name": clean_non_invented_str(item)})
+        return out[:30]
+
+    @field_validator("languages", mode="before")
+    @classmethod
+    def _filter_empty_langs(cls, v: Any) -> List[Any]:
+        if not isinstance(v, list):
+            return []
+        out = []
+        for item in v:
+            if isinstance(item, dict):
+                if clean_non_invented_str(item.get("language", "")):
+                    out.append(item)
+            elif isinstance(item, str) and clean_non_invented_str(item):
+                out.append({"language": clean_non_invented_str(item)})
+        return out[:15]
+
+    @field_validator("education_entries", mode="before")
+    @classmethod
+    def _filter_empty_edu(cls, v: Any) -> List[Any]:
+        if not isinstance(v, list):
+            return []
+        out = []
+        for item in v:
+            if isinstance(item, dict) and any(
+                clean_non_invented_str(item.get(k, ""))
+                for k in ("level", "degree_or_course", "field_of_study", "institution")
+            ):
+                out.append(item)
+        return out[:10]
+
+    @field_validator("work_experience_entries", mode="before")
+    @classmethod
+    def _filter_empty_work(cls, v: Any) -> List[Any]:
+        if not isinstance(v, list):
+            return []
+        out = []
+        for item in v:
+            if isinstance(item, dict) and any(
+                clean_non_invented_str(item.get(k, ""))
+                for k in ("job_title", "company")
+            ):
+                out.append(item)
+        return out[:15]
 
     @field_validator("uncertain_fields", mode="before")
     @classmethod
     def _clean_uncertain(cls, v: Any) -> List[str]:
         if not isinstance(v, list):
             return []
-        return [str(x).strip()[:80] for x in v if str(x or "").strip()][:25]
+        seen: set[str] = set()
+        out: List[str] = []
+        for x in v:
+            s = str(x or "").strip()[:80]
+            if s and s not in seen:
+                seen.add(s)
+                out.append(s)
+        return out[:35]
+
+    @model_validator(mode="after")
+    def _flag_missing_core_fields_as_uncertain(self) -> "ResumeFormExtractionOutput":
+        """Ensure missing core contact fields are tracked in uncertain_fields rather than invented."""
+        if not self.is_resume:
+            return self
+        uncertain = list(self.uncertain_fields)
+        for attr in ("full_name", "phone", "location"):
+            val = getattr(self.personal, attr, "")
+            path = f"personal.{attr}"
+            if not val and path not in uncertain:
+                uncertain.append(path)
+        self.uncertain_fields = uncertain[:35]
+        return self
 
 
 # ---------------------------------------------------------------------------
@@ -127,6 +367,8 @@ class ResumeFormExtractionOutput(BaseModel):
 # ---------------------------------------------------------------------------
 
 class JobRecommendationItem(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     job_id: str
     reasons: List[str] = Field(default_factory=list, max_length=2)
 
@@ -137,36 +379,62 @@ class JobRecommendationItem(BaseModel):
             return []
         cleaned: List[str] = []
         for item in v:
-            txt = str(item or "").strip()
-            if not txt:
-                continue
-            # Strip any accidental numeric percentages or score mentions
-            txt = _PCT_OR_SCORE_RE.sub("", txt)
-            txt = re.sub(r"\s{2,}", " ", txt).strip(" ,;-:")
+            txt = strip_percentages_from_text(str(item or ""))
             if txt:
-                cleaned.append(txt[:240])
+                if txt[-1] not in ".!?":
+                    txt = f"{txt}."
+                cleaned.append(txt[:220])
             if len(cleaned) >= 2:
                 break
         return cleaned
 
 
 class JobRecommendationsOutput(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     recommendations: List[JobRecommendationItem] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
-# Task (c): Follow-up Questions for Unconfirmed Requirements
+# Task (c): Follow-Up Questions for Unconfirmed Requirements
 # ---------------------------------------------------------------------------
 
 class FollowupQuestionDraft(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     requirement: str
     field: Literal["skills", "experience", "education", "certifications"] = "skills"
     question_text: str
     hint: str = ""
     possible_match_evidence: List[str] = Field(default_factory=list)
 
+    @field_validator("field", mode="before")
+    @classmethod
+    def _normalize_field(cls, v: Any) -> str:
+        s = str(v or "skills").strip().lower()
+        if s in {"skills", "experience", "education", "certifications"}:
+            return s
+        return "skills"
+
+    @field_validator("question_text")
+    @classmethod
+    def _validate_question(cls, v: str) -> str:
+        clean = strip_percentages_from_text(v)
+        if not clean:
+            raise ValueError("Follow-up question text cannot be empty")
+        if _SENSITIVE_ATTR_RE.search(clean):
+            raise ValueError("Follow-up question references a sensitive personal attribute")
+        return clean[:320]
+
+    @field_validator("hint", mode="before")
+    @classmethod
+    def _clean_hint(cls, v: Any) -> str:
+        return strip_percentages_from_text(clean_non_invented_str(v, max_len=240))
+
 
 class FollowupQuestionsOutput(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     questions: List[FollowupQuestionDraft] = Field(default_factory=list)
 
 
@@ -175,6 +443,8 @@ class FollowupQuestionsOutput(BaseModel):
 # ---------------------------------------------------------------------------
 
 class NormalizedEducationItem(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     original_text: str = ""
     level_rank: int = Field(default=0, ge=0, le=8)
     level_label: str = ""
@@ -184,6 +454,8 @@ class NormalizedEducationItem(BaseModel):
 
 
 class NormalizedProfileOutput(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     canonical_skills: List[str] = Field(default_factory=list)
     skill_synonyms_map: Dict[str, str] = Field(default_factory=dict)
     highest_education_level: int = Field(default=0, ge=0, le=8)
@@ -200,55 +472,21 @@ class NormalizedProfileOutput(BaseModel):
         out: List[str] = []
         seen: set[str] = set()
         for item in v:
-            s = str(item or "").strip()
+            s = clean_non_invented_str(item, max_len=100)
             if s and s.lower() not in seen:
                 seen.add(s.lower())
-                out.append(s[:100])
+                out.append(s)
         return out[:60]
 
 
 # ---------------------------------------------------------------------------
-# Task (e): Job-Specific Assessment Generation (~10 Questions)
-# ---------------------------------------------------------------------------
-
-class AssessmentQuestionDraft(BaseModel):
-    id: str = ""
-    question_type: Literal["mcq", "short_answer"] = "mcq"
-    prompt: str
-    options: List[str] = Field(default_factory=list)
-    correct_option_index: Optional[int] = Field(default=None, ge=0, le=5)
-    sample_answer: str = ""
-    rubric: str = ""
-    points: int = Field(default=10, ge=1, le=100)
-    competency_tag: str = ""
-
-    @field_validator("prompt")
-    @classmethod
-    def _validate_plain_non_sensitive(cls, v: str) -> str:
-        clean = str(v or "").strip()
-        if not clean:
-            raise ValueError("Assessment question prompt cannot be empty")
-        if _SENSITIVE_ATTR_RE.search(clean):
-            raise ValueError("Assessment question references a sensitive personal attribute")
-        return clean[:600]
-
-
-class GeneratedAssessmentOutput(BaseModel):
-    title: str = "Job-Specific Assessment"
-    instructions: str = (
-        "Answer each question honestly in your own words. "
-        "Multiple-choice questions have one best answer; short scenario questions are reviewed by HR."
-    )
-    recommended_time_limit_minutes: int = Field(default=30, ge=5, le=180)
-    recommended_passing_score: float = Field(default=70.0, ge=0.0, le=100.0)
-    questions: List[AssessmentQuestionDraft] = Field(default_factory=list)
-
-
-# ---------------------------------------------------------------------------
-# Task (f): Suggested Score for Open-Ended Assessment Answer (HR Confirms)
+# Optional Helper for Phase 6: Suggested Score for Open-Ended Form Answer
+# (HR confirms or overrides; assessments themselves come from Google Forms)
 # ---------------------------------------------------------------------------
 
 class OpenAnswerScoreSuggestion(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     suggested_score: float = Field(ge=0.0)
     max_points: float = Field(gt=0.0)
     rationale: str = ""
@@ -262,12 +500,15 @@ class OpenAnswerScoreSuggestion(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Generic Service Envelope & Admin Health Check
+# Generic Service Envelope & Health Check
 # ---------------------------------------------------------------------------
 
 class GeminiTaskResult(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     ok: bool
     data: Optional[Any] = None
+    fallback_used: bool = False
     cached: bool = False
     model: Optional[str] = None
     prompt_version: str = "v1"
@@ -277,6 +518,8 @@ class GeminiTaskResult(BaseModel):
 
 
 class GeminiHealthCheckResult(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     ok: bool
     key_present: bool
     key_count: int = 0

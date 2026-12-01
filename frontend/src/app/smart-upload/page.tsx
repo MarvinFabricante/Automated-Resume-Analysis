@@ -1,7 +1,19 @@
 'use client';
 
-import LegacyApplyRedirect from '../../components/application/LegacyApplyRedirect';
+import { useEffect } from 'react';
+import { useNavigate } from '@/utils/navigation';
+import { isTokenExpired } from '../../utils/token';
 
-export default function LegacySmartUploadRoute() {
-  return <LegacyApplyRedirect mode="general" />;
+export default function PublicSmartUploadRedirect() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const token = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
+    const role = typeof localStorage !== 'undefined' ? (localStorage.getItem('role') || '').toUpperCase() : '';
+    if (token && !isTokenExpired(token) && role === 'CANDIDATE') {
+      navigate('/candidate/apply', { replace: true });
+    } else {
+      navigate(`/login?redirect=${encodeURIComponent('/candidate/apply')}`, { replace: true });
+    }
+  }, [navigate]);
+  return null;
 }

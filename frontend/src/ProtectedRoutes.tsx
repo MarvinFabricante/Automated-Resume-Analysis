@@ -36,7 +36,15 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRole, children }
 
     // Unauthenticated access (e.g. guest or post-logout without token)
     if (!token) {
-      navigate('/login', { replace: true });
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
+      navigate(
+        currentPath === '/candidate/apply' ||
+          currentPath.startsWith('/candidate/apply/') ||
+          currentPath.startsWith('/candidate/assessment/')
+          ? `/login?redirect=${encodeURIComponent(currentPath)}`
+          : '/login',
+        { replace: true }
+      );
       setIsAuthorized(false);
       return;
     }

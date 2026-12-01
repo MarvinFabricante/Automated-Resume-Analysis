@@ -24,7 +24,7 @@ import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
 import NotificationTemplatesEditor from '../../components/notifications/NotificationTemplatesEditor';
 import ResumeTipsEditor from '../../components/admin/ResumeTipsEditor';
-import AdminAIServiceAndAuditPanel from '../../components/admin/AdminAIServiceAndAuditPanel';
+import Phase7SystemConfigSection from '../../components/admin/Phase7SystemConfigSection';
 import api from '../../services/api';
 import { useDispatch } from 'react-redux';
 import {
@@ -48,6 +48,7 @@ interface MatchingWeights {
 interface MatchingThresholds {
   fuzzy_match_threshold: number;
   minimum_match_score: number;
+  eligibility_threshold?: number;
   transferable_skills_cap: number;
   ai_score_weight?: number;
   rule_score_weight?: number;
@@ -69,7 +70,8 @@ const DEFAULT_WEIGHTS: MatchingWeights = {
 
 const DEFAULT_THRESHOLDS: MatchingThresholds = {
   fuzzy_match_threshold: 0.75,
-  minimum_match_score: 30.0,
+  minimum_match_score: 80.0,
+  eligibility_threshold: 80.0,
   transferable_skills_cap: 2
 };
 
@@ -96,6 +98,7 @@ const SystemSettings: React.FC = () => {
   const [reapplicationCooldownDays, setReapplicationCooldownDays] = useState<number>(0);
   const [messagingClosureDays, setMessagingClosureDays] = useState<number>(30);
   const [allowHiredElsewhere, setAllowHiredElsewhere] = useState<boolean>(false);
+  const [eligibilityThreshold, setEligibilityThreshold] = useState<number>(80);
   const [retentionLogs, setRetentionLogs] = useState<any[]>([]);
   const [isRunningRetention, setIsRunningRetention] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -127,6 +130,7 @@ const SystemSettings: React.FC = () => {
           if (res.data.reapplication_cooldown_days !== undefined) setReapplicationCooldownDays(Number(res.data.reapplication_cooldown_days) || 0);
           if (res.data.messaging_closure_days !== undefined) setMessagingClosureDays(Number(res.data.messaging_closure_days) || 30);
           if (res.data.allow_hired_elsewhere_withdrawal !== undefined) setAllowHiredElsewhere(Boolean(res.data.allow_hired_elsewhere_withdrawal));
+          if (res.data.eligibility_threshold !== undefined) setEligibilityThreshold(Number(res.data.eligibility_threshold) ?? 80);
         }
       } catch (err) {
         console.error("Failed to load recruitment config:", err);
@@ -253,13 +257,14 @@ const SystemSettings: React.FC = () => {
     setIsSaving(true);
     try {
       await updateWeights(weights).unwrap();
-      await updateThresholds(thresholds).unwrap();
+      await updateThresholds({ ...thresholds, eligibility_threshold: eligibilityThreshold }).unwrap();
       await api.put('/system-config/recruitment', {
         max_active_applications: check.num,
         retention_months: retentionMonths,
         reapplication_cooldown_days: reapplicationCooldownDays,
         messaging_closure_days: messagingClosureDays,
         allow_hired_elsewhere_withdrawal: allowHiredElsewhere,
+        eligibility_threshold: eligibilityThreshold,
       });
       setSavedMaxActiveApps(check.num);
       setMaxActiveApps(check.num);
@@ -582,6 +587,35 @@ const SystemSettings: React.FC = () => {
                           <span>0.50 (Loose)</span>
                           <span>0.75 (Recommended)</span>
                           <span>1.00 (Strict)</span>
+                        </div>
+                      </div>
+
+                      {/* Soft Eligibility Threshold (Default 80%) */}
+                      <div className="p-4 rounded-2xl bg-gray-50/70 border border-gray-100">
+                        <div className="flex justify-between items-center mb-1.5">
+                          <label className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
+                            <Percent size={14} className="text-[#D10043]" /> Soft Eligibility Threshold
+                          </label>
+                          <span className="text-xs font-extrabold text-gray-800 bg-white px-2 py-0.5 rounded-md border border-gray-200">
+                            {eligibilityThreshold}%
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-gray-500 mb-3 leading-relaxed">
+                          Global default threshold (80%) for the specific-job soft eligibility check (can be overridden per job). Applicants never see percentages.
+                        </p>
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          step="5"
+                          value={eligibilityThreshold}
+                          onChange={(e) => setEligibilityThreshold(Number(e.target.value) || 0)}
+                          className="w-full accent-[#D10043] cursor-pointer"
+                        />
+                        <div className="flex justify-between text-[10px] text-gray-400 mt-1">
+                          <span>50%</span>
+                          <span>80% (Default)</span>
+                          <span>100%</span>
                         </div>
                       </div>
 
@@ -1051,6 +1085,9 @@ const SystemSettings: React.FC = () => {
 
                 <ResumeTipsEditor />
               </section>
+
+              {/* Phase 7: Interview Rubric Criteria & Final Performance Score Weights */}
+              <Phase7SystemConfigSection />
 
               {/* Bottom Sticky Action Bar */}
               <div className="sticky bottom-4 z-30 bg-white/95 backdrop-blur-sm border border-gray-200/80 rounded-2xl p-4 shadow-md flex flex-col @[680px]:flex-row @[680px]:items-center justify-between gap-3 @[680px]:gap-4">

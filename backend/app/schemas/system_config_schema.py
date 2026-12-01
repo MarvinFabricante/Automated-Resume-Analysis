@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, Any, List, Dict
 from datetime import datetime
 
@@ -49,7 +49,6 @@ class RecruitmentConfigResponse(BaseModel):
     messaging_closure_days: int = 30
     allow_hired_elsewhere_withdrawal: bool = False
     eligibility_threshold: float = 80.0
-    eligibility_max_rechecks: int = 2
 
 
 class RecruitmentConfigUpdate(BaseModel):
@@ -58,8 +57,7 @@ class RecruitmentConfigUpdate(BaseModel):
     reapplication_cooldown_days: Optional[int] = None
     messaging_closure_days: Optional[int] = None
     allow_hired_elsewhere_withdrawal: Optional[bool] = None
-    eligibility_threshold: Optional[float] = None
-    eligibility_max_rechecks: Optional[int] = None
+    eligibility_threshold: Optional[float] = Field(default=None, ge=0.0, le=100.0)
 
 
 class RetentionRunRequest(BaseModel):
@@ -89,6 +87,7 @@ class RetentionRunLogResponse(BaseModel):
 class MatchingThresholdsUpdate(BaseModel):
     fuzzy_match_threshold: Optional[float] = None
     minimum_match_score: Optional[float] = None
+    eligibility_threshold: Optional[float] = Field(default=None, ge=0.0, le=100.0)
     ai_score_weight: Optional[float] = None
     rule_score_weight: Optional[float] = None
     transferable_skills_cap: Optional[int] = None
@@ -215,3 +214,38 @@ class ResumeTipsConfigUpdate(BaseModel):
     bullets: Optional[List[str]] = None
     honesty_reminder: Optional[str] = None
     apply_skills_reminder: Optional[str] = None
+
+
+# ─── Phase 7: Interview Rubric & Final Performance Score Configuration ────────
+
+class InterviewRubricCriterionItem(BaseModel):
+    id: str
+    label: str
+    description: Optional[str] = ""
+
+
+class InterviewRubricConfigResponse(BaseModel):
+    criteria: List[InterviewRubricCriterionItem]
+    scale_min: int = 1
+    scale_max: int = 5
+
+
+class InterviewRubricConfigUpdate(BaseModel):
+    criteria: List[InterviewRubricCriterionItem]
+
+
+class FinalPerformanceWeightsPayload(BaseModel):
+    job_match: float = Field(ge=0.0, le=100.0)
+    assessment: float = Field(ge=0.0, le=100.0)
+    initial_interview: float = Field(ge=0.0, le=100.0)
+    final_interview: float = Field(ge=0.0, le=100.0)
+
+
+class FinalPerformanceConfigResponse(BaseModel):
+    weights: FinalPerformanceWeightsPayload
+    missing_component_policy: str = "renormalize_na_pending_incomplete"
+
+
+class FinalPerformanceConfigUpdate(BaseModel):
+    weights: Optional[FinalPerformanceWeightsPayload] = None
+    missing_component_policy: Optional[str] = None

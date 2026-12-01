@@ -1,11 +1,10 @@
 import api from './api';
 
 const jobService = {
-  getAllJobs: () =>
-    api.get('/admins/read-jobs'),
+  getAllJobs: () => api.get('/jobs'),
 
   getJobById: (jobId: string | number) =>
-    api.get(`/admins/read-job/${jobId}`),
+    api.get(`/jobs/${encodeURIComponent(String(jobId))}`),
 };
 
 export default jobService;

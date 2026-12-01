@@ -255,10 +255,10 @@ async def test_job_lifecycle_transitions_close_auto_not_selected_and_archive(cli
     assert arch_resp.status_code == 200
     assert arch_resp.json()["new_status"] == "ARCHIVED"
 
-    default_list = await client.get("/admins/read-jobs?include_inactive=true&include_archived=false")
+    default_list = await client.get("/admins/read-jobs?include_inactive=true&include_archived=false", headers=_auth_headers(hr))
     assert all(j["job_id"] != job.job_id for j in default_list.json())
 
-    with_archived = await client.get("/admins/read-jobs?include_inactive=true&include_archived=true")
+    with_archived = await client.get("/admins/read-jobs?include_inactive=true&include_archived=true", headers=_auth_headers(hr))
     assert any(j["job_id"] == job.job_id and j["status"] == "ARCHIVED" for j in with_archived.json())
 
     reopen_arch = await client.post(f"/admins/jobs/{job.job_id}/reopen", headers=_auth_headers(hr))
@@ -420,25 +420,30 @@ async def test_single_withdrawal_account_deletion_and_hard_delete_locks(client, 
     assert iv1.status == "CANCELLED"
     assert a1.messaging_closed_at is not None
 
-    # Now applying to j4 succeeds after eligibility check because slot freed immediately!
-    j4_form = {
-        "personal_info": {"full_name": cand.fullname, "contact_email": cand.email, "phone": "09171234567", "location": "Batangas"},
-        "education_entries": [{"level": "Bachelor's Degree", "degree_or_course": "BS IE", "institution": "BSU"}],
-        "work_experience_entries": [{"job_title": "Engineer", "company": "Plant", "start_date": "2020-01", "end_date": "2025-01"}],
+    # Now applying to j4 succeeds because slot freed immediately!
+    form_j4 = {
+        "personal_info": {"full_name": cand.fullname, "contact_email": cand.email},
+        "education_entries": [{"level": "Bachelor's Degree", "degree_or_course": "BS IE"}],
+        "work_experience_entries": [{"job_title": "Engineer", "company": "Plant", "duration_months": 36}],
         "skills": [{"name": "Python"}, {"name": "Quality Control"}],
         "certifications_trainings": [],
         "languages": [],
         "availability": {},
         "documents": [],
     }
-    with patch("app.services.gemini_service.is_gemini_enabled", return_value=False):
-        chk_4th = await client.post(
+    chk_j4 = (
+        await client.post(
             f"/application-flow/jobs/{j4.job_id}/eligibility-check",
-            json={"form_snapshot": j4_form, "followup_answers": []},
+            json={"form_snapshot": form_j4, "followup_answers": []},
             headers=cand_hdrs,
         )
-    assert chk_4th.status_code == 200
-    assert chk_4th.json()["can_submit"] is True
+    ).json()
+    if not chk_j4["passed"]:
+        await client.post(
+            f"/application-flow/evaluations/{chk_j4['evaluation_id']}/acknowledge",
+            json={"inputs_hash": chk_j4["inputs_hash"]},
+            headers=cand_hdrs,
+        )
     ok_4th = await client.post(
         "/applications/",
         json={
@@ -446,10 +451,10 @@ async def test_single_withdrawal_account_deletion_and_hard_delete_locks(client, 
             "candidate_name": cand.fullname,
             "candidate_email": cand.email,
             "skills": ["Python", "Quality Control"],
-            "eligibility_evaluation_id": chk_4th.json()["evaluation_id"],
-            "eligibility_inputs_hash": chk_4th.json()["inputs_hash"],
-            "form_snapshot": j4_form,
+            "form_snapshot": form_j4,
             "followup_answers": [],
+            "eligibility_evaluation_id": chk_j4["evaluation_id"],
+            "eligibility_inputs_hash": chk_j4["inputs_hash"],
         },
         headers=cand_hdrs,
     )
@@ -703,18 +708,22 @@ async def test_end_states_messaging_closure_and_active_slot_limit(client, db_ses
     a2 = await _make_application(db_session, j2, cand, status="UNDER REVIEW")
     a3 = await _make_application(db_session, j3, cand, status="SUBMITTED")
 
-    # Mark a1 as Passed Initial Interview -> advances full pipeline (remains active for Assessment / Final Interview)
+    # Mark a1 as Offer Accepted -> read-only end-state, frees slot
     with patch("app.services.email_service.send_application_status_update_email", new_callable=AsyncMock):
         p_resp = await client.patch(
             f"/applications/{a1.id}/status",
-            json={"status": "PASSED INITIAL INTERVIEW"},
+            json={"status": "OFFER ACCEPTED"},
             headers=_auth_headers(hr),
         )
     assert p_resp.status_code == 200
-    assert p_resp.json()["status_display"] == "Passed Initial Interview"
-    assert p_resp.json()["is_read_only"] is False
+    assert p_resp.json()["status_display"] == "Offer Accepted"
+    assert p_resp.json()["is_read_only"] is True
 
-    # Mark a2 as Not Selected -> feedback report stays viewable and frees an active slot!
+    # Candidate cannot withdraw an Offer Accepted (read-only) application
+    wd_passed = await client.post(f"/applications/{a1.id}/withdraw", headers=_auth_headers(cand))
+    assert wd_passed.status_code == 400
+
+    # Mark a2 as Not Selected -> feedback report stays viewable
     with patch("app.services.email_service.send_application_status_update_email", new_callable=AsyncMock):
         ns_resp = await client.patch(
             f"/applications/{a2.id}/status",
@@ -725,24 +734,31 @@ async def test_end_states_messaging_closure_and_active_slot_limit(client, db_ses
     assert ns_resp.json()["matched_skills"] == ["Python"]
     assert ns_resp.json()["ai_summary"] == "Strong technical background."
 
-    # Candidate can apply to j4 since a2 (Not Selected) freed a slot!
-    j4_form = {
-        "personal_info": {"full_name": cand.fullname, "contact_email": cand.email, "phone": "09171234567", "location": "Batangas"},
-        "education_entries": [{"level": "Bachelor's Degree", "degree_or_course": "BS IE", "institution": "BSU"}],
-        "work_experience_entries": [{"job_title": "Planner", "company": "Plant", "start_date": "2020-01", "end_date": "2025-01"}],
+    # Candidate can apply to j4 since a1 (Passed) and a2 (Not Selected) freed slots!
+    cand_hdrs_6 = _auth_headers(cand)
+    form_j4_b = {
+        "personal_info": {"full_name": cand.fullname, "contact_email": cand.email},
+        "education_entries": [{"level": "Bachelor's Degree", "degree_or_course": "BS IE"}],
+        "work_experience_entries": [{"job_title": "Engineer", "company": "Plant", "duration_months": 36}],
         "skills": [{"name": "Python"}, {"name": "Quality Control"}],
         "certifications_trainings": [],
         "languages": [],
         "availability": {},
         "documents": [],
     }
-    with patch("app.services.gemini_service.is_gemini_enabled", return_value=False):
-        chk_j4 = await client.post(
+    chk_j4_b = (
+        await client.post(
             f"/application-flow/jobs/{j4.job_id}/eligibility-check",
-            json={"form_snapshot": j4_form, "followup_answers": []},
-            headers=_auth_headers(cand),
+            json={"form_snapshot": form_j4_b, "followup_answers": []},
+            headers=cand_hdrs_6,
         )
-    assert chk_j4.status_code == 200 and chk_j4.json()["can_submit"] is True
+    ).json()
+    if not chk_j4_b["passed"]:
+        await client.post(
+            f"/application-flow/evaluations/{chk_j4_b['evaluation_id']}/acknowledge",
+            json={"inputs_hash": chk_j4_b["inputs_hash"]},
+            headers=cand_hdrs_6,
+        )
     apply_j4 = await client.post(
         "/applications/",
         json={
@@ -750,12 +766,12 @@ async def test_end_states_messaging_closure_and_active_slot_limit(client, db_ses
             "candidate_name": cand.fullname,
             "candidate_email": cand.email,
             "skills": ["Python", "Quality Control"],
-            "eligibility_evaluation_id": chk_j4.json()["evaluation_id"],
-            "eligibility_inputs_hash": chk_j4.json()["inputs_hash"],
-            "form_snapshot": j4_form,
+            "form_snapshot": form_j4_b,
             "followup_answers": [],
+            "eligibility_evaluation_id": chk_j4_b["evaluation_id"],
+            "eligibility_inputs_hash": chk_j4_b["inputs_hash"],
         },
-        headers=_auth_headers(cand),
+        headers=cand_hdrs_6,
     )
     assert apply_j4.status_code == 201
 

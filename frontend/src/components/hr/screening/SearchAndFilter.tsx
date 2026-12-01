@@ -366,7 +366,9 @@ const SearchAndFilter: React.FC<SearchAndFilterProps> = ({
               value={scoreFilter}
               onChange={(e) => setScoreFilter(e.target.value)}
             >
-              <option value="All Scores">All Scores</option>
+              <option value="All Scores">All Scores &amp; Eligibility</option>
+              <option value="Below Minimum">Below minimum – applicant chose to proceed</option>
+              <option value="Met Minimum">Met minimum threshold</option>
               <option value="90+">Top Match (90% - 100%)</option>
               <option value="80+">Strong Fit (80% - 100%)</option>
               <option value="60-79">Moderate Fit (60% - 79%)</option>

@@ -31,14 +31,22 @@ import {
   getCriterionStatusBadgeStyle,
   stripStatusPrefix,
 } from '../../../utils/criterionStatus';
-const formatSecondPersonText = (text?: string | null): string => {
+
+function formatSecondPersonText(text: string | undefined | null): string {
   if (!text) return '';
   return String(text)
-    .replace(/\bCandidate's\b/gi, 'Your')
-    .replace(/\bThe candidate\b/gi, 'You')
-    .replace(/\bCandidate\b/gi, 'You')
+    .replace(/\bthe candidate['’]s\b/gi, 'your')
+    .replace(/\bcandidate['’]s\b/gi, 'your')
+    .replace(/\bthe applicant['’]s\b/gi, 'your')
+    .replace(/\bthe candidate\b/gi, 'you')
+    .replace(/\bcandidate\b/gi, 'you')
+    .replace(/\bthe applicant\b/gi, 'you')
+    .replace(/\bYou (matches|demonstrates|lacks|requires|shows|holds|exceeds|meets)\b/g, (_m, v) => `You ${v.replace(/e?s$/, '')}`)
+    .replace(/\byou (matches|demonstrates|lacks|requires|shows|holds|exceeds|meets)\b/g, (_m, v) => `you ${v.replace(/e?s$/, '')}`)
+    .replace(/\bYou has\b/g, 'You have')
+    .replace(/\byou has\b/g, 'you have')
     .trim();
-};
+}
 
 const STATIC_JOBS = [
   { id: 1, title: "Production Supervisor", department: "Manufacturing" },
@@ -210,6 +218,19 @@ const JobDetailsPage: React.FC = () => {
                       {job.title || job.job_title}
                     </h1>
                     <p className="text-xs sm:text-sm text-slate-500 font-medium">{job.department} Department</p>
+                    {job.closing_at && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
+                        <span>Applications close on {new Date(job.closing_at).toLocaleDateString()}</span>
+                        {(() => {
+                          const remMs = new Date(job.closing_at).getTime() - Date.now();
+                          return remMs > 0 && remMs <= 3 * 86400 * 1000 ? (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">
+                              Closing soon
+                            </span>
+                          ) : null;
+                        })()}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <p className="text-slate-500 text-xs sm:text-sm leading-relaxed max-w-2xl font-medium">
@@ -225,20 +246,17 @@ const JobDetailsPage: React.FC = () => {
               <DetailItem icon={Target} label="Experience Level" value={getExperienceLevel(job.title || job.job_title, job.experience_requirements)} />
             </div>
 
-            {/* AI Resume Analysis Integration */}
+            {/* Qualification Alignment Summary (Applicant-Safe: Zero Percentages or Weights) */}
             {matchData && (
-              <div className="bg-white p-5 sm:p-8 md:p-12 rounded-2xl sm:rounded-[40px] border-2 border-pink-100 shadow-2xl shadow-pink-100/50 relative overflow-hidden animate-in fade-in slide-in-from-bottom-6 duration-700">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-pink-50 to-transparent rounded-bl-[200px] opacity-40"></div>
-                
-                <div className="flex flex-col md:flex-row gap-6 sm:gap-12 items-center relative z-10 mb-8 border-b border-slate-100 pb-8">
-                  <div className="flex-1 w-full text-center md:text-left">
-                    <h3 className="text-lg sm:text-xl font-black text-slate-900 mb-2 flex items-center justify-center md:justify-start gap-2 sm:gap-3">
+              <div className="bg-white p-5 sm:p-8 md:p-12 rounded-2xl sm:rounded-[40px] border border-slate-200 shadow-sm relative overflow-hidden">
+                <div className="flex flex-col md:flex-row gap-6 sm:gap-12 items-start relative z-10 mb-8 border-b border-slate-100 pb-8">
+                  <div className="flex-1 w-full text-left">
+                    <h3 className="text-lg sm:text-xl font-black text-slate-900 mb-2 flex items-center gap-2 sm:gap-3">
                       <Zap className="text-[#D60041]" size={22} />
-                      Profile Summary for This Position
+                      Your Qualification Alignment
                     </h3>
                     <p className="text-slate-600 text-xs sm:text-sm font-medium leading-relaxed mb-6">
-                      Review how your background relates to this position below. Complete the
-                      application form and follow-up questions to verify eligibility.
+                      {(matchData.ai_summary || 'Review how your background aligns with the requirements for this position.').replace(/\b\d+(?:\.\d+)?\s*%/g, '').trim()}
                     </p>
                     
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -440,12 +458,14 @@ const JobDetailsPage: React.FC = () => {
                   <button
                     disabled={job.is_active === false}
                     onClick={() => {
+                      const token = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
                       const role = typeof localStorage !== 'undefined' ? localStorage.getItem('role') : null;
                       const targetId = job.job_id || job.id;
-                      if (role === 'CANDIDATE') {
-                        navigate(`/candidate/apply/${targetId}`);
+                      const targetPath = `/candidate/apply/${targetId}`;
+                      if (token && role === 'CANDIDATE') {
+                        navigate(targetPath);
                       } else {
-                        navigate(`/login?redirect=${encodeURIComponent(`/candidate/apply/${targetId}`)}`);
+                        navigate(`/login?redirect=${encodeURIComponent(targetPath)}`);
                       }
                     }}
                     className={`w-full py-4 sm:py-5 rounded-xl sm:rounded-[24px] font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 sm:gap-3 relative z-10 ${

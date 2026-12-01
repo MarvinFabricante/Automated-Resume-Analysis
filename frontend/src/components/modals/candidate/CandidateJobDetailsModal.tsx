@@ -150,6 +150,18 @@ const CandidateJobDetailsModal: React.FC<CandidateJobDetailsModalProps> = ({
                     {job.job_type}
                   </span>
                 )}
+
+                {(job as any).closing_at && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full">
+                    <Calendar size={12} className="text-slate-500" />
+                    Applications close on {new Date((job as any).closing_at).toLocaleDateString()}
+                  </span>
+                )}
+                {Boolean((job as any).closing_soon) && (
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                    Closing soon
+                  </span>
+                )}
               </div>
 
               {/* Title */}

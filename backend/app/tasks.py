@@ -100,19 +100,21 @@ async def async_analyze_application(application_id: int):
                 await set_cache(cache_key, ai_result, ttl=cache_ttl)
         
         if ai_result:
-            app.match_score = ai_result.get("ai_match_score")
-            app.skills_score = ai_result.get("ai_skills_score")
-            app.experience_score = ai_result.get("ai_experience_score")
-            app.education_score = ai_result.get("ai_education_score")
-            if ai_result.get("ai_certifications_score") is not None:
-                app.certifications_score = ai_result.get("ai_certifications_score")
-            if ai_result.get("completeness_score") is not None:
-                app.completeness_score = ai_result.get("completeness_score")
-            if ai_result.get("applied_weights") is not None:
-                app.applied_weights = ai_result.get("applied_weights")
-            app.matched_skills = ai_result.get("matched_skills")
-            app.missing_skills = ai_result.get("missing_skills")
-            app.requirement_evaluations = ai_result.get("requirement_evaluations", [])
+            has_locked_deterministic_eval = bool(getattr(app, "eligibility_evaluation_id", None))
+            if not has_locked_deterministic_eval:
+                app.match_score = ai_result.get("ai_match_score")
+                app.skills_score = ai_result.get("ai_skills_score")
+                app.experience_score = ai_result.get("ai_experience_score")
+                app.education_score = ai_result.get("ai_education_score")
+                if ai_result.get("ai_certifications_score") is not None:
+                    app.certifications_score = ai_result.get("ai_certifications_score")
+                if ai_result.get("completeness_score") is not None:
+                    app.completeness_score = ai_result.get("completeness_score")
+                if ai_result.get("applied_weights") is not None:
+                    app.applied_weights = ai_result.get("applied_weights")
+                app.matched_skills = ai_result.get("matched_skills")
+                app.missing_skills = ai_result.get("missing_skills")
+                app.requirement_evaluations = ai_result.get("requirement_evaluations", [])
             app.recommendations = ai_result.get("recommendations")
             raw_ai_summary = str(ai_result.get("ai_summary") or "").strip()
             score_derivation = str(ai_result.get("score_derivation") or "").strip()
@@ -559,83 +561,60 @@ def send_chat_email_digest_task(recipient_id: int | None = None) -> dict:
         return {"status": "error", "error": str(e)}
 
 
-@celery_app.task(name="retry_pending_eligibility_task", bind=True, max_retries=5, default_retry_delay=60)
-def retry_pending_eligibility_task(self, evaluation_id: int) -> dict:
+@celery_app.task(name="auto_close_expired_jobs_task")
+def auto_close_expired_jobs_task() -> dict:
     """
-    Retry a pending ('Eligibility check pending') evaluation once Gemini recovers.
-    Never rejects an application due to transient API errors; retries with backoff.
+    Idempotent Celery beat task (runs every minute) to:
+    - Close ACTIVE jobs whose `closing_at` deadline has passed (`reason='deadline_reached'`)
+    - Close ACTIVE jobs whose non-withdrawn `submitted_applications_count >= max_applications` (`reason='cap_reached'`)
+    - Send one-time HR notifications 3 days before deadline and at 80% of application cap
     """
     async def _run():
-        from sqlalchemy import select
-        from app.models.eligibility_evaluation import EligibilityEvaluation
-        from app.models.job_application import JobApplication
-        from app.models.job_description import JobDescription
-        from app.services import gemini_service, system_config_service
-        from app.services.job_matching_service import evaluate_structured_profile_deterministic
+        from app.services.job_description_service import process_job_auto_close_and_warnings
+        from app.utils.cache import invalidate_application_dashboard_caches
 
         async with async_session() as db:
-            res = await db.execute(select(EligibilityEvaluation).where(EligibilityEvaluation.id == evaluation_id))
-            ev = res.scalar_one_or_none()
-            if not ev or ev.status != "PENDING_AI":
-                return {"status": "skipped", "evaluation_id": evaluation_id}
-
-            job_res = await db.execute(select(JobDescription).where(JobDescription.id == ev.job_id))
-            job = job_res.scalar_one_or_none()
-            if not job:
-                return {"status": "job_missing", "evaluation_id": evaluation_id}
-
-            form_snap = ev.form_snapshot or {}
-            raw_skills = [
-                (s.get("name") if isinstance(s, dict) else str(s))
-                for s in (form_snap.get("skills") or [])
-            ]
-            raw_certs = [
-                (c.get("name") if isinstance(c, dict) else str(c))
-                for c in (form_snap.get("certifications_trainings") or [])
-            ]
-            norm_res = gemini_service.normalize_profile_fields_with_gemini(
-                skills=raw_skills,
-                education_entries=form_snap.get("education_entries") or [],
-                certifications=raw_certs,
-            )
-            if not norm_res.ok and norm_res.error_category in ("rate_limited", "quota_exhausted", "timeout", "upstream_error"):
-                raise RuntimeError(f"Gemini still unavailable: {norm_res.error_category}")
-
-            cfg = await system_config_service.get_matching_parameters(db)
-            det = evaluate_structured_profile_deterministic(
-                form_snap,
-                job,
-                followup_answers=ev.followup_answers or [],
-                normalized_overlay=norm_res.data if norm_res.ok else None,
-                matching_config=cfg,
-                threshold_override=ev.threshold_used,
-            )
-            score = round(float(det.get("match_percentage") or 0.0), 1)
-            passed = score >= float(ev.threshold_used)
-            ev.internal_score = score
-            ev.passed = passed
-            ev.status = "PASSED" if passed else "NOT_ELIGIBLE"
-
-            if ev.application_id:
-                app_res = await db.execute(select(JobApplication).where(JobApplication.id == ev.application_id))
-                app_row = app_res.scalar_one_or_none()
-                if app_row:
-                    app_row.match_score = score
-                    app_row.skills_score = det.get("skills_score")
-                    app_row.experience_score = det.get("experience_score")
-                    app_row.education_score = det.get("education_score")
-                    app_row.certifications_score = det.get("certifications_score")
-                    if app_row.status == "Eligibility check pending":
-                        app_row.status = "Submitted" if passed else "Not Selected"
-
-            await db.commit()
-            return {"status": ev.status, "evaluation_id": evaluation_id}
+            res = await process_job_auto_close_and_warnings(db)
+            if res.get("closed_deadline") or res.get("closed_cap"):
+                await invalidate_application_dashboard_caches()
+            return res
 
     try:
         return _run_async_task(_run())
-    except Exception as exc:
-        logger.warning("[Celery] Retrying pending eligibility evaluation #%s: %s", evaluation_id, exc)
-        raise self.retry(exc=exc, countdown=min(600, 60 * (2 ** self.request.retries)))
+    except Exception as e:
+        logger.error(f"[Celery] auto_close_expired_jobs_task failed: {e}")
+        return {"status": "error", "error": str(e)}
+
+
+@celery_app.task(name="poll_google_forms_assessments_task")
+def poll_google_forms_assessments_task() -> dict:
+    """
+    Periodic Celery beat task (Phase 6) to:
+    - Poll Google Forms API responses for jobs with active assessments until deadline
+    - Send 24h pre-deadline reminder notifications to applicants
+    - Alert HR when an assessment deadline passes without response (no auto-reject)
+    """
+    async def _run():
+        from app.services.assessment_service import process_assessment_deadlines_and_polling
+        from app.services.phase7_evaluation_service import expire_overdue_job_offers
+
+        poll_res: dict = {}
+        offer_res: dict = {}
+        async with async_session() as db:
+            poll_res = await process_assessment_deadlines_and_polling(db)
+        try:
+            async with async_session() as db2:
+                offer_res = await expire_overdue_job_offers(db2)
+        except Exception as offer_err:
+            logger.warning(f"[Celery] expire_overdue_job_offers skipped: {offer_err}")
+            offer_res = {"offer_expiry_error": str(offer_err)}
+        return {**poll_res, **offer_res}
+
+    try:
+        return _run_async_task(_run())
+    except Exception as e:
+        logger.error(f"[Celery] poll_google_forms_assessments_task failed: {e}")
+        return {"status": "error", "error": str(e)}
 
 
 def get_task_session_maker():

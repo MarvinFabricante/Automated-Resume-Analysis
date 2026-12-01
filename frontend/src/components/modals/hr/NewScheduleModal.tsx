@@ -54,7 +54,8 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
   const [selectedInterviewerId, setSelectedInterviewerId] = useState<number | null>(null);
   const [searchCandidate, setSearchCandidate] = useState<string>('');
   const [date, setDate] = useState<string>('');
-  const [title, setTitle] = useState<string>('Technical Interview');
+  const [interviewStage, setInterviewStage] = useState<'initial' | 'final'>('initial');
+  const [title, setTitle] = useState<string>('Initial Interview');
   const [description, setDescription] = useState<string>('');
   const [selectedSlot, setSelectedSlot] = useState<any>(null);
   const [availableSlots, setAvailableSlots] = useState<any[]>([]);
@@ -316,10 +317,11 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
       await scheduleInterview({
         job_application_id: Number(candidateAppId),
         interviewer_id: selectedInterviewerId || undefined,
-        title: title.trim() || 'Technical Interview',
+        title: title.trim() || (interviewStage === 'final' ? 'Final Interview' : 'Initial Interview'),
         description: description.trim() || undefined,
         start_time: finalStart,
         end_time: finalEnd,
+        interview_stage: interviewStage,
         call_language: callLanguage,
         ...venuePayload(venue),
         ...(customMsg.isCustomized
@@ -823,18 +825,49 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
             )}
           </div>
 
-          {/* Description & Auto-features note */}
-          <div>
-            <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">
-              Agenda & Notes (Optional)
-            </label>
-            <textarea
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Add key evaluation criteria or panel discussion topics..."
-              className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041] resize-none"
-            />
+          {/* Interview Stage Selector + Agenda & Notes */}
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">
+                Interview Stage
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    ['initial', 'Initial Interview'],
+                    ['final', 'Final Interview'],
+                  ] as const
+                ).map(([stageKey, stageLabel]) => (
+                  <button
+                    key={stageKey}
+                    type="button"
+                    onClick={() => {
+                      setInterviewStage(stageKey);
+                      setTitle(stageLabel);
+                    }}
+                    className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                      interviewStage === stageKey
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-700 border-gray-200 hover:bg-gray-50'
+                    }`}
+                  >
+                    {stageLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">
+                Agenda & Notes (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Add key evaluation criteria or panel discussion topics..."
+                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041] resize-none"
+              />
+            </div>
           </div>
 
           <InterviewVenueFields value={venue} onChange={setVenue} companyAddress={interviewDefaults?.company_address} />

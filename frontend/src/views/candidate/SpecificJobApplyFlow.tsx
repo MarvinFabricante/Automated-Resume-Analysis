@@ -1,866 +1,675 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams, useNavigate, useLocation } from '@/utils/navigation';
+/**
+ * Phase 3: Specific Job Application Flow
+ * Start check -> before_upload modal -> 8-step form -> follow-up questions (before_followups modal)
+ * -> soft eligibility check -> (below: Review my answers / Submit anyway / See other positions)
+ * -> before_submit modal -> submit.
+ * Applicants never see match percentages, scores, or weights anywhere in this flow.
+ */
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams } from '@/utils/navigation';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
-import {
-  ArrowLeft,
-  Briefcase,
-  Building2,
-  MapPin,
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
-  ClipboardList,
-  RefreshCw,
-  Compass,
-  Send,
-  FileCheck2,
-  HelpCircle,
-} from 'lucide-react';
+import { ArrowLeft, Loader2, AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import { RootState } from '../../redux/store';
-import recruitmentFlowService, {
-  ApplicantProfileData,
-  EligibilityCheckResponse,
-  FollowupAnswer,
-  FollowupQuestionItem,
-  StartJobFlowResponse,
-  buildFormSnapshot,
-} from '../../services/recruitmentFlowService';
-import ApplicationFormWizard from '../../components/application/ApplicationFormWizard';
-import ReminderModal, {
-  ReminderContext,
-  ReminderTipsButton,
-} from '../../components/application/ReminderModal';
 import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
+import ApplicationFormWizard from '../../components/application/ApplicationFormWizard';
+import ReminderModal, { ReminderContext, ReminderTipsButton } from '../../components/application/ReminderModal';
+import recruitmentFlowService, {
+  ApplicantJobSummary,
+  ApplicantProfileData,
+  FollowupQuestionItem,
+  SoftEligibilityCheckResponse,
+  buildFormSnapshot,
+} from '../../services/recruitmentFlowService';
+import { shouldAutoShowReminderModal } from '../../utils/applicationFormHelpers';
+import {
+  NEUTRAL_BELOW_MINIMUM_MESSAGE,
+  SUBMIT_ANYWAY_CONFIRMATION_TEXT,
+  areAllFollowupsAnswered,
+  buildApplicationSubmitPayload,
+  buildFollowupAnswersPayload,
+  stripApplicantPercentages,
+} from '../../utils/softEligibilityHelpers';
 
-type FlowStage = 'loading' | 'blocked' | 'form' | 'followups' | 'eligibility' | 'submitted';
+type Stage = 'loading' | 'blocked' | 'form' | 'followups' | 'result' | 'submitting';
 
-const GROUP_LABELS: Record<string, string> = {
-  skills: 'Skills & Technical Requirements',
-  experience: 'Work Experience',
-  education: 'Education',
-  certifications: 'Certifications & Licenses',
-  general: 'Role-Specific Qualifications',
+type AnswerMap = Record<string, { answer?: string; details?: string; years?: string | number | null }>;
+
+const ANSWER_LABELS: Record<string, string> = {
+  yes: 'Yes',
+  some: 'Some experience',
+  no: 'No',
+};
+
+const errorDetail = (err: any, fallback: string) => {
+  const d = err?.response?.data?.detail;
+  if (typeof d === 'string') return stripApplicantPercentages(d);
+  return fallback;
+};
+
+const SubmitAnywayConfirmModal: React.FC<{
+  open: boolean;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}> = ({ open, busy, onConfirm, onCancel }) => {
+  const goBackRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    goBackRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) onCancel();
+      if (e.key === 'Tab') {
+        const items = [goBackRef.current, confirmRef.current].filter(Boolean) as HTMLElement[];
+        const idx = items.indexOf(document.activeElement as HTMLElement);
+        e.preventDefault();
+        const next = e.shiftKey ? (idx <= 0 ? items.length - 1 : idx - 1) : (idx + 1) % items.length;
+        items[next]?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, busy, onCancel]);
+
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="submit-anyway-title"
+        className="w-full max-w-md rounded-xl bg-white border border-slate-200 shadow-lg p-5 space-y-4"
+      >
+        <h2 id="submit-anyway-title" className="text-base font-semibold text-slate-900">
+          Submit anyway?
+        </h2>
+        <p className="text-sm text-slate-700 leading-relaxed">{SUBMIT_ANYWAY_CONFIRMATION_TEXT}</p>
+        <div className="flex justify-end gap-2">
+          <button
+            ref={goBackRef}
+            type="button"
+            disabled={busy}
+            onClick={onCancel}
+            className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-50"
+          >
+            Go back
+          </button>
+          <button
+            ref={confirmRef}
+            type="button"
+            disabled={busy}
+            onClick={onConfirm}
+            className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm hover:bg-slate-800 inline-flex items-center gap-1.5 disabled:opacity-60"
+          >
+            {busy && <Loader2 className="w-4 h-4 animate-spin" />}
+            Yes, submit
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 };
 
 const SpecificJobApplyFlow: React.FC = () => {
-  const { jobId } = useParams<{ jobId: string }>();
   const navigate = useNavigate();
-  const location = useLocation();
+  const params = useParams<{ jobId?: string }>();
+  const jobId = String(params.jobId || '');
   const { user: accountEmail } = useSelector((state: RootState) => state.auth);
 
-  const queryParams = useMemo(
-    () => new URLSearchParams(location.search || ''),
-    [location.search]
-  );
-  const startAtFollowups = queryParams.get('stage') === 'followups';
-
-  const [stage, setStage] = useState<FlowStage>('loading');
-  const [startData, setStartData] = useState<StartJobFlowResponse | null>(null);
+  const [stage, setStage] = useState<Stage>('loading');
+  const [blockedMessage, setBlockedMessage] = useState('');
+  const [job, setJob] = useState<ApplicantJobSummary | null>(null);
   const [profile, setProfile] = useState<ApplicantProfileData | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [savingForm, setSavingForm] = useState(false);
 
-  // Follow-up questions state
-  const [loadingFollowups, setLoadingFollowups] = useState(false);
   const [questions, setQuestions] = useState<FollowupQuestionItem[]>([]);
-  const [answersMap, setAnswersMap] = useState<Record<string, FollowupAnswer>>({});
-  const [followupValidationError, setFollowupValidationError] = useState<string | null>(null);
+  const [answers, setAnswers] = useState<AnswerMap>({});
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState<SoftEligibilityCheckResponse | null>(null);
 
-  // Eligibility check state
-  const [checkingEligibility, setCheckingEligibility] = useState(false);
-  const [eligibilityResult, setEligibilityResult] = useState<EligibilityCheckResponse | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [acknowledging, setAcknowledging] = useState(false);
 
-  // Submission state
-  const [submittingApp, setSubmittingApp] = useState(false);
-  const [submittedApp, setSubmittedApp] = useState<{
-    id: number;
-    status_display?: string;
-    status?: string;
-  } | null>(null);
+  const [reminder, setReminder] = useState<ReminderContext | null>(null);
+  const pendingAfterReminder = useRef<(() => void) | null>(null);
 
-  // Modal reminders state (shown once per application context, reopenable anytime)
-  const [modalOpen, setModalOpen] = useState(false);
-  const [modalContext, setModalContext] = useState<ReminderContext>('before_upload');
-  const [shownContexts, setShownContexts] = useState<Record<string, boolean>>({});
-  const [pendingSubmitAfterModal, setPendingSubmitAfterModal] = useState(false);
+  const sessionKey = `reminders_shown_job_${jobId}`;
+  const readShown = (): Record<string, boolean> => {
+    try {
+      return JSON.parse(sessionStorage.getItem(sessionKey) || '{}');
+    } catch {
+      return {};
+    }
+  };
+  const markShown = (ctx: ReminderContext) => {
+    try {
+      sessionStorage.setItem(sessionKey, JSON.stringify({ ...readShown(), [ctx]: true }));
+    } catch {
+      /* ignore */
+    }
+  };
 
-  const openModalIfNeeded = useCallback(
-    (ctx: ReminderContext, prof?: ApplicantProfileData | null, force = false) => {
-      if (!force) {
-        if (shownContexts[ctx]) return;
-        if (ctx !== 'before_submit' && prof?.dismissed_tip_modals?.[ctx]) return;
-      }
-      setModalContext(ctx);
-      setModalOpen(true);
-      setShownContexts((prev) => ({ ...prev, [ctx]: true }));
-    },
-    [shownContexts]
-  );
+  /** Show a reminder modal once per application, then continue with `next`. */
+  const withReminder = (ctx: ReminderContext, next: () => void, force = false) => {
+    const show = shouldAutoShowReminderModal({
+      context: ctx,
+      shownInApplication: readShown(),
+      dismissedTipModals: profile?.dismissed_tip_modals || {},
+      force,
+    });
+    if (!show) {
+      next();
+      return;
+    }
+    pendingAfterReminder.current = next;
+    setReminder(ctx);
+  };
 
-  const fetchFollowups = useCallback(
-    async (prof: ApplicantProfileData, forceHonestyModal = false) => {
-      if (!jobId) return;
-      setLoadingFollowups(true);
-      setStage('followups');
-      setFollowupValidationError(null);
-      try {
-        const snapshot = buildFormSnapshot(prof);
-        const existingArr = Object.values(answersMap);
-        const res = await recruitmentFlowService.getJobFollowupQuestions(
-          jobId,
-          snapshot,
-          existingArr
-        );
-        const qList: FollowupQuestionItem[] = res.data?.questions || [];
-        setQuestions(qList);
-        // Preserve already answered items keyed by question id
-        setAnswersMap((prev) => {
-          const next = { ...prev };
-          qList.forEach((q) => {
-            if (!next[q.id]) {
-              next[q.id] = {
-                field: q.field,
-                requirement: q.requirement,
-                answer: '' as any,
-                details: '',
-                years: null,
-              };
-            }
-          });
-          return next;
-        });
-        openModalIfNeeded('before_followups', prof, forceHonestyModal);
-      } catch (err: any) {
-        toast.error(
-          err?.response?.data?.detail || 'Could not load follow-up questions. Please try again.'
-        );
-        setStage('form');
-      } finally {
-        setLoadingFollowups(false);
-      }
-    },
-    [jobId, answersMap, openModalIfNeeded]
-  );
-
+  // 1. Start check: 3-active limit, job Active, not closed, not full
   useEffect(() => {
     if (!jobId) return;
     let active = true;
-    const init = async () => {
-      setStage('loading');
-      setLoadError(null);
-      try {
-        const res = await recruitmentFlowService.startSpecificJobFlow(jobId);
+    setStage('loading');
+    recruitmentFlowService
+      .startSpecificJobFlow(jobId)
+      .then(async (res) => {
         if (!active) return;
-        const data = res.data;
-        setStartData(data);
-        setProfile(data.profile);
+        const loadedJob = res.data.job;
+        const loadedProfile = res.data.profile;
+        setJob(loadedJob);
+        setProfile(loadedProfile);
 
-        if (!data.can_apply) {
-          setStage('blocked');
+        const requestedStage =
+          typeof window !== 'undefined'
+            ? new URLSearchParams(window.location.search).get('stage')
+            : null;
+        const hasPopulatedForm = Boolean(
+          loadedProfile?.personal_info?.full_name?.trim() &&
+            (loadedProfile?.personal_info?.contact_email?.trim() || loadedProfile?.account_email?.trim())
+        );
+
+        if (requestedStage === 'followups' && hasPopulatedForm) {
+          try {
+            const fq = await recruitmentFlowService.getJobFollowupQuestions(
+              jobId,
+              buildFormSnapshot(loadedProfile),
+              []
+            );
+            if (!active) return;
+            const qs = fq.data.questions || [];
+            setQuestions(qs);
+            if (qs.length === 0) {
+              await runCheck(loadedProfile, [], {});
+            } else {
+              const show = shouldAutoShowReminderModal({
+                context: 'before_followups',
+                shownInApplication: readShown(),
+                dismissedTipModals: loadedProfile?.dismissed_tip_modals || {},
+              });
+              if (show) {
+                pendingAfterReminder.current = () => setStage('followups');
+                setReminder('before_followups');
+                setStage('followups');
+              } else {
+                setStage('followups');
+              }
+            }
+            return;
+          } catch {
+            if (!active) return;
+          }
+        }
+
+        setStage('form');
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err?.response?.status === 401) {
+          navigate(`/login?redirect=${encodeURIComponent(`/candidate/apply/${jobId}`)}`);
           return;
         }
-
-        if (startAtFollowups && data.profile?.personal_info?.full_name) {
-          await fetchFollowups(data.profile, false);
-        } else {
-          setStage('form');
-          openModalIfNeeded('before_upload', data.profile, false);
-        }
-      } catch (err: any) {
-        if (!active) return;
-        setLoadError(
-          err?.response?.data?.detail ||
-            'Could not load this job application right now. Please try again.'
-        );
+        setBlockedMessage(errorDetail(err, 'This position cannot accept your application right now.'));
         setStage('blocked');
-      }
-    };
-    init();
+      });
     return () => {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId]);
 
-  const handleReminderComplete = async (opts?: {
-    dontShowAgain?: boolean;
-    consentGiven?: boolean;
-  }) => {
-    setModalOpen(false);
-    if (opts?.consentGiven !== undefined && profile && opts.consentGiven !== profile.ai_consent_given) {
-      try {
-        const res = await recruitmentFlowService.recordAIConsent(opts.consentGiven, 'v1');
-        setProfile(res.data);
-      } catch {
-        // non-blocking
+  const formSnapshot = useCallback(() => (profile ? buildFormSnapshot(profile) : {}), [profile]);
+
+  const runCheck = async (currentProfile: ApplicantProfileData, qs: FollowupQuestionItem[], ans: AnswerMap) => {
+    setChecking(true);
+    try {
+      const payloadAnswers = buildFollowupAnswersPayload(qs, ans);
+      const res = await recruitmentFlowService.runEligibilityCheck(
+        jobId,
+        buildFormSnapshot(currentProfile),
+        payloadAnswers,
+        qs
+      );
+      setResult(res.data);
+      setStage('result');
+    } catch (err) {
+      toast.error(errorDetail(err, 'Could not check your details right now. Please try again.'));
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  // 2. Form completed -> save -> follow-up questions
+  const handleFormComplete = async (completed: ApplicantProfileData) => {
+    setSavingForm(true);
+    try {
+      const saved = await recruitmentFlowService.saveMyProfile({
+        personal_info: completed.personal_info,
+        education_entries: completed.education_entries,
+        work_experience_entries: completed.work_experience_entries,
+        skills: completed.skills,
+        certifications_trainings: completed.certifications_trainings,
+        languages: completed.languages,
+        availability: completed.availability,
+        expected_salary: completed.expected_salary,
+        documents: completed.documents,
+        field_sources: completed.field_sources,
+        uncertain_fields: completed.uncertain_fields,
+        draft_step: 8,
+        confirmed_details_correct: true,
+      });
+      const nextProfile = saved.data || completed;
+      setProfile(nextProfile);
+
+      const existing = buildFollowupAnswersPayload(questions, answers);
+      const fq = await recruitmentFlowService.getJobFollowupQuestions(
+        jobId,
+        buildFormSnapshot(nextProfile),
+        existing
+      );
+      const qs = fq.data.questions || [];
+      const prefilled: AnswerMap = { ...answers };
+      qs.forEach((q) => {
+        if (!prefilled[q.id] && q.current_answer) {
+          prefilled[q.id] = {
+            answer: q.current_answer,
+            details: q.current_details || '',
+            years: q.current_years ?? '',
+          };
+        }
+      });
+      setQuestions(qs);
+      setAnswers(prefilled);
+
+      if (qs.length === 0) {
+        await runCheck(nextProfile, [], {});
+      } else {
+        withReminder('before_followups', () => setStage('followups'));
       }
-    }
-    if (opts?.dontShowAgain && profile && modalContext !== 'before_submit') {
-      const nextDismissed = { ...(profile.dismissed_tip_modals || {}), [modalContext]: true };
-      setProfile({ ...profile, dismissed_tip_modals: nextDismissed });
-      recruitmentFlowService
-        .saveMyProfile({ dismissed_tip_modals: nextDismissed })
-        .catch(() => {});
-    }
-    if (modalContext === 'before_submit' && pendingSubmitAfterModal) {
-      setPendingSubmitAfterModal(false);
-      await executeFinalSubmit();
-    }
-  };
-
-  const handleFormCompleted = async (updatedProfile: ApplicantProfileData) => {
-    setProfile(updatedProfile);
-    await fetchFollowups(updatedProfile, false);
-  };
-
-  const setQuestionAnswer = (q: FollowupQuestionItem, patch: Partial<FollowupAnswer>) => {
-    setFollowupValidationError(null);
-    setAnswersMap((prev) => ({
-      ...prev,
-      [q.id]: {
-        field: q.field,
-        requirement: q.requirement,
-        answer: prev[q.id]?.answer || ('' as any),
-        details: prev[q.id]?.details || '',
-        years: prev[q.id]?.years ?? null,
-        ...patch,
-        confirmed_at: new Date().toISOString(),
-      },
-    }));
-  };
-
-  const handleRunEligibilityCheck = async () => {
-    if (!jobId || !profile) return;
-
-    // Validate all follow-up questions have an answer
-    const unanswered = questions.filter((q) => {
-      const ans = answersMap[q.id]?.answer;
-      return ans !== 'yes' && ans !== 'some' && ans !== 'no';
-    });
-    if (unanswered.length > 0) {
-      setFollowupValidationError(
-        `Please answer all ${unanswered.length} remaining follow-up question(s) before checking eligibility.`
-      );
-      toast.error('Please answer all follow-up questions first.');
-      return;
-    }
-
-    const answerList: FollowupAnswer[] = questions.map((q) => {
-      const a = answersMap[q.id];
-      return {
-        field: q.field,
-        requirement: q.requirement,
-        answer: a.answer,
-        details: (a.details || '').trim(),
-        years: a.years ?? null,
-        confirmed_at: a.confirmed_at || new Date().toISOString(),
-      };
-    });
-
-    setCheckingEligibility(true);
-    setStage('eligibility');
-    try {
-      const res = await recruitmentFlowService.runEligibilityCheck(jobId, {
-        form_snapshot: buildFormSnapshot(profile),
-        followup_answers: answerList,
-        followup_questions: questions,
-        confirmed_details_accurate: true,
-      });
-      setEligibilityResult(res.data);
-    } catch (err: any) {
-      const detail = err?.response?.data?.detail;
-      toast.error(
-        typeof detail === 'string'
-          ? detail
-          : 'Could not check eligibility right now. Please try again.'
-      );
-      setStage('followups');
+    } catch (err) {
+      toast.error(errorDetail(err, 'Could not save your application form.'));
     } finally {
-      setCheckingEligibility(false);
+      setSavingForm(false);
     }
   };
 
-  const handleTriggerSubmitModal = () => {
-    setPendingSubmitAfterModal(true);
-    setModalContext('before_submit');
-    setModalOpen(true);
-  };
+  const setAnswer = (id: string, patch: Partial<AnswerMap[string]>) =>
+    setAnswers((prev) => ({ ...prev, [id]: { ...(prev[id] || {}), ...patch } }));
 
-  const executeFinalSubmit = async () => {
-    if (!profile || !startData?.job || !eligibilityResult) return;
-    setSubmittingApp(true);
+  // 4. Submit (after passed result, or after recorded acknowledgement)
+  const submitApplication = async (evaluation: SoftEligibilityCheckResponse) => {
+    if (!profile) return;
+    setStage('submitting');
     try {
-      const answerList: FollowupAnswer[] = questions
-        .map((q) => answersMap[q.id])
-        .filter((a) => a && (a.answer === 'yes' || a.answer === 'some' || a.answer === 'no'));
-
-      const primaryResume = (profile.documents || []).find((d) => d.type === 'resume');
-      const snapshot = buildFormSnapshot(profile);
-
-      const res = await recruitmentFlowService.submitEligibleApplication({
-        job_id: startData.job.job_id,
-        candidate_name: profile.personal_info.full_name,
-        candidate_email: profile.account_email || accountEmail || profile.personal_info.contact_email,
-        candidate_phone: profile.personal_info.phone,
-        resume_url: primaryResume?.url || null,
-        skills: (profile.skills || []).map((s) => s.name),
-        education: (profile.education_entries || []).map((e) =>
-          [e.level, e.degree_or_course, e.institution].filter(Boolean).join(' - ')
-        ),
-        experience: (profile.work_experience_entries || []).map((w) =>
-          `${w.job_title} at ${w.company} (${w.start_date || ''} - ${w.is_current ? 'Present' : w.end_date || ''})`
-        ),
-        certifications: (profile.certifications_trainings || []).map((c) => c.name),
-        eligibility_evaluation_id: eligibilityResult.evaluation_id,
-        eligibility_inputs_hash: eligibilityResult.inputs_hash,
-        form_snapshot: snapshot,
-        field_sources: profile.field_sources,
-        followup_questions: questions,
-        followup_answers: answerList,
+      const payload = buildApplicationSubmitPayload({
+        jobId: job?.job_id || jobId,
+        profile,
+        formSnapshot: buildFormSnapshot(profile),
+        followupQuestions: questions,
+        followupAnswers: buildFollowupAnswersPayload(questions, answers),
+        evaluationId: evaluation.evaluation_id,
+        inputsHash: evaluation.inputs_hash,
       });
-
-      setSubmittedApp({
-        id: res.data?.id,
-        status: res.data?.status,
-        status_display: res.data?.status_display,
-      });
-      setStage('submitted');
-      toast.success('Application submitted!');
-    } catch (err: any) {
-      const detail = err?.response?.data?.detail;
-      toast.error(
-        typeof detail === 'string'
-          ? detail
-          : 'Could not submit your application. Please re-check your eligibility and try again.'
-      );
-    } finally {
-      setSubmittingApp(false);
+      await recruitmentFlowService.submitApplication(payload);
+      toast.success('Your application was submitted.');
+      navigate(`/submissionsuccess/${job?.job_id || jobId}`);
+    } catch (err) {
+      toast.error(errorDetail(err, 'Your application could not be submitted.'));
+      setStage('result');
     }
   };
 
-  const handleRecheck = () => {
-    // Repeat honesty reminder when re-checking after a not-eligible attempt
-    setEligibilityResult(null);
-    setStage('followups');
-    openModalIfNeeded('before_followups', profile, true);
+  const handleProceedPassed = () => {
+    if (!result) return;
+    withReminder('before_submit', () => submitApplication(result));
   };
 
-  const groupedQuestions = useMemo(() => {
-    const groups: Record<string, FollowupQuestionItem[]> = {};
-    questions.forEach((q) => {
-      const key = (q.group || q.field || 'general').toLowerCase();
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(q);
-    });
-    return Object.entries(groups);
-  }, [questions]);
+  const handleConfirmSubmitAnyway = async () => {
+    if (!result) return;
+    setAcknowledging(true);
+    try {
+      await recruitmentFlowService.acknowledgeBelowMinimum(result.evaluation_id, result.inputs_hash);
+      setConfirmOpen(false);
+      withReminder('before_submit', () => submitApplication(result));
+    } catch (err) {
+      toast.error(errorDetail(err, 'Could not record your choice. Please run the check again.'));
+    } finally {
+      setAcknowledging(false);
+    }
+  };
 
-  const job = startData?.job;
+  const handleReviewAnswers = () => {
+    setResult(null);
+    setStage(questions.length > 0 ? 'followups' : 'form');
+  };
+
+  const allAnswered = areAllFollowupsAnswered(questions, answers);
+
+  const tipsContext: ReminderContext =
+    stage === 'form' ? 'before_upload' : stage === 'followups' ? 'before_followups' : 'before_submit';
 
   return (
-    <div className="min-h-screen bg-slate-50/70 flex flex-col">
-      <Header />
-      <div className="flex flex-1 min-w-0">
-        <Sidebar />
-        <main className="flex-1 min-w-0 py-6 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-4xl mx-auto space-y-6">
-        {/* Top Back Navigation */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => navigate('/candidate/findjobs')}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Open Positions
-          </button>
+    <div className="min-h-screen bg-slate-50 flex">
+      <Sidebar />
+      <div className="flex-1 flex flex-col min-w-0">
+        <Header />
+        <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <button
+                type="button"
+                onClick={() => navigate('/candidate/findjobs')}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 mb-2"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Back to positions
+              </button>
+              <h1 className="text-xl sm:text-2xl font-semibold text-slate-900">
+                {job ? `Apply: ${job.job_title}` : 'Apply for this position'}
+              </h1>
+              {job?.closing_at && (
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Applications close on {new Date(job.closing_at).toLocaleDateString()}
+                  {job.closing_soon ? ' · Closing soon' : ''}
+                </p>
+              )}
+            </div>
+            {stage !== 'loading' && stage !== 'blocked' && (
+              <ReminderTipsButton onClick={() => setReminder(tipsContext)} />
+            )}
+          </div>
 
-          {stage === 'followups' && (
-            <ReminderTipsButton
-              onClick={() => openModalIfNeeded('before_followups', profile, true)}
-              label="Honesty guidelines"
+          {stage === 'loading' && (
+            <div className="rounded-xl border border-slate-200 bg-white p-8 flex items-center justify-center gap-2.5 text-sm text-slate-600">
+              <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+              Checking this position...
+            </div>
+          )}
+
+          {stage === 'blocked' && (
+            <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+              <div className="flex items-start gap-2.5 text-sm text-slate-800">
+                <AlertCircle className="w-5 h-5 text-slate-500 shrink-0" />
+                <p>{blockedMessage}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigate('/candidate/findjobs')}
+                  className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm"
+                >
+                  See other positions
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/candidate/applicationtracking')}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700"
+                >
+                  My applications
+                </button>
+              </div>
+            </div>
+          )}
+
+          {stage === 'form' && profile && (
+            <ApplicationFormWizard
+              initialProfile={profile}
+              accountEmail={accountEmail || profile.account_email || ''}
+              requiredDocuments={job?.required_documents || []}
+              finalButtonLabel="Continue"
+              submittingFinal={savingForm}
+              applicationSessionKey={`job_${jobId}`}
+              onComplete={handleFormComplete}
+              onProfileChange={setProfile}
             />
           )}
-        </div>
 
-        {/* Job Header Banner (Strictly NO percentages!) */}
-        {job && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#D60041]">
-                Applying for Position
-              </p>
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900">{job.job_title}</h1>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-slate-600">
-                <span className="inline-flex items-center gap-1">
-                  <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                  {job.department}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                  {job.location}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Briefcase className="w-3.5 h-3.5 text-slate-400" />
-                  {job.job_type}
-                </span>
-              </div>
-            </div>
-            {startData && (
-              <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2 text-xs text-slate-600 shrink-0">
-                Active applications:{' '}
-                <span className="font-bold text-slate-900">
-                  {startData.active_applications_count} / {startData.max_active_applications}
-                </span>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* LOADING */}
-        {stage === 'loading' && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center space-y-3">
-            <Loader2 className="w-8 h-8 animate-spin text-[#D60041] mx-auto" />
-            <p className="text-sm font-medium text-slate-700">Preparing your application...</p>
-          </div>
-        )}
-
-        {/* BLOCKED (Not Active / Already Applied / 3-Active Limit) */}
-        {stage === 'blocked' && (
-          <div className="rounded-2xl border border-amber-200 bg-white p-6 sm:p-8 shadow-xs space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="h-10 w-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
-                <AlertCircle className="w-5 h-5 text-amber-700" />
-              </div>
+          {stage === 'followups' && (
+            <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">
-                  You cannot apply for this position right now
-                </h2>
-                <p className="text-sm text-slate-600 mt-1">
-                  {startData?.block_message ||
-                    loadError ||
-                    'This position is currently unavailable or you have reached the active application limit.'}
+                <h2 className="text-base font-semibold text-slate-900">Follow-up questions</h2>
+                <p className="text-sm text-slate-600 mt-0.5">
+                  Please confirm the requirements below that we could not confirm from your form.
                 </p>
               </div>
-            </div>
-            <div className="flex flex-wrap gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => navigate('/candidate/findjobs')}
-                className="rounded-xl bg-[#D60041] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#b80037]"
-              >
-                Browse Open Positions
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/candidate/applicationtracking')}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                View My Applications
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* STAGE 1: 8-STEP STRUCTURED APPLICATION FORM */}
-        {stage === 'form' && profile && (
-          <ApplicationFormWizard
-            initialProfile={profile}
-            accountEmail={accountEmail || profile.account_email}
-            requiredDocuments={job?.required_documents || []}
-            finalButtonLabel="Continue to Follow-Up Questions"
-            onOpenTips={() => openModalIfNeeded('before_upload', profile, true)}
-            onProfileChange={setProfile}
-            onComplete={handleFormCompleted}
-          />
-        )}
-
-        {/* STAGE 2: FOLLOW-UP QUESTIONS */}
-        {stage === 'followups' && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs space-y-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#D60041]">
-                  Follow-Up Questions
-                </p>
-                <h2 className="text-lg sm:text-xl font-bold text-slate-900 mt-0.5">
-                  Confirm qualifications for {job?.job_title}
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                  Please answer honestly based on your actual experience. Selecting &quot;No&quot;
-                  is okay, and your answers may be discussed during the interview.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setStage('form')}
-                className="text-xs font-semibold text-[#D60041] hover:underline shrink-0"
-              >
-                Edit my application form
-              </button>
-            </div>
-
-            {loadingFollowups ? (
-              <div className="space-y-4 animate-pulse py-4">
-                <div className="h-24 rounded-xl bg-slate-100" />
-                <div className="h-24 rounded-xl bg-slate-100" />
-                <div className="h-24 rounded-xl bg-slate-100" />
-              </div>
-            ) : questions.length === 0 ? (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-5 flex items-start gap-3">
-                <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-sm font-semibold text-emerald-900">
-                    No extra follow-up questions needed
-                  </p>
-                  <p className="text-xs sm:text-sm text-emerald-800 mt-0.5">
-                    Your profile already gives us the details needed to check eligibility for this
-                    position.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-6">
-                {groupedQuestions.map(([groupKey, groupItems]) => (
-                  <div key={groupKey} className="space-y-3">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
-                      <ClipboardList className="w-4 h-4 text-[#D60041]" />
-                      {GROUP_LABELS[groupKey] || groupKey}
-                    </h3>
-
-                    <div className="space-y-4">
-                      {groupItems.map((q) => {
-                        const ans = answersMap[q.id];
-                        return (
-                          <div
-                            key={q.id}
-                            className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3"
-                          >
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                              <p className="text-sm font-semibold text-slate-900">{q.question}</p>
-                              {q.match_hint === 'possible_match' && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 shrink-0">
-                                  <HelpCircle className="w-3 h-3" />
-                                  Possible match
-                                </span>
-                              )}
-                            </div>
-
-                            {q.related_profile_evidence && (
-                              <p className="text-xs text-slate-600 bg-white rounded-lg border border-slate-200 px-3 py-1.5">
-                                Related detail on your profile: {q.related_profile_evidence}
-                              </p>
-                            )}
-
-                            <div
-                              className="grid grid-cols-1 sm:grid-cols-3 gap-2"
-                              role="radiogroup"
-                              aria-label={q.question}
+              <ol className="space-y-4">
+                {questions.map((q, idx) => {
+                  const entry = answers[q.id] || {};
+                  return (
+                    <li key={q.id} className="rounded-lg border border-slate-200 p-4 space-y-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs text-slate-500">Question {idx + 1}</span>
+                        {q.match_hint === 'possible_match' && (
+                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                            Possible match
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm font-medium text-slate-900">{q.question}</p>
+                      {q.related_profile_evidence && (
+                        <p className="text-xs text-slate-600">
+                          Related in your profile: {q.related_profile_evidence}
+                        </p>
+                      )}
+                      {q.helper_text && <p className="text-xs text-slate-500">{q.helper_text}</p>}
+                      <div role="radiogroup" aria-label={q.question} className="flex flex-wrap gap-2">
+                        {q.options.map((opt) => {
+                          const selected = entry.answer === opt;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              onClick={() => setAnswer(q.id, { answer: opt })}
+                              className={`px-3.5 py-1.5 rounded-lg border text-sm ${
+                                selected
+                                  ? 'bg-slate-900 text-white border-slate-900'
+                                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                              }`}
                             >
-                              {(
-                                [
-                                  { value: 'yes', label: 'Yes' },
-                                  { value: 'some', label: 'Some experience' },
-                                  { value: 'no', label: 'No' },
-                                ] as const
-                              ).map((opt) => {
-                                const selected = ans?.answer === opt.value;
-                                return (
-                                  <button
-                                    key={opt.value}
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={selected}
-                                    onClick={() => setQuestionAnswer(q, { answer: opt.value })}
-                                    className={`rounded-lg border px-3 py-2 text-sm font-semibold text-center transition-all ${
-                                      selected
-                                        ? 'border-[#D60041] bg-rose-50 text-[#D60041] ring-1 ring-[#D60041]'
-                                        : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
-                                    }`}
-                                  >
-                                    {opt.label}
-                                  </button>
-                                );
-                              })}
-                            </div>
+                              {ANSWER_LABELS[opt] || opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {(entry.answer === 'yes' || entry.answer === 'some') && (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          {q.ask_years && (
+                            <label className="text-xs text-slate-600 space-y-1">
+                              <span>Years (optional)</span>
+                              <input
+                                type="number"
+                                min={0}
+                                step={0.5}
+                                value={entry.years ?? ''}
+                                onChange={(e) => setAnswer(q.id, { years: e.target.value })}
+                                className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                              />
+                            </label>
+                          )}
+                          <label className={`text-xs text-slate-600 space-y-1 ${q.ask_years ? 'sm:col-span-2' : 'sm:col-span-3'}`}>
+                            <span>Details (optional)</span>
+                            <input
+                              type="text"
+                              value={entry.details || ''}
+                              onChange={(e) => setAnswer(q.id, { details: e.target.value })}
+                              placeholder="Where or how you gained this"
+                              className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                            />
+                          </label>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+              <div className="flex flex-wrap justify-between gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setStage('form')}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700"
+                >
+                  Back to form
+                </button>
+                <button
+                  type="button"
+                  disabled={!allAnswered || checking || !profile}
+                  onClick={() => profile && runCheck(profile, questions, answers)}
+                  className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm inline-flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {checking && <Loader2 className="w-4 h-4 animate-spin" />}
+                  Check my details
+                </button>
+              </div>
+              {checking && (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-2 animate-pulse">
+                  <p className="text-xs font-medium text-slate-700">
+                    Reviewing your answers against this position&apos;s minimum requirements...
+                  </p>
+                  <div className="h-3 w-2/3 rounded bg-slate-200" />
+                </div>
+              )}
+              {!allAnswered && (
+                <p className="text-xs text-slate-500">Please answer every question to continue.</p>
+              )}
+            </section>
+          )}
 
-                            {(ans?.answer === 'yes' || ans?.answer === 'some') && (
-                              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1">
-                                <div className={q.asks_years ? 'sm:col-span-9' : 'sm:col-span-12'}>
-                                  <label className="block text-xs font-medium text-slate-600 mb-1">
-                                    Brief details (where or how you used this)
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={ans?.details || ''}
-                                    onChange={(e) =>
-                                      setQuestionAnswer(q, { details: e.target.value })
-                                    }
-                                    placeholder="e.g., Used daily during my 2 years as Production Operator"
-                                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#D60041] focus:outline-none focus:ring-2 focus:ring-rose-100"
-                                  />
-                                </div>
-                                {q.asks_years && (
-                                  <div className="sm:col-span-3">
-                                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                                      Years
-                                    </label>
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      step={0.5}
-                                      value={ans?.years ?? ''}
-                                      onChange={(e) =>
-                                        setQuestionAnswer(q, {
-                                          years: e.target.value ? Number(e.target.value) : null,
-                                        })
-                                      }
-                                      placeholder="e.g., 2"
-                                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#D60041] focus:outline-none"
-                                    />
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
+          {stage === 'result' && result && (
+            <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
+              {result.passed ? (
+                <>
+                  <div className="flex items-start gap-2.5">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                    <div>
+                      <h2 className="text-base font-semibold text-slate-900">You can submit your application</h2>
+                      <p className="text-sm text-slate-600 mt-0.5">
+                        Your details meet the minimum requirements for this position.
+                      </p>
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-
-            {followupValidationError && (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-red-700">
-                {followupValidationError}
-              </p>
-            )}
-
-            <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setStage('form')}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Back to Form
-              </button>
-              <button
-                type="button"
-                disabled={loadingFollowups || checkingEligibility}
-                onClick={handleRunEligibilityCheck}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#D60041] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#b80037] disabled:opacity-60"
-              >
-                {checkingEligibility ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Checking eligibility...
-                  </>
-                ) : (
-                  <>
-                    <FileCheck2 className="w-4 h-4" />
-                    Check Eligibility
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* STAGE 3: ELIGIBILITY RESULT (STRICTLY ZERO PERCENTAGES OR SCORES!) */}
-        {stage === 'eligibility' && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs space-y-6">
-            {checkingEligibility || !eligibilityResult ? (
-              <div className="py-8 text-center space-y-3">
-                <Loader2 className="w-8 h-8 animate-spin text-[#D60041] mx-auto" />
-                <p className="text-base font-semibold text-slate-900">
-                  Checking your profile against the role requirements...
-                </p>
-                <p className="text-xs sm:text-sm text-slate-500">
-                  This only takes a moment. Please stay on this page.
-                </p>
-              </div>
-            ) : eligibilityResult.can_submit ? (
-              <div className="space-y-5">
-                <div className="flex items-start gap-3.5">
-                  <div className="h-11 w-11 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
-                    <CheckCircle2 className="w-6 h-6 text-emerald-700" />
-                  </div>
-                  <div>
-                    <h2 className="text-lg sm:text-xl font-bold text-slate-900">
-                      {eligibilityResult.status === 'PENDING_AI'
-                        ? 'Ready to submit (eligibility check pending)'
-                        : 'You are eligible to apply for this position'}
-                    </h2>
-                    <p className="text-sm text-slate-600 mt-1">{eligibilityResult.message}</p>
-                  </div>
-                </div>
-
-                {eligibilityResult.status === 'PENDING_AI' && (
-                  <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-xs sm:text-sm text-blue-900">
-                    Our automated verification service is momentarily busy, so your application will
-                    be queued as <strong>Eligibility check pending</strong> and processed
-                    automatically. Your application will never be rejected due to a system delay.
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => setStage('followups')}
-                    className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    Review Answers
-                  </button>
-                  <button
-                    type="button"
-                    disabled={submittingApp}
-                    onClick={handleTriggerSubmitModal}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#D60041] px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#b80037] disabled:opacity-60"
-                  >
-                    {submittingApp ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        Submitting...
-                      </>
-                    ) : (
-                      <>
-                        <Send className="w-4 h-4" />
-                        Submit Application
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              /* NOT ELIGIBLE (<80%) — STRICTLY NEUTRAL, NO PERCENTAGES/SCORES/WEIGHTS */
-              <div className="space-y-5">
-                <div className="flex items-start gap-3.5">
-                  <div className="h-11 w-11 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
-                    <AlertCircle className="w-6 h-6 text-amber-700" />
-                  </div>
-                  <div>
-                    <h2 className="text-lg sm:text-xl font-bold text-slate-900">
-                      Main requirements not met at this time
-                    </h2>
-                    <p className="text-sm text-slate-700 mt-1 leading-relaxed">
-                      {eligibilityResult.message}
-                    </p>
-                  </div>
-                </div>
-
-                {eligibilityResult.areas_needing_attention.length > 0 && (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                      Areas needing attention
-                    </p>
-                    <ul className="space-y-1.5">
-                      {eligibilityResult.areas_needing_attention.map((area, idx) => (
-                        <li
-                          key={idx}
-                          className="flex items-start gap-2 text-sm text-slate-700"
-                        >
-                          <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-amber-600 shrink-0" />
-                          <span>{area}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
-                  <div className="flex flex-wrap gap-2.5">
-                    {eligibilityResult.can_recheck && eligibilityResult.rechecks_remaining > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleRecheck}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:border-[#D60041] hover:text-[#D60041]"
-                      >
-                        <RefreshCw className="w-4 h-4" />
-                        Review & Re-check ({eligibilityResult.rechecks_remaining} left)
-                      </button>
-                    )}
+                  <div className="flex flex-wrap justify-end gap-2">
                     <button
                       type="button"
-                      onClick={() => navigate('/candidate/general-apply')}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                      onClick={handleReviewAnswers}
+                      className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700"
                     >
-                      <Compass className="w-4 h-4" />
-                      Find Matching Jobs
+                      Review my answers
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleProceedPassed}
+                      className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm"
+                    >
+                      Continue to submit
                     </button>
                   </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-start gap-2.5">
+                    <Info className="w-5 h-5 text-slate-500 shrink-0" />
+                    <div>
+                      <h2 className="text-base font-semibold text-slate-900">
+                        {stripApplicantPercentages(result.neutral_message || NEUTRAL_BELOW_MINIMUM_MESSAGE)}
+                      </h2>
+                      {result.areas_needing_attention.length > 0 && (
+                        <ul className="mt-2 list-disc pl-5 space-y-1 text-sm text-slate-700">
+                          {result.areas_needing_attention.map((area, i) => (
+                            <li key={i}>{stripApplicantPercentages(area)}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={handleReviewAnswers}
+                      className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm"
+                    >
+                      Review my answers
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmOpen(true)}
+                      className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700"
+                    >
+                      Submit anyway
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/candidate/findjobs')}
+                      className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700"
+                    >
+                      See other positions
+                    </button>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
 
-                  <button
-                    type="button"
-                    onClick={() => navigate('/candidate/findjobs')}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#D60041] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#b80037]"
-                  >
-                    Look at Other Open Positions
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* STAGE 4: SUBMITTED SUCCESS */}
-        {stage === 'submitted' && (
-          <div className="rounded-2xl border border-emerald-200 bg-white p-6 sm:p-10 shadow-xs text-center space-y-4">
-            <div className="h-14 w-14 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-8 h-8 text-emerald-600" />
+          {stage === 'submitting' && (
+            <div className="rounded-xl border border-slate-200 bg-white p-8 flex items-center justify-center gap-2.5 text-sm text-slate-600">
+              <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+              Submitting your application...
             </div>
-            <h2 className="text-2xl font-bold text-slate-900">Application Submitted</h2>
-            <p className="text-sm sm:text-base text-slate-600 max-w-lg mx-auto">
-              Thank you for applying for <strong>{job?.job_title}</strong>. Our hiring team will
-              review your application and keep you updated at every stage directly in your account.
-            </p>
-            {submittedApp?.status_display && (
-              <p className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3.5 py-1 text-xs font-semibold text-slate-700">
-                Current status: {submittedApp.status_display}
-              </p>
-            )}
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
-              <button
-                type="button"
-                onClick={() =>
-                  navigate(
-                    submittedApp?.id
-                      ? `/candidate/applicationtracking/${submittedApp.id}`
-                      : '/candidate/applicationtracking'
-                  )
-                }
-                className="rounded-xl bg-[#D60041] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#b80037]"
-              >
-                Track My Application
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/candidate/findjobs')}
-                className="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Explore More Positions
-              </button>
-            </div>
-          </div>
-        )}
-          </div>
+          )}
         </main>
       </div>
 
-      {/* Accessible Multi-Page Reminder Modal */}
-      <ReminderModal
-        open={modalOpen}
-        context={modalContext}
-        initialConsentGiven={!!profile?.ai_consent_given}
-        onClose={() => {
-          setModalOpen(false);
-          setPendingSubmitAfterModal(false);
-        }}
-        onComplete={handleReminderComplete}
+      <SubmitAnywayConfirmModal
+        open={confirmOpen}
+        busy={acknowledging}
+        onConfirm={handleConfirmSubmitAnyway}
+        onCancel={() => setConfirmOpen(false)}
       />
+
+      {reminder && (
+        <ReminderModal
+          open
+          context={reminder}
+          onClose={() => {
+            setReminder(null);
+            pendingAfterReminder.current = null;
+          }}
+          onComplete={() => {
+            const ctx = reminder;
+            markShown(ctx);
+            setReminder(null);
+            const next = pendingAfterReminder.current;
+            pendingAfterReminder.current = null;
+            if (next) next();
+          }}
+        />
+      )}
     </div>
   );
 };

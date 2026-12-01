@@ -35,8 +35,8 @@ DEFAULT_THRESHOLDS = {
     "fuzzy_match_threshold": 0.75,
     "minimum_match_score": 80.0,
     "eligibility_threshold": 80.0,
-    "ai_score_weight": 0.0,
-    "rule_score_weight": 1.0,
+    "ai_score_weight": 0.4,
+    "rule_score_weight": 0.6,
     "transferable_skills_cap": 2
 }
 
@@ -46,7 +46,7 @@ DEFAULT_RECRUITMENT_CONFIG = {
     "reapplication_cooldown_days": 0,
     "messaging_closure_days": 30,
     "allow_hired_elsewhere_withdrawal": False,
-    "eligibility_max_rechecks": 2,
+    "eligibility_threshold": 80.0,
 }
 
 RESUME_TIPS_CONFIG_KEY = "ats_resume_tips"
@@ -191,19 +191,21 @@ async def get_allow_hired_elsewhere_withdrawal(db: AsyncSession) -> bool:
 
 
 async def get_eligibility_threshold(db: AsyncSession) -> float:
-    """Global minimum eligibility threshold (default 80.0; >= threshold passes)."""
+    """Global default eligibility check threshold (default 80.0; configurable in System Configuration)."""
     config = await SystemConfigRepository.get_config_by_key(db, "eligibility_threshold")
     if config and config.value is not None:
         try:
             return max(0.0, min(100.0, float(config.value)))
         except Exception:
             pass
+    try:
+        params = await get_matching_parameters(db)
+        raw = (params.get("thresholds") or {}).get("eligibility_threshold")
+        if raw is not None:
+            return max(0.0, min(100.0, float(raw)))
+    except Exception:
+        pass
     return 80.0
-
-
-async def get_eligibility_max_rechecks(db: AsyncSession) -> int:
-    """Maximum re-checks allowed per (applicant, job) after initial check (default 2)."""
-    return await _get_int_config(db, "eligibility_max_rechecks", 2, 0, 10)
 
 
 async def get_recruitment_config(db: AsyncSession) -> Dict[str, Any]:
@@ -214,7 +216,6 @@ async def get_recruitment_config(db: AsyncSession) -> Dict[str, Any]:
         "messaging_closure_days": await get_messaging_closure_days(db),
         "allow_hired_elsewhere_withdrawal": await get_allow_hired_elsewhere_withdrawal(db),
         "eligibility_threshold": await get_eligibility_threshold(db),
-        "eligibility_max_rechecks": await get_eligibility_max_rechecks(db),
     }
 
 
@@ -239,10 +240,8 @@ async def update_recruitment_config(
         await update_config(db, "allow_hired_elsewhere_withdrawal", val, "recruitment", "Allow HR to mark remaining apps as Withdrawn – hired elsewhere in company", user_id)
     if updates.get("eligibility_threshold") is not None:
         val = max(0.0, min(100.0, float(updates["eligibility_threshold"])))
-        await update_config(db, "eligibility_threshold", str(val), "recruitment", "Default minimum eligibility score threshold (default 80)", user_id)
-    if updates.get("eligibility_max_rechecks") is not None:
-        val = max(0, min(10, int(updates["eligibility_max_rechecks"])))
-        await update_config(db, "eligibility_max_rechecks", str(val), "recruitment", "Maximum eligibility re-checks allowed per applicant per job", user_id)
+        await update_config(db, "eligibility_threshold", str(val), "recruitment", "Default minimum eligibility check threshold (default 80%)", user_id)
+        await update_matching_parameters(db, thresholds={"eligibility_threshold": val}, user_id=user_id)
     return await get_recruitment_config(db)
 
 async def get_matching_parameters(db: AsyncSession) -> dict:
@@ -382,6 +381,223 @@ async def delete_template(db: AsyncSession, template_id: int):
 
 async def get_performance_stats(db: AsyncSession):
     return await SystemConfigRepository.get_performance_stats(db)
+
+
+# ─── Phase 7: Interview Rubric Criteria & Final Performance Score Config ──────
+
+INTERVIEW_RUBRIC_CONFIG_KEY = "interview_rubric_criteria"
+FINAL_PERFORMANCE_WEIGHTS_KEY = "final_performance_weights"
+FINAL_PERFORMANCE_POLICY_KEY = "final_performance_missing_policy"
+
+DEFAULT_INTERVIEW_RUBRIC_CRITERIA: List[Dict[str, str]] = [
+    {
+        "id": "communication",
+        "label": "Communication & Clarity",
+        "description": "Articulates thoughts clearly, listens actively, and responds professionally.",
+    },
+    {
+        "id": "technical_knowledge",
+        "label": "Role & Technical Knowledge",
+        "description": "Demonstrates solid understanding of core tools, procedures, and role fundamentals.",
+    },
+    {
+        "id": "problem_solving",
+        "label": "Problem Solving & Judgment",
+        "description": "Approaches operational challenges logically and safely.",
+    },
+    {
+        "id": "relevant_experience",
+        "label": "Relevant Experience & Examples",
+        "description": "Provides concrete, verifiable examples matching submitted qualifications.",
+    },
+    {
+        "id": "attitude_fit",
+        "label": "Work Attitude & Team Fit",
+        "description": "Shows reliability, accountability, and alignment with workplace values.",
+    },
+]
+
+DEFAULT_FINAL_PERFORMANCE_WEIGHTS: Dict[str, float] = {
+    "job_match": 25.0,
+    "assessment": 35.0,
+    "initial_interview": 10.0,
+    "final_interview": 30.0,
+}
+
+ALLOWED_MISSING_COMPONENT_POLICIES = {
+    "renormalize_na_pending_incomplete",
+    "renormalize_available",
+}
+DEFAULT_MISSING_COMPONENT_POLICY = "renormalize_na_pending_incomplete"
+
+
+def validate_final_performance_weights(raw_weights: Any) -> Dict[str, float]:
+    """
+    Validate that Final Performance Score weights cover all 4 components
+    (`job_match`, `assessment`, `initial_interview`, `final_interview`),
+    are each >= 0, and total EXACLY 100.0 (within floating-point tolerance 0.01).
+    """
+    if not isinstance(raw_weights, dict):
+        raise ValueError("Final performance weights must be an object with job_match, assessment, initial_interview, and final_interview.")
+
+    required_keys = ("job_match", "assessment", "initial_interview", "final_interview")
+    parsed: Dict[str, float] = {}
+    for k in required_keys:
+        if k not in raw_weights or raw_weights[k] is None:
+            raise ValueError(f"Missing weight for '{k}'.")
+        try:
+            val = float(raw_weights[k])
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid numeric weight for '{k}'.") from exc
+        if val < 0.0 or val > 100.0:
+            raise ValueError(f"Weight for '{k}' must be between 0 and 100.")
+        parsed[k] = round(val, 4)
+
+    total = sum(parsed.values())
+    # Support 0-1 fractions ONLY if caller sent fractions summing to 1.0
+    if abs(total - 1.0) < 1e-4 and all(v <= 1.0 for v in parsed.values()):
+        parsed = {k: round(v * 100.0, 2) for k, v in parsed.items()}
+        total = sum(parsed.values())
+
+    if abs(total - 100.0) > 0.01:
+        raise ValueError(
+            f"Final performance weights must total exactly 100% (got {round(total, 2)}%)."
+        )
+    return {k: round(v, 2) for k, v in parsed.items()}
+
+
+def validate_interview_rubric_criteria(raw_criteria: Any) -> List[Dict[str, str]]:
+    if not isinstance(raw_criteria, list) or len(raw_criteria) < 1 or len(raw_criteria) > 15:
+        raise ValueError("Interview rubric must contain between 1 and 15 criteria.")
+    cleaned: List[Dict[str, str]] = []
+    seen_ids = set()
+    import re
+    for idx, item in enumerate(raw_criteria, start=1):
+        if not isinstance(item, dict):
+            raise ValueError("Each rubric criterion must be an object with id and label.")
+        label = str(item.get("label") or "").strip()
+        if not label:
+            raise ValueError(f"Criterion #{idx} label cannot be empty.")
+        raw_id = str(item.get("id") or "").strip()
+        slug = re.sub(r"[^a-z0-9_]+", "_", (raw_id or label).lower()).strip("_") or f"criterion_{idx}"
+        if slug in seen_ids:
+            slug = f"{slug}_{idx}"
+        seen_ids.add(slug)
+        cleaned.append(
+            {
+                "id": slug[:64],
+                "label": label[:120],
+                "description": str(item.get("description") or "").strip()[:300],
+            }
+        )
+    return cleaned
+
+
+async def get_interview_rubric_config(db: AsyncSession) -> Dict[str, Any]:
+    cfg = await SystemConfigRepository.get_config_by_key(db, INTERVIEW_RUBRIC_CONFIG_KEY)
+    criteria = [dict(c) for c in DEFAULT_INTERVIEW_RUBRIC_CRITERIA]
+    if cfg and cfg.value:
+        try:
+            loaded = json.loads(cfg.value)
+            if isinstance(loaded, list) and loaded:
+                criteria = validate_interview_rubric_criteria(loaded)
+        except Exception as exc:
+            logger.warning("Failed loading custom interview rubric criteria: %s", exc)
+    return {
+        "criteria": criteria,
+        "scale_min": 1,
+        "scale_max": 5,
+    }
+
+
+async def update_interview_rubric_config(
+    db: AsyncSession,
+    criteria: List[Dict[str, Any]],
+    user_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    validated = validate_interview_rubric_criteria(criteria)
+    await update_config(
+        db=db,
+        key=INTERVIEW_RUBRIC_CONFIG_KEY,
+        value=json.dumps(validated),
+        category="interview_rubric",
+        description="1-5 interview scoring rubric criteria for Initial and Final interviews",
+        user_id=user_id,
+    )
+    return {
+        "criteria": validated,
+        "scale_min": 1,
+        "scale_max": 5,
+    }
+
+
+async def reset_interview_rubric_config(
+    db: AsyncSession, user_id: Optional[int] = None
+) -> Dict[str, Any]:
+    await SystemConfigRepository.delete_config(db, INTERVIEW_RUBRIC_CONFIG_KEY)
+    return {
+        "criteria": [dict(c) for c in DEFAULT_INTERVIEW_RUBRIC_CRITERIA],
+        "scale_min": 1,
+        "scale_max": 5,
+    }
+
+
+async def get_final_performance_config(db: AsyncSession) -> Dict[str, Any]:
+    w_cfg = await SystemConfigRepository.get_config_by_key(db, FINAL_PERFORMANCE_WEIGHTS_KEY)
+    p_cfg = await SystemConfigRepository.get_config_by_key(db, FINAL_PERFORMANCE_POLICY_KEY)
+
+    weights = dict(DEFAULT_FINAL_PERFORMANCE_WEIGHTS)
+    if w_cfg and w_cfg.value:
+        try:
+            loaded = json.loads(w_cfg.value)
+            weights = validate_final_performance_weights(loaded)
+        except Exception as exc:
+            logger.warning("Failed loading final performance weights: %s", exc)
+
+    policy = DEFAULT_MISSING_COMPONENT_POLICY
+    if p_cfg and p_cfg.value:
+        cand_pol = str(p_cfg.value).strip()
+        if cand_pol in ALLOWED_MISSING_COMPONENT_POLICIES:
+            policy = cand_pol
+
+    return {
+        "weights": weights,
+        "missing_component_policy": policy,
+    }
+
+
+async def update_final_performance_config(
+    db: AsyncSession,
+    *,
+    weights: Optional[Dict[str, Any]] = None,
+    missing_component_policy: Optional[str] = None,
+    user_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    if weights is not None:
+        validated_w = validate_final_performance_weights(weights)
+        await update_config(
+            db=db,
+            key=FINAL_PERFORMANCE_WEIGHTS_KEY,
+            value=json.dumps(validated_w),
+            category="final_performance",
+            description="Global default Final Performance Score weights (Job Match / Assessment / Initial Interview / Final Interview = 100%)",
+            user_id=user_id,
+        )
+    if missing_component_policy is not None:
+        pol = str(missing_component_policy).strip()
+        if pol not in ALLOWED_MISSING_COMPONENT_POLICIES:
+            raise ValueError(
+                f"missing_component_policy must be one of {sorted(ALLOWED_MISSING_COMPONENT_POLICIES)}."
+            )
+        await update_config(
+            db=db,
+            key=FINAL_PERFORMANCE_POLICY_KEY,
+            value=pol,
+            category="final_performance",
+            description="Missing / incomplete component behavior for Final Performance Score",
+            user_id=user_id,
+        )
+    return await get_final_performance_config(db)
 
 
 import sys

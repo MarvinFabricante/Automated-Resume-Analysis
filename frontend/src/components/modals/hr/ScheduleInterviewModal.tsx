@@ -78,6 +78,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
     description: '',
     selectedSlot: null
   });
+  const [interviewStage, setInterviewStage] = useState<'initial' | 'final'>('initial');
 
   const location = venue.interviewType === 'Onsite' ? venue.location : '';
   const meetingLink = venue.interviewType === 'Online' ? venue.meetingLink : '';
@@ -284,6 +285,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
         description: formData.description,
         start_time: finalStart,
         end_time: finalEnd,
+        interview_stage: interviewStage,
         ...venuePayload(venue),
         ...(selectedCombinedIds.length > 1 ? { combined_application_ids: selectedCombinedIds } : {}),
         ...(customMsg.isCustomized
@@ -442,6 +444,39 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
                   <FileText size={16} className="text-[#d81159]" /> Interview Details
                 </h3>
                 <div className="grid grid-cols-1 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Interview Stage</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          ['initial', 'Initial Interview'],
+                          ['final', 'Final Interview'],
+                        ] as const
+                      ).map(([stageKey, stageLabel]) => (
+                        <button
+                          key={stageKey}
+                          type="button"
+                          onClick={() => {
+                            setInterviewStage(stageKey);
+                            setFormData((prev) => ({
+                              ...prev,
+                              title:
+                                prev.title === 'Initial Interview' || prev.title === 'Final Interview'
+                                  ? stageLabel
+                                  : prev.title,
+                            }));
+                          }}
+                          className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                            interviewStage === stageKey
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white text-slate-700 border-gray-200 hover:bg-gray-50'
+                          }`}
+                        >
+                          {stageLabel}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="space-y-2">
                     <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Event Title</label>
                     <input

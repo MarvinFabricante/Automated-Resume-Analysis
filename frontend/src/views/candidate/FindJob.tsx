@@ -40,6 +40,8 @@ interface DisplayJob {
   certifications_requirements: string;
   experience_requirements: string;
   is_active: boolean;
+  closing_at?: string | null;
+  closing_soon?: boolean;
 }
 
 const FindJob: React.FC = () => {
@@ -124,7 +126,9 @@ const FindJob: React.FC = () => {
           education_requirements: job.education_requirements || '',
           certifications_requirements: job.certifications_requirements || '',
           experience_requirements: job.experience_requirements || '',
-          is_active: job.is_active ?? true
+          is_active: job.is_active ?? true,
+          closing_at: job.closing_at || null,
+          closing_soon: Boolean(job.closing_soon),
         }));
 
         setJobs(transformedData);
@@ -330,11 +334,11 @@ const FindJob: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => navigate('/candidate/general-apply')}
+                    onClick={() => navigate('/candidate/apply')}
                     className="px-4 py-2 rounded-xl bg-[#D10043] hover:bg-white hover:text-slate-900 text-white font-black text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
                   >
                     <FileUp size={14} />
-                    <span>Find Matching Jobs</span>
+                    <span>General Application</span>
                   </button>
                 </div>
               </div>
@@ -576,11 +580,11 @@ const FindJob: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => navigate('/candidate/general-apply')}
+                    onClick={() => navigate('/candidate/apply')}
                     className="inline-flex items-center gap-2 px-7 py-3.5 bg-[#D10043] hover:bg-slate-900 text-white rounded-2xl font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-[#D10043]/20 active:scale-95 cursor-pointer"
                   >
                     <FileUp size={15} />
-                    <span>Find Matching Jobs</span>
+                    <span>General Application</span>
                   </button>
                 </div>
               </div>
@@ -613,12 +617,22 @@ const FindJob: React.FC = () => {
                               <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-[#D10043]">
                                 {job.department}
                               </span>
-                              <div className="flex items-center gap-1.5 mt-0.5">
+                                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                                   {job.is_active ? 'Hiring Now' : 'Closed'}
                                 </span>
+                                {job.closing_soon && (
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold">
+                                    Closing soon
+                                  </span>
+                                )}
                               </div>
+                              {job.closing_at && (
+                                <p className="text-[11px] text-slate-500 mt-1">
+                                  Applications close on {new Date(job.closing_at).toLocaleDateString()}
+                                </p>
+                              )}
                             </div>
                           </div>
 

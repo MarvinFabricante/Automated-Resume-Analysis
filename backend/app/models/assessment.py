@@ -1,51 +1,18 @@
+"""
+Phase 6 Models: Google Forms Assessment Assignments & HR Review Queue (Duplicates / Unmatched).
+Stored under the same retention & anonymization rules as applications (personal answers/emails
+are scrubbed on anonymization while statistical 0–100 `assessment_score` and timestamps are kept).
+"""
+
+from __future__ import annotations
+
 from datetime import datetime
 from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, JSON, String, Text
-from sqlalchemy.orm import relationship
 from app.utils.database import Base
 
 
-class JobAssessment(Base):
-    """
-    Versioned job-specific assessment attached to a JobDescription.
-    Answer keys (`correct_option_index`, `rubric`, `sample_answer`) live strictly inside
-    `questions` on the server and are NEVER serialized to applicant endpoints.
-    HR/Admin must approve (`is_approved=True`) before an assessment-enabled job can go Active.
-    """
-
-    __tablename__ = "job_assessments"
-
-    id = Column(Integer, primary_key=True, index=True)
-    job_id = Column(Integer, ForeignKey("job_descriptions.id", ondelete="CASCADE"), nullable=False, index=True)
-    version = Column(Integer, nullable=False, default=1)
-    title = Column(String(255), nullable=False, default="Job-Specific Assessment")
-    instructions = Column(Text, nullable=True)
-    questions = Column(JSON, nullable=False, default=list)
-
-    time_limit_minutes = Column(Integer, nullable=False, default=30)
-    passing_score = Column(Float, nullable=False, default=70.0)
-    deadline_days = Column(Integer, nullable=False, default=5)
-
-    is_approved = Column(Boolean, nullable=False, default=False)
-    approved_by = Column(String(255), nullable=True)
-    approved_at = Column(DateTime, nullable=True)
-    generated_by_ai = Column(Boolean, nullable=False, default=False)
-
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
-
-    job = relationship("JobDescription", foreign_keys=[job_id], lazy="selectin")
-
-
-class AssessmentAttempt(Base):
-    """
-    Single attempt per JobApplication for a JobAssessment.
-    - Multiple choice is auto-scored immediately on submit.
-    - Open-ended answers receive a Gemini-suggested score (`open_suggested_scores`)
-      that HR confirms or overrides (`open_confirmed_scores`).
-    - No automatic rejection occurs from assessment scores.
-    """
-
-    __tablename__ = "assessment_attempts"
+class AssessmentAssignment(Base):
+    __tablename__ = "assessment_assignments"
 
     id = Column(Integer, primary_key=True, index=True)
     application_id = Column(
@@ -55,34 +22,90 @@ class AssessmentAttempt(Base):
         nullable=False,
         index=True,
     )
-    assessment_id = Column(Integer, ForeignKey("job_assessments.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    job_id = Column(
+        Integer,
+        ForeignKey("job_descriptions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
 
-    status = Column(String(32), nullable=False, default="SENT", index=True)  # SENT | IN_PROGRESS | SUBMITTED | REVIEWED | EXPIRED
-    sent_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    sent_by = Column(String(255), nullable=True)
+    # Unique application code matched against Google Form short-answer "Application code"
+    application_code = Column(String(64), unique=True, nullable=False, index=True)
+
+    # Snapshot of Google Form responder URL, optional form ID, instructions & deadline
+    form_url = Column(String(1024), nullable=False)
+    form_id = Column(String(256), nullable=True)
+    prefill_entry = Column(String(64), nullable=True)
+    instructions = Column(Text, nullable=True)
     deadline_at = Column(DateTime, nullable=True)
+
+    # Lifecycle status: Assigned -> In progress -> Submitted -> Scored
+    status = Column(String(32), nullable=False, default="Assigned", index=True)
+
+    assigned_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    assigned_by = Column(String(255), nullable=True)
     started_at = Column(DateTime, nullable=True)
-    submitted_at = Column(DateTime, nullable=True)
-    honesty_confirmed_at = Column(DateTime, nullable=True)
+    applicant_submitted_at = Column(DateTime, nullable=True)
+    synced_at = Column(DateTime, nullable=True)
+    scored_at = Column(DateTime, nullable=True)
+    reminder_sent_at = Column(DateTime, nullable=True)
+    expired_notified_at = Column(DateTime, nullable=True)
 
-    # Autosaved applicant answers: {question_id: {"selected_option": int | None, "text_answer": str | None, "updated_at": iso}}
-    answers = Column(JSON, nullable=False, default=dict)
+    # Matched first valid response metadata & answers (HR ONLY — never sent to applicants; scrubbed on retention)
+    matched_response_id = Column(String(256), nullable=True, index=True)
+    respondent_email = Column(String(255), nullable=True)
+    raw_answers = Column(JSON, nullable=True, default=list)
+    has_unscored_open_ended = Column(Boolean, nullable=False, default=False)
 
-    # Scoring breakdown
-    mcq_score = Column(Float, nullable=True)
-    mcq_max = Column(Float, nullable=True)
-    open_suggested_scores = Column(JSON, nullable=False, default=dict)   # {q_id: {suggested_score, max_points, rationale, confidence}}
-    open_confirmed_scores = Column(JSON, nullable=False, default=dict)   # {q_id: {score, max_points, hr_comment}}
-    total_score = Column(Float, nullable=True)
-    total_max = Column(Float, nullable=True)
-    percentage_score = Column(Float, nullable=True)
-
+    # Quiz & total points + normalized 0–100 score (HR ONLY — never shown to applicants)
+    auto_earned_points = Column(Float, nullable=True)
+    auto_max_points = Column(Float, nullable=True)
+    total_earned_points = Column(Float, nullable=True)
+    total_max_points = Column(Float, nullable=True)
+    assessment_score = Column(Float, nullable=True)  # 0.0 - 100.0
+    scoring_source = Column(String(64), nullable=True)  # google_forms_api | csv_import | manual_hr
     hr_notes = Column(Text, nullable=True)
-    reviewed_by = Column(String(255), nullable=True)
-    reviewed_at = Column(DateTime, nullable=True)
+    scored_by = Column(String(255), nullable=True)
+    last_sync_error = Column(Text, nullable=True)
 
+    # Retention & anonymization flag
+    is_anonymized = Column(Boolean, nullable=False, default=False)
+
+
+class AssessmentReviewItem(Base):
+    """HR review list for duplicate or unmatched Google Form / CSV assessment responses."""
+
+    __tablename__ = "assessment_review_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    job_id = Column(
+        Integer,
+        ForeignKey("job_descriptions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    application_id = Column(
+        Integer,
+        ForeignKey("job_applications.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    response_id = Column(String(256), nullable=False, index=True)
+    submitted_code = Column(String(128), nullable=True)
+    respondent_email = Column(String(255), nullable=True)
+    submitted_at = Column(DateTime, nullable=True)
+    issue_type = Column(String(32), nullable=False, index=True)  # duplicate | unmatched
+    raw_payload = Column(JSON, nullable=True)
+
+    resolved = Column(Boolean, nullable=False, default=False)
+    resolution_note = Column(Text, nullable=True)
+    resolved_by = Column(String(255), nullable=True)
+    resolved_at = Column(DateTime, nullable=True)
+    is_anonymized = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
-
-    assessment = relationship("JobAssessment", foreign_keys=[assessment_id], lazy="selectin")

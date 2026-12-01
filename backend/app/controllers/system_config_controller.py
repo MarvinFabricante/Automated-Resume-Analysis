@@ -13,7 +13,9 @@ from app.schemas.system_config_schema import (
     FormTemplateResponse, FormTemplateCreate, FormTemplateUpdate,
     SystemPerformanceResponse,
     NotificationTemplatesUpdate, NotificationTemplatesResetRequest,
-    ResumeTipsConfigResponse, ResumeTipsConfigUpdate
+    ResumeTipsConfigResponse, ResumeTipsConfigUpdate,
+    InterviewRubricConfigResponse, InterviewRubricConfigUpdate,
+    FinalPerformanceConfigResponse, FinalPerformanceConfigUpdate,
 )
 from app.services.system_config_service import system_config_service
 from app.services import message_template_service
@@ -31,8 +33,10 @@ router = APIRouter(prefix="/system-config", tags=["System Configuration"])
 @cache_response("matching_config", ttl=3600)
 async def get_matching_config(
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(require_role("ADMIN"))
+    current_user: dict = Depends(get_current_user)
 ):
+    if (current_user.get("role") or "").strip().upper() not in ("ADMIN", "HR"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
     return await system_config_service.get_matching_parameters(db)
 
 
@@ -494,17 +498,120 @@ async def get_gemini_pool_status(
 
 
 @router.post("/gemini/health-check")
-async def run_admin_gemini_health_check(
+async def trigger_gemini_health_check(
     current_user: dict = Depends(require_role("ADMIN")),
 ):
     """
-    Admin AI Service Check: performs ONE tiny test call to Gemini and returns
-    key presence, model validity, success or error category, and latency.
-    Never exposes raw API keys or secrets.
+    Execute a single lightweight Gemini JSON ping (temperature=0) to verify key pool
+    and model reachability without exposing raw credentials.
     """
     import asyncio
     from app.services.gemini_service import run_gemini_health_check
 
     result = await asyncio.to_thread(run_gemini_health_check)
     return result.model_dump()
+
+
+# ─── Phase 7: Interview Rubric & Final Performance Score Config ───────────────
+
+@router.get("/interview-rubric", response_model=InterviewRubricConfigResponse)
+async def get_interview_rubric(
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if (current_user.get("role") or "").strip().upper() not in ("ADMIN", "HR"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+    return await system_config_service.get_interview_rubric_config(db)
+
+
+@router.put("/interview-rubric", response_model=InterviewRubricConfigResponse)
+async def update_interview_rubric(
+    payload: InterviewRubricConfigUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(require_role("ADMIN")),
+):
+    try:
+        updated = await system_config_service.update_interview_rubric_config(
+            db,
+            [c.model_dump() for c in payload.criteria],
+            user_id=current_user.get("id"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+
+    await audit_service.record_activity(
+        db=db,
+        user_id=current_user.get("id"),
+        action="UPDATE_CONFIG",
+        target="Interview Rubric Criteria",
+        details=f"Admin updated interview rubric criteria ({len(updated['criteria'])} criteria).",
+    )
+    return updated
+
+
+@router.post("/interview-rubric/reset", response_model=InterviewRubricConfigResponse)
+async def reset_interview_rubric(
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(require_role("ADMIN")),
+):
+    updated = await system_config_service.reset_interview_rubric_config(
+        db, user_id=current_user.get("id")
+    )
+    await audit_service.record_activity(
+        db=db,
+        user_id=current_user.get("id"),
+        action="UPDATE_CONFIG",
+        target="Interview Rubric Criteria",
+        details="Admin reset interview rubric criteria to default 5 criteria.",
+    )
+    return updated
+
+
+@router.get("/final-performance", response_model=FinalPerformanceConfigResponse)
+async def get_final_performance_settings(
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if (current_user.get("role") or "").strip().upper() not in ("ADMIN", "HR"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+    return await system_config_service.get_final_performance_config(db)
+
+
+@router.put("/final-performance", response_model=FinalPerformanceConfigResponse)
+async def update_final_performance_settings(
+    payload: FinalPerformanceConfigUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(require_role("ADMIN")),
+):
+    old_cfg = await system_config_service.get_final_performance_config(db)
+    try:
+        updated = await system_config_service.update_final_performance_config(
+            db,
+            weights=payload.weights.model_dump() if payload.weights is not None else None,
+            missing_component_policy=payload.missing_component_policy,
+            user_id=current_user.get("id"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+
+    await audit_service.record_activity(
+        db=db,
+        user_id=current_user.get("id"),
+        action="UPDATE_FINAL_PERFORMANCE_WEIGHTS",
+        target="Final Performance Score Config",
+        details=(
+            f"Final performance config changed from weights={old_cfg['weights']}, "
+            f"policy={old_cfg['missing_component_policy']} to weights={updated['weights']}, "
+            f"policy={updated['missing_component_policy']}."
+        ),
+    )
+
+    try:
+        from app.services import phase7_evaluation_service
+        await phase7_evaluation_service.recalculate_all_existing_final_snapshots(db)
+    except Exception:
+        pass
+
+    return updated
+
 

@@ -71,7 +71,7 @@ async def create_shortlist_roster(
                 raise ValueError(
                     f"Cannot add withdrawn application #{app_id} ({app_obj.candidate_name or 'Applicant'}) to a shortlist roster."
                 )
-            if not is_shortlist_eligible_status(app_obj.status):
+            if is_resolved_status(app_obj.status) or not is_shortlist_eligible_status(app_obj.status):
                 raise ValueError(
                     f"Cannot add application #{app_id} ({app_obj.candidate_name or 'Applicant'}) with status '{normalize_status(app_obj.status)}' to a shortlist roster."
                 )
@@ -667,7 +667,7 @@ async def add_application_to_roster(
         raise ValueError("Application not found.")
     if is_withdrawn_status(target_app.status):
         raise ValueError("Cannot add a withdrawn application to a shortlist roster.")
-    if not is_shortlist_eligible_status(target_app.status):
+    if is_resolved_status(target_app.status) or not is_shortlist_eligible_status(target_app.status):
         raise ValueError(
             f"Cannot add an application with status '{normalize_status(target_app.status)}' to a shortlist roster."
         )

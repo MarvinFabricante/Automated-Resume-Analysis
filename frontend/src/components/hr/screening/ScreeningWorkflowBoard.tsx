@@ -53,6 +53,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
   const [columnOverrides, setColumnOverrides] = useState<Record<string, 'recommended' | 'below'>>({});
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [searchFilter, setSearchFilter] = useState<string>('');
+  const [belowMinFilter, setBelowMinFilter] = useState<'all' | 'below_proceeded' | 'met_minimum'>('all');
   const [draggedCandidateId, setDraggedCandidateId] = useState<string | null>(null);
 
   // Filter candidates relevant to this job AND strictly exclude Withdrawn, Passed, and Not Selected
@@ -118,11 +119,14 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
     return { recommended: rec, belowThreshold: below };
   }, [jobCandidates, minThreshold, columnOverrides]);
 
-  // Apply search query filter
+  // Apply search query & below-minimum proceed filter
   const filterList = (list: any[]) => {
-    if (!searchFilter.trim()) return list;
-    const q = searchFilter.toLowerCase();
+    const q = searchFilter.trim().toLowerCase();
     return list.filter((c) => {
+      const proceededBelow = Boolean(c.below_minimum_proceeded || c.eligibility_flag);
+      if (belowMinFilter === 'below_proceeded' && !proceededBelow) return false;
+      if (belowMinFilter === 'met_minimum' && proceededBelow) return false;
+      if (!q) return true;
       const name = (c.name || c.candidate_name || '').toLowerCase();
       const email = (c.email || c.candidate_email || '').toLowerCase();
       const skills = Array.isArray(c.skills) ? c.skills.join(' ').toLowerCase() : '';
@@ -234,15 +238,27 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
 
       {/* Filter and Bulk Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="relative w-full sm:w-72">
-          <Search size={15} className="absolute left-3 top-3 text-slate-400" />
-          <input
-            type="text"
-            value={searchFilter}
-            onChange={(e) => setSearchFilter(e.target.value)}
-            placeholder="Filter candidates by name or skill..."
-            className="w-full pl-9 pr-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-[#D60041]"
-          />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative w-full sm:w-72">
+            <Search size={15} className="absolute left-3 top-3 text-slate-400" />
+            <input
+              type="text"
+              value={searchFilter}
+              onChange={(e) => setSearchFilter(e.target.value)}
+              placeholder="Filter candidates by name or skill..."
+              className="w-full pl-9 pr-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-[#D60041]"
+            />
+          </div>
+          <select
+            aria-label="Filter by eligibility proceed flag"
+            value={belowMinFilter}
+            onChange={(e) => setBelowMinFilter(e.target.value as any)}
+            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#D60041]"
+          >
+            <option value="all">All eligibility flags</option>
+            <option value="below_proceeded">Below minimum – applicant chose to proceed</option>
+            <option value="met_minimum">Met minimum threshold</option>
+          </select>
         </div>
 
         {selectedIds.length > 0 && (
@@ -363,6 +379,11 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                               {candidate.status || 'Submitted'}
                             </span>
+                            {(candidate.below_minimum_proceeded || candidate.eligibility_flag) && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                                {candidate.eligibility_flag || 'Below minimum – applicant chose to proceed'}
+                              </span>
+                            )}
                             {(() => {
                               const eduSt = (candidate.education_status || candidate.education_reason)
                                 ? resolveCriterionStatus({
@@ -511,6 +532,11 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                               {candidate.status || 'Submitted'}
                             </span>
+                            {(candidate.below_minimum_proceeded || candidate.eligibility_flag) && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                                {candidate.eligibility_flag || 'Below minimum – applicant chose to proceed'}
+                              </span>
+                            )}
                             {(() => {
                               const eduSt = (candidate.education_status || candidate.education_reason)
                                 ? resolveCriterionStatus({

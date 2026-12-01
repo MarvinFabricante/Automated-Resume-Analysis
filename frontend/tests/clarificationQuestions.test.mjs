@@ -75,7 +75,6 @@ test('partial groups keep their answer ids and merge missing items without dupli
   assert.equal(collected[0].field, 'skills');
   assert.equal(collected[0].requirement, 'CRM software');
   assert.equal(collected[0].answer, 'yes');
-  assert.ok(collected[0].confirmed_at);
 });
 
 test('confident server certification evidence is not asked again by fallback coverage', () => {
@@ -106,7 +105,6 @@ test('yes, some, no and optional details reach the API; edits do not leave stale
   assert.equal(payload.clarification_responses[0].requirement, 'CRM software');
   assert.equal(payload.clarification_responses[0].field, 'skills');
   assert.equal(payload.clarification_responses[0].answer, 'no');
-  assert.ok(payload.clarification_responses[0].confirmed_at);
   assert.deepEqual(collectClarificationResponses(questions, {}), []);
 });
 

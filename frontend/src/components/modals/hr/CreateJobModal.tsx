@@ -12,6 +12,14 @@ import { useAppSelector } from '../../../redux/store';
 import { JobScoringWeights, DEFAULT_JOB_SCORING_WEIGHTS } from '../../../types';
 import { cleanRequirementInput } from '../../../utils/criterionStatus';
 import JobScoringWeightsEditor, { isWeightsBalanced } from './JobScoringWeightsEditor';
+import GoogleFormAssessmentSetup from '../../hr/jobManagement/GoogleFormAssessmentSetup';
+import JobFinalScoreWeightsEditor from '../../hr/jobManagement/JobFinalScoreWeightsEditor';
+import { validateGoogleFormResponderLink } from '../../../utils/googleFormsAssessmentHelpers';
+import {
+  DEFAULT_FINAL_PERFORMANCE_WEIGHTS,
+  FinalPerformanceWeights,
+  validateFinalPerformanceWeights,
+} from '../../../utils/phase7Helpers';
 import { SelectWithOther, MultiSelectDropdownWithOther } from '../../common/SelectWithOther';
 import {
   COMMON_JOB_TITLES,
@@ -42,20 +50,30 @@ interface FormDataState {
   education_requirements: string;
   experience_requirements: string;
   certifications_requirements: string;
-  eligibility_threshold: number;
-  required_documents_text: string;
-  assessment_enabled: boolean;
+  eligibility_threshold: string;
+  duration_mode: 'none' | 'datetime' | 'days';
+  closing_at: string;
+  close_after_days: string;
+  max_applications: string;
+  close_non_shortlisted_action: 'not_selected' | 'keep';
+  assessment_form_url: string;
+  assessment_form_id: string;
+  assessment_prefill_entry: string;
+  assessment_deadline_days: string;
+  assessment_instructions: string;
   assessment_auto_send: boolean;
+  use_custom_final_weights: boolean;
+  final_score_weights: FinalPerformanceWeights;
   is_active: boolean;
   scoring_weights: JobScoringWeights;
 }
 
 const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSuccess }) => {
   const role = useAppSelector((state) => state.auth.role);
-  const isAdmin = String(role || '').toUpperCase() === 'ADMIN';
-  const totalSteps = isAdmin ? 4 : 3;
+  const isHR = String(role || '').toUpperCase() === 'HR';
+  const totalSteps = 4;
   const { data: matchingConfig } = useGetMatchingConfigQuery(undefined, {
-    skip: !isOpen || !isAdmin,
+    skip: !isOpen || !isHR,
   });
   const globalDefaultWeights: JobScoringWeights = {
     skills_weight: matchingConfig?.weights?.skills_weight ?? DEFAULT_JOB_SCORING_WEIGHTS.skills_weight,
@@ -80,10 +98,20 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSucc
     education_requirements: '',
     experience_requirements: '',
     certifications_requirements: '',
-    eligibility_threshold: 80,
-    required_documents_text: '',
-    assessment_enabled: false,
+    eligibility_threshold: '',
+    duration_mode: 'none',
+    closing_at: '',
+    close_after_days: '',
+    max_applications: '',
+    close_non_shortlisted_action: 'not_selected',
+    assessment_form_url: '',
+    assessment_form_id: '',
+    assessment_prefill_entry: '',
+    assessment_deadline_days: '3',
+    assessment_instructions: '',
     assessment_auto_send: false,
+    use_custom_final_weights: false,
+    final_score_weights: { ...DEFAULT_FINAL_PERFORMANCE_WEIGHTS },
     is_active: true,
     scoring_weights: { ...DEFAULT_JOB_SCORING_WEIGHTS }
   });
@@ -123,12 +151,24 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSucc
     } else if (step === 2) {
       if (!formData.location) newErrors.location = 'Location is required';
       if (!formData.salary_range) newErrors.salary_range = 'Salary range is required';
+      if (formData.assessment_form_url.trim()) {
+        const linkCheck = validateGoogleFormResponderLink(formData.assessment_form_url);
+        if (!linkCheck.valid) {
+          newErrors.assessment_form_url = linkCheck.error || 'Invalid Google Form responder link.';
+        }
+      }
     } else if (step === 3) {
       if (!formData.description) newErrors.description = 'Description is required';
       if (!formData.skills_requirements) newErrors.skills_requirements = 'Skills are required';
     } else if (step === 4) {
-      if (isAdmin && !isWeightsBalanced(effectiveWeights)) {
+      if (!isWeightsBalanced(effectiveWeights)) {
         newErrors.scoring_weights = 'Scoring weights must add up to 100%.';
+      }
+      if (formData.use_custom_final_weights) {
+        const fwCheck = validateFinalPerformanceWeights(formData.final_score_weights);
+        if (!fwCheck.valid) {
+          newErrors.final_score_weights = fwCheck.error || 'Final performance weights must add up to 100%.';
+        }
       }
     }
     setErrors(newErrors);
@@ -182,25 +222,58 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSucc
     setStatus({ type: null, message: '' });
 
     try {
-      const normalizedForm = {
-        ...formData,
+      const parsedThreshold =
+        formData.eligibility_threshold.trim() !== ''
+          ? Math.max(0, Math.min(100, Number(formData.eligibility_threshold)))
+          : null;
+      const parsedCap =
+        formData.max_applications.trim() !== ''
+          ? Math.max(1, Math.floor(Number(formData.max_applications)))
+          : null;
+      const parsedDays =
+        formData.duration_mode === 'days' && formData.close_after_days.trim() !== ''
+          ? Math.max(1, Math.floor(Number(formData.close_after_days)))
+          : null;
+      const parsedClosingAt =
+        formData.duration_mode === 'datetime' && formData.closing_at.trim() !== ''
+          ? new Date(formData.closing_at).toISOString()
+          : null;
+      const linkCheck = validateGoogleFormResponderLink(formData.assessment_form_url);
+      const parsedAssessDays =
+        formData.assessment_deadline_days.trim() !== ''
+          ? Math.max(1, Math.min(90, Math.floor(Number(formData.assessment_deadline_days))))
+          : null;
+
+      const payload = {
+        job_id: formData.job_id,
+        job_title: formData.job_title,
+        department: formData.department,
+        location: formData.location,
+        job_type: formData.job_type,
+        salary_range: formData.salary_range,
+        description: formData.description,
         skills_requirements: cleanRequirementInput(formData.skills_requirements),
         education_requirements: cleanRequirementInput(formData.education_requirements),
         experience_requirements: cleanRequirementInput(formData.experience_requirements),
         certifications_requirements: cleanRequirementInput(formData.certifications_requirements),
-        eligibility_threshold: Number(formData.eligibility_threshold) || 80,
-        required_documents: formData.required_documents_text
-          .split(',')
-          .map((d) => d.trim())
-          .filter(Boolean),
-        assessment_enabled: formData.assessment_enabled,
-        assessment_auto_send: formData.assessment_auto_send,
-        is_active: formData.assessment_enabled ? false : formData.is_active,
+        eligibility_threshold: Number.isFinite(parsedThreshold) ? parsedThreshold : null,
+        closing_at: parsedClosingAt,
+        close_after_days: Number.isFinite(parsedDays) ? parsedDays : null,
+        max_applications: Number.isFinite(parsedCap) ? parsedCap : null,
+        close_non_shortlisted_action: formData.close_non_shortlisted_action,
+        assessment_form_url: linkCheck.normalizedUrl || null,
+        assessment_form_id: formData.assessment_form_id.trim() || null,
+        assessment_prefill_entry: formData.assessment_prefill_entry.trim() || null,
+        assessment_deadline_days: Number.isFinite(parsedAssessDays) ? parsedAssessDays : null,
+        assessment_instructions: formData.assessment_instructions.trim() || null,
+        assessment_auto_send: Boolean(formData.assessment_auto_send),
+        final_score_weights: formData.use_custom_final_weights
+          ? formData.final_score_weights
+          : null,
+        is_active: formData.is_active,
+        status: formData.is_active ? 'ACTIVE' : 'DRAFT',
+        scoring_weights: effectiveWeights,
       };
-      const { required_documents_text: _reqTxt, ...cleanPayload } = normalizedForm;
-      const payload = isAdmin
-        ? { ...cleanPayload, scoring_weights: effectiveWeights }
-        : (({ scoring_weights: _ignored, ...rest }) => rest)(cleanPayload);
       const result = await createJob(payload).unwrap();
       
       setStatus({ type: 'success', message: 'Job posting has been created successfully!' });
@@ -215,10 +288,20 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSucc
           description: '', skills_requirements: '', 
           education_requirements: '', experience_requirements: '',
           certifications_requirements: '',
-          eligibility_threshold: 80,
-          required_documents_text: '',
-          assessment_enabled: false,
+          eligibility_threshold: '',
+          duration_mode: 'none',
+          closing_at: '',
+          close_after_days: '',
+          max_applications: '',
+          close_non_shortlisted_action: 'not_selected',
+          assessment_form_url: '',
+          assessment_form_id: '',
+          assessment_prefill_entry: '',
+          assessment_deadline_days: '3',
+          assessment_instructions: '',
           assessment_auto_send: false,
+          use_custom_final_weights: false,
+          final_score_weights: { ...DEFAULT_FINAL_PERFORMANCE_WEIGHTS },
           is_active: true,
           scoring_weights: { ...globalDefaultWeights }
         });
@@ -235,7 +318,7 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSucc
   const labelClasses = "flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700 mb-2 ml-1";
 
   const renderStepIndicator = () => {
-    const steps = isAdmin ? [1, 2, 3, 4] : [1, 2, 3];
+    const steps = [1, 2, 3, 4];
     const stepLabels: Record<number, string> = {
       1: 'General',
       2: 'Details',
@@ -460,10 +543,12 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSucc
                   </div>
 
                   <div className="md:col-span-2 mt-2 sm:mt-4">
-                    <div className="p-4 sm:p-6 rounded-2xl bg-gradient-to-br from-gray-50 to-white border border-gray-100 flex items-center justify-between">
+                    <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-gray-50 to-white border border-gray-100 flex items-center justify-between">
                       <div>
-                        <span className="text-xs sm:text-sm font-black text-gray-800 block mb-0.5">Visibility Status</span>
-                        <span className="text-[10px] sm:text-[11px] text-gray-400 font-medium">Make this post live immediately?</span>
+                        <span className="text-xs sm:text-sm font-black text-gray-800 block mb-0.5">Publish Immediately</span>
+                        <span className="text-[10px] sm:text-[11px] text-gray-500 font-medium">
+                          {formData.is_active ? 'Publishes as Active immediately' : 'Saves as Draft (not visible to applicants yet)'}
+                        </span>
                       </div>
                       <button
                         type="button"
@@ -478,6 +563,124 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSucc
                       </button>
                     </div>
                   </div>
+
+                  {/* Phase 5: Optional Auto-Close Rules (whichever comes first) */}
+                  <div className="md:col-span-2 p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-4">
+                    <div>
+                      <span className="text-xs sm:text-sm font-bold text-slate-900 block">
+                        Automatic Closing Rules (Optional)
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        You can set a closing duration, an application cap, or both — whichever is reached first closes the position automatically.
+                      </span>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="block text-xs font-semibold text-slate-700">
+                        Close by duration
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        {[
+                          { id: 'none', label: 'No deadline' },
+                          { id: 'datetime', label: 'Closing date & time' },
+                          { id: 'days', label: 'Close after N days' },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              setFormData(prev => ({
+                                ...prev,
+                                duration_mode: opt.id as 'none' | 'datetime' | 'days',
+                              }))
+                            }
+                            className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
+                              formData.duration_mode === opt.id
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      {formData.duration_mode === 'datetime' && (
+                        <input
+                          type="datetime-local"
+                          className={inputClasses()}
+                          value={formData.closing_at}
+                          onChange={(e) => setFormData(prev => ({ ...prev, closing_at: e.target.value }))}
+                        />
+                      )}
+                      {formData.duration_mode === 'days' && (
+                        <input
+                          type="number"
+                          min={1}
+                          placeholder="Number of days from posting (e.g. 14)"
+                          className={inputClasses()}
+                          value={formData.close_after_days}
+                          onChange={(e) => setFormData(prev => ({ ...prev, close_after_days: e.target.value }))}
+                        />
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Close after N submitted applications
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          placeholder="Leave blank for no cap"
+                          className={inputClasses()}
+                          value={formData.max_applications}
+                          onChange={(e) => setFormData(prev => ({ ...prev, max_applications: e.target.value }))}
+                        />
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          Counts submitted applications, excluding withdrawn.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Non-shortlisted applications on close
+                        </label>
+                        <select
+                          className={inputClasses()}
+                          value={formData.close_non_shortlisted_action}
+                          onChange={(e) =>
+                            setFormData(prev => ({
+                              ...prev,
+                              close_non_shortlisted_action: e.target.value as 'not_selected' | 'keep',
+                            }))
+                          }
+                        >
+                          <option value="not_selected">Mark as Not Selected (&quot;Position closed&quot;)</option>
+                          <option value="keep">Keep for HR screening</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Phase 6: Optional Google Form Assessment */}
+                  <GoogleFormAssessmentSetup
+                    values={{
+                      assessment_form_url: formData.assessment_form_url,
+                      assessment_form_id: formData.assessment_form_id,
+                      assessment_prefill_entry: formData.assessment_prefill_entry,
+                      assessment_deadline_days: formData.assessment_deadline_days,
+                      assessment_instructions: formData.assessment_instructions,
+                      assessment_auto_send: formData.assessment_auto_send,
+                    }}
+                    onChange={(patch) => {
+                      setFormData((prev) => ({ ...prev, ...patch }));
+                      if (patch.assessment_form_url !== undefined && errors.assessment_form_url) {
+                        setErrors((prev) => ({ ...prev, assessment_form_url: null }));
+                      }
+                    }}
+                    error={errors.assessment_form_url}
+                  />
                 </div>
               </div>
             )}
@@ -577,95 +780,33 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSucc
                   </div>
                 </div>
 
-                {/* Eligibility Threshold, Required Documents & Assessment Toggle */}
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-3">
-                  <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">
-                    Eligibility &amp; Job-Specific Assessment
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Eligibility Threshold (%) — default 80
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={formData.eligibility_threshold}
-                        onChange={(e) =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            eligibility_threshold: Number(e.target.value) || 80,
-                          }))
-                        }
-                        className={inputClasses()}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Required Documents (comma-separated, optional)
-                      </label>
-                      <input
-                        type="text"
-                        value={formData.required_documents_text}
-                        onChange={(e) =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            required_documents_text: e.target.value,
-                          }))
-                        }
-                        placeholder="e.g., PRC License, Transcript of Records"
-                        className={inputClasses()}
-                      />
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-4 pt-1">
-                    <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={formData.assessment_enabled}
-                        onChange={(e) =>
-                          setFormData((prev) => ({ ...prev, assessment_enabled: e.target.checked }))
-                        }
-                        className="h-4 w-4 rounded border-slate-300 text-[#d81159]"
-                      />
-                      Require job-specific assessment (saves as Draft until HR generates &amp; approves questions)
-                    </label>
-                    {formData.assessment_enabled && (
-                      <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={formData.assessment_auto_send}
-                          onChange={(e) =>
-                            setFormData((prev) => ({
-                              ...prev,
-                              assessment_auto_send: e.target.checked,
-                            }))
-                          }
-                          className="h-4 w-4 rounded border-slate-300 text-[#d81159]"
-                        />
-                        Auto-send after Passed Initial Interview
-                      </label>
-                    )}
-                  </div>
+                <div>
+                  <label htmlFor="create-job-eligibility-threshold" className={labelClasses}>
+                    <Target size={12} /> Soft Eligibility Threshold Override (% — Optional)
+                  </label>
+                  <input
+                    id="create-job-eligibility-threshold"
+                    type="number"
+                    min={0}
+                    max={100}
+                    placeholder="Leave blank to use global default (80%)"
+                    className={inputClasses()}
+                    value={formData.eligibility_threshold}
+                    onChange={(e) => setFormData(prev => ({ ...prev, eligibility_threshold: e.target.value }))}
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Internal cutoff for the soft eligibility check (never shown as a percentage to applicants).
+                  </p>
                 </div>
 
-                {!isAdmin && (
-                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 flex items-start gap-2.5">
-                    <Info size={15} className="text-slate-400 shrink-0 mt-0.5" />
-                    <span>
-                      This job will use the global scoring weights set in System Config. Only Admins can customize weights per job.
-                    </span>
-                  </div>
-                )}
               </div>
             )}
 
-            {/* Step 4: Per-Job Scoring Weights (Admin) */}
-            {isAdmin && currentStep === 4 && (
+            {/* Step 4: Per-Job Matching Priorities (HR) */}
+            {currentStep === 4 && (
               <div className="space-y-4 animate-in slide-in-from-right-4 duration-500">
                 <div className="p-4 rounded-2xl bg-pink-50/50 border border-pink-100">
-                  <h3 className="text-sm font-black text-gray-900">Per-Job Scoring Weights</h3>
+                  <h3 className="text-sm font-black text-gray-900">Per-Job Matching Priorities</h3>
                   <p className="text-xs text-gray-600 mt-0.5 leading-relaxed">
                     Adjust how much each criterion counts toward candidate match scores for this job posting. Starts from System Config defaults, or click <strong>Publish Position</strong> to save right away.
                   </p>
@@ -681,6 +822,20 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSucc
                     setErrors(prev => (prev.scoring_weights ? { ...prev, scoring_weights: null } : prev));
                   }}
                   error={errors.scoring_weights}
+                />
+
+                <JobFinalScoreWeightsEditor
+                  useCustomWeights={formData.use_custom_final_weights}
+                  weights={formData.final_score_weights}
+                  onToggleCustom={(enabled) => {
+                    setFormData((prev) => ({ ...prev, use_custom_final_weights: enabled }));
+                    setErrors((prev) => ({ ...prev, final_score_weights: null }));
+                  }}
+                  onChange={(next) => {
+                    setFormData((prev) => ({ ...prev, final_score_weights: next }));
+                    setErrors((prev) => ({ ...prev, final_score_weights: null }));
+                  }}
+                  error={errors.final_score_weights}
                 />
               </div>
             )}
@@ -721,7 +876,7 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSucc
                 <button
                   key="submit-btn"
                   type="submit"
-                  disabled={isCreating || (isAdmin && !isWeightsBalanced(effectiveWeights))}
+                  disabled={isCreating || !isWeightsBalanced(effectiveWeights)}
                   className="flex items-center gap-1.5 sm:gap-2 px-4 sm:px-10 py-2.5 sm:py-3.5 bg-[#d81159] text-white rounded-xl sm:rounded-2xl text-xs sm:text-sm font-black hover:opacity-90 transition-all shadow-[0_10px_20px_rgba(216,17,89,0.2)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {isCreating ? (

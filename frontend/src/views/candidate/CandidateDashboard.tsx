@@ -150,7 +150,7 @@ const CandidateDashboard: React.FC = () => {
   const draftProgress = getDraftProgress();
 
   const getDraftRoute = () => {
-    return draftJobId ? `/candidate/apply/${draftJobId}` : '/candidate/general-apply';
+    return `/candidate/apply/${draftJobId}`;
   };
 
   const handleDismissDraft = () => {
@@ -423,10 +423,10 @@ const CandidateDashboard: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => navigate('/candidate/general-apply')}
+                onClick={() => navigate('/candidate/apply')}
                 className="px-5 py-2.5 rounded-xl bg-[#D10043] hover:bg-white hover:text-slate-900 text-white font-black text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-sm active:scale-[0.98] cursor-pointer shrink-0 self-end sm:self-auto"
               >
-                <span>Find Matching Jobs</span>
+                <span>General Application</span>
                 <ChevronRight size={14} />
               </button>
             </div>

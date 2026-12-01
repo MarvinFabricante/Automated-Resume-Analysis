@@ -282,17 +282,47 @@ async def test_application_endpoint_gemini_eligibility_blocks_suspect_and_caches
         "degree": "Bachelor of Science in Business Administration",
     }
 
+    form = {
+        "personal_info": {"full_name": "Borderline Candidate", "contact_email": "borderline@example.com"},
+        "education_entries": [{"level": "Bachelor's Degree", "degree_or_course": "BSBA"}],
+        "work_experience_entries": [{"job_title": "Retail Store Supervisor", "company": "Mall Shop Inc.", "duration_months": 36}],
+        "skills": [{"name": "AutoCAD"}, {"name": "Sales"}, {"name": "Customer Support"}, {"name": "Excel"}],
+        "certifications_trainings": [],
+        "languages": [],
+        "availability": {},
+        "documents": [],
+    }
+
     with patch("app.tasks.analyze_application_task.delay"), \
          patch("app.services.gemini_service.get_gemini_client", return_value=mock_client):
-        r1 = await client.post("/applications/", json=payload)
-        r2 = await client.post("/applications/", json=payload)
+        chk = (
+            await client.post(
+                "/application-flow/jobs/JOB-AI-GATE/eligibility-check",
+                json={"form_snapshot": form, "followup_answers": []},
+            )
+        ).json()
+        assert chk["passed"] is False
 
-    assert r1.status_code == 400
-    assert "below accepted requirements" in r1.json()["detail"].lower()
-    assert "plc/scada" in r1.json()["detail"].lower()
-    assert r2.status_code == 400
-    # Second identical attempt hits SHA-256 cache -> 1 single Gemini call total!
-    assert mock_client.generate_content.call_count == 1
+        payload_unack = {
+            **payload,
+            "form_snapshot": form,
+            "followup_answers": [],
+            "eligibility_evaluation_id": chk["evaluation_id"],
+            "eligibility_inputs_hash": chk["inputs_hash"],
+        }
+        r1 = await client.post("/applications/", json=payload_unack)
+        assert r1.status_code == 400
+        assert "acknowledgement" in r1.json()["detail"].lower()
+
+        ack = await client.post(
+            f"/application-flow/evaluations/{chk['evaluation_id']}/acknowledge",
+            json={"inputs_hash": chk["inputs_hash"]},
+        )
+        assert ack.status_code == 200
+        r2 = await client.post("/applications/", json=payload_unack)
+        assert r2.status_code == 201
+        # Deterministic scoring uses 0 Gemini calls!
+        assert mock_client.generate_content.call_count == 0
 
 
 # ═════════════════════════════════════════════════════════════════════════════

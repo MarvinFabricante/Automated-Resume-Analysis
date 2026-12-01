@@ -167,13 +167,20 @@ async def test_admin_job_crud_and_status(client, db_session):
         password=hash_password("adminpass123"),
         role="ADMIN"
     )
-    db_session.add(admin)
+    hr = HR(
+        fullname="HR Job Tester",
+        email="hr_jobs@example.com",
+        password=hash_password("hrpass123"),
+        role="HR",
+        company_name="Mariwasa Siam Ceramics",
+    )
+    db_session.add_all([admin, hr])
     await db_session.commit()
 
-    token = create_access_token({"sub": "admin_jobs@example.com", "role": "ADMIN", "id": admin.id})
-    headers = {"Authorization": f"Bearer {token}"}
+    admin_headers = {"Authorization": f"Bearer {create_access_token({'sub': admin.email, 'role': 'ADMIN', 'id': admin.id})}"}
+    headers = {"Authorization": f"Bearer {create_access_token({'sub': hr.email, 'role': 'HR', 'id': hr.id})}"}
 
-    # 1. Create Job with all requirements
+    # 1. Create Job with all requirements (Admin blocked with 403; HR succeeds with 201)
     job_payload = {
         "job_id": "ADM-JOB-2026-001",
         "job_title": "Senior Cloud Architect",
@@ -188,6 +195,7 @@ async def test_admin_job_crud_and_status(client, db_session):
         "certifications_requirements": "AWS Solutions Architect Professional, CKA",
         "is_active": True
     }
+    assert (await client.post("/admins/createjob", json=job_payload, headers=admin_headers)).status_code == 403
     create_res = await client.post("/admins/createjob", json=job_payload, headers=headers)
     assert create_res.status_code == 201
     job_data = create_res.json()
@@ -210,13 +218,13 @@ async def test_admin_job_crud_and_status(client, db_session):
     assert matched_job["certifications_requirements"] == job_payload["certifications_requirements"]
     assert matched_job["salary_range"] == job_payload["salary_range"]
 
-    # 3. Read specific job
-    read_res = await client.get(f"/admins/read-job/ADM-JOB-2026-001", headers=headers)
+    # 3. Read specific job (Admin oversight read allowed)
+    read_res = await client.get(f"/admins/read-job/ADM-JOB-2026-001", headers=admin_headers)
     assert read_res.status_code == 200
     assert read_res.json()["job_title"] == "Senior Cloud Architect"
     assert read_res.json()["certifications_requirements"] == "AWS Solutions Architect Professional, CKA"
 
-    # 4. Update job
+    # 4. Update job (HR)
     update_res = await client.patch(
         f"/admins/update-job/ADM-JOB-2026-001",
         json={"salary_range": "180k-220k"},
@@ -225,17 +233,20 @@ async def test_admin_job_crud_and_status(client, db_session):
     assert update_res.status_code == 200
     assert update_res.json()["salary_range"] == "180k-220k"
 
-    # 5. Archive job
-    arch_res = await client.patch("/admins/archive-job/ADM-JOB-2026-001", headers=headers)
-    assert arch_res.status_code == 200
-    assert arch_res.json()["is_active"] is False
+    # 5. Close -> Reopen -> Archive job (HR)
+    close_res = await client.post("/admins/jobs/ADM-JOB-2026-001/close", headers=headers)
+    assert close_res.status_code == 200
+    assert close_res.json()["job"]["is_active"] is False
 
-    # 6. Unarchive job
     unarch_res = await client.patch("/admins/unarchive-job/ADM-JOB-2026-001", headers=headers)
     assert unarch_res.status_code == 200
     assert unarch_res.json()["is_active"] is True
 
-    # 7. Delete job
+    arch_res = await client.patch("/admins/archive-job/ADM-JOB-2026-001", headers=headers)
+    assert arch_res.status_code == 200
+    assert arch_res.json()["is_active"] is False
+
+    # 6. Delete job
     del_res = await client.delete("/admins/delete-job/ADM-JOB-2026-001", headers=headers)
     assert del_res.status_code == 200
 
@@ -284,11 +295,18 @@ async def test_admin_edit_and_deactivate_hides_from_applicants_and_matching(clie
         password=hash_password("adminpass123"),
         role="ADMIN"
     )
-    db_session.add(admin)
+    hr = HR(
+        fullname="HR Edit Deactivate Tester",
+        email="hr_edit_deact@example.com",
+        password=hash_password("hrpass123"),
+        role="HR",
+        company_name="Mariwasa Siam Ceramics",
+    )
+    db_session.add_all([admin, hr])
     await db_session.commit()
 
-    token = create_access_token({"sub": "admin_edit_deact@example.com", "role": "ADMIN", "id": admin.id})
-    headers = {"Authorization": f"Bearer {token}"}
+    admin_headers = {"Authorization": f"Bearer {create_access_token({'sub': admin.email, 'role': 'ADMIN', 'id': admin.id})}"}
+    headers = {"Authorization": f"Bearer {create_access_token({'sub': hr.email, 'role': 'HR', 'id': hr.id})}"}
 
     j1_payload = {
         "job_id": "ADM-EDIT-J1-001",
@@ -362,8 +380,8 @@ async def test_admin_edit_and_deactivate_hides_from_applicants_and_matching(clie
     assert detail_res.json()["job_title"] == update_payload["job_title"]
     assert detail_res.json()["description"] == update_payload["description"]
 
-    # Verify admin view with include_inactive=true still lists J2 as inactive
-    admin_jobs_res = await client.get("/admins/read-jobs?include_inactive=true", headers=headers)
+    # Verify admin oversight view with include_inactive=true&include_archived=true still lists J2 as archived
+    admin_jobs_res = await client.get("/admins/read-jobs?include_inactive=true&include_archived=true", headers=admin_headers)
     assert admin_jobs_res.status_code == 200
     j2_admin = next((j for j in admin_jobs_res.json() if j["job_id"] == "ADM-DEACT-J2-002"), None)
     assert j2_admin is not None
@@ -407,11 +425,18 @@ async def test_archive_filled_posting_hides_from_applicants_and_retains_history(
         password=hash_password("adminpass123"),
         role="ADMIN"
     )
-    db_session.add(admin)
+    hr = HR(
+        fullname="HR Archive Tester",
+        email="hr_archive_fill@example.com",
+        password=hash_password("hrpass123"),
+        role="HR",
+        company_name="Mariwasa Siam Ceramics",
+    )
+    db_session.add_all([admin, hr])
     await db_session.commit()
 
-    token = create_access_token({"sub": "admin_archive_fill@example.com", "role": "ADMIN", "id": admin.id})
-    headers = {"Authorization": f"Bearer {token}"}
+    admin_headers = {"Authorization": f"Bearer {create_access_token({'sub': admin.email, 'role': 'ADMIN', 'id': admin.id})}"}
+    headers = {"Authorization": f"Bearer {create_access_token({'sub': hr.email, 'role': 'HR', 'id': hr.id})}"}
 
     job_payload = {
         "job_id": "ADM-FILL-ARCH-01",
@@ -441,6 +466,7 @@ async def test_archive_filled_posting_hides_from_applicants_and_retains_history(
                 "candidate_email": "hired.fill@example.com",
                 "skills": ["Six Sigma", "PLC", "Manufacturing Operations"],
                 "years_experience": 5,
+                "source": "Imported",
             },
         )
         assert app_res.status_code == 201
@@ -484,8 +510,8 @@ async def test_archive_filled_posting_hides_from_applicants_and_retains_history(
     assert late_apply_res.status_code == 400
     assert "archived" in late_apply_res.json()["detail"].lower()
 
-    # 2. Historical job description, applications, stats, and audit trail retained
-    admin_jobs = (await client.get("/admins/read-jobs?include_inactive=true", headers=headers)).json()
+    # 2. Historical job description, applications, stats, and audit trail retained (Admin oversight)
+    admin_jobs = (await client.get("/admins/read-jobs?include_inactive=true&include_archived=true", headers=admin_headers)).json()
     archived_job = next((j for j in admin_jobs if j["job_id"] == "ADM-FILL-ARCH-01"), None)
     assert archived_job is not None
     assert archived_job["is_active"] is False
@@ -513,7 +539,7 @@ async def test_archive_filled_posting_hides_from_applicants_and_retains_history(
     trends = (await client.get("/hr/dashboard-trends")).json()
     assert any(p["label"] == job_payload["job_title"] and p["value"] >= 1 for p in trends["position_distribution"])
 
-    perf_stats = (await client.get("/system-config/performance", headers=headers)).json()
+    perf_stats = (await client.get("/system-config/performance", headers=admin_headers)).json()
     assert perf_stats["inactive_jobs"] >= 1
     assert perf_stats["total_applications"] >= 1
     sys_stats_res = await client.get("/admins/system-stats", headers=headers)
@@ -521,8 +547,12 @@ async def test_archive_filled_posting_hides_from_applicants_and_retains_history(
 
     audit_row = (
         await db_session.execute(
-            select(AuditLog).where(AuditLog.action == "ARCHIVE_JOB", AuditLog.target == f"Job: {job_payload['job_title']}")
+            select(AuditLog).where(
+                AuditLog.action == "CHANGE_JOB_STATUS",
+                AuditLog.target.contains(job_payload["job_id"]),
+            )
         )
     ).scalars().first()
     assert audit_row is not None
-    assert audit_row.user_id == admin.id
+    assert "ARCHIVED" in (audit_row.details or "")
+    assert audit_row.user_id == hr.id

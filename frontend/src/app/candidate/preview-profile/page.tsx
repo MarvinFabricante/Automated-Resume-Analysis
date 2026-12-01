@@ -1,7 +1,12 @@
 'use client';
 
-import LegacyApplyRedirect from '../../../components/application/LegacyApplyRedirect';
+import { useEffect } from 'react';
+import { useNavigate } from '@/utils/navigation';
 
-export default function LegacyCandidatePreviewGeneralRoute() {
-  return <LegacyApplyRedirect mode="general" />;
+export default function CandidatePreviewProfilePageRoute() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    navigate('/candidate/apply', { replace: true });
+  }, [navigate]);
+  return null;
 }

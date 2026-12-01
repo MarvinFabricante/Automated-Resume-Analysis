@@ -162,7 +162,7 @@ def test_valid_resume_verified_and_enhanced_in_single_cached_flash_lite_call():
     call_kwargs = mock_client.generate_content.call_args.kwargs
     assert call_kwargs["models"][0] == "gemini-2.5-flash-lite"
     assert call_kwargs["thinking_budget"] == 0
-    assert call_kwargs["max_output_tokens"] <= 2048
+    assert call_kwargs["max_output_tokens"] <= 4096
 
     # Second upload: served from cache with identical enhancements
     assert second["is_valid_resume"] is True

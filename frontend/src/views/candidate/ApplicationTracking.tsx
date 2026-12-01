@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from '@/utils/navigation';
 import { Helmet } from 'react-helmet-async';
 import {
@@ -47,6 +47,13 @@ import CandidateAssessmentOfferPanel from '../../components/candidate/CandidateA
 import { getJoinButtonLabel, resolveMeetingPlatform } from '../../utils/meetingPlatform';
 import { ApplicationThreadItem } from '../../services/chatService';
 import { computeApplicationTracker } from '../../utils/applicationTracker';
+import assessmentService from '../../services/assessmentService';
+import {
+  SanitizedApplicantAssessment,
+  getApplicantAssessmentCompletionLabel,
+} from '../../utils/googleFormsAssessmentHelpers';
+import phase7Service from '../../services/phase7Service';
+import { SanitizedApplicantOffer } from '../../utils/phase7Helpers';
 
 const ApplicationTracking: React.FC = () => {
   const { state } = useLocation();
@@ -63,6 +70,11 @@ const ApplicationTracking: React.FC = () => {
   const [withdrawFeedback, setWithdrawFeedback] = useState<string | null>(null);
   const [withdrawApplication, { isLoading: isWithdrawing }] = useWithdrawApplicationMutation();
   const [activeAppThread, setActiveAppThread] = useState<ApplicationThreadItem | null>(null);
+  const [myAssessments, setMyAssessments] = useState<SanitizedApplicantAssessment[]>([]);
+  const [myOffers, setMyOffers] = useState<SanitizedApplicantOffer[]>([]);
+  const [offerNote, setOfferNote] = useState('');
+  const [respondingOffer, setRespondingOffer] = useState(false);
+  const [offerFeedback, setOfferFeedback] = useState<string | null>(null);
 
   const { user, userId } = useSelector((state: RootState) => state.auth);
   const email = typeof user === 'string' ? user : (user as any)?.email;
@@ -153,20 +165,75 @@ const ApplicationTracking: React.FC = () => {
     }
   );
 
-  // Compute canonical 8-stage tracker from status history + interviews
+  useEffect(() => {
+    if (!candidateIdentifier) return;
+    let mounted = true;
+    const loadAssessments = () => {
+      assessmentService
+        .getMyAssessments()
+        .then((items) => {
+          if (mounted) setMyAssessments(items);
+        })
+        .catch(() => {});
+      phase7Service
+        .getMyOffers()
+        .then((offers) => {
+          if (mounted) setMyOffers(offers);
+        })
+        .catch(() => {});
+    };
+    loadAssessments();
+    const timer = setInterval(loadAssessments, 15000);
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+    };
+  }, [candidateIdentifier]);
+
+  const activeAssessment = useMemo(() => {
+    if (!activeApplication?.id) return null;
+    return (
+      myAssessments.find(
+        (asg) => String(asg.application_id) === String(activeApplication.id)
+      ) || null
+    );
+  }, [myAssessments, activeApplication?.id]);
+
+  const activeOffer = useMemo(() => {
+    if (!activeApplication?.id) return null;
+    return (
+      myOffers.find(
+        (off) => String(off.application_id) === String(activeApplication.id)
+      ) || null
+    );
+  }, [myOffers, activeApplication?.id]);
+
+  const jobHasAssessmentFlag = useMemo(() => {
+    if (activeAssessment) return true;
+    const rawJob = activeApplication?.originalData?.job || activeApplication?.job;
+    if (rawJob && typeof rawJob.job_has_assessment === 'boolean') {
+      return rawJob.job_has_assessment;
+    }
+    return true;
+  }, [activeAssessment, activeApplication]);
+
+  // Compute canonical 8-stage tracker from status history + interviews + assessment
   const tracker = useMemo(() => {
     if (!activeApplication) return null;
     return computeApplicationTracker({
       status: activeApplication.rawStatus || activeApplication.originalData?.status || activeApplication.status,
       statusHistory: statusHistory || [],
       interviews: interviews || [],
-      assessmentStatus: activeApplication.originalData?.assessment_status || null,
-      assessmentEnabled: activeApplication.originalData?.job?.assessment_enabled ?? null,
+      jobHasAssessment: jobHasAssessmentFlag,
+      assessmentCompleted: Boolean(
+        activeAssessment &&
+          (activeAssessment.status === 'Submitted' || activeAssessment.status === 'Scored')
+      ),
       createdAt: activeApplication.originalData?.created_at || null,
       resolvedAt: activeApplication.originalData?.resolved_at || activeApplication.resolvedAt || null,
       updatedAt: activeApplication.originalData?.updated_at || null,
     });
-  }, [activeApplication, statusHistory, interviews]);
+  }, [activeApplication, statusHistory, interviews, jobHasAssessmentFlag, activeAssessment]);
 
   // Pick the latest non-canceled interview (if any) for active applications
   const activeInterviewList = useMemo(
@@ -272,18 +339,21 @@ const ApplicationTracking: React.FC = () => {
                 </p>
               </div>
 
-              {/* 5 Pipeline Stages Preview */}
+              {/* 8 Pipeline Stages Preview */}
               <div className="pt-4 border-t border-slate-100 text-left">
                 <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-4 text-center">
                   How Your Application Progresses
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {[
-                    { step: 1, title: 'Submitted', desc: 'Your resume is received and saved in our system' },
-                    { step: 2, title: 'Under Review', desc: 'The hiring team reviews your resume and qualifications' },
-                    { step: 3, title: 'Shortlisted', desc: 'Your profile matches our requirements for the role' },
-                    { step: 4, title: 'Interview Scheduled', desc: 'Meet with the hiring team for an initial discussion' },
-                    { step: 5, title: 'Initial Interview Result', desc: 'HR records whether you are endorsed for the next stage' },
+                    { step: 1, title: 'Submitted', desc: 'Your application details are received' },
+                    { step: 2, title: 'Under Review', desc: 'HR screens your qualifications' },
+                    { step: 3, title: 'Shortlisted', desc: 'Selected for interview consideration' },
+                    { step: 4, title: 'Initial Interview', desc: 'Initial discussion with HR' },
+                    { step: 5, title: 'Assessment', desc: 'Online quiz if required for the role' },
+                    { step: 6, title: 'Final Interview', desc: 'Final discussion with hiring panel' },
+                    { step: 7, title: 'Decision', desc: 'HR records Selected or Not Selected' },
+                    { step: 8, title: 'Offer', desc: 'Review and respond to your job offer' },
                   ].map((s) => (
                     <div key={s.step} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/60 flex flex-col justify-between">
                       <div className="flex items-center justify-between mb-1.5">
@@ -598,6 +668,199 @@ const ApplicationTracking: React.FC = () => {
               </div>
             )}
 
+            {/* Phase 6: Google Form Assessment Callout (zero scores/answers!) */}
+            {activeAssessment && !isWithdrawn && (
+              <div
+                data-testid="candidate-tracking-assessment-card"
+                className={`mt-5 p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  getApplicantAssessmentCompletionLabel(activeAssessment.status)
+                    ? 'bg-emerald-50 border-emerald-200'
+                    : 'bg-slate-50 border-slate-200'
+                }`}
+              >
+                <div className="space-y-1 text-xs">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="font-black text-slate-900 text-sm">
+                      {getApplicantAssessmentCompletionLabel(activeAssessment.status) ||
+                        'Position Assessment'}
+                    </p>
+                    <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                      {activeAssessment.status}
+                    </span>
+                  </div>
+                  <p className="text-slate-600 leading-relaxed">
+                    {getApplicantAssessmentCompletionLabel(activeAssessment.status)
+                      ? 'Your assessment submission has been received and recorded for HR review.'
+                      : activeAssessment.deadline_at
+                        ? `Please complete your assessment before ${new Date(
+                            activeAssessment.deadline_at
+                          ).toLocaleString('en-PH', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                            hour: 'numeric',
+                            minute: '2-digit',
+                          })}.`
+                        : 'An assessment has been assigned to your application.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(
+                      `/candidate/assessment/${encodeURIComponent(String(activeApplication.id))}`
+                    )
+                  }
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-[#D10043] text-white text-xs font-bold transition-colors shrink-0 cursor-pointer"
+                >
+                  {getApplicantAssessmentCompletionLabel(activeAssessment.status)
+                    ? 'View Assessment Status'
+                    : 'Take assessment'}
+                </button>
+              </div>
+            )}
+
+            {/* Phase 7: Applicant Job Offer Card (Accept / Decline — zero scores!) */}
+            {activeOffer && !isWithdrawn && (
+              <div
+                data-testid="candidate-tracking-offer-card"
+                className="mt-5 p-5 rounded-2xl border border-emerald-200 bg-emerald-50/70 space-y-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm sm:text-base font-black text-slate-900">
+                        Job Offer: {activeOffer.position_title}
+                      </h3>
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white border border-emerald-200 text-emerald-800">
+                        {activeOffer.status}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-700 mt-1">
+                      <strong>Compensation:</strong> {activeOffer.salary} •{' '}
+                      <strong>Target Start Date:</strong> {activeOffer.start_date}
+                      {activeOffer.expiry_at && (
+                        <>
+                          {' '}
+                          • <strong>Respond by:</strong>{' '}
+                          {new Date(activeOffer.expiry_at).toLocaleString('en-PH', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                            hour: 'numeric',
+                            minute: '2-digit',
+                          })}
+                        </>
+                      )}
+                    </p>
+                  </div>
+
+                  {activeOffer.offer_file_url && (
+                    <a
+                      href={getAssetUrl(activeOffer.offer_file_url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-300 bg-white hover:bg-emerald-50 text-xs font-bold text-emerald-900"
+                    >
+                      <Download size={14} />
+                      <span>Download Offer File</span>
+                    </a>
+                  )}
+                </div>
+
+                {activeOffer.notes && (
+                  <p className="text-xs text-slate-700 bg-white rounded-xl border border-emerald-100 p-3 whitespace-pre-line">
+                    {activeOffer.notes}
+                  </p>
+                )}
+
+                {offerFeedback && (
+                  <p className="text-xs font-semibold text-emerald-900">{offerFeedback}</p>
+                )}
+
+                {activeOffer.status === 'Offer Sent' && !activeOffer.is_expired && (
+                  <div className="space-y-2.5 pt-2 border-t border-emerald-200/70">
+                    <input
+                      type="text"
+                      value={offerNote}
+                      onChange={(e) => setOfferNote(e.target.value)}
+                      placeholder="Optional note to HR..."
+                      className="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-white text-xs text-slate-800"
+                    />
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        disabled={respondingOffer}
+                        onClick={async () => {
+                          setRespondingOffer(true);
+                          try {
+                            const updated = await phase7Service.respondToOffer(
+                              activeApplication.id,
+                              'accept',
+                              offerNote.trim() || undefined
+                            );
+                            setMyOffers((prev) =>
+                              prev.map((o) =>
+                                o.offer_id === updated.offer_id ? updated : o
+                              )
+                            );
+                            setOfferFeedback(
+                              'Offer accepted! HR will coordinate contract signing and onboarding outside the system.'
+                            );
+                            refetchApplications();
+                            refetchHistory();
+                          } catch (err: any) {
+                            setOfferFeedback(
+                              err?.response?.data?.detail || 'Could not accept offer.'
+                            );
+                          } finally {
+                            setRespondingOffer(false);
+                          }
+                        }}
+                        data-testid="accept-job-offer-btn"
+                        className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                      >
+                        Accept Offer
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={respondingOffer}
+                        onClick={async () => {
+                          setRespondingOffer(true);
+                          try {
+                            const updated = await phase7Service.respondToOffer(
+                              activeApplication.id,
+                              'decline',
+                              offerNote.trim() || undefined
+                            );
+                            setMyOffers((prev) =>
+                              prev.map((o) =>
+                                o.offer_id === updated.offer_id ? updated : o
+                              )
+                            );
+                            setOfferFeedback('You have declined this job offer.');
+                            refetchApplications();
+                            refetchHistory();
+                          } catch (err: any) {
+                            setOfferFeedback(
+                              err?.response?.data?.detail || 'Could not decline offer.'
+                            );
+                          } finally {
+                            setRespondingOffer(false);
+                          }
+                        }}
+                        data-testid="decline-job-offer-btn"
+                        className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 text-xs font-bold disabled:opacity-50 cursor-pointer"
+                      >
+                        Decline Offer
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {withdrawFeedback && (
               <div className="mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
                 {withdrawFeedback}
@@ -755,24 +1018,27 @@ const ApplicationTracking: React.FC = () => {
                   </div>
                 )}
 
-                {/* 5-Stage Computed Timeline (Done / Active / Upcoming / Not applicable) */}
+                {/* 8-Stage Computed Timeline (Done / Active / Upcoming / Not required / Not applicable) */}
                 <div className="relative pl-2 sm:pl-4">
                   {tracker.stages.map((stage, index) => {
                     const isDone = stage.state === 'done';
                     const isActive = stage.state === 'active';
-                    const isNA = stage.state === 'not_applicable';
+                    const isNotRequired = stage.state === 'not_required';
+                    const isNA = stage.state === 'not_applicable' || isNotRequired;
                     const isUpcoming = stage.state === 'upcoming';
-                    const latestIvStage = String(latestInterview?.stage || 'INITIAL').toUpperCase();
+                    const isInterviewStage =
+                      stage.key === 'initial_interview' || stage.key === 'final_interview';
                     const isResultStage =
-                      stage.key === 'initial_interview' ||
-                      stage.key === 'decision' ||
-                      stage.key === 'offer';
+                      stage.key === 'decision' || stage.key === 'offer';
+                    const latestIsFinal =
+                      String(latestInterview?.interview_stage || '').toLowerCase() === 'final' ||
+                      String(latestInterview?.title || '').toLowerCase().includes('final');
                     const showInterviewCard =
                       !isWithdrawn &&
                       latestInterview &&
                       !isInterviewCanceled &&
-                      ((stage.key === 'initial_interview' && latestIvStage !== 'FINAL') ||
-                        (stage.key === 'final_interview' && latestIvStage === 'FINAL'));
+                      ((stage.key === 'final_interview' && latestIsFinal) ||
+                        (stage.key === 'initial_interview' && !latestIsFinal));
 
                     return (
                       <div
@@ -864,7 +1130,7 @@ const ApplicationTracking: React.FC = () => {
 
                               {isNA && (
                                 <span className="bg-slate-100 text-slate-500 border border-slate-200 text-[9px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider">
-                                  Not applicable
+                                  {isNotRequired ? 'Not required' : 'Not applicable'}
                                 </span>
                               )}
 
@@ -888,7 +1154,9 @@ const ApplicationTracking: React.FC = () => {
                             >
                               {stage.key === 'submitted'
                                 ? `Your application was received for ${jobDetails.role} with reference #ARA-88${activeApplication.id}.`
-                                : stage.subtitle}
+                                : stage.key === 'under_review' && !isUpcoming && !isNA && !stage.skipped
+                                  ? 'The hiring team is reviewing your application against the position requirements.'
+                                  : stage.subtitle}
                             </p>
 
                             {/* Verified skills on Under Review stage */}
@@ -1342,13 +1610,10 @@ const ApplicationTracking: React.FC = () => {
             </div>
 
             <div className="space-y-4">
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/60">
-                <span className="text-[10px] font-black uppercase tracking-wider text-[#D10043] block mb-1">
-                  Qualification Summary
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/60 text-center">
+                <span className="text-xs font-bold text-slate-700">
+                  Your application is submitted for review by the hiring team
                 </span>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Below is a summary of your verified qualifications and skills for this position.
-                </p>
               </div>
 
               {jobDetails.matchedSkills.length > 0 && (

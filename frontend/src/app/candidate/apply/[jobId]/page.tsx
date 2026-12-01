@@ -2,6 +2,6 @@
 
 import SpecificJobApplyFlow from '../../../../views/candidate/SpecificJobApplyFlow';
 
-export default function CandidateApplyJobPage() {
+export default function SpecificJobApplyPageRoute() {
   return <SpecificJobApplyFlow />;
 }

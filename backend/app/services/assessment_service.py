@@ -1,759 +1,1899 @@
 """
-Job-Specific Assessment Service (Phase 6)
------------------------------------------
-- Gemini drafts ~10 job-relevant questions (MCQ + short scenario) for HR/Admin review
-- HR can edit, delete, reorder, add, set answer keys, time limit, passing score, deadline,
-  regenerate, or disable assessments; HR must approve before an assessment-enabled job goes Active
-- Versioned with the job, with HR preview
-- Answer keys NEVER leave the server to applicants
-- One attempt per application, timer, autosave, honesty reminder
-- MCQ auto-scored; open-ended gets Gemini-suggested score confirmed by HR
-- NEVER auto-rejects based on assessment score
+Phase 6 Service: Assessment via Google Forms
+- Validates Google Forms responder links (`https://docs.google.com/forms/...` or `https://forms.gle/...`)
+- Connects to Google Forms API v1 via service account (with friendly permission & API error diagnostics)
+- Assigns assessment to an application with a unique `application_code`, prefill/embed URLs, and deadline
+- Applicant flow: `Assigned -> In progress -> Submitted -> Scored` ("I have submitted" triggers immediate sync;
+  applicants NEVER see answers, points, or numeric scores — only "Assessment completed")
+- Response sync: matches by `application_code` (and respondent email if collected), accepts ONLY the FIRST valid
+  response per application, logs duplicates and unmatched responses in `AssessmentReviewItem` for HR review,
+  and converts quiz points to a 0–100 `assessment_score`
+- Open-ended questions: HR grades/confirms points (with optional Gemini suggestion + rationale)
+- Fallbacks: HR manual score entry (0–100 or earned/max) and Google Forms CSV export upload
+- Deadlines: 24h applicant reminder + HR notification on expiry (NO auto-rejection)
 """
 
 from __future__ import annotations
 
 import asyncio
+import csv
+import io
+import json
 import logging
-from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional
+import os
+import re
+import secrets
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.assessment import AssessmentAttempt, JobAssessment
+from app.models.assessment import AssessmentAssignment, AssessmentReviewItem
 from app.models.job_application import JobApplication
 from app.models.job_description import JobDescription
-from app.services import gemini_service
-from app.services.eligibility_flow_service import resolve_job_by_identifier
+from app.models.user import User
+from app.schemas.assessment_schema import (
+    extract_form_id_from_url_or_raw,
+    extract_prefill_entry_from_url,
+    validate_google_form_responder_url,
+)
+from app.services import audit_service, consent_service, gemini_service
 from app.services.notification_service import create_notification
 
 logger = logging.getLogger(__name__)
 
+GOOGLE_FORMS_SCOPES = [
+    "https://www.googleapis.com/auth/forms.body.readonly",
+    "https://www.googleapis.com/auth/forms.responses.readonly",
+]
 
-def _fallback_assessment_questions(job: JobDescription, num_questions: int = 10) -> List[Dict[str, Any]]:
-    """Deterministic fallback draft if Gemini is unavailable so HR is never blocked."""
-    title = job.job_title or "this role"
-    raw_skills = [s.strip() for s in (job.skills_requirements or "").split(",") if s.strip()]
-    base_skills = raw_skills or ["Communication", "Quality Standards", "Safety Procedures", "Problem Solving"]
-    questions: List[Dict[str, Any]] = []
-    mcq_count = max(3, int(round(num_questions * 0.6)))
-    for i in range(mcq_count):
-        sk = base_skills[i % len(base_skills)]
-        questions.append({
-            "id": f"q{i+1}",
-            "question_type": "mcq",
-            "prompt": f"When applying {sk} as a {title}, what is the best first step when you notice an inconsistency?",
-            "options": [
-                "Document the issue clearly and verify against standard procedures",
-                "Ignore it unless a supervisor notices",
-                "Guess a quick fix without checking documentation",
-                "Wait until the end of the month to mention it",
-            ],
-            "correct_option_index": 0,
-            "sample_answer": "",
-            "rubric": "",
-            "points": 10,
-            "competency_tag": sk,
-        })
-    for j in range(mcq_count, num_questions):
-        sk = base_skills[j % len(base_skills)]
-        questions.append({
-            "id": f"q{j+1}",
-            "question_type": "short_answer",
-            "prompt": f"Describe a practical approach you would take to apply {sk} effectively during a busy shift as a {title}.",
-            "options": [],
-            "correct_option_index": None,
-            "sample_answer": f"Prioritize critical tasks, follow documented standards for {sk}, communicate early with teammates, and verify outputs before handoff.",
-            "rubric": "Award full points for concrete workflow steps, accuracy checks, and clear communication.",
-            "points": 10,
-            "competency_tag": sk,
-        })
-    return questions
+SETUP_INSTRUCTIONS = [
+    "In Google Forms, open Settings and turn on 'Make this a quiz' with answer keys and point values.",
+    "Turn on 'Collect email addresses' / require sign-in if possible.",
+    "Add a Required Short-Answer question titled 'Application code' (0 points in quiz key).",
+    "Click Share / Add collaborators and grant Editor access to the system service account email shown above.",
+    "Copy the Responder link (Send -> Link: docs.google.com/forms/.../viewform or forms.gle/...) and paste it below.",
+]
 
 
-def sanitize_questions_for_applicant(questions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Strip all server-only answer keys, rubrics, and sample answers before sending to applicants."""
-    safe: List[Dict[str, Any]] = []
-    for idx, q in enumerate(questions or [], start=1):
-        if not isinstance(q, dict):
-            continue
-        safe.append({
-            "id": str(q.get("id") or f"q{idx}"),
-            "question_type": q.get("question_type") or "mcq",
-            "prompt": str(q.get("prompt") or ""),
-            "options": list(q.get("options") or []) if q.get("question_type") == "mcq" else [],
-            "points": int(q.get("points") or 10),
-        })
-    return safe
+def _to_naive_utc(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    if dt.tzinfo is not None:
+        return dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
 
 
-def _serialize_assessment_hr(a: JobAssessment, job: JobDescription) -> Dict[str, Any]:
+def _parse_iso_dt(raw: Optional[str]) -> Optional[datetime]:
+    if not raw:
+        return None
+    s = str(raw).strip()
+    if not s:
+        return None
+    try:
+        if s.endswith("Z"):
+            s = s[:-1] + "+00:00"
+        return _to_naive_utc(datetime.fromisoformat(s))
+    except Exception:
+        for fmt in ("%Y/%m/%d %I:%M:%S %p %Z", "%Y/%m/%d %H:%M:%S", "%m/%d/%Y %H:%M:%S", "%Y-%m-%d %H:%M:%S"):
+            try:
+                return datetime.strptime(s, fmt)
+            except Exception:
+                continue
+    return None
+
+
+def get_google_forms_service_account_info() -> Dict[str, Any]:
+    """
+    Resolve Google service account configuration from environment without exposing secrets.
+    Checks:
+      1. `GOOGLE_FORMS_SERVICE_ACCOUNT_JSON` (inline JSON)
+      2. `GOOGLE_SERVICE_ACCOUNT_FILE` or `GOOGLE_APPLICATION_CREDENTIALS` (file path)
+      3. `GOOGLE_SERVICE_ACCOUNT_EMAIL` (display email fallback)
+    """
+    inline_json = (os.getenv("GOOGLE_FORMS_SERVICE_ACCOUNT_JSON") or "").strip()
+    file_path = (
+        os.getenv("GOOGLE_SERVICE_ACCOUNT_FILE")
+        or os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
+        or ""
+    ).strip()
+    configured_email = (os.getenv("GOOGLE_SERVICE_ACCOUNT_EMAIL") or "").strip()
+
+    info_dict: Optional[Dict[str, Any]] = None
+    if inline_json:
+        try:
+            parsed = json.loads(inline_json)
+            if isinstance(parsed, dict) and parsed.get("client_email") and parsed.get("private_key"):
+                info_dict = parsed
+        except Exception as exc:
+            logger.warning("Invalid GOOGLE_FORMS_SERVICE_ACCOUNT_JSON: %s", type(exc).__name__)
+
+    if info_dict is None and file_path and os.path.isfile(file_path):
+        try:
+            with open(file_path, "r", encoding="utf-8") as fh:
+                parsed = json.load(fh)
+            if isinstance(parsed, dict) and parsed.get("client_email") and parsed.get("private_key"):
+                info_dict = parsed
+        except Exception as exc:
+            logger.warning("Failed reading service account file: %s", type(exc).__name__)
+
+    email = (
+        (info_dict.get("client_email") if info_dict else None)
+        or configured_email
+        or "service-account-not-configured@setup-in-env.local"
+    )
     return {
-        "id": a.id,
-        "job_id": job.job_id,
-        "job_db_id": job.id,
-        "job_title": job.job_title,
-        "version": a.version,
-        "title": a.title,
-        "instructions": a.instructions or "",
-        "questions": list(a.questions or []),
-        "time_limit_minutes": a.time_limit_minutes,
-        "passing_score": a.passing_score,
-        "deadline_days": a.deadline_days,
-        "is_approved": bool(a.is_approved),
-        "approved_by": a.approved_by,
-        "approved_at": a.approved_at.isoformat() if a.approved_at else None,
-        "generated_by_ai": bool(a.generated_by_ai),
-        "assessment_enabled": bool(getattr(job, "assessment_enabled", False)),
-        "assessment_auto_send": bool(getattr(job, "assessment_auto_send", False)),
-        "created_at": a.created_at.isoformat() if a.created_at else None,
-        "updated_at": a.updated_at.isoformat() if a.updated_at else None,
+        "service_account_email": str(email),
+        "api_configured": info_dict is not None,
+        "_credentials_dict": info_dict,
     }
 
 
-async def get_active_assessment_for_job(db: AsyncSession, job: JobDescription) -> Optional[JobAssessment]:
-    if getattr(job, "active_assessment_id", None):
-        res = await db.execute(select(JobAssessment).where(JobAssessment.id == job.active_assessment_id))
-        found = res.scalar_one_or_none()
-        if found:
-            return found
-    res = await db.execute(
-        select(JobAssessment)
-        .where(JobAssessment.job_id == job.id)
-        .order_by(JobAssessment.version.desc())
-        .limit(1)
+def get_assessment_setup_config() -> Dict[str, Any]:
+    sa = get_google_forms_service_account_info()
+    sa_ok = bool(sa["api_configured"])
+    return {
+        "service_account_email": sa["service_account_email"],
+        "api_configured": sa_ok,
+        "service_account_configured": sa_ok,
+        "oauth_connected": False,
+        "oauth_connected_email": None,
+        "oauth_needs_reconnect": False,
+        "auth_mode": "service_account" if sa_ok else "none",
+        "setup_instructions": list(SETUP_INSTRUCTIONS),
+    }
+
+
+async def get_assessment_setup_config_for_user(
+    db: Optional[AsyncSession] = None,
+    current_user: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Return Google Forms API configuration status combining Service Account (env)
+    AND connected HR Google OAuth credentials (with Forms read-only scopes).
+    """
+    from app.utils.google_auth import has_google_forms_scopes
+
+    sa = get_google_forms_service_account_info()
+    sa_ok = bool(sa["api_configured"])
+
+    oauth_connected = False
+    oauth_email: Optional[str] = None
+    oauth_needs_reconnect = False
+
+    if db is not None:
+        uid = current_user.get("id") if isinstance(current_user, dict) else None
+        if uid:
+            u_obj = (await db.execute(select(User).where(User.id == int(uid)))).scalar_one_or_none()
+            if u_obj and getattr(u_obj, "google_credentials", None):
+                if has_google_forms_scopes(u_obj.google_credentials):
+                    oauth_connected = True
+                    oauth_email = u_obj.email
+                else:
+                    oauth_needs_reconnect = True
+
+        if not oauth_connected:
+            hr_users = (
+                await db.execute(
+                    select(User).where(
+                        User.role == "HR",
+                        User.google_credentials.isnot(None),
+                    )
+                )
+            ).scalars().all()
+            for hu in hr_users:
+                if has_google_forms_scopes(hu.google_credentials):
+                    oauth_connected = True
+                    oauth_email = hu.email
+                    break
+
+    if sa_ok and oauth_connected:
+        auth_mode = "both"
+    elif sa_ok:
+        auth_mode = "service_account"
+    elif oauth_connected:
+        auth_mode = "oauth"
+    else:
+        auth_mode = "none"
+
+    instructions = list(SETUP_INSTRUCTIONS)
+    if oauth_connected and not sa_ok:
+        instructions = [
+            "In Google Forms, open Settings and turn on 'Make this a quiz' with answer keys and point values.",
+            "Turn on 'Collect email addresses' / require sign-in if possible.",
+            "Add a Required Short-Answer question titled 'Application code' (0 points in quiz key).",
+            f"Make sure the Google Form is owned by or shared (Editor access) with your connected Google account ({oauth_email}).",
+            "Copy the Responder link (Send -> Link: docs.google.com/forms/.../viewform or forms.gle/...) and paste it below.",
+        ]
+
+    return {
+        "service_account_email": sa["service_account_email"],
+        "api_configured": bool(sa_ok or oauth_connected),
+        "service_account_configured": sa_ok,
+        "oauth_connected": oauth_connected,
+        "oauth_connected_email": oauth_email,
+        "oauth_needs_reconnect": oauth_needs_reconnect,
+        "auth_mode": auth_mode,
+        "setup_instructions": instructions,
+    }
+
+
+async def _find_hr_oauth_forms_users(
+    db: Optional[AsyncSession],
+    preferred_user_id: Optional[int] = None,
+    preferred_email: Optional[str] = None,
+) -> List[User]:
+    """Return HR users who have Google OAuth credentials with Forms read-only scopes, preferred user first."""
+    if db is None:
+        return []
+    from app.utils.google_auth import has_google_forms_scopes
+
+    rows = (
+        await db.execute(
+            select(User).where(
+                User.role == "HR",
+                User.google_credentials.isnot(None),
+            )
+        )
+    ).scalars().all()
+
+    eligible = [u for u in rows if has_google_forms_scopes(u.google_credentials)]
+    pref_em = (preferred_email or "").strip().lower()
+
+    def _priority(u: User) -> Tuple[int, int]:
+        if preferred_user_id is not None and int(u.id) == int(preferred_user_id):
+            return (0, u.id)
+        if pref_em and (u.email or "").strip().lower() == pref_em:
+            return (1, u.id)
+        return (2, u.id)
+
+    eligible.sort(key=_priority)
+    return eligible
+
+
+async def _user_has_calendar_only_oauth(
+    db: Optional[AsyncSession],
+    user_id: Optional[int],
+) -> bool:
+    if db is None or not user_id:
+        return False
+    from app.utils.google_auth import has_google_forms_scopes
+
+    u_obj = (await db.execute(select(User).where(User.id == int(user_id)))).scalar_one_or_none()
+    return bool(u_obj and u_obj.google_credentials and not has_google_forms_scopes(u_obj.google_credentials))
+
+
+def _build_forms_api_client():
+    """Build synchronous `googleapiclient` Google Forms v1 service from service-account credentials."""
+    sa = get_google_forms_service_account_info()
+    creds_dict = sa.get("_credentials_dict")
+    if not creds_dict:
+        return None
+    from google.oauth2 import service_account
+    from googleapiclient.discovery import build
+
+    creds = service_account.Credentials.from_service_account_info(
+        creds_dict, scopes=GOOGLE_FORMS_SCOPES
     )
-    return res.scalar_one_or_none()
+    return build("forms", "v1", credentials=creds, cache_discovery=False)
 
 
-async def ensure_job_assessment_ready_for_active(db: AsyncSession, job: JobDescription) -> None:
-    """Block activating a job when assessment is enabled but not yet reviewed and approved by HR."""
-    if not getattr(job, "assessment_enabled", False):
-        return
-    assessment = await get_active_assessment_for_job(db, job)
-    if not assessment or not assessment.is_approved or not (assessment.questions or []):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                "This job has an assessment enabled. HR must review and approve the assessment "
-                "questions before setting the job Active (or disable the assessment)."
+def _fetch_google_form_metadata_sync(form_id: str) -> Dict[str, Any]:
+    """Fetch form structure (`forms.get`) synchronously (called via `asyncio.to_thread`)."""
+    service = _build_forms_api_client()
+    if service is None:
+        raise RuntimeError("GOOGLE_FORMS_API_NOT_CONFIGURED")
+    return service.forms().get(formId=form_id).execute()
+
+
+def _fetch_google_form_metadata_with_oauth_sync(credentials_json: str, form_id: str) -> Tuple[Dict[str, Any], Optional[str]]:
+    """Fetch form structure using an HR user's OAuth credentials."""
+    from app.utils.google_auth import get_forms_service_from_oauth
+
+    service, updated_creds = get_forms_service_from_oauth(credentials_json)
+    if service is None:
+        raise RuntimeError("GOOGLE_FORMS_OAUTH_NOT_CONFIGURED")
+    meta = service.forms().get(formId=form_id).execute()
+    return meta, updated_creds
+
+
+def _fetch_google_form_definition_and_responses_sync(form_id: str) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+    """Fetch form structure and all responses (`forms.get` + `forms.responses.list`) synchronously."""
+    service = _build_forms_api_client()
+    if service is None:
+        raise RuntimeError("GOOGLE_FORMS_API_NOT_CONFIGURED")
+    form_meta = service.forms().get(formId=form_id).execute()
+    responses_all: List[Dict[str, Any]] = []
+    page_token: Optional[str] = None
+    while True:
+        req = service.forms().responses().list(formId=form_id, pageToken=page_token)
+        batch = req.execute() or {}
+        responses_all.extend(batch.get("responses") or [])
+        page_token = batch.get("nextPageToken")
+        if not page_token:
+            break
+    return form_meta, responses_all
+
+
+def _fetch_google_form_definition_and_responses_with_oauth_sync(
+    credentials_json: str, form_id: str
+) -> Tuple[Dict[str, Any], List[Dict[str, Any]], Optional[str]]:
+    """Fetch form structure and all responses using an HR user's OAuth credentials."""
+    from app.utils.google_auth import get_forms_service_from_oauth
+
+    service, updated_creds = get_forms_service_from_oauth(credentials_json)
+    if service is None:
+        raise RuntimeError("GOOGLE_FORMS_OAUTH_NOT_CONFIGURED")
+    form_meta = service.forms().get(formId=form_id).execute()
+    responses_all: List[Dict[str, Any]] = []
+    page_token: Optional[str] = None
+    while True:
+        req = service.forms().responses().list(formId=form_id, pageToken=page_token)
+        batch = req.execute() or {}
+        responses_all.extend(batch.get("responses") or [])
+        page_token = batch.get("nextPageToken")
+        if not page_token:
+            break
+    return form_meta, responses_all, updated_creds
+
+
+def _classify_google_api_error(
+    exc: Exception,
+    service_account_email: str,
+    oauth_email: Optional[str] = None,
+) -> Tuple[str, str]:
+    msg_str = str(exc)
+    msg_lower = msg_str.lower()
+    if "GOOGLE_FORMS_API_NOT_CONFIGURED" in msg_str or "GOOGLE_FORMS_OAUTH_NOT_CONFIGURED" in msg_str:
+        return (
+            "api_not_configured",
+            (
+                "Google Forms API is not connected yet. Connect an HR Google account (or configure a service account in .env) "
+                "to enable automatic response syncing — you can also upload the Google Forms CSV export or enter scores manually."
             ),
         )
+    if "GOOGLE_OAUTH_EXPIRED" in msg_str or "invalid_grant" in msg_lower or "refresherror" in msg_lower:
+        return (
+            "oauth_expired",
+            (
+                "Your Google OAuth connection has expired or been revoked. "
+                "Click 'Reconnect Google' to re-authorize Google Forms access."
+            ),
+        )
+    if (
+        "accessnotconfigured" in msg_lower
+        or "service_disabled" in msg_lower
+        or "has not been used in project" in msg_lower
+        or "forms.googleapis.com" in msg_lower and "disabled" in msg_lower
+    ):
+        return (
+            "api_disabled",
+            (
+                "The Google Forms API is not enabled in your Google Cloud project yet. "
+                "Enable 'Google Forms API' in Google Cloud Console (APIs & Services -> Library -> Google Forms API) and retry."
+            ),
+        )
+    status_code = getattr(getattr(exc, "resp", None), "status", None)
+    if status_code == 401 or "401" in msg_str:
+        return (
+            "oauth_expired",
+            (
+                "Google authentication expired. Please click 'Reconnect Google' to refresh Google Forms permissions."
+            ),
+        )
+    actor_hint = oauth_email or service_account_email
+    if status_code == 403 or "403" in msg_str or "permission" in msg_lower:
+        return (
+            "permission_denied",
+            (
+                f"Google Forms denied access. Please share the Google Form (Editor permission) "
+                f"with {actor_hint} and try again."
+            ),
+        )
+    if status_code == 404 or "404" in msg_str:
+        return (
+            "not_found",
+            (
+                "Google Form not found via API. Check the Form ID (from the /forms/d/<FORM_ID>/edit URL, NOT /d/e/...) "
+                f"and ensure {actor_hint} has Editor access."
+            ),
+        )
+    return (
+        "api_error",
+        "Could not reach Google Forms API right now. Please try again shortly, or use CSV upload / manual score entry.",
+    )
 
 
-async def generate_assessment_for_job(
-    db: AsyncSession,
-    job_identifier: str,
+def _is_application_code_title(title: Optional[str]) -> bool:
+    t = re.sub(r"\s+", " ", str(title or "").strip().lower())
+    return "application code" in t or t in {"application id", "applicant code", "app code"}
+
+
+def _parse_form_questions_map(form_meta: Dict[str, Any]) -> Tuple[bool, bool, Dict[str, Dict[str, Any]]]:
+    """
+    Inspect Google Form `items` to extract:
+    - `is_quiz`: bool
+    - `has_app_code_question`: bool
+    - `questions_by_id`: {questionId: {title, max_points, has_correct_answers, is_open_ended, is_app_code}}
+    """
+    is_quiz = bool(((form_meta.get("settings") or {}).get("quizSettings") or {}).get("isQuiz"))
+    has_app_code = False
+    questions_by_id: Dict[str, Dict[str, Any]] = {}
+
+    for item in (form_meta.get("items") or []):
+        if not isinstance(item, dict):
+            continue
+        item_title = str(item.get("title") or "").strip()
+        q_items: List[Tuple[str, Dict[str, Any]]] = []
+        if isinstance(item.get("questionItem"), dict):
+            q_obj = item["questionItem"].get("question")
+            if isinstance(q_obj, dict):
+                q_items.append((item_title, q_obj))
+        elif isinstance(item.get("questionGroupItem"), dict):
+            for sub_q in (item["questionGroupItem"].get("questions") or []):
+                if isinstance(sub_q, dict):
+                    sub_title = str((sub_q.get("rowQuestion") or {}).get("title") or item_title).strip()
+                    q_items.append((sub_title, sub_q))
+
+        for title_str, q_obj in q_items:
+            qid = str(q_obj.get("questionId") or "").strip()
+            if not qid:
+                continue
+            is_code_q = _is_application_code_title(title_str)
+            if is_code_q:
+                has_app_code = True
+            grading = q_obj.get("grading") if isinstance(q_obj.get("grading"), dict) else {}
+            point_val = float(grading.get("pointValue") or 0.0)
+            correct_answers = (grading.get("correctAnswers") or {}).get("answers") or []
+            has_correct = bool(correct_answers)
+            is_text_q = isinstance(q_obj.get("textQuestion"), dict)
+            is_paragraph = bool((q_obj.get("textQuestion") or {}).get("paragraph")) if is_text_q else False
+            is_open_ended = (not is_code_q) and is_text_q and (is_paragraph or not has_correct) and point_val > 0
+
+            questions_by_id[qid] = {
+                "question_id": qid,
+                "title": title_str or f"Question {qid}",
+                "max_points": 0.0 if is_code_q else point_val,
+                "has_correct_answers": has_correct,
+                "is_open_ended": is_open_ended,
+                "is_app_code": is_code_q,
+            }
+
+    return is_quiz, has_app_code, questions_by_id
+
+
+async def test_google_form_connection(
     *,
-    num_questions: int = 10,
-    regenerate: bool = False,
+    form_url: str,
+    form_id: Optional[str] = None,
+    db: Optional[AsyncSession] = None,
+    current_user: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    job = await resolve_job_by_identifier(db, job_identifier)
-    if not job:
-        raise HTTPException(status_code=404, detail="Job position not found.")
+    """Validate responder link and test live Google Forms API access (Service Account or HR Google OAuth)."""
+    sa = get_google_forms_service_account_info()
+    sa_email = sa["service_account_email"]
+    sa_ok = bool(sa["api_configured"])
 
-    ver_res = await db.execute(
-        select(func.coalesce(func.max(JobAssessment.version), 0)).where(JobAssessment.job_id == job.id)
-    )
-    next_version = int(ver_res.scalar() or 0) + 1
-
-    gem_res = await asyncio.to_thread(
-        gemini_service.generate_job_assessment_draft,
-        job_title=job.job_title,
-        department=job.department or "",
-        description=job.description or "",
-        skills_requirements=job.skills_requirements or "",
-        experience_requirements=job.experience_requirements or "",
-        education_requirements=job.education_requirements or "",
-        certifications_requirements=job.certifications_requirements or "",
-        num_questions=num_questions,
-        use_cache=not regenerate,
-    )
-
-    if gem_res.ok and isinstance(gem_res.data, dict) and gem_res.data.get("questions"):
-        d = gem_res.data
-        title = str(d.get("title") or f"{job.job_title} Assessment")
-        instructions = str(d.get("instructions") or "Answer each question honestly based on your own knowledge and experience.")
-        questions = list(d.get("questions") or [])
-        time_limit = int(d.get("recommended_time_limit_minutes") or 30)
-        passing = float(d.get("recommended_passing_score") or 70.0)
-        gen_ai = True
-    else:
-        title = f"{job.job_title} Assessment"
-        instructions = "Answer each question honestly based on your own knowledge and experience."
-        questions = _fallback_assessment_questions(job, num_questions=num_questions)
-        time_limit = 30
-        passing = 70.0
-        gen_ai = False
-
-    assessment = JobAssessment(
-        job_id=job.id,
-        version=next_version,
-        title=title,
-        instructions=instructions,
-        questions=questions,
-        time_limit_minutes=time_limit,
-        passing_score=passing,
-        deadline_days=5,
-        is_approved=False,
-        generated_by_ai=gen_ai,
-    )
-    db.add(assessment)
-    await db.flush()
-
-    job.assessment_enabled = True
-    job.active_assessment_id = assessment.id
-    await db.commit()
-    await db.refresh(assessment)
-    return _serialize_assessment_hr(assessment, job)
-
-
-async def get_job_assessment_hr(db: AsyncSession, job_identifier: str) -> Dict[str, Any]:
-    job = await resolve_job_by_identifier(db, job_identifier)
-    if not job:
-        raise HTTPException(status_code=404, detail="Job position not found.")
-
-    active = await get_active_assessment_for_job(db, job)
-    hist_res = await db.execute(
-        select(JobAssessment).where(JobAssessment.job_id == job.id).order_by(JobAssessment.version.desc())
-    )
-    versions = [
-        {
-            "id": v.id,
-            "version": v.version,
-            "title": v.title,
-            "question_count": len(v.questions or []),
-            "is_approved": bool(v.is_approved),
-            "approved_by": v.approved_by,
-            "created_at": v.created_at.isoformat() if v.created_at else None,
+    try:
+        normalized_url = validate_google_form_responder_url(form_url)
+    except ValueError as val_err:
+        return {
+            "ok": False,
+            "link_valid": False,
+            "normalized_url": None,
+            "extracted_form_id": None,
+            "detected_prefill_entry": None,
+            "api_reachable": False,
+            "service_account_email": sa_email,
+            "error_category": "invalid_url",
+            "message": str(val_err),
         }
-        for v in hist_res.scalars().all()
-    ]
+
+    if not normalized_url:
+        return {
+            "ok": False,
+            "link_valid": False,
+            "normalized_url": None,
+            "extracted_form_id": None,
+            "detected_prefill_entry": None,
+            "api_reachable": False,
+            "service_account_email": sa_email,
+            "error_category": "invalid_url",
+            "message": "Please enter a Google Form responder link.",
+        }
+
+    prefill_entry = extract_prefill_entry_from_url(normalized_url)
+    resolved_form_id = extract_form_id_from_url_or_raw(form_id) or extract_form_id_from_url_or_raw(normalized_url)
+
+    uid = current_user.get("id") if isinstance(current_user, dict) else None
+    uemail = (current_user.get("sub") or current_user.get("email")) if isinstance(current_user, dict) else None
+    oauth_users = await _find_hr_oauth_forms_users(db, preferred_user_id=uid, preferred_email=uemail)
+
+    if not sa_ok and not oauth_users:
+        needs_reconnect = await _user_has_calendar_only_oauth(db, uid)
+        if needs_reconnect:
+            return {
+                "ok": True,
+                "link_valid": True,
+                "normalized_url": normalized_url,
+                "extracted_form_id": resolved_form_id,
+                "detected_prefill_entry": prefill_entry,
+                "api_reachable": False,
+                "service_account_email": sa_email,
+                "error_category": "forms_scope_missing",
+                "message": (
+                    "Responder link is valid. Click 'Reconnect Google for Forms' above to grant read-only Google Forms permission "
+                    "to your connected Google account so scores sync automatically."
+                ),
+            }
+        return {
+            "ok": True,
+            "link_valid": True,
+            "normalized_url": normalized_url,
+            "extracted_form_id": resolved_form_id,
+            "detected_prefill_entry": prefill_entry,
+            "api_reachable": False,
+            "service_account_email": sa_email,
+            "error_category": "api_not_configured",
+            "message": (
+                "Responder link is valid. Connect your HR Google account (or configure a Google service account in .env) "
+                "to enable automatic Forms API syncing — CSV upload and manual score entry also work."
+            ),
+        }
+
+    if not resolved_form_id:
+        return {
+            "ok": True,
+            "link_valid": True,
+            "normalized_url": normalized_url,
+            "extracted_form_id": None,
+            "detected_prefill_entry": prefill_entry,
+            "api_reachable": False,
+            "service_account_email": sa_email,
+            "error_category": "missing_form_id",
+            "message": (
+                "Responder link is valid. Provide the Google Form ID (from /forms/d/<FORM_ID>/edit) "
+                "to enable automatic API response syncing, or use CSV upload / manual score entry."
+            ),
+        }
+
+    meta: Optional[Dict[str, Any]] = None
+    last_exc: Optional[Exception] = None
+    used_oauth_email: Optional[str] = None
+    auth_used: Optional[str] = None
+
+    # 1. Try Service Account first if configured
+    if sa_ok:
+        try:
+            meta = await asyncio.to_thread(_fetch_google_form_metadata_sync, resolved_form_id)
+            auth_used = "service_account"
+        except Exception as exc:
+            last_exc = exc
+
+    # 2. Try HR Google OAuth credentials (primary if no SA, or fallback if SA got 403/404)
+    if meta is None and oauth_users:
+        for hu in oauth_users:
+            try:
+                meta, refreshed_json = await asyncio.to_thread(
+                    _fetch_google_form_metadata_with_oauth_sync, hu.google_credentials, resolved_form_id
+                )
+                used_oauth_email = hu.email
+                auth_used = "oauth"
+                if refreshed_json and refreshed_json != hu.google_credentials and db is not None:
+                    hu.google_credentials = refreshed_json
+                    await db.commit()
+                break
+            except Exception as exc:
+                last_exc = exc
+                used_oauth_email = hu.email
+
+    if meta is not None:
+        is_quiz, has_code_q, _ = _parse_form_questions_map(meta)
+        form_title = str((meta.get("info") or {}).get("title") or "Untitled Form")
+        warnings: List[str] = []
+        if not is_quiz:
+            warnings.append("Quiz mode is currently OFF in Google Forms Settings.")
+        if not has_code_q:
+            warnings.append("No 'Application code' short-answer question was detected.")
+        suffix = f" Note: {' '.join(warnings)}" if warnings else " Quiz mode and 'Application code' field verified."
+        via_label = f" via {used_oauth_email}" if auth_used == "oauth" and used_oauth_email else ""
+        return {
+            "ok": True,
+            "link_valid": True,
+            "normalized_url": normalized_url,
+            "extracted_form_id": resolved_form_id,
+            "detected_prefill_entry": prefill_entry,
+            "api_reachable": True,
+            "is_quiz": is_quiz,
+            "has_application_code_question": has_code_q,
+            "form_title": form_title,
+            "service_account_email": sa_email,
+            "auth_mode_used": auth_used,
+            "error_category": None,
+            "message": f"Connected to '{form_title}'{via_label}.{suffix}",
+        }
+
+    err_cat, err_msg = _classify_google_api_error(
+        last_exc or RuntimeError("GOOGLE_FORMS_API_NOT_CONFIGURED"),
+        sa_email,
+        oauth_email=used_oauth_email,
+    )
     return {
-        "job_id": job.job_id,
-        "job_title": job.job_title,
-        "assessment_enabled": bool(getattr(job, "assessment_enabled", False)),
-        "assessment_auto_send": bool(getattr(job, "assessment_auto_send", False)),
-        "active_assessment": _serialize_assessment_hr(active, job) if active else None,
-        "versions": versions,
+        "ok": False,
+        "link_valid": True,
+        "normalized_url": normalized_url,
+        "extracted_form_id": resolved_form_id,
+        "detected_prefill_entry": prefill_entry,
+        "api_reachable": False,
+        "service_account_email": sa_email,
+        "error_category": err_cat,
+        "message": err_msg,
     }
 
 
-async def upsert_job_assessment(
+def build_applicant_form_urls(
+    form_url: str,
+    prefill_entry: Optional[str],
+    application_code: str,
+) -> Tuple[str, str]:
+    """
+    Build (`embed_url`, `open_in_new_tab_url`) for the applicant's Take Assessment screen,
+    prefilling `application_code` when `prefill_entry` (e.g. `entry.123456`) is known.
+    """
+    parsed = urlparse(form_url)
+    base_params = [(k, v) for (k, v) in parse_qsl(parsed.query or "", keep_blank_values=True) if not k.startswith("entry.")]
+
+    clean_entry = (prefill_entry or "").strip()
+    if not clean_entry:
+        clean_entry = extract_prefill_entry_from_url(form_url) or ""
+
+    tab_params = list(base_params)
+    if clean_entry:
+        if ("usp", "pp_url") not in tab_params:
+            tab_params.append(("usp", "pp_url"))
+        tab_params.append((clean_entry, application_code))
+
+    open_tab_url = urlunparse(parsed._replace(query=urlencode(tab_params)))
+
+    embed_params = list(tab_params)
+    if (parsed.netloc or "").lower() == "docs.google.com" and ("embedded", "true") not in embed_params:
+        embed_params.append(("embedded", "true"))
+    embed_url = urlunparse(parsed._replace(query=urlencode(embed_params)))
+    return embed_url, open_tab_url
+
+
+def _generate_unique_application_code(application_id: int) -> str:
+    token = secrets.token_hex(2).upper()
+    return f"MRC-{application_id:05d}-{token}"
+
+
+async def assign_assessment_to_application(
     db: AsyncSession,
-    job_identifier: str,
-    payload: Dict[str, Any],
-) -> Dict[str, Any]:
-    job = await resolve_job_by_identifier(db, job_identifier)
-    if not job:
-        raise HTTPException(status_code=404, detail="Job position not found.")
-
-    if payload.get("assessment_enabled") is not None:
-        job.assessment_enabled = bool(payload["assessment_enabled"])
-    if payload.get("assessment_auto_send") is not None:
-        job.assessment_auto_send = bool(payload["assessment_auto_send"])
-
-    active = await get_active_assessment_for_job(db, job)
-    questions_in = payload.get("questions")
-
-    if active is None and questions_in is not None:
-        active = JobAssessment(
-            job_id=job.id,
-            version=1,
-            title=payload.get("title") or f"{job.job_title} Assessment",
-            instructions=payload.get("instructions") or "Answer each question honestly.",
-            questions=[],
-            time_limit_minutes=payload.get("time_limit_minutes") or 30,
-            passing_score=payload.get("passing_score") if payload.get("passing_score") is not None else 70.0,
-            deadline_days=payload.get("deadline_days") or 5,
-            is_approved=False,
-            generated_by_ai=False,
-        )
-        db.add(active)
-        await db.flush()
-        job.active_assessment_id = active.id
-
-    if active is not None:
-        if payload.get("title") is not None:
-            active.title = payload["title"]
-        if payload.get("instructions") is not None:
-            active.instructions = payload["instructions"]
-        if payload.get("time_limit_minutes") is not None:
-            active.time_limit_minutes = int(payload["time_limit_minutes"])
-        if payload.get("passing_score") is not None:
-            active.passing_score = float(payload["passing_score"])
-        if payload.get("deadline_days") is not None:
-            active.deadline_days = int(payload["deadline_days"])
-        if questions_in is not None:
-            normalized_qs = []
-            for idx, q in enumerate(questions_in, start=1):
-                qd = dict(q)
-                qd["id"] = qd.get("id") or f"q{idx}"
-                normalized_qs.append(qd)
-            active.questions = normalized_qs
-            # Any question edit requires fresh HR approval
-            active.is_approved = False
-            active.approved_by = None
-            active.approved_at = None
-        active.updated_at = datetime.utcnow()
-
-    await db.commit()
-    if active:
-        await db.refresh(active)
-    return await get_job_assessment_hr(db, job_identifier)
-
-
-async def approve_job_assessment(
-    db: AsyncSession,
-    job_identifier: str,
-    actor_email: str,
-) -> Dict[str, Any]:
-    job = await resolve_job_by_identifier(db, job_identifier)
-    if not job:
-        raise HTTPException(status_code=404, detail="Job position not found.")
-    active = await get_active_assessment_for_job(db, job)
-    if not active or not (active.questions or []):
-        raise HTTPException(status_code=400, detail="Generate or add at least one assessment question before approving.")
-
-    active.is_approved = True
-    active.approved_by = actor_email
-    active.approved_at = datetime.utcnow()
-    active.updated_at = datetime.utcnow()
-    job.active_assessment_id = active.id
-    await db.commit()
-    await db.refresh(active)
-    return _serialize_assessment_hr(active, job)
-
-
-async def send_assessment_to_application(
-    db: AsyncSession,
-    application_id: int,
-    actor_email: str,
     *,
+    application_id: int,
+    actor_email: str = "HR",
+    actor_id: Optional[int] = None,
     deadline_days_override: Optional[int] = None,
-) -> Dict[str, Any]:
+    instructions_override: Optional[str] = None,
+) -> AssessmentAssignment:
+    """
+    Assign the job's Google Form assessment to `application_id` (idempotent if already assigned).
+    Generates a unique `application_code` and notifies the applicant.
+    """
     app_res = await db.execute(select(JobApplication).where(JobApplication.id == application_id))
-    app = app_res.scalar_one_or_none()
-    if not app:
-        raise HTTPException(status_code=404, detail="Application not found.")
-
-    job_res = await db.execute(select(JobDescription).where(JobDescription.id == app.job_id))
-    job = job_res.scalar_one_or_none()
-    if not job:
-        raise HTTPException(status_code=404, detail="Job not found.")
-
-    assessment = await get_active_assessment_for_job(db, job)
-    if not assessment or not assessment.is_approved:
-        raise HTTPException(
-            status_code=400,
-            detail="This job does not have an approved assessment ready to send.",
-        )
+    application = app_res.scalar_one_or_none()
+    if not application:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found.")
 
     existing_res = await db.execute(
-        select(AssessmentAttempt).where(AssessmentAttempt.application_id == app.id)
+        select(AssessmentAssignment).where(AssessmentAssignment.application_id == application_id)
     )
     existing = existing_res.scalar_one_or_none()
-    if existing:
-        return {
-            "attempt_id": existing.id,
-            "application_id": app.id,
-            "status": existing.status,
-            "deadline_at": existing.deadline_at.isoformat() if existing.deadline_at else None,
-            "already_sent": True,
-        }
+    if existing is not None:
+        return existing
 
-    days = int(deadline_days_override or assessment.deadline_days or 5)
-    deadline_at = datetime.utcnow() + timedelta(days=days)
-    attempt = AssessmentAttempt(
-        application_id=app.id,
-        assessment_id=assessment.id,
-        user_id=app.user_id,
-        status="SENT",
-        sent_by=actor_email,
-        sent_at=datetime.utcnow(),
-        deadline_at=deadline_at,
-        answers={},
-        open_suggested_scores={},
-        open_confirmed_scores={},
-    )
-    db.add(attempt)
-    app.assessment_status = "SENT"
-
-    from app.services.status_management_service import transition_application_status
-    await transition_application_status(
-        db=db,
-        application=app,
-        new_status="Assessment Sent",
-        changed_by=actor_email,
-        change_type="manual",
-        reason=f"Job-specific assessment sent (due {deadline_at.strftime('%b %d, %Y')}).",
-        send_notification=True,
-        send_email=True,
-    )
-    await db.refresh(attempt)
-    return {
-        "attempt_id": attempt.id,
-        "application_id": app.id,
-        "status": attempt.status,
-        "deadline_at": attempt.deadline_at.isoformat() if attempt.deadline_at else None,
-        "already_sent": False,
-    }
-
-
-async def auto_send_assessment_if_configured(
-    db: AsyncSession,
-    application: JobApplication,
-    actor_email: str,
-) -> Optional[Dict[str, Any]]:
     job_res = await db.execute(select(JobDescription).where(JobDescription.id == application.job_id))
     job = job_res.scalar_one_or_none()
-    if not job or not getattr(job, "assessment_enabled", False) or not getattr(job, "assessment_auto_send", False):
-        return None
-    assessment = await get_active_assessment_for_job(db, job)
-    if not assessment or not assessment.is_approved:
-        return None
-    try:
-        return await send_assessment_to_application(db, application.id, actor_email=f"{actor_email} (auto)")
-    except Exception as exc:
-        logger.warning("Auto-send assessment skipped for app %s: %s", application.id, exc)
-        return None
+    if not job or not getattr(job, "assessment_form_url", None):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This job does not have a Google Form assessment attached yet. Attach a Google Form link in Job Postings first.",
+        )
 
-
-def _compute_remaining_seconds(attempt: AssessmentAttempt, time_limit_minutes: int) -> Optional[int]:
-    if not attempt.started_at:
-        return time_limit_minutes * 60
-    elapsed = (datetime.utcnow() - attempt.started_at).total_seconds()
-    return max(0, int(round(time_limit_minutes * 60 - elapsed)))
-
-
-async def _get_owned_attempt(db: AsyncSession, application_id: int, user_id: int) -> tuple[JobApplication, AssessmentAttempt, JobAssessment]:
-    app_res = await db.execute(select(JobApplication).where(JobApplication.id == application_id))
-    app = app_res.scalar_one_or_none()
-    if not app:
-        raise HTTPException(status_code=404, detail="Application not found.")
-    if app.user_id is not None and int(app.user_id) != int(user_id):
-        raise HTTPException(status_code=403, detail="You do not have access to this assessment.")
-
-    att_res = await db.execute(select(AssessmentAttempt).where(AssessmentAttempt.application_id == application_id))
-    attempt = att_res.scalar_one_or_none()
-    if not attempt:
-        raise HTTPException(status_code=404, detail="No assessment has been assigned to this application.")
-
-    assess_res = await db.execute(select(JobAssessment).where(JobAssessment.id == attempt.assessment_id))
-    assessment = assess_res.scalar_one_or_none()
-    if not assessment:
-        raise HTTPException(status_code=404, detail="Assessment definition not found.")
-
-    # Auto-expire if past deadline and not yet submitted
-    if attempt.status in ("SENT", "IN_PROGRESS") and attempt.deadline_at and datetime.utcnow() > attempt.deadline_at:
-        attempt.status = "EXPIRED"
-        app.assessment_status = "EXPIRED"
-        await db.commit()
-
-    return app, attempt, assessment
-
-
-async def get_applicant_assessment_view(db: AsyncSession, application_id: int, user_id: int) -> Dict[str, Any]:
-    app, attempt, assessment = await _get_owned_attempt(db, application_id, user_id)
-    # STRICTLY sanitized — NEVER includes correct_option_index, rubric, or sample_answer
-    return {
-        "attempt_id": attempt.id,
-        "application_id": app.id,
-        "title": assessment.title,
-        "instructions": assessment.instructions or "",
-        "time_limit_minutes": assessment.time_limit_minutes,
-        "remaining_seconds": _compute_remaining_seconds(attempt, assessment.time_limit_minutes),
-        "status": attempt.status,
-        "deadline_at": attempt.deadline_at.isoformat() if attempt.deadline_at else None,
-        "started_at": attempt.started_at.isoformat() if attempt.started_at else None,
-        "submitted_at": attempt.submitted_at.isoformat() if attempt.submitted_at else None,
-        "honesty_confirmed": attempt.honesty_confirmed_at is not None,
-        "honesty_reminder": (
-            "Please complete this assessment honestly and on your own. "
-            "You have one attempt, and your answers will be reviewed by HR."
-        ),
-        "questions": sanitize_questions_for_applicant(assessment.questions or []),
-        "answers": dict(attempt.answers or {}),
-    }
-
-
-async def start_applicant_assessment(
-    db: AsyncSession,
-    application_id: int,
-    user_id: int,
-    honesty_confirmed: bool,
-) -> Dict[str, Any]:
-    if not honesty_confirmed:
-        raise HTTPException(status_code=400, detail="Please confirm the honesty reminder before starting.")
-
-    app, attempt, assessment = await _get_owned_attempt(db, application_id, user_id)
-    if attempt.status in ("SUBMITTED", "REVIEWED"):
-        raise HTTPException(status_code=400, detail="This assessment allows only one attempt and has already been submitted.")
-    if attempt.status == "EXPIRED":
-        raise HTTPException(status_code=400, detail="The deadline for this assessment has passed.")
-
-    if attempt.status == "SENT":
-        now = datetime.utcnow()
-        attempt.status = "IN_PROGRESS"
-        attempt.started_at = now
-        attempt.honesty_confirmed_at = now
-        app.assessment_status = "IN_PROGRESS"
-        await db.commit()
-        await db.refresh(attempt)
-
-    return await get_applicant_assessment_view(db, application_id, user_id)
-
-
-async def autosave_applicant_assessment(
-    db: AsyncSession,
-    application_id: int,
-    user_id: int,
-    answers_patch: Dict[str, Dict[str, Any]],
-) -> Dict[str, Any]:
-    _, attempt, assessment = await _get_owned_attempt(db, application_id, user_id)
-    if attempt.status != "IN_PROGRESS":
-        raise HTTPException(status_code=400, detail="Assessment is not currently in progress.")
-
-    merged = dict(attempt.answers or {})
-    for qid, ans in (answers_patch or {}).items():
-        if isinstance(ans, dict):
-            merged[str(qid)] = {
-                "selected_option": ans.get("selected_option"),
-                "text_answer": ans.get("text_answer"),
-                "updated_at": datetime.utcnow().isoformat() + "Z",
-            }
-    attempt.answers = merged
-    attempt.updated_at = datetime.utcnow()
-    await db.commit()
-    return {
-        "saved": True,
-        "remaining_seconds": _compute_remaining_seconds(attempt, assessment.time_limit_minutes),
-        "answered_count": len(merged),
-    }
-
-
-async def submit_applicant_assessment(
-    db: AsyncSession,
-    application_id: int,
-    user_id: int,
-    final_answers: Dict[str, Dict[str, Any]],
-) -> Dict[str, Any]:
-    app, attempt, assessment = await _get_owned_attempt(db, application_id, user_id)
-    if attempt.status in ("SUBMITTED", "REVIEWED"):
-        raise HTTPException(status_code=400, detail="This assessment has already been submitted.")
-    if attempt.status == "EXPIRED":
-        raise HTTPException(status_code=400, detail="The assessment deadline has passed.")
-
-    merged = dict(attempt.answers or {})
-    for qid, ans in (final_answers or {}).items():
-        if isinstance(ans, dict):
-            merged[str(qid)] = {
-                "selected_option": ans.get("selected_option"),
-                "text_answer": ans.get("text_answer"),
-                "updated_at": datetime.utcnow().isoformat() + "Z",
-            }
-    attempt.answers = merged
-    attempt.submitted_at = datetime.utcnow()
-    attempt.status = "SUBMITTED"
-
-    # Auto-score MCQs & get Gemini-suggested scores for open-ended answers (HR confirms!)
-    mcq_score = 0.0
-    mcq_max = 0.0
-    open_max = 0.0
-    open_suggested: Dict[str, Dict[str, Any]] = {}
-
-    for q in (assessment.questions or []):
-        qid = str(q.get("id") or "")
-        pts = float(q.get("points") or 10.0)
-        ans = merged.get(qid) or {}
-        if q.get("question_type") == "mcq":
-            mcq_max += pts
-            corr = q.get("correct_option_index")
-            sel = ans.get("selected_option")
-            if sel is not None and corr is not None and int(sel) == int(corr):
-                mcq_score += pts
-        else:
-            open_max += pts
-            txt = str(ans.get("text_answer") or "").strip()
-            sugg = await asyncio.to_thread(
-                gemini_service.suggest_open_answer_score,
-                question_text=str(q.get("prompt") or ""),
-                rubric=str(q.get("rubric") or ""),
-                sample_answer=str(q.get("sample_answer") or ""),
-                max_points=pts,
-                applicant_answer=txt,
-                consent_given=True,
-            )
-            if sugg.ok and isinstance(sugg.data, dict):
-                open_suggested[qid] = sugg.data
-            else:
-                open_suggested[qid] = {
-                    "suggested_score": None,
-                    "max_points": pts,
-                    "rationale": "Pending manual HR scoring.",
-                    "confidence": 0.0,
-                    "requires_hr_confirmation": True,
-                }
-
-    attempt.mcq_score = round(mcq_score, 2)
-    attempt.mcq_max = round(mcq_max, 2)
-    attempt.open_suggested_scores = open_suggested
-    attempt.total_max = round(mcq_max + open_max, 2)
-    # Provisional score includes MCQ + suggested open scores only once HR confirms open scores
-    if open_max == 0:
-        attempt.total_score = round(mcq_score, 2)
-        attempt.percentage_score = round((mcq_score / mcq_max) * 100.0, 1) if mcq_max > 0 else 0.0
-    else:
-        attempt.total_score = round(mcq_score, 2)
-        attempt.percentage_score = None  # finalized when HR confirms open-ended scores
-
-    app.assessment_status = "SUBMITTED"
-
-    # NO automatic rejection from assessment — notify HR to review!
-    from app.services.status_management_service import transition_application_status
-    await transition_application_status(
-        db=db,
-        application=app,
-        new_status="Assessment Completed",
-        changed_by=app.candidate_email or "CANDIDATE",
-        change_type="auto",
-        reason="Applicant submitted the job-specific assessment. Ready for HR review.",
-        send_notification=False,
-        send_email=False,
+    now = datetime.utcnow()
+    days = (
+        int(deadline_days_override)
+        if deadline_days_override is not None
+        else int(getattr(job, "assessment_deadline_days", None) or 3)
+    )
+    deadline_at = now + timedelta(days=max(1, days))
+    instructions = (
+        instructions_override
+        if instructions_override is not None
+        else (getattr(job, "assessment_instructions", None) or "")
+    )
+    form_url = str(job.assessment_form_url).strip()
+    form_id = (
+        extract_form_id_from_url_or_raw(getattr(job, "assessment_form_id", None))
+        or extract_form_id_from_url_or_raw(form_url)
+    )
+    prefill_entry = (
+        (getattr(job, "assessment_prefill_entry", None) or "").strip()
+        or extract_prefill_entry_from_url(form_url)
     )
 
-    try:
+    code = _generate_unique_application_code(application.id)
+    for _ in range(5):
+        dup = (
+            await db.execute(select(AssessmentAssignment.id).where(AssessmentAssignment.application_code == code))
+        ).scalar_one_or_none()
+        if dup is None:
+            break
+        code = _generate_unique_application_code(application.id)
+
+    assignment = AssessmentAssignment(
+        application_id=application.id,
+        job_id=job.id,
+        user_id=getattr(application, "user_id", None),
+        application_code=code,
+        form_url=form_url,
+        form_id=form_id,
+        prefill_entry=prefill_entry,
+        instructions=instructions,
+        deadline_at=deadline_at,
+        status="Assigned",
+        assigned_at=now,
+        assigned_by=actor_email,
+    )
+    db.add(assignment)
+    await db.commit()
+    await db.refresh(assignment)
+
+    # Notify applicant using their login email when linked
+    target_email = application.candidate_email
+    if getattr(application, "user_id", None):
+        u_res = await db.execute(select(User.email).where(User.id == application.user_id))
+        acc_email = u_res.scalar_one_or_none()
+        if acc_email:
+            target_email = acc_email.strip()
+
+    if target_email:
         await create_notification(
             db=db,
-            title="Assessment Submitted",
-            message=f"{app.candidate_name} completed the job-specific assessment and is ready for HR review.",
-            type="assessment",
-            target_role="HR",
-            sender_role="CANDIDATE",
+            title="Assessment Assigned",
+            message=(
+                f"An online assessment is ready for your application to '{job.job_title}'. "
+                f"Please complete it before {deadline_at.strftime('%Y-%m-%d %H:%M')} UTC from My Applications."
+            ),
+            type="assessment_assigned",
+            target_role="CANDIDATE",
+            target_email=target_email,
+            sender_role="HR",
         )
-    except Exception:
-        pass
+
+    await audit_service.record_activity(
+        db=db,
+        user_id=actor_id,
+        action="ASSIGN_ASSESSMENT",
+        target=f"Application #{application.id} ({job.job_title})",
+        details=f"{actor_email} assigned Google Form assessment (code={code}, deadline={deadline_at.isoformat()}).",
+    )
+    return assignment
+
+
+def serialize_assessment_for_applicant(
+    assignment: AssessmentAssignment,
+    job: Optional[JobDescription] = None,
+) -> Dict[str, Any]:
+    """
+    Serialize an `AssessmentAssignment` for the applicant:
+    NEVER includes `assessment_score`, points, `raw_answers`, or HR notes.
+    Once `Submitted` or `Scored`, sets `completed=True` and `completed_label="Assessment completed"`.
+    """
+    embed_url, open_tab_url = build_applicant_form_urls(
+        assignment.form_url,
+        assignment.prefill_entry,
+        assignment.application_code,
+    )
+    st = assignment.status or "Assigned"
+    is_done = st in ("Submitted", "Scored")
+    eff_deadline = _to_naive_utc(assignment.deadline_at)
+    past_deadline = bool(eff_deadline and datetime.utcnow() >= eff_deadline and not is_done)
 
     return {
-        "submitted": True,
-        "status": "SUBMITTED",
-        "message": "Thank you for completing the assessment. Our hiring team will review your answers and update you on the next step.",
+        "assignment_id": assignment.id,
+        "application_id": assignment.application_id,
+        "job_id": assignment.job_id,
+        "job_code": str(getattr(job, "job_id", "") or ""),
+        "job_title": str(getattr(job, "job_title", "") or ""),
+        "application_code": assignment.application_code,
+        "status": st,
+        "completed": is_done,
+        "completed_label": "Assessment completed" if is_done else None,
+        "instructions": assignment.instructions or "",
+        "deadline_at": assignment.deadline_at,
+        "is_past_deadline": past_deadline,
+        "assigned_at": assignment.assigned_at,
+        "started_at": assignment.started_at,
+        "submitted_at": assignment.applicant_submitted_at or assignment.synced_at,
+        "embed_url": embed_url,
+        "open_in_new_tab_url": open_tab_url,
     }
 
 
-async def hr_get_assessment_review(db: AsyncSession, application_id: int) -> Dict[str, Any]:
-    app_res = await db.execute(select(JobApplication).where(JobApplication.id == application_id))
-    app = app_res.scalar_one_or_none()
-    if not app:
-        raise HTTPException(status_code=404, detail="Application not found.")
-
-    att_res = await db.execute(select(AssessmentAttempt).where(AssessmentAttempt.application_id == application_id))
-    attempt = att_res.scalar_one_or_none()
-    if not attempt:
-        return {"has_attempt": False, "application_id": application_id}
-
-    assess_res = await db.execute(select(JobAssessment).where(JobAssessment.id == attempt.assessment_id))
-    assessment = assess_res.scalar_one_or_none()
-    questions_out = []
-    answers_map = attempt.answers or {}
-    sugg_map = attempt.open_suggested_scores or {}
-    conf_map = attempt.open_confirmed_scores or {}
-
-    for q in (assessment.questions or [] if assessment else []):
-        qid = str(q.get("id") or "")
-        ans = answers_map.get(qid) or {}
-        is_mcq = q.get("question_type") == "mcq"
-        is_correct = (
-            is_mcq
-            and ans.get("selected_option") is not None
-            and q.get("correct_option_index") is not None
-            and int(ans["selected_option"]) == int(q["correct_option_index"])
-        )
-        questions_out.append({
-            **q,
-            "applicant_answer": ans,
-            "is_correct": is_correct if is_mcq else None,
-            "earned_points": float(q.get("points") or 10) if is_correct else (0.0 if is_mcq else None),
-            "suggested_scoring": sugg_map.get(qid) if not is_mcq else None,
-            "confirmed_scoring": conf_map.get(qid) if not is_mcq else None,
-        })
-
+def serialize_assessment_for_hr(assignment: AssessmentAssignment) -> Dict[str, Any]:
+    eff_deadline = _to_naive_utc(assignment.deadline_at)
+    st = assignment.status or "Assigned"
+    past_deadline = bool(
+        eff_deadline and datetime.utcnow() >= eff_deadline and st in ("Assigned", "In progress")
+    )
     return {
-        "has_attempt": True,
-        "attempt_id": attempt.id,
-        "application_id": app.id,
-        "candidate_name": app.candidate_name,
-        "title": assessment.title if assessment else "Assessment",
-        "passing_score": assessment.passing_score if assessment else 70.0,
-        "status": attempt.status,
-        "sent_at": attempt.sent_at.isoformat() if attempt.sent_at else None,
-        "deadline_at": attempt.deadline_at.isoformat() if attempt.deadline_at else None,
-        "started_at": attempt.started_at.isoformat() if attempt.started_at else None,
-        "submitted_at": attempt.submitted_at.isoformat() if attempt.submitted_at else None,
-        "mcq_score": attempt.mcq_score,
-        "mcq_max": attempt.mcq_max,
-        "total_score": attempt.total_score,
-        "total_max": attempt.total_max,
-        "percentage_score": attempt.percentage_score,
-        "hr_notes": attempt.hr_notes,
-        "reviewed_by": attempt.reviewed_by,
-        "reviewed_at": attempt.reviewed_at.isoformat() if attempt.reviewed_at else None,
-        "questions": questions_out,
+        "id": assignment.id,
+        "application_id": assignment.application_id,
+        "job_id": assignment.job_id,
+        "application_code": assignment.application_code,
+        "form_url": assignment.form_url,
+        "form_id": assignment.form_id,
+        "instructions": assignment.instructions,
+        "deadline_at": assignment.deadline_at,
+        "is_past_deadline": past_deadline,
+        "status": st,
+        "assigned_at": assignment.assigned_at,
+        "started_at": assignment.started_at,
+        "applicant_submitted_at": assignment.applicant_submitted_at,
+        "synced_at": assignment.synced_at,
+        "scored_at": assignment.scored_at,
+        "matched_response_id": assignment.matched_response_id,
+        "respondent_email": assignment.respondent_email,
+        "raw_answers": list(assignment.raw_answers or []),
+        "has_unscored_open_ended": bool(assignment.has_unscored_open_ended),
+        "auto_earned_points": assignment.auto_earned_points,
+        "auto_max_points": assignment.auto_max_points,
+        "total_earned_points": assignment.total_earned_points,
+        "total_max_points": assignment.total_max_points,
+        "assessment_score": assignment.assessment_score,
+        "scoring_source": assignment.scoring_source,
+        "hr_notes": assignment.hr_notes,
+        "scored_by": assignment.scored_by,
+        "last_sync_error": assignment.last_sync_error,
+        "is_anonymized": bool(assignment.is_anonymized),
     }
 
 
-async def hr_confirm_assessment_review(
+async def _verify_applicant_owns_assignment(
     db: AsyncSession,
     application_id: int,
-    open_confirmed_scores: Dict[str, Dict[str, Any]],
+    current_user: dict,
+) -> Tuple[AssessmentAssignment, JobApplication, Optional[JobDescription]]:
+    uid = current_user.get("id")
+    uemail = (current_user.get("sub") or current_user.get("email") or "").strip().lower()
+
+    app_res = await db.execute(select(JobApplication).where(JobApplication.id == application_id))
+    application = app_res.scalar_one_or_none()
+    if not application:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found.")
+
+    owns = False
+    if uid and getattr(application, "user_id", None) and int(application.user_id) == int(uid):
+        owns = True
+    elif uemail and (application.candidate_email or "").strip().lower() == uemail:
+        owns = True
+    if not owns:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied.")
+
+    asg_res = await db.execute(
+        select(AssessmentAssignment).where(AssessmentAssignment.application_id == application_id)
+    )
+    assignment = asg_res.scalar_one_or_none()
+    if not assignment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No assessment has been assigned to this application yet.",
+        )
+
+    job_res = await db.execute(select(JobDescription).where(JobDescription.id == assignment.job_id))
+    job = job_res.scalar_one_or_none()
+    return assignment, application, job
+
+
+async def mark_assessment_started(
+    db: AsyncSession,
+    *,
+    application_id: int,
+    current_user: dict,
+) -> Dict[str, Any]:
+    assignment, _, job = await _verify_applicant_owns_assignment(db, application_id, current_user)
+    if assignment.status == "Assigned":
+        assignment.status = "In progress"
+        assignment.started_at = assignment.started_at or datetime.utcnow()
+        await db.commit()
+        await db.refresh(assignment)
+    return serialize_assessment_for_applicant(assignment, job)
+
+
+async def applicant_confirm_submitted(
+    db: AsyncSession,
+    *,
+    application_id: int,
+    current_user: dict,
+) -> Dict[str, Any]:
+    """
+    Triggered when applicant clicks 'I have submitted':
+    1. Records `applicant_submitted_at` and advances status at least to 'Submitted'.
+    2. Immediately attempts a live Google Forms API sync for this job so if the quiz
+       response is already in Google Forms, it matches & scores right away.
+    3. Returns applicant-safe status ('Assessment completed', zero scores/answers).
+    """
+    assignment, _, job = await _verify_applicant_owns_assignment(db, application_id, current_user)
+    now = datetime.utcnow()
+    assignment.applicant_submitted_at = assignment.applicant_submitted_at or now
+    if assignment.status in ("Assigned", "In progress"):
+        assignment.status = "Submitted"
+    await db.commit()
+
+    # Attempt immediate sync (never blocks or exposes errors to the applicant)
+    if job is not None:
+        try:
+            await sync_job_google_form_responses(db, job.id, raise_on_api_error=False)
+        except Exception as exc:
+            logger.debug("Immediate assessment sync deferred to background poll: %s", exc)
+
+    await db.refresh(assignment)
+    return serialize_assessment_for_applicant(assignment, job)
+
+
+async def _record_review_item_idempotent(
+    db: AsyncSession,
+    *,
+    job_pk: int,
+    application_id: Optional[int],
+    response_id: str,
+    submitted_code: Optional[str],
+    respondent_email: Optional[str],
+    submitted_at: Optional[datetime],
+    issue_type: str,
+    raw_payload: Dict[str, Any],
+) -> bool:
+    existing = (
+        await db.execute(
+            select(AssessmentReviewItem.id).where(
+                AssessmentReviewItem.job_id == job_pk,
+                AssessmentReviewItem.response_id == response_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        return False
+
+    item = AssessmentReviewItem(
+        job_id=job_pk,
+        application_id=application_id,
+        response_id=response_id,
+        submitted_code=(submitted_code or "")[:128] or None,
+        respondent_email=(respondent_email or "")[:255] or None,
+        submitted_at=submitted_at,
+        issue_type=issue_type,
+        raw_payload=raw_payload,
+        resolved=False,
+    )
+    db.add(item)
+    return True
+
+
+def _apply_parsed_submission_to_assignment(
+    assignment: AssessmentAssignment,
+    *,
+    response_id: str,
+    respondent_email: Optional[str],
+    submitted_at: Optional[datetime],
+    raw_answers: List[Dict[str, Any]],
+    auto_earned: float,
+    auto_max: float,
+    total_max: float,
+    has_unscored_open: bool,
+    scoring_source: str,
+) -> None:
+    now = datetime.utcnow()
+    assignment.matched_response_id = response_id
+    assignment.respondent_email = (respondent_email or "").strip()[:255] or None
+    assignment.applicant_submitted_at = assignment.applicant_submitted_at or submitted_at or now
+    assignment.synced_at = now
+    assignment.raw_answers = raw_answers
+    assignment.auto_earned_points = round(auto_earned, 2)
+    assignment.auto_max_points = round(auto_max, 2)
+    assignment.total_earned_points = round(auto_earned, 2)
+    assignment.total_max_points = round(total_max, 2)
+    assignment.has_unscored_open_ended = bool(has_unscored_open)
+    assignment.scoring_source = scoring_source
+    assignment.last_sync_error = None
+
+    if has_unscored_open or total_max <= 0:
+        assignment.status = "Submitted"
+        if total_max > 0 and not has_unscored_open:
+            assignment.assessment_score = round((auto_earned / total_max) * 100.0, 2)
+            assignment.status = "Scored"
+            assignment.scored_at = now
+    else:
+        assignment.assessment_score = round(
+            max(0.0, min(100.0, (auto_earned / total_max) * 100.0)), 2
+        )
+        assignment.status = "Scored"
+        assignment.scored_at = now
+
+
+async def sync_job_google_form_responses(
+    db: AsyncSession,
+    job_id_or_pk: str | int,
+    *,
+    raise_on_api_error: bool = False,
+    actor_user_id: Optional[int] = None,
+    actor_email: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Fetch Google Form responses for `job_id_or_pk` via Google Forms API (Service Account or HR Google OAuth),
+    match by `application_code` (and respondent email when unambiguous), accept ONLY the FIRST valid response
+    per application, flag duplicates & unmatched responses in `AssessmentReviewItem`, and convert quiz points to 0–100.
+    """
+    if isinstance(job_id_or_pk, int) or str(job_id_or_pk).isdigit():
+        q = await db.execute(select(JobDescription).where(JobDescription.id == int(job_id_or_pk)))
+        job = q.scalars().first()
+    else:
+        q = await db.execute(select(JobDescription).where(JobDescription.job_id == str(job_id_or_pk)))
+        job = q.scalars().first()
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found.")
+
+    asg_res = await db.execute(
+        select(AssessmentAssignment).where(AssessmentAssignment.job_id == job.id)
+    )
+    assignments = list(asg_res.scalars().all())
+    if not assignments:
+        return {
+            "ok": True,
+            "matched_new": 0,
+            "duplicates_flagged": 0,
+            "unmatched_flagged": 0,
+            "message": "No assigned assessments for this job.",
+        }
+
+    form_id = (
+        extract_form_id_from_url_or_raw(getattr(job, "assessment_form_id", None))
+        or extract_form_id_from_url_or_raw(getattr(job, "assessment_form_url", None))
+        or next((a.form_id for a in assignments if a.form_id), None)
+    )
+    sa = get_google_forms_service_account_info()
+    if not form_id:
+        msg = "Form ID is not set on this job. Add the Form ID (from /forms/d/<FORM_ID>/edit) or upload the Google Forms CSV export."
+        if raise_on_api_error:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
+        return {"ok": False, "error_category": "missing_form_id", "message": msg}
+
+    form_meta: Optional[Dict[str, Any]] = None
+    raw_responses: List[Dict[str, Any]] = []
+    last_exc: Optional[Exception] = None
+    used_oauth_email: Optional[str] = None
+
+    # 1. Try Service Account first (also supports unit tests patching `_fetch_google_form_definition_and_responses_sync`)
+    try:
+        form_meta, raw_responses = await asyncio.to_thread(
+            _fetch_google_form_definition_and_responses_sync, form_id
+        )
+    except Exception as exc:
+        last_exc = exc
+
+    # 2. Fallback to connected HR Google OAuth credentials with Forms scopes
+    if form_meta is None:
+        preferred_email = actor_email or next((a.assigned_by for a in assignments if a.assigned_by and "@" in a.assigned_by), None)
+        oauth_users = await _find_hr_oauth_forms_users(
+            db, preferred_user_id=actor_user_id, preferred_email=preferred_email
+        )
+        for hu in oauth_users:
+            try:
+                form_meta, raw_responses, refreshed_json = await asyncio.to_thread(
+                    _fetch_google_form_definition_and_responses_with_oauth_sync,
+                    hu.google_credentials,
+                    form_id,
+                )
+                used_oauth_email = hu.email
+                if refreshed_json and refreshed_json != hu.google_credentials:
+                    hu.google_credentials = refreshed_json
+                break
+            except Exception as exc:
+                last_exc = exc
+                used_oauth_email = hu.email
+
+    if form_meta is None:
+        if (
+            last_exc is not None
+            and "GOOGLE_FORMS_API_NOT_CONFIGURED" in str(last_exc)
+            and await _user_has_calendar_only_oauth(db, actor_user_id)
+        ):
+            err_cat = "forms_scope_missing"
+            err_msg = (
+                "Your Google account is connected for Calendar only. Click 'Reconnect Google for Forms' "
+                "to grant read-only Google Forms access so responses sync automatically."
+            )
+        else:
+            err_cat, err_msg = _classify_google_api_error(
+                last_exc or RuntimeError("GOOGLE_FORMS_API_NOT_CONFIGURED"),
+                sa["service_account_email"],
+                oauth_email=used_oauth_email,
+            )
+        for a in assignments:
+            if a.status in ("Assigned", "In progress", "Submitted") and not a.matched_response_id:
+                a.last_sync_error = err_msg
+        await db.commit()
+        if raise_on_api_error:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=err_msg)
+        return {"ok": False, "error_category": err_cat, "message": err_msg}
+
+    # Clear stale sync errors once API call succeeded
+    for a in assignments:
+        if a.last_sync_error:
+            a.last_sync_error = None
+
+    _, _, questions_by_id = _parse_form_questions_map(form_meta)
+
+    by_code: Dict[str, AssessmentAssignment] = {
+        a.application_code.strip().upper(): a for a in assignments if a.application_code
+    }
+    # Map lowercase candidate email AND linked account User.email -> assignment (used if code missing & email is unique on this job)
+    app_ids = [a.application_id for a in assignments]
+    apps_rows = (
+        await db.execute(select(JobApplication).where(JobApplication.id.in_(app_ids)))
+    ).scalars().all()
+    user_ids = list({int(app_obj.user_id) for app_obj in apps_rows if getattr(app_obj, "user_id", None)})
+    user_email_by_id: Dict[int, str] = {}
+    if user_ids:
+        u_rows = (await db.execute(select(User.id, User.email).where(User.id.in_(user_ids)))).all()
+        user_email_by_id = {int(uid_row): str(em_row).strip().lower() for uid_row, em_row in u_rows if em_row}
+
+    email_to_asg: Dict[str, List[AssessmentAssignment]] = {}
+    asg_by_app_id = {a.application_id: a for a in assignments}
+    for app_obj in apps_rows:
+        asg_obj = asg_by_app_id.get(app_obj.id)
+        if not asg_obj:
+            continue
+        emails_for_app = set()
+        em = (app_obj.candidate_email or "").strip().lower()
+        if em:
+            emails_for_app.add(em)
+        if getattr(app_obj, "user_id", None):
+            u_em = user_email_by_id.get(int(app_obj.user_id))
+            if u_em:
+                emails_for_app.add(u_em)
+        for email_key in emails_for_app:
+            email_to_asg.setdefault(email_key, []).append(asg_obj)
+
+    # Sort responses chronologically so FIRST valid submission per application always wins
+    sorted_responses = sorted(
+        raw_responses,
+        key=lambda r: _parse_iso_dt(r.get("createTime") or r.get("lastSubmittedTime")) or datetime.min,
+    )
+
+    matched_new = 0
+    duplicates_flagged = 0
+    unmatched_flagged = 0
+
+    for resp in sorted_responses:
+        resp_id = str(resp.get("responseId") or "").strip()
+        if not resp_id:
+            continue
+        resp_email = str(resp.get("respondentEmail") or "").strip().lower() or None
+        submitted_dt = _parse_iso_dt(resp.get("createTime") or resp.get("lastSubmittedTime"))
+        answers_dict = resp.get("answers") or {}
+
+        submitted_code = ""
+        parsed_answers: List[Dict[str, Any]] = []
+        auto_earned = 0.0
+        auto_max = 0.0
+        total_max = 0.0
+        has_unscored_open = False
+
+        # Iterate over form questions so max_points includes unanswered quiz questions too
+        all_qids = list(questions_by_id.keys()) + [
+            qid for qid in answers_dict.keys() if qid not in questions_by_id
+        ]
+        for qid in all_qids:
+            q_meta = questions_by_id.get(
+                qid,
+                {
+                    "question_id": qid,
+                    "title": f"Question {qid}",
+                    "max_points": 0.0,
+                    "has_correct_answers": False,
+                    "is_open_ended": False,
+                    "is_app_code": False,
+                },
+            )
+            ans_entry = answers_dict.get(qid) or {}
+            text_vals = [
+                str(tv.get("value") or "")
+                for tv in ((ans_entry.get("textAnswers") or {}).get("answers") or [])
+                if tv.get("value") is not None
+            ]
+            if not text_vals and isinstance(ans_entry.get("fileUploadAnswers"), dict):
+                file_items = ans_entry["fileUploadAnswers"].get("answers") or []
+                text_vals = [
+                    f"[File: {fi.get('fileName') or fi.get('fileId') or 'uploaded'}]"
+                    for fi in file_items
+                    if isinstance(fi, dict)
+                ]
+            answer_str = ", ".join(text_vals).strip()
+
+            if q_meta["is_app_code"]:
+                if answer_str:
+                    submitted_code = answer_str.strip().upper()
+                continue
+
+            q_max = float(q_meta.get("max_points") or 0.0)
+            grade_obj = ans_entry.get("grade") if isinstance(ans_entry.get("grade"), dict) else None
+            has_grade_score = grade_obj is not None and grade_obj.get("score") is not None
+            earned_val = float(grade_obj.get("score") or 0.0) if has_grade_score else 0.0
+            is_open = bool(q_meta.get("is_open_ended"))
+
+            total_max += q_max
+            if is_open and not has_grade_score:
+                has_unscored_open = True
+            else:
+                auto_earned += earned_val
+                auto_max += q_max
+                if is_open and has_grade_score:
+                    is_open = False  # Already graded in Google Forms
+
+            parsed_answers.append(
+                {
+                    "question_id": qid,
+                    "question_title": q_meta["title"],
+                    "answer_text": answer_str,
+                    "auto_points": earned_val if not is_open else None,
+                    "max_points": q_max,
+                    "is_open_ended": is_open,
+                    "hr_points": None,
+                }
+            )
+
+        # Fallback totalScore from response if form items didn't expose per-question grading
+        if total_max <= 0 and resp.get("totalScore") is not None:
+            raw_total = float(resp["totalScore"])
+            auto_earned = raw_total
+            auto_max = max(raw_total, 100.0)
+            total_max = auto_max
+
+        target_asg = by_code.get(submitted_code) if submitted_code else None
+        if target_asg is None and not submitted_code and resp_email:
+            candidates_for_email = email_to_asg.get(resp_email) or []
+            if len(candidates_for_email) == 1:
+                target_asg = candidates_for_email[0]
+
+        if target_asg is None:
+            added = await _record_review_item_idempotent(
+                db,
+                job_pk=job.id,
+                application_id=None,
+                response_id=resp_id,
+                submitted_code=submitted_code or None,
+                respondent_email=resp_email,
+                submitted_at=submitted_dt,
+                issue_type="unmatched",
+                raw_payload={"answers": parsed_answers},
+            )
+            if added:
+                unmatched_flagged += 1
+            continue
+
+        if target_asg.matched_response_id:
+            if target_asg.matched_response_id == resp_id:
+                continue  # Already ingested idempotently
+            added_dup = await _record_review_item_idempotent(
+                db,
+                job_pk=job.id,
+                application_id=target_asg.application_id,
+                response_id=resp_id,
+                submitted_code=submitted_code or target_asg.application_code,
+                respondent_email=resp_email,
+                submitted_at=submitted_dt,
+                issue_type="duplicate",
+                raw_payload={"answers": parsed_answers},
+            )
+            if added_dup:
+                duplicates_flagged += 1
+            continue
+
+        _apply_parsed_submission_to_assignment(
+            target_asg,
+            response_id=resp_id,
+            respondent_email=resp_email,
+            submitted_at=submitted_dt,
+            raw_answers=parsed_answers,
+            auto_earned=auto_earned,
+            auto_max=auto_max,
+            total_max=total_max,
+            has_unscored_open=has_unscored_open,
+            scoring_source="google_forms_api",
+        )
+        matched_new += 1
+
+    await db.commit()
+    try:
+        from app.services import phase7_evaluation_service
+        await phase7_evaluation_service.recalculate_job_final_snapshots(db, job.id)
+    except Exception:
+        pass
+    return {
+        "ok": True,
+        "matched_new": matched_new,
+        "duplicates_flagged": duplicates_flagged,
+        "unmatched_flagged": unmatched_flagged,
+        "message": (
+            f"Synced responses: {matched_new} matched, {duplicates_flagged} duplicate(s), "
+            f"{unmatched_flagged} unmatched."
+        ),
+    }
+
+
+def _parse_csv_score_cell(raw_score: str) -> Optional[Tuple[float, float]]:
+    """Parse Google Forms CSV Score column e.g. '18 / 20' or '18.5/25' -> (earned, max)."""
+    m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)\s*$", str(raw_score or ""))
+    if not m:
+        return None
+    earned = float(m.group(1))
+    max_pts = float(m.group(2))
+    if max_pts <= 0:
+        return None
+    return earned, max_pts
+
+
+async def import_google_forms_csv(
+    db: AsyncSession,
+    *,
+    job_id_or_pk: str | int,
+    csv_content: str,
+    actor_email: str = "HR",
+    actor_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    """
+    Fallback CSV importer for Google Forms exported responses:
+    - Matches by 'Application code' column (and Email Address if unambiguous)
+    - Accepts ONLY the FIRST valid response per application (chronological row order)
+    - Flags duplicate and unmatched rows in `AssessmentReviewItem`
+    - Converts 'earned / max' quiz score to 0–100 `assessment_score`
+    """
+    if isinstance(job_id_or_pk, int) or str(job_id_or_pk).isdigit():
+        q = await db.execute(select(JobDescription).where(JobDescription.id == int(job_id_or_pk)))
+        job = q.scalars().first()
+    else:
+        q = await db.execute(select(JobDescription).where(JobDescription.job_id == str(job_id_or_pk)))
+        job = q.scalars().first()
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found.")
+
+    reader = csv.DictReader(io.StringIO(csv_content.lstrip("\ufeff")))
+    headers = list(reader.fieldnames or [])
+    if not headers:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="CSV file is empty or missing headers.")
+
+    code_col = next((h for h in headers if _is_application_code_title(h)), None)
+    score_col = next((h for h in headers if h.strip().lower() in ("score", "total score", "quiz score")), None)
+    email_col = next((h for h in headers if h.strip().lower() in ("email address", "username", "email")), None)
+    ts_col = next((h for h in headers if h.strip().lower() in ("timestamp", "submitted at")), None)
+
+    asg_res = await db.execute(select(AssessmentAssignment).where(AssessmentAssignment.job_id == job.id))
+    assignments = list(asg_res.scalars().all())
+    by_code = {a.application_code.strip().upper(): a for a in assignments if a.application_code}
+
+    app_ids = [a.application_id for a in assignments]
+    apps_rows = (
+        (await db.execute(select(JobApplication).where(JobApplication.id.in_(app_ids)))).scalars().all()
+        if app_ids
+        else []
+    )
+    asg_by_app_id = {a.application_id: a for a in assignments}
+    csv_user_ids = list({int(app_obj.user_id) for app_obj in apps_rows if getattr(app_obj, "user_id", None)})
+    csv_user_email_by_id: Dict[int, str] = {}
+    if csv_user_ids:
+        u_rows = (await db.execute(select(User.id, User.email).where(User.id.in_(csv_user_ids)))).all()
+        csv_user_email_by_id = {int(uid_row): str(em_row).strip().lower() for uid_row, em_row in u_rows if em_row}
+
+    email_to_asg: Dict[str, List[AssessmentAssignment]] = {}
+    for app_obj in apps_rows:
+        asg_obj = asg_by_app_id.get(app_obj.id)
+        if not asg_obj:
+            continue
+        emails_for_app = set()
+        em = (app_obj.candidate_email or "").strip().lower()
+        if em:
+            emails_for_app.add(em)
+        if getattr(app_obj, "user_id", None):
+            u_em = csv_user_email_by_id.get(int(app_obj.user_id))
+            if u_em:
+                emails_for_app.add(u_em)
+        for email_key in emails_for_app:
+            email_to_asg.setdefault(email_key, []).append(asg_obj)
+
+    meta_cols = {c for c in (code_col, score_col, email_col, ts_col) if c}
+    question_cols = [h for h in headers if h not in meta_cols]
+
+    matched_new = 0
+    duplicates_flagged = 0
+    unmatched_flagged = 0
+
+    for row_idx, row in enumerate(reader, start=1):
+        raw_code = str(row.get(code_col) or "").strip().upper() if code_col else ""
+        raw_email = str(row.get(email_col) or "").strip().lower() if email_col else ""
+        raw_ts = str(row.get(ts_col) or "").strip() if ts_col else ""
+        raw_score_str = str(row.get(score_col) or "").strip() if score_col else ""
+        submitted_dt = _parse_iso_dt(raw_ts)
+        resp_id = f"csv:{raw_ts}:{raw_code or raw_email or row_idx}"
+
+        parsed_score = _parse_csv_score_cell(raw_score_str)
+        earned_pts = parsed_score[0] if parsed_score else 0.0
+        max_pts = parsed_score[1] if parsed_score else 0.0
+
+        answers_list = [
+            {
+                "question_id": f"csv_q_{qi}",
+                "question_title": q_col,
+                "answer_text": str(row.get(q_col) or "").strip(),
+                "auto_points": None,
+                "max_points": 0.0,
+                "is_open_ended": False,
+                "hr_points": None,
+            }
+            for qi, q_col in enumerate(question_cols, start=1)
+        ]
+
+        target_asg = by_code.get(raw_code) if raw_code else None
+        if target_asg is None and not raw_code and raw_email:
+            c_list = email_to_asg.get(raw_email) or []
+            if len(c_list) == 1:
+                target_asg = c_list[0]
+
+        if target_asg is None:
+            if await _record_review_item_idempotent(
+                db,
+                job_pk=job.id,
+                application_id=None,
+                response_id=resp_id,
+                submitted_code=raw_code or None,
+                respondent_email=raw_email or None,
+                submitted_at=submitted_dt,
+                issue_type="unmatched",
+                raw_payload={"score": raw_score_str, "answers": answers_list},
+            ):
+                unmatched_flagged += 1
+            continue
+
+        if target_asg.matched_response_id:
+            if target_asg.matched_response_id == resp_id:
+                continue
+            if await _record_review_item_idempotent(
+                db,
+                job_pk=job.id,
+                application_id=target_asg.application_id,
+                response_id=resp_id,
+                submitted_code=raw_code or target_asg.application_code,
+                respondent_email=raw_email or None,
+                submitted_at=submitted_dt,
+                issue_type="duplicate",
+                raw_payload={"score": raw_score_str, "answers": answers_list},
+            ):
+                duplicates_flagged += 1
+            continue
+
+        _apply_parsed_submission_to_assignment(
+            target_asg,
+            response_id=resp_id,
+            respondent_email=raw_email or None,
+            submitted_at=submitted_dt,
+            raw_answers=answers_list,
+            auto_earned=earned_pts,
+            auto_max=max_pts,
+            total_max=max_pts,
+            has_unscored_open=(parsed_score is None),
+            scoring_source="csv_import",
+        )
+        matched_new += 1
+
+    await db.commit()
+    try:
+        from app.services import phase7_evaluation_service
+        await phase7_evaluation_service.recalculate_job_final_snapshots(db, job.id)
+    except Exception:
+        pass
+    await audit_service.record_activity(
+        db=db,
+        user_id=actor_id,
+        action="IMPORT_ASSESSMENT_CSV",
+        target=f"Job: {job.job_id} ({job.job_title})",
+        details=(
+            f"{actor_email} imported Google Forms CSV ({matched_new} matched, "
+            f"{duplicates_flagged} duplicates, {unmatched_flagged} unmatched)."
+        ),
+    )
+    return {
+        "ok": True,
+        "matched_new": matched_new,
+        "duplicates_flagged": duplicates_flagged,
+        "unmatched_flagged": unmatched_flagged,
+        "message": (
+            f"CSV processed: {matched_new} matched, {duplicates_flagged} duplicate(s), "
+            f"{unmatched_flagged} unmatched."
+        ),
+    }
+
+
+async def suggest_open_ended_score_for_hr(
+    db: AsyncSession,
+    *,
+    application_id: int,
+    question_title: str,
+    applicant_answer: str,
+    max_points: float,
+    rubric: str = "",
+) -> Dict[str, Any]:
+    """Optional Gemini score suggestion + rationale for an open-ended Google Form answer (HR confirms)."""
+    app_res = await db.execute(select(JobApplication).where(JobApplication.id == application_id))
+    application = app_res.scalar_one_or_none()
+    if not application:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found.")
+
+    consent_given = True
+    if getattr(application, "user_id", None):
+        c_status = await consent_service.get_applicant_consent(db, int(application.user_id))
+        consent_given = bool(
+            c_status.get("ai_consent_given")
+            if isinstance(c_status, dict)
+            else getattr(c_status, "ai_consent_given", False)
+        )
+
+    res = await asyncio.to_thread(
+        gemini_service.suggest_open_answer_score,
+        question_text=question_title,
+        applicant_answer=applicant_answer,
+        max_points=max_points,
+        rubric=rubric,
+        consent_given=consent_given,
+    )
+    if not res.ok or not isinstance(res.data, dict):
+        return {
+            "ok": False,
+            "suggested_score": None,
+            "max_points": max_points,
+            "rationale": res.user_message or "AI suggestion is unavailable right now; please enter the score manually.",
+            "requires_hr_confirmation": True,
+        }
+    return {
+        "ok": True,
+        **res.data,
+    }
+
+
+async def grade_open_ended_answers(
+    db: AsyncSession,
+    *,
+    application_id: int,
+    grades: List[Dict[str, Any]],
     hr_notes: Optional[str],
     actor_email: str,
+    actor_id: Optional[int] = None,
 ) -> Dict[str, Any]:
-    app_res = await db.execute(select(JobApplication).where(JobApplication.id == application_id))
-    app = app_res.scalar_one_or_none()
-    if not app:
-        raise HTTPException(status_code=404, detail="Application not found.")
-
-    att_res = await db.execute(select(AssessmentAttempt).where(AssessmentAttempt.application_id == application_id))
-    attempt = att_res.scalar_one_or_none()
-    if not attempt:
-        raise HTTPException(status_code=404, detail="No assessment attempt found.")
-
-    confirmed_clean: Dict[str, Dict[str, Any]] = {}
-    open_earned = 0.0
-    for qid, item in (open_confirmed_scores or {}).items():
-        max_pts = float(item.get("max_points") or 10.0)
-        sc = max(0.0, min(max_pts, float(item.get("score") or 0.0)))
-        confirmed_clean[str(qid)] = {
-            "score": round(sc, 2),
-            "max_points": round(max_pts, 2),
-            "hr_comment": str(item.get("hr_comment") or "").strip(),
-        }
-        open_earned += sc
-
-    attempt.open_confirmed_scores = confirmed_clean
-    mcq_earned = float(attempt.mcq_score or 0.0)
-    total_max = float(attempt.total_max or 0.0)
-    total_earned = round(mcq_earned + open_earned, 2)
-    attempt.total_score = total_earned
-    attempt.percentage_score = round((total_earned / total_max) * 100.0, 1) if total_max > 0 else 0.0
-    attempt.hr_notes = hr_notes
-    attempt.reviewed_by = actor_email
-    attempt.reviewed_at = datetime.utcnow()
-    attempt.status = "REVIEWED"
-
-    app.assessment_status = "REVIEWED"
-    from app.services.status_management_service import transition_application_status
-    await transition_application_status(
-        db=db,
-        application=app,
-        new_status="Assessment Reviewed",
-        changed_by=actor_email,
-        change_type="manual",
-        reason=hr_notes or "HR reviewed and confirmed assessment scores.",
-        send_notification=False,
-        send_email=False,
+    """HR enters or confirms open-ended question points and finalizes the 0–100 assessment score."""
+    asg_res = await db.execute(
+        select(AssessmentAssignment).where(AssessmentAssignment.application_id == application_id)
     )
-    return await hr_get_assessment_review(db, application_id)
+    assignment = asg_res.scalar_one_or_none()
+    if not assignment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assessment assignment not found.")
+
+    grade_map = {str(g["question_id"]): float(g["points"]) for g in grades}
+    updated_answers: List[Dict[str, Any]] = []
+    total_earned = 0.0
+    total_max = 0.0
+    still_unscored = False
+
+    for ans in list(assignment.raw_answers or []):
+        row = dict(ans)
+        qid = str(row.get("question_id") or "")
+        q_max = float(row.get("max_points") or 0.0)
+        total_max += q_max
+        if row.get("is_open_ended"):
+            if qid in grade_map:
+                pts = max(0.0, min(q_max if q_max > 0 else grade_map[qid], grade_map[qid]))
+                row["hr_points"] = round(pts, 2)
+                row["hr_confirmed"] = True
+                total_earned += pts
+            elif row.get("hr_points") is not None:
+                total_earned += float(row["hr_points"])
+            else:
+                still_unscored = True
+        else:
+            total_earned += float(row.get("auto_points") or 0.0)
+        updated_answers.append(row)
+
+    now = datetime.utcnow()
+    assignment.raw_answers = updated_answers
+    assignment.total_earned_points = round(total_earned, 2)
+    assignment.total_max_points = round(total_max, 2)
+    assignment.has_unscored_open_ended = still_unscored
+    if hr_notes is not None:
+        assignment.hr_notes = hr_notes
+    assignment.scored_by = actor_email
+
+    if not still_unscored and total_max > 0:
+        assignment.assessment_score = round(
+            max(0.0, min(100.0, (total_earned / total_max) * 100.0)), 2
+        )
+        assignment.status = "Scored"
+        assignment.scored_at = now
+
+    await db.commit()
+    await db.refresh(assignment)
+
+    await audit_service.record_activity(
+        db=db,
+        user_id=actor_id,
+        action="SCORE_ASSESSMENT",
+        target=f"Application #{application_id}",
+        details=f"HR ({actor_email}) confirmed open-ended assessment grading -> score={assignment.assessment_score}.",
+    )
+    try:
+        from app.services import phase7_evaluation_service
+        await phase7_evaluation_service.recalculate_application_final_snapshot(db, application_id)
+    except Exception:
+        pass
+    return serialize_assessment_for_hr(assignment)
+
+
+async def set_manual_assessment_score(
+    db: AsyncSession,
+    *,
+    application_id: int,
+    assessment_score: Optional[float],
+    earned_points: Optional[float],
+    max_points: Optional[float],
+    hr_notes: Optional[str],
+    actor_email: str,
+    actor_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Manual fallback: HR enters or adjusts the 0–100 assessment score directly (or earned / max points)."""
+    asg_res = await db.execute(
+        select(AssessmentAssignment).where(AssessmentAssignment.application_id == application_id)
+    )
+    assignment = asg_res.scalar_one_or_none()
+    if not assignment:
+        # Allow HR to record manual score even if assignment row wasn't created yet
+        app_res = await db.execute(select(JobApplication).where(JobApplication.id == application_id))
+        app_obj = app_res.scalar_one_or_none()
+        if not app_obj:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found.")
+        assignment = AssessmentAssignment(
+            application_id=app_obj.id,
+            job_id=app_obj.job_id,
+            user_id=getattr(app_obj, "user_id", None),
+            application_code=_generate_unique_application_code(app_obj.id),
+            form_url="https://docs.google.com/forms/manual-entry",
+            status="Scored",
+            assigned_at=datetime.utcnow(),
+            assigned_by=actor_email,
+        )
+        db.add(assignment)
+
+    if earned_points is not None and max_points is not None and max_points > 0:
+        computed = round(max(0.0, min(100.0, (float(earned_points) / float(max_points)) * 100.0)), 2)
+        assignment.total_earned_points = round(float(earned_points), 2)
+        assignment.total_max_points = round(float(max_points), 2)
+    elif assessment_score is not None:
+        computed = round(max(0.0, min(100.0, float(assessment_score))), 2)
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Provide either assessment_score (0–100) or earned_points and max_points.",
+        )
+
+    now = datetime.utcnow()
+    assignment.assessment_score = computed
+    assignment.has_unscored_open_ended = False
+    assignment.scoring_source = "manual_hr"
+    assignment.status = "Scored"
+    assignment.scored_at = now
+    assignment.scored_by = actor_email
+    if hr_notes is not None:
+        assignment.hr_notes = hr_notes
+
+    await db.commit()
+    await db.refresh(assignment)
+
+    await audit_service.record_activity(
+        db=db,
+        user_id=actor_id,
+        action="MANUAL_ASSESSMENT_SCORE",
+        target=f"Application #{application_id}",
+        details=f"HR ({actor_email}) set manual assessment score={computed}.",
+    )
+    try:
+        from app.services import phase7_evaluation_service
+        await phase7_evaluation_service.recalculate_application_final_snapshot(db, application_id)
+    except Exception:
+        pass
+    return serialize_assessment_for_hr(assignment)
+
+
+async def list_review_items_for_job(
+    db: AsyncSession,
+    job_id_or_pk: str | int,
+    *,
+    include_resolved: bool = False,
+) -> List[Dict[str, Any]]:
+    if isinstance(job_id_or_pk, int) or str(job_id_or_pk).isdigit():
+        q = await db.execute(select(JobDescription).where(JobDescription.id == int(job_id_or_pk)))
+        job = q.scalars().first()
+    else:
+        q = await db.execute(select(JobDescription).where(JobDescription.job_id == str(job_id_or_pk)))
+        job = q.scalars().first()
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found.")
+
+    stmt = select(AssessmentReviewItem).where(AssessmentReviewItem.job_id == job.id)
+    if not include_resolved:
+        stmt = stmt.where(AssessmentReviewItem.resolved.is_(False))
+    stmt = stmt.order_by(AssessmentReviewItem.id.desc())
+    rows = list((await db.execute(stmt)).scalars().all())
+    return [
+        {
+            "id": r.id,
+            "job_id": r.job_id,
+            "application_id": r.application_id,
+            "response_id": r.response_id,
+            "submitted_code": r.submitted_code,
+            "respondent_email": r.respondent_email,
+            "submitted_at": r.submitted_at,
+            "issue_type": r.issue_type,
+            "raw_payload": r.raw_payload,
+            "resolved": r.resolved,
+            "resolution_note": r.resolution_note,
+            "resolved_by": r.resolved_by,
+            "resolved_at": r.resolved_at,
+        }
+        for r in rows
+    ]
+
+
+async def resolve_review_item(
+    db: AsyncSession,
+    *,
+    review_item_id: int,
+    resolution_note: Optional[str],
+    actor_email: str,
+) -> Dict[str, Any]:
+    r_res = await db.execute(
+        select(AssessmentReviewItem).where(AssessmentReviewItem.id == review_item_id)
+    )
+    item = r_res.scalar_one_or_none()
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review item not found.")
+    item.resolved = True
+    item.resolution_note = resolution_note
+    item.resolved_by = actor_email
+    item.resolved_at = datetime.utcnow()
+    await db.commit()
+    await db.refresh(item)
+    return {"id": item.id, "resolved": True, "resolved_at": item.resolved_at}
+
+
+async def process_assessment_deadlines_and_polling(db: AsyncSession) -> Dict[str, Any]:
+    """
+    Periodic Celery sweep:
+    1. Polls Google Forms API for jobs that have pending (`Assigned` / `In progress` / `Submitted`)
+       assessments within deadline (+ 24h grace window for late sync) when API is configured.
+    2. Sends a 24-hour pre-deadline reminder to applicants who haven't submitted yet.
+    3. Notifies HR once when an assessment passes its deadline without a submission
+       (NEVER auto-rejects the applicant — HR decides).
+    """
+    now = datetime.utcnow()
+    sa = get_google_forms_service_account_info()
+
+    pending_res = await db.execute(
+        select(AssessmentAssignment).where(
+            AssessmentAssignment.status.in_(["Assigned", "In progress", "Submitted"]),
+            AssessmentAssignment.matched_response_id.is_(None),
+        )
+    )
+    pending = list(pending_res.scalars().all())
+    if not pending:
+        return {"polled_jobs": 0, "reminders_sent": 0, "expired_hr_alerts": 0}
+
+    # 1. Poll Google Forms API per distinct job (until deadline + 24h grace)
+    polled_jobs = 0
+    oauth_users = await _find_hr_oauth_forms_users(db)
+    if sa["api_configured"] or oauth_users:
+        active_job_ids = {
+            a.job_id
+            for a in pending
+            if a.deadline_at is None or _to_naive_utc(a.deadline_at) + timedelta(hours=24) >= now
+        }
+        for jid in active_job_ids:
+            try:
+                await sync_job_google_form_responses(db, jid, raise_on_api_error=False)
+                polled_jobs += 1
+            except Exception as exc:
+                logger.warning("Background Google Forms poll failed for job_pk=%s: %s", jid, exc)
+
+    # Re-read pending unsubmitted assignments (`Assigned` / `In progress`) for reminders & expiry
+    unsub_res = await db.execute(
+        select(AssessmentAssignment).where(
+            AssessmentAssignment.status.in_(["Assigned", "In progress"]),
+            AssessmentAssignment.matched_response_id.is_(None),
+        )
+    )
+    unsubmitted = list(unsub_res.scalars().all())
+
+    reminders_sent = 0
+    expired_hr_alerts = 0
+
+    for asg in unsubmitted:
+        eff_dl = _to_naive_utc(asg.deadline_at)
+        if eff_dl is None:
+            continue
+
+        app_obj = (
+            await db.execute(select(JobApplication).where(JobApplication.id == asg.application_id))
+        ).scalar_one_or_none()
+        job_obj = (
+            await db.execute(select(JobDescription).where(JobDescription.id == asg.job_id))
+        ).scalar_one_or_none()
+        job_title = getattr(job_obj, "job_title", "Position")
+        cand_name = getattr(app_obj, "candidate_name", "Applicant")
+
+        if now >= eff_dl:
+            if asg.expired_notified_at is None:
+                asg.expired_notified_at = now
+                await db.commit()
+                await create_notification(
+                    db=db,
+                    title="Assessment Deadline Passed",
+                    message=(
+                        f"{cand_name} has not submitted the assessment for '{job_title}' by the deadline "
+                        f"({eff_dl.strftime('%Y-%m-%d %H:%M')} UTC). Please review and decide next steps."
+                    ),
+                    type="assessment_deadline_expired",
+                    target_role="HR",
+                    sender_role="SYSTEM",
+                )
+                expired_hr_alerts += 1
+            continue
+
+        rem_sec = (eff_dl - now).total_seconds()
+        if 0 < rem_sec <= 86400 and asg.reminder_sent_at is None:
+            asg.reminder_sent_at = now
+            await db.commit()
+            target_email = getattr(app_obj, "candidate_email", None)
+            if app_obj and getattr(app_obj, "user_id", None):
+                u_em = (
+                    await db.execute(select(User.email).where(User.id == app_obj.user_id))
+                ).scalar_one_or_none()
+                if u_em:
+                    target_email = u_em.strip()
+            if target_email:
+                await create_notification(
+                    db=db,
+                    title="Assessment Reminder",
+                    message=(
+                        f"Reminder: Your assessment for '{job_title}' is due by "
+                        f"{eff_dl.strftime('%Y-%m-%d %H:%M')} UTC."
+                    ),
+                    type="assessment_reminder",
+                    target_role="CANDIDATE",
+                    target_email=target_email,
+                    sender_role="SYSTEM",
+                )
+                reminders_sent += 1
+
+    return {
+        "polled_jobs": polled_jobs,
+        "reminders_sent": reminders_sent,
+        "expired_hr_alerts": expired_hr_alerts,
+    }

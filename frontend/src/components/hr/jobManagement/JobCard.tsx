@@ -156,7 +156,10 @@ const JobCard: React.FC<JobCardProps> = ({
           <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 text-xs font-semibold text-slate-700 tabular-nums mr-1">
               <Users size={13} className="text-indigo-500 shrink-0" />
-              <span>{applicantCount}</span>
+              <span>
+                {applicantCount}
+                {job.max_applications ? ` / ${job.max_applications}` : ''}
+              </span>
               <span className="text-slate-400 font-medium">
                 {applicantCount === 1 ? 'applicant' : 'applicants'}
               </span>

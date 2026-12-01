@@ -337,8 +337,11 @@ const ScreeningPortal: React.FC = () => {
         return false;
       }
 
-      // Match Score filtering
+      // Match Score & Soft Eligibility Flag filtering
       const score = c.matchScore || 0;
+      const proceededBelowMin = Boolean(c.below_minimum_proceeded || c.eligibility_flag);
+      if (scoreFilter === "Below Minimum" && !proceededBelowMin) return false;
+      if (scoreFilter === "Met Minimum" && proceededBelowMin) return false;
       if (scoreFilter === "90+" && score < 90) return false;
       if (scoreFilter === "80+" && score < 80) return false;
       if (scoreFilter === "60-79" && (score < 60 || score >= 80)) return false;

@@ -48,12 +48,12 @@ const LandingPage: React.FC = () => {
 
   const uploadHref =
     activeRole === 'CANDIDATE'
-      ? '/candidate/general-apply'
+      ? '/candidate/apply'
       : activeRole === 'HR'
         ? '/hr/physical-resumes'
         : activeRole === 'ADMIN'
           ? '/admin/dashboard'
-          : '/login?redirect=%2Fcandidate%2Fgeneral-apply';
+          : `/login?redirect=${encodeURIComponent('/candidate/apply')}`;
 
   useGSAP(
     () => {

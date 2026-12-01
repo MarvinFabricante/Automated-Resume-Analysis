@@ -59,9 +59,31 @@ export interface Job {
   closed_at?: string | null;
   archived_at?: string | null;
   scoring_weights?: JobScoringWeights | null;
+  eligibility_threshold?: number | null;
+  max_applications?: number | null;
+  closing_at?: string | null;
+  closing_soon?: boolean;
+  close_after_days?: number | null;
+  close_non_shortlisted_action?: 'not_selected' | 'keep' | string;
+  closed_reason?: string | null;
+  posted_at?: string | null;
+  submitted_applications_count?: number | null;
+  assessment_form_url?: string | null;
+  assessment_form_id?: string | null;
+  assessment_prefill_entry?: string | null;
+  assessment_deadline_days?: number | null;
+  assessment_instructions?: string | null;
+  assessment_auto_send?: boolean;
+  job_has_assessment?: boolean;
+  final_score_weights?: {
+    job_match: number;
+    assessment: number;
+    initial_interview: number;
+    final_interview: number;
+  } | null;
   created_at?: string;
   updated_at?: string;
-  applicant_count?: number;
+  applicant_count?: number | null;
 }
 
 export interface Application {
@@ -180,6 +202,7 @@ export interface Interview {
   scheduled_date?: string;
   start_time?: string;
   end_time?: string;
+  interview_stage?: 'initial' | 'final' | string;
   stage?: string;
   round?: string;
   status?: string;

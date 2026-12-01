@@ -522,6 +522,18 @@ async def create_job_application(
         elif policy == "version":
             # Update/version existing record without creating double records
             from datetime import datetime
+            ev_version = None
+            derived_version = {}
+            if not is_imported and job_desc is not None:
+                from app.services.eligibility_flow_service import verify_server_submit_gate
+                ev_version, derived_version = await verify_server_submit_gate(
+                    db,
+                    user_id=auth_user_id,
+                    account_email=account_email,
+                    job=job_desc,
+                    application_in=application_in,
+                    existing_application_id=existing_app.id,
+                )
             data = application_in.model_dump()
             if 'job_id' in data:
                 del data['job_id']
@@ -529,12 +541,19 @@ async def create_job_application(
                 data['user_id'] = auth_user_id
             _sanitize_application_payload(data)
             _apply_experience_gap_evaluation(data, job_desc)
+            if derived_version:
+                for dk, dv in derived_version.items():
+                    if dv is not None or dk in ("eligibility_flag", "below_minimum_acknowledged_at"):
+                        data[dk] = dv
             valid_cols = set(JobApplication.__table__.columns.keys())
             for k, v in data.items():
-                if v is not None and k in valid_cols:
+                if (v is not None or k in ("eligibility_flag", "below_minimum_acknowledged_at")) and k in valid_cols:
                     setattr(existing_app, k, v)
             existing_app.updated_at = datetime.utcnow()
             updated_app = await JobApplicationRepository.update(db, existing_app)
+            if ev_version is not None:
+                ev_version.application_id = updated_app.id
+                await db.commit()
             try:
                 from app.tasks import analyze_application_task
                 analyze_application_task.delay(updated_app.id)
@@ -626,76 +645,54 @@ async def create_job_application(
     _sanitize_application_payload(data)
     _apply_experience_gap_evaluation(data, job_desc)
 
-    # ── Server-Enforced Eligibility Gate (Phase 4) ──────────────────────────
-    # Online candidate submissions MUST have a server-recorded passing (or PENDING_AI)
-    # EligibilityEvaluation whose inputs_hash matches the submitted form + follow-up answers.
-    # Direct API calls without a passing check or edited payloads after the check are rejected.
-    # HR physical/walk-in imports (source='Imported') are exempt.
-    verified_eval = None
+    # ── Phase 3: Server Submit Gate (Soft Eligibility Check + Hash + Below-Minimum Acknowledgement) ──
+    # Online submissions require a stored EligibilityEvaluation whose inputs_hash matches the
+    # submitted form_snapshot + followup_answers, plus server-recorded acknowledgement timestamp
+    # when below threshold. HR physical/walk-in imports (source='Imported') remain exempt.
+    verified_ev = None
     if not is_imported and job_desc is not None:
         from app.services.eligibility_flow_service import verify_server_submit_gate
-        verified_eval = await verify_server_submit_gate(
+        verified_ev, derived_fields = await verify_server_submit_gate(
             db,
             user_id=auth_user_id,
+            account_email=account_email,
             job=job_desc,
-            evaluation_id=data.get("eligibility_evaluation_id"),
-            provided_hash=data.get("eligibility_inputs_hash"),
-            form_snapshot=data.get("form_snapshot"),
-            followup_answers=data.get("followup_answers"),
+            application_in=application_in,
         )
-        # Never trust client-supplied scores; populate deterministically from server evaluation
-        pcr = verified_eval.per_criterion_results or {}
-        data["match_score"] = verified_eval.internal_score
-        if isinstance(pcr.get("skills"), dict):
-            data["skills_score"] = pcr["skills"].get("score")
-            data["skills_reason"] = pcr["skills"].get("reason")
-            data["matched_skills"] = pcr["skills"].get("matched") or []
-            data["missing_skills"] = pcr["skills"].get("missing") or []
-        if isinstance(pcr.get("experience"), dict):
-            data["experience_score"] = pcr["experience"].get("score")
-            data["experience_reason"] = pcr["experience"].get("reason")
-        if isinstance(pcr.get("education"), dict):
-            data["education_score"] = pcr["education"].get("score")
-            data["education_reason"] = pcr["education"].get("reason")
-        if isinstance(pcr.get("certifications"), dict):
-            data["certifications_score"] = pcr["certifications"].get("score")
-            data["certifications_reason"] = pcr["certifications"].get("reason")
-        if isinstance(pcr.get("completeness"), dict):
-            data["completeness_score"] = pcr["completeness"].get("score")
-        if pcr.get("requirement_evaluations"):
-            data["requirement_evaluations"] = pcr["requirement_evaluations"]
-
-        data["form_snapshot"] = data.get("form_snapshot") or verified_eval.form_snapshot
-        data["followup_questions"] = data.get("followup_questions") or verified_eval.followup_questions
-        data["followup_answers"] = data.get("followup_answers") or verified_eval.followup_answers
-        data["clarification_responses"] = data.get("followup_answers") or data.get("clarification_responses")
-        data["eligibility_snapshot"] = {
-            "evaluation_id": verified_eval.id,
-            "inputs_hash": verified_eval.inputs_hash,
-            "attempt_number": verified_eval.attempt_number,
-            "internal_score": verified_eval.internal_score,
-            "threshold_used": verified_eval.threshold_used,
-            "passed": verified_eval.passed,
-            "status": verified_eval.status,
-            "per_criterion_results": pcr,
-            "evaluated_at": verified_eval.created_at.isoformat() if verified_eval.created_at else None,
-        }
-        if verified_eval.status == "PENDING_AI":
-            data["status"] = "Eligibility check pending"
-        else:
-            data["status"] = "Submitted"
-
-    if job_desc is not None and not data.get("assessment_status"):
-        data["assessment_status"] = "PENDING_SEND" if getattr(job_desc, "assessment_enabled", False) else "NOT_REQUIRED"
+        for dk, dv in derived_fields.items():
+            if dv is not None or dk in ("eligibility_flag", "below_minimum_acknowledged_at"):
+                data[dk] = dv
 
     from app.services.retention_service import compute_email_hash
+    from app.services.job_description_service import (
+        finalize_slot_warnings_and_autoclose,
+        release_job_application_slot,
+        reserve_job_application_slot_atomic,
+    )
     data["email_hash"] = compute_email_hash(account_email or data.get("candidate_email") or submitted_email)
 
-    # Create the application via repository
-    new_application = await JobApplicationRepository.create(db, {
-        "job_id": db_job_id,
-        **data
-    })
+    # ── Phase 5: Atomic DB-layer slot reservation (prevents concurrent race past max_applications or closing_at) ──
+    await reserve_job_application_slot_atomic(db, db_job_id)
+
+    try:
+        # Create the application via repository
+        new_application = await JobApplicationRepository.create(db, {
+            "job_id": db_job_id,
+            **data
+        })
+    except Exception:
+        await release_job_application_slot(db, db_job_id)
+        raise
+
+    if verified_ev is not None and new_application is not None:
+        verified_ev.application_id = new_application.id
+        await db.commit()
+
+    # Sync exact count & fire 80%-cap HR warning or immediate cap_reached auto-close
+    try:
+        await finalize_slot_warnings_and_autoclose(db, db_job_id)
+    except Exception as autoclose_err:
+        logger.warning("Post-submit auto-close/warning check failed for job_pk=%s: %s", db_job_id, autoclose_err)
 
     if verified_eval is not None and new_application is not None:
         verified_eval.application_id = new_application.id
@@ -800,6 +797,14 @@ def serialize_application_summary(app: JobApplication) -> dict:
         "highest_educational_attainment": app.highest_educational_attainment,
         "experience_gaps": app.experience_gaps,
         "ai_powered": bool(app.ai_powered),
+        "eligibility_evaluation_id": getattr(app, "eligibility_evaluation_id", None),
+        "below_minimum_proceeded": bool(getattr(app, "below_minimum_proceeded", False)),
+        "below_minimum_acknowledged_at": (
+            app.below_minimum_acknowledged_at.isoformat()
+            if getattr(app, "below_minimum_acknowledged_at", None)
+            else None
+        ),
+        "eligibility_flag": getattr(app, "eligibility_flag", None),
         "status": app.status,
         "created_at": app.created_at.isoformat() if app.created_at else None,
         "updated_at": app.updated_at.isoformat() if app.updated_at else None,
@@ -1004,13 +1009,18 @@ async def get_applications_by_job(
     db: AsyncSession,
     job_id: int,
     shortlist_eligible: bool = False,
+    below_minimum_proceeded: Optional[bool] = None,
 ):
-    """Get all applications for a specific job (optionally excluding withdrawn & resolved statuses for shortlisting)."""
+    """Get all applications for a specific job (optionally excluding withdrawn & resolved statuses or filtering by below_minimum_proceeded)."""
     applications = await JobApplicationRepository.get_by_job_id(db, job_id)
     if shortlist_eligible:
         from app.services.status_management_service import is_shortlist_eligible_status
         applications = [
             a for a in applications if is_shortlist_eligible_status(getattr(a, "status", None))
+        ]
+    if below_minimum_proceeded is not None:
+        applications = [
+            a for a in applications if bool(getattr(a, "below_minimum_proceeded", False)) is bool(below_minimum_proceeded)
         ]
     return _enrich_applications(applications, bulk_mode=len(applications) > 25)
 
@@ -1043,11 +1053,17 @@ def _filter_sort_slice_applications(
     sort_by: Optional[str] = None,
     limit: Optional[int] = None,
     offset: int = 0,
+    below_minimum_proceeded: Optional[bool] = None,
 ) -> list:
-    """Filter by position, sort deterministically by score or date, and slice for pagination."""
+    """Filter by position or below_minimum_proceeded, sort deterministically by score or date, and slice for pagination."""
     from datetime import datetime
 
     filtered = items
+    if below_minimum_proceeded is not None:
+        filtered = [
+            item for item in filtered
+            if bool(_get_item_attr(item, "below_minimum_proceeded", False)) is bool(below_minimum_proceeded)
+        ]
     if position and position.strip() and position.strip().lower() not in ("all", "all jobs"):
         pos_q = position.strip().lower()
         filtered = [
@@ -1107,8 +1123,9 @@ async def get_all_applications(
     limit: Optional[int] = None,
     offset: int = 0,
     shortlist_eligible: bool = False,
+    below_minimum_proceeded: Optional[bool] = None,
 ):
-    """Get all job applications, with optional position filter, shortlist-eligibility filter, score/date sorting, and pagination."""
+    """Get all job applications, with optional position filter, shortlist-eligibility filter, below-minimum filter, score/date sorting, and pagination."""
     applications = await JobApplicationRepository.get_all(db)
     if shortlist_eligible:
         from app.services.status_management_service import is_shortlist_eligible_status
@@ -1117,7 +1134,12 @@ async def get_all_applications(
         ]
     enriched = _enrich_applications(applications, bulk_mode=True)
     return _filter_sort_slice_applications(
-        enriched, position=position, sort_by=sort_by, limit=limit, offset=offset
+        enriched,
+        position=position,
+        sort_by=sort_by,
+        limit=limit,
+        offset=offset,
+        below_minimum_proceeded=below_minimum_proceeded,
     )
 
 
@@ -1128,6 +1150,7 @@ async def get_all_applications_summary(
     limit: Optional[int] = None,
     offset: int = 0,
     shortlist_eligible: bool = False,
+    below_minimum_proceeded: Optional[bool] = None,
 ) -> list[dict]:
     """Return fast column-projected summary dictionaries for large HR Dashboard loads."""
     summaries = await JobApplicationRepository.get_all_summaries(db)
@@ -1137,7 +1160,12 @@ async def get_all_applications_summary(
             s for s in summaries if is_shortlist_eligible_status(_get_item_attr(s, "status"))
         ]
     return _filter_sort_slice_applications(
-        summaries, position=position, sort_by=sort_by, limit=limit, offset=offset
+        summaries,
+        position=position,
+        sort_by=sort_by,
+        limit=limit,
+        offset=offset,
+        below_minimum_proceeded=below_minimum_proceeded,
     )
 
 
@@ -1415,7 +1443,11 @@ async def delete_application(db: AsyncSession, application_id: int) -> Optional[
     if not db_application:
         return None
 
+    target_job_id = getattr(db_application, "job_id", None)
     await JobApplicationRepository.delete(db, db_application)
+    if target_job_id:
+        from app.services.job_description_service import release_job_application_slot
+        await release_job_application_slot(db, target_job_id)
     return db_application
 
 

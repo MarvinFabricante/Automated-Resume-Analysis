@@ -555,7 +555,7 @@ def test_degree_acronym_word_boundaries_do_not_corrupt_fields():
 
 
 def test_all_seeded_mariwasa_jobs_parse_without_corrupted_fields():
-    from seed_mariwasa_jobs import JOBS
+    from scripts.seed_defaults import MARIWASA_JOBS as JOBS
 
     forbidden_corruptions = {
         "chemistry engineering",

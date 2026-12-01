@@ -885,6 +885,53 @@ async def test_tc_res_016_duplicate_submission_policy_and_matching_score_stabili
         education_score=score_run1["education_score"]
     )
 
+    from app.services import eligibility_flow_service
+
+    async def _attach_elig(app_obj: JobApplicationCreate) -> JobApplicationCreate:
+        form = {
+            "personal_info": {
+                "full_name": app_obj.candidate_name,
+                "contact_email": str(app_obj.candidate_email),
+                "phone": app_obj.phone or "",
+                "location": app_obj.location or "",
+            },
+            "education_entries": [{"level": "Vocational / TESDA", "degree_or_course": app_obj.degree or "TESDA"}],
+            "work_experience_entries": [
+                {"job_title": app_obj.job_title or "Production Operator", "company": app_obj.company or "Plant", "duration_months": 48}
+            ],
+            "skills": [{"name": s} for s in (app_obj.skills or [])],
+            "certifications_trainings": [],
+            "languages": [],
+            "availability": {},
+            "documents": [],
+        }
+        el = await eligibility_flow_service.run_eligibility_check(
+            db_session,
+            user_id=None,
+            account_email=str(app_obj.candidate_email),
+            job_identifier=job.id,
+            form_snapshot=form,
+            followup_answers=[],
+        )
+        if not el["passed"]:
+            await eligibility_flow_service.acknowledge_below_threshold_evaluation(
+                db_session,
+                user_id=None,
+                account_email=str(app_obj.candidate_email),
+                evaluation_id=el["evaluation_id"],
+                inputs_hash=el["inputs_hash"],
+            )
+        return app_obj.model_copy(
+            update={
+                "form_snapshot": form,
+                "followup_answers": [],
+                "eligibility_evaluation_id": el["evaluation_id"],
+                "eligibility_inputs_hash": el["inputs_hash"],
+            }
+        )
+
+    app_in = await _attach_elig(app_in)
+
     with patch("app.tasks.analyze_application_task.delay"):
         # Upload 1: First submission succeeds
         first_app = await job_application_service.create_job_application(
@@ -907,7 +954,7 @@ async def test_tc_res_016_duplicate_submission_policy_and_matching_score_stabili
         assert len(all_apps) == 1, f"Expected 1 application record, found {len(all_apps)}"
 
         # Upload 3: Same applicant, same role with VERSION policy
-        updated_in = app_in.model_copy(update={"relevance": "5 years of experience"})
+        updated_in = await _attach_elig(app_in.model_copy(update={"relevance": "5 years of experience"}))
         versioned_app = await job_application_service.create_job_application(
             db=db_session, application_in=updated_in, db_job_id=job.id, duplicate_policy="version"
         )

@@ -127,6 +127,16 @@ async def init_db():
             await upgrade_requirement_confirmations(conn)
             from migrations.add_recruitment_lifecycle_rules import upgrade as upgrade_lifecycle_rules
             await upgrade_lifecycle_rules(conn)
+            from migrations.add_applicant_profile_and_consent import upgrade as upgrade_applicant_profile
+            await upgrade_applicant_profile(conn)
+            from migrations.add_soft_eligibility_and_job_fields import upgrade as upgrade_soft_eligibility
+            await upgrade_soft_eligibility(conn)
+            from migrations.add_phase5_job_autoclose_fields import upgrade as upgrade_phase5_job_autoclose
+            await upgrade_phase5_job_autoclose(conn)
+            from migrations.add_phase6_google_forms_assessments import upgrade as upgrade_phase6_assessments
+            await upgrade_phase6_assessments(conn)
+            from migrations.add_phase7_interviews_scores_decisions_offers import upgrade as upgrade_phase7
+            await upgrade_phase7(conn)
 
             # Auto-migrate newly added columns if they don't exist yet
             def _check_and_add_columns(sync_conn):

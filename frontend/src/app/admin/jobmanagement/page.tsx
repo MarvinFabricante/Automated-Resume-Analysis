@@ -1,7 +1,12 @@
 'use client';
 
-import JobManagement from '../../../views/admin/JobManagement';
+import ProtectedRoute from '../../../ProtectedRoutes';
+import AdminJobOversight from '../../../views/admin/JobManagement';
 
-export default function JobManagementPageRoute() {
-  return <JobManagement />;
+export default function AdminJobOversightRoute() {
+  return (
+    <ProtectedRoute allowedRole="ADMIN">
+      <AdminJobOversight />
+    </ProtectedRoute>
+  );
 }

@@ -45,10 +45,61 @@ class JobBase(BaseModel):
     experience_requirements: Optional[str] = None
     is_active: bool = True
     status: Optional[str] = "ACTIVE"
-    eligibility_threshold: Optional[float] = Field(default=80.0, ge=0.0, le=100.0)
-    required_documents: Optional[list[str]] = Field(default_factory=list)
-    assessment_enabled: Optional[bool] = False
-    assessment_auto_send: Optional[bool] = False
+    eligibility_threshold: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+    required_documents: Optional[list[str]] = None
+    max_applications: Optional[int] = Field(default=None, ge=1)
+    closing_at: Optional[datetime] = None
+    close_after_days: Optional[int] = Field(default=None, ge=1, le=3650)
+    close_non_shortlisted_action: Optional[str] = "not_selected"
+    assessment_form_url: Optional[str] = None
+    assessment_form_id: Optional[str] = None
+    assessment_prefill_entry: Optional[str] = None
+    assessment_deadline_days: Optional[int] = Field(default=None, ge=1, le=90)
+    assessment_instructions: Optional[str] = None
+    assessment_auto_send: bool = False
+    final_score_weights: Optional[dict] = None
+
+    @field_validator("final_score_weights", mode="before")
+    @classmethod
+    def _validate_job_final_weights(cls, value: Any):
+        if value is None:
+            return None
+        from app.services.system_config_service import validate_final_performance_weights
+        return validate_final_performance_weights(value)
+
+    @field_validator("assessment_form_url", mode="before")
+    @classmethod
+    def _validate_form_url(cls, value: Any):
+        from app.schemas.assessment_schema import validate_google_form_responder_url
+        return validate_google_form_responder_url(value)
+
+    @field_validator("assessment_form_id", mode="before")
+    @classmethod
+    def _normalize_form_id(cls, value: Any):
+        if value is None:
+            return None
+        s = str(value).strip()
+        if not s:
+            return None
+        from app.schemas.assessment_schema import extract_form_id_from_url_or_raw
+        return extract_form_id_from_url_or_raw(s) or s
+
+    @model_validator(mode="after")
+    def _populate_assessment_prefill_entry(self):
+        if self.assessment_form_url and not self.assessment_prefill_entry:
+            from app.schemas.assessment_schema import extract_prefill_entry_from_url
+            self.assessment_prefill_entry = extract_prefill_entry_from_url(self.assessment_form_url)
+        return self
+
+    @field_validator("close_non_shortlisted_action", mode="before")
+    @classmethod
+    def _clean_close_action(cls, value: Any):
+        if value is None or str(value).strip() == "":
+            return "not_selected"
+        norm = str(value).strip().lower()
+        if norm not in ("not_selected", "keep"):
+            raise ValueError("close_non_shortlisted_action must be 'not_selected' or 'keep'.")
+        return norm
 
     @field_validator(
         "skills_requirements",
@@ -76,9 +127,27 @@ class JobResponse(JobBase):
     # None = job has no custom weights and inherits the global default.
     scoring_weights: Optional[dict] = None
     applicant_count: Optional[int] = None
+    submitted_applications_count: Optional[int] = None
+    posted_at: Optional[datetime] = None
     closed_at: Optional[datetime] = None
+    closed_reason: Optional[str] = None
     archived_at: Optional[datetime] = None
-    active_assessment_id: Optional[int] = None
+    closing_soon: bool = False
+
+    @model_validator(mode="after")
+    def _compute_closing_soon(self):
+        if self.closing_at is not None and (self.status or "ACTIVE").upper() == "ACTIVE":
+            from datetime import timezone
+            dt = (
+                self.closing_at.astimezone(timezone.utc).replace(tzinfo=None)
+                if self.closing_at.tzinfo is not None
+                else self.closing_at
+            )
+            rem = (dt - datetime.utcnow()).total_seconds()
+            self.closing_soon = 0 < rem <= 3 * 86400
+        else:
+            self.closing_soon = False
+        return self
 
     @field_validator("status", mode="before")
     @classmethod
@@ -99,6 +168,10 @@ class JobResponse(JobBase):
 
 class JobStatusUpdateRequest(BaseModel):
     status: str = Field(..., description="Target lifecycle status: DRAFT, ACTIVE, CLOSED, or ARCHIVED")
+    closing_at: Optional[datetime] = None
+    close_after_days: Optional[int] = Field(default=None, ge=1, le=3650)
+    max_applications: Optional[int] = Field(default=None, ge=1)
+    close_non_shortlisted_action: Optional[str] = None
 
 
 class JobUpdate(BaseModel):
@@ -117,8 +190,59 @@ class JobUpdate(BaseModel):
     scoring_weights: Optional[JobScoringWeights] = None
     eligibility_threshold: Optional[float] = Field(default=None, ge=0.0, le=100.0)
     required_documents: Optional[list[str]] = None
-    assessment_enabled: Optional[bool] = None
+    max_applications: Optional[int] = Field(default=None, ge=1)
+    closing_at: Optional[datetime] = None
+    close_after_days: Optional[int] = Field(default=None, ge=1, le=3650)
+    close_non_shortlisted_action: Optional[str] = None
+    assessment_form_url: Optional[str] = None
+    assessment_form_id: Optional[str] = None
+    assessment_prefill_entry: Optional[str] = None
+    assessment_deadline_days: Optional[int] = Field(default=None, ge=1, le=90)
+    assessment_instructions: Optional[str] = None
     assessment_auto_send: Optional[bool] = None
+    final_score_weights: Optional[dict] = None
+
+    @field_validator("final_score_weights", mode="before")
+    @classmethod
+    def _validate_update_job_final_weights(cls, value: Any):
+        if value is None:
+            return None
+        from app.services.system_config_service import validate_final_performance_weights
+        return validate_final_performance_weights(value)
+
+    @field_validator("assessment_form_url", mode="before")
+    @classmethod
+    def _validate_update_form_url(cls, value: Any):
+        from app.schemas.assessment_schema import validate_google_form_responder_url
+        return validate_google_form_responder_url(value)
+
+    @field_validator("assessment_form_id", mode="before")
+    @classmethod
+    def _normalize_update_form_id(cls, value: Any):
+        if value is None:
+            return None
+        s = str(value).strip()
+        if not s:
+            return None
+        from app.schemas.assessment_schema import extract_form_id_from_url_or_raw
+        return extract_form_id_from_url_or_raw(s) or s
+
+    @model_validator(mode="after")
+    def _populate_update_prefill_entry(self):
+        if self.assessment_form_url and not self.assessment_prefill_entry:
+            from app.schemas.assessment_schema import extract_prefill_entry_from_url
+            self.assessment_prefill_entry = extract_prefill_entry_from_url(self.assessment_form_url)
+        return self
+
+    @field_validator("close_non_shortlisted_action", mode="before")
+    @classmethod
+    def _clean_close_action(cls, value: Any):
+        if value is None or str(value).strip() == "":
+            return None
+        norm = str(value).strip().lower()
+        if norm not in ("not_selected", "keep"):
+            raise ValueError("close_non_shortlisted_action must be 'not_selected' or 'keep'.")
+        return norm
 
     @field_validator(
         "skills_requirements",

@@ -21,6 +21,7 @@ class InterviewCreateSchema(BaseModel):
     interviewer_id: Optional[int] = None
     panelist_ids: Optional[List[int]] = None
     call_language: Optional[str] = "bilingual"
+    interview_stage: Optional[Literal["initial", "final"]] = "initial"
     interview_type: Optional[Literal["Onsite", "Online"]] = None
     stage: Optional[Literal["INITIAL", "FINAL"]] = "INITIAL"
     instructions: Optional[str] = None
@@ -60,6 +61,7 @@ class InterviewUpdateSchema(BaseModel):
     status: Optional[str] = None
     interviewer_id: Optional[int] = None
     call_language: Optional[str] = None
+    interview_stage: Optional[Literal["initial", "final"]] = None
     panelist_ids: Optional[List[int]] = None
     interview_type: Optional[Literal["Onsite", "Online"]] = None
     stage: Optional[Literal["INITIAL", "FINAL"]] = "INITIAL"
@@ -124,6 +126,7 @@ class InterviewResponseSchema(BaseModel):
     google_event_id: Optional[str] = None
     meeting_link: Optional[str] = None
     location: Optional[str] = None
+    interview_stage: Optional[str] = "initial"
     interview_type: Optional[str] = "Not specified"
     stage: Optional[str] = "INITIAL"
     instructions: Optional[str] = None

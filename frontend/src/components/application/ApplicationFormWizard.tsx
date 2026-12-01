@@ -32,17 +32,28 @@ import recruitmentFlowService, {
   CertificationTrainingEntry,
   LanguageEntry,
 } from '../../services/recruitmentFlowService';
-import { ReminderTipsButton } from './ReminderModal';
+import ReminderModal, {
+  ReminderContext,
+  ReminderTipsButton,
+} from './ReminderModal';
+import {
+  canonicalizeFieldKey,
+  isFieldFilledFromResume,
+  isFieldUncertain,
+  markProfileFieldTyped,
+  shouldAutoShowReminderModal,
+  validateApplicationStep,
+} from '../../utils/applicationFormHelpers';
 
 const STEPS = [
-  { id: 1, title: 'Personal & Contact', short: 'Personal', icon: User },
+  { id: 1, title: 'Personal and contact', short: 'Personal', icon: User },
   { id: 2, title: 'Education', short: 'Education', icon: GraduationCap },
-  { id: 3, title: 'Work Experience', short: 'Experience', icon: Briefcase },
+  { id: 3, title: 'Work experience', short: 'Experience', icon: Briefcase },
   { id: 4, title: 'Skills', short: 'Skills', icon: Wrench },
-  { id: 5, title: 'Certifications & Trainings', short: 'Certifications', icon: Award },
-  { id: 6, title: 'Languages & Availability', short: 'Availability', icon: Globe },
+  { id: 5, title: 'Certifications and trainings', short: 'Certifications', icon: Award },
+  { id: 6, title: 'Languages and availability', short: 'Availability', icon: Globe },
   { id: 7, title: 'Documents', short: 'Documents', icon: Paperclip },
-  { id: 8, title: 'Review & Confirm', short: 'Review', icon: CheckSquare },
+  { id: 8, title: 'Review', short: 'Review', icon: CheckSquare },
 ] as const;
 
 const EDUCATION_LEVELS = [
@@ -59,22 +70,35 @@ const EDUCATION_LEVELS = [
 const PROFICIENCY_LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'Expert'];
 const LANGUAGE_LEVELS = ['Basic', 'Conversational', 'Fluent', 'Native / Bilingual'];
 
-interface ApplicationFormWizardProps {
+export interface ApplicationFormWizardProps {
   initialProfile?: ApplicantProfileData | null;
   accountEmail?: string;
   requiredDocuments?: string[];
   finalButtonLabel: string;
   submittingFinal?: boolean;
+  /** Optional external tips handler; when omitted, wizard manages its own `before_upload` modal */
   onOpenTips?: () => void;
+  /** Whether to auto-show `before_upload` modal once per application session (default true) */
+  autoShowUploadReminder?: boolean;
+  applicationSessionKey?: string;
   onComplete: (profile: ApplicantProfileData) => void;
   onProfileChange?: (profile: ApplicantProfileData) => void;
 }
 
-const mergeProfile = (
+export const mergeApplicantProfile = (
   incoming?: Partial<ApplicantProfileData> | null,
   accountEmail?: string
 ): ApplicantProfileData => {
   const email = incoming?.account_email || accountEmail || '';
+  const rawSources = incoming?.field_sources || {};
+  const normalizedSources: Record<string, string> = {};
+  Object.entries(rawSources).forEach(([k, v]) => {
+    normalizedSources[canonicalizeFieldKey(k)] = String(v);
+  });
+  const normalizedUncertain = Array.isArray(incoming?.uncertain_fields)
+    ? Array.from(new Set(incoming!.uncertain_fields.map((u) => canonicalizeFieldKey(u))))
+    : [];
+
   return {
     ...EMPTY_PROFILE,
     ...incoming,
@@ -82,7 +106,7 @@ const mergeProfile = (
     personal_info: {
       ...EMPTY_PROFILE.personal_info,
       ...(incoming?.personal_info || {}),
-      contact_email: incoming?.personal_info?.contact_email || email,
+      contact_email: email || incoming?.personal_info?.contact_email || '',
     },
     education_entries: Array.isArray(incoming?.education_entries)
       ? incoming!.education_entries
@@ -106,8 +130,8 @@ const mergeProfile = (
         }
       : { ...EMPTY_PROFILE.expected_salary! },
     documents: Array.isArray(incoming?.documents) ? incoming!.documents : [],
-    field_sources: { ...(incoming?.field_sources || {}) },
-    uncertain_fields: Array.isArray(incoming?.uncertain_fields) ? incoming!.uncertain_fields : [],
+    field_sources: normalizedSources,
+    uncertain_fields: normalizedUncertain,
     saved_job_ids: Array.isArray(incoming?.saved_job_ids) ? incoming!.saved_job_ids : [],
     dismissed_tip_modals: { ...(incoming?.dismissed_tip_modals || {}) },
     draft_step: incoming?.draft_step || 1,
@@ -121,35 +145,51 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
   finalButtonLabel,
   submittingFinal = false,
   onOpenTips,
+  autoShowUploadReminder = true,
+  applicationSessionKey = 'default',
   onComplete,
   onProfileChange,
 }) => {
   const [profile, setProfile] = useState<ApplicantProfileData>(() =>
-    mergeProfile(initialProfile, accountEmail)
+    mergeApplicantProfile(initialProfile, accountEmail)
   );
-  const [step, setStep] = useState<number>(Math.min(8, Math.max(1, initialProfile?.draft_step || 1)));
+  const [step, setStep] = useState<number>(
+    Math.min(8, Math.max(1, initialProfile?.draft_step || 1))
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmedCorrect, setConfirmedCorrect] = useState(false);
 
-  // Draft save status
+  // Autosave state
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = useRef(true);
+  const initializedStepFromServerRef = useRef(Boolean(initialProfile));
 
-  // Resume upload & auto-fill state
+  // Optional resume upload & auto-fill state
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pendingOpenPickerAfterConsentRef = useRef(false);
   const [uploadingResume, setUploadingResume] = useState(false);
   const [autofillFeedback, setAutofillFeedback] = useState<{
     type: 'success' | 'warning' | 'info';
     text: string;
   } | null>(null);
-  const [pendingOverwriteFile, setPendingOverwriteFile] = useState<{
-    file: File;
-    skippedFields: string[];
-  } | null>(null);
-  const [inlineConsentSaving, setInlineConsentSaving] = useState(false);
 
-  // Quick input states
+  // Separate accessible reminder modal state (shown once per application, reopenable via tips icon)
+  const sessionShownKey = `mariwasa_reminder_shown_${applicationSessionKey}`;
+  const [shownInApp, setShownInApp] = useState<Record<string, boolean>>(() => {
+    if (typeof sessionStorage === 'undefined') return {};
+    try {
+      const raw = sessionStorage.getItem(sessionShownKey);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalContext, setModalContext] = useState<ReminderContext>('before_upload');
+  const [modalInitialPage, setModalInitialPage] = useState(0);
+
+  // Supporting inputs
   const [newSkillName, setNewSkillName] = useState('');
   const [newSkillLevel, setNewSkillLevel] = useState('Intermediate');
   const [uploadingDoc, setUploadingDoc] = useState(false);
@@ -163,26 +203,66 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     };
   }, []);
 
-  // Sync if initialProfile arrives asynchronously
   useEffect(() => {
     if (initialProfile) {
-      const merged = mergeProfile(initialProfile, accountEmail);
+      const merged = mergeApplicantProfile(initialProfile, accountEmail);
       setProfile(merged);
-      if (merged.draft_step && merged.draft_step >= 1 && merged.draft_step <= 8) {
+      if (!initializedStepFromServerRef.current && merged.draft_step >= 1 && merged.draft_step <= 8) {
         setStep(merged.draft_step);
+        initializedStepFromServerRef.current = true;
       }
     }
   }, [initialProfile, accountEmail]);
 
-  const storageKey = `mariwasa_app_draft_${profile.account_email || accountEmail || 'current'}`;
+  const markReminderShown = useCallback(
+    (ctx: ReminderContext) => {
+      setShownInApp((prev) => {
+        const next = { ...prev, [ctx]: true };
+        if (typeof sessionStorage !== 'undefined') {
+          try {
+            sessionStorage.setItem(sessionShownKey, JSON.stringify(next));
+          } catch {
+            // ignore storage errors
+          }
+        }
+        return next;
+      });
+    },
+    [sessionShownKey]
+  );
+
+  // Show `before_upload` modal once per application when entering Step 1 (if not externally managed)
+  useEffect(() => {
+    if (!autoShowUploadReminder || onOpenTips) return;
+    if (!initialProfile) return;
+    if (
+      shouldAutoShowReminderModal({
+        context: 'before_upload',
+        shownInApplication: shownInApp,
+        dismissedTipModals: initialProfile.dismissed_tip_modals,
+      })
+    ) {
+      setModalContext('before_upload');
+      setModalInitialPage(0);
+      setModalOpen(true);
+      markReminderShown('before_upload');
+    }
+  }, [autoShowUploadReminder, initialProfile, markReminderShown, onOpenTips, shownInApp]);
+
+  const draftStorageKey = `mariwasa_app_draft_${profile.account_email || accountEmail || 'current'}`;
 
   const scheduleAutosave = useCallback(
     (nextProfile: ApplicantProfileData, nextStep: number) => {
       onProfileChange?.(nextProfile);
-      try {
-        localStorage.setItem(storageKey, JSON.stringify({ ...nextProfile, draft_step: nextStep }));
-      } catch {
-        // ignore storage quota errors
+      if (typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem(
+            draftStorageKey,
+            JSON.stringify({ ...nextProfile, draft_step: nextStep })
+          );
+        } catch {
+          // ignore storage quota errors
+        }
       }
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       setSaveState('saving');
@@ -206,9 +286,9 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
         } catch {
           if (isMountedRef.current) setSaveState('idle');
         }
-      }, 900);
+      }, 750);
     },
-    [onProfileChange, storageKey]
+    [draftStorageKey, onProfileChange]
   );
 
   const updateProfile = (updater: (prev: ApplicantProfileData) => ApplicantProfileData) => {
@@ -219,28 +299,19 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     });
   };
 
-  const markFieldTyped = (fieldKey: string) => (prev: ApplicantProfileData) => ({
-    ...prev,
-    field_sources: { ...prev.field_sources, [fieldKey]: 'typed' },
-    uncertain_fields: prev.uncertain_fields.filter((f) => f !== fieldKey),
-  });
-
-  const isAutoFilled = (fieldKey: string) => profile.field_sources?.[fieldKey] === 'resume';
-  const isUncertain = (fieldKey: string) => profile.uncertain_fields?.includes(fieldKey);
-
   const renderFieldBadge = (fieldKey: string) => {
-    if (isUncertain(fieldKey)) {
+    if (isFieldUncertain(profile.uncertain_fields, fieldKey)) {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+        <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-300 px-2 py-0.5 text-[11px] font-medium text-amber-900">
           <AlertTriangle className="w-3 h-3" />
-          Please check or fill in
+          Missing or uncertain — please check
         </span>
       );
     }
-    if (isAutoFilled(fieldKey)) {
+    if (isFieldFilledFromResume(profile.field_sources, fieldKey)) {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
-          <CheckCircle2 className="w-3 h-3" />
+        <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 border border-slate-300 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+          <CheckCircle2 className="w-3 h-3 text-slate-600" />
           Filled from your resume
         </span>
       );
@@ -252,32 +323,87 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     `w-full rounded-lg border px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${
       hasError
         ? 'border-red-400 bg-red-50/40 focus:border-red-500 focus:ring-red-200'
-        : isUncertain(fieldKey)
-        ? 'border-amber-400 bg-amber-50/40 focus:border-amber-500 focus:ring-amber-200'
-        : 'border-slate-300 bg-white focus:border-[#D60041] focus:ring-rose-100'
+        : isFieldUncertain(profile.uncertain_fields, fieldKey)
+        ? 'border-amber-400 bg-amber-50/50 focus:border-amber-500 focus:ring-amber-200'
+        : 'border-slate-300 bg-white focus:border-slate-700 focus:ring-slate-200'
     }`;
 
-  // Consent toggle for resume auto-fill
-  const handleToggleConsent = async (checked: boolean) => {
-    setInlineConsentSaving(true);
-    try {
-      const res = await recruitmentFlowService.recordAIConsent(checked, 'v1');
-      const merged = mergeProfile(res.data, accountEmail);
-      setProfile(merged);
-      onProfileChange?.(merged);
-    } catch {
-      toast.error('Could not save your consent choice. Please try again.');
-    } finally {
-      setInlineConsentSaving(false);
+  const handleOpenTipsModal = () => {
+    if (onOpenTips) {
+      onOpenTips();
+      return;
+    }
+    setModalContext('before_upload');
+    setModalInitialPage(0);
+    setModalOpen(true);
+  };
+
+  const handleClickUploadResumeButton = () => {
+    if (uploadingResume) return;
+    if (!profile.ai_consent_given) {
+      pendingOpenPickerAfterConsentRef.current = true;
+      setModalContext('before_upload');
+      setModalInitialPage(shownInApp.before_upload ? 2 : 0);
+      setModalOpen(true);
+      markReminderShown('before_upload');
+      return;
+    }
+    fileInputRef.current?.click();
+  };
+
+  const handleModalComplete = async (opts?: {
+    skipped?: boolean;
+    dontShowAgain?: boolean;
+    consentGiven?: boolean;
+  }) => {
+    setModalOpen(false);
+    const nextDismissed = opts?.dontShowAgain
+      ? { ...profile.dismissed_tip_modals, [modalContext]: true }
+      : profile.dismissed_tip_modals;
+
+    if (opts?.dontShowAgain) {
+      recruitmentFlowService
+        .saveMyProfile({ dismissed_tip_modals: nextDismissed })
+        .catch(() => {});
+    }
+
+    if (modalContext === 'before_upload') {
+      const wantConsent = Boolean(opts?.consentGiven);
+      if (wantConsent !== profile.ai_consent_given) {
+        try {
+          const res = await recruitmentFlowService.recordAIConsent(wantConsent, 'v1');
+          const merged = mergeApplicantProfile(
+            { ...res.data, dismissed_tip_modals: nextDismissed },
+            accountEmail
+          );
+          setProfile(merged);
+          onProfileChange?.(merged);
+        } catch {
+          toast.error('Could not save your consent preference. You can still fill in the form manually.');
+          pendingOpenPickerAfterConsentRef.current = false;
+          return;
+        }
+      } else if (opts?.dontShowAgain) {
+        setProfile((prev) => ({ ...prev, dismissed_tip_modals: nextDismissed }));
+      }
+
+      if (pendingOpenPickerAfterConsentRef.current) {
+        pendingOpenPickerAfterConsentRef.current = false;
+        if (wantConsent && !opts?.skipped) {
+          requestAnimationFrame(() => fileInputRef.current?.click());
+        } else if (!opts?.skipped) {
+          toast('Resume auto-fill requires consent — you can type your details manually below.');
+        }
+      }
     }
   };
 
-  const runResumeAutofill = async (file: File, overwriteTyped: boolean) => {
+  const runResumeAutofill = async (file: File) => {
     setUploadingResume(true);
     setAutofillFeedback(null);
-    setPendingOverwriteFile(null);
     try {
-      // Save current typed state first so backend knows which fields were typed
+      // Flush any typed inputs first so server-side auto-fill never overwrites them
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       await recruitmentFlowService.saveMyProfile({
         personal_info: profile.personal_info,
         education_entries: profile.education_entries,
@@ -288,34 +414,35 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
         availability: profile.availability,
         expected_salary: profile.expected_salary,
         field_sources: profile.field_sources,
+        uncertain_fields: profile.uncertain_fields,
+        draft_step: step,
       });
 
-      const res = await recruitmentFlowService.autofillFromResume(file, overwriteTyped);
+      const res = await recruitmentFlowService.autofillFromResume(file);
       const data = res.data;
-      const merged = mergeProfile(data.profile, accountEmail);
+      const merged = mergeApplicantProfile(data.profile, accountEmail);
       setProfile(merged);
       onProfileChange?.(merged);
 
-      if (data.ok) {
-        if (data.skipped_typed_fields && data.skipped_typed_fields.length > 0 && !overwriteTyped) {
-          setPendingOverwriteFile({
-            file,
-            skippedFields: data.skipped_typed_fields,
-          });
-        }
+      if (data.ok || data.autofill_ok) {
+        const skippedNote =
+          data.skipped_typed_fields && data.skipped_typed_fields.length > 0
+            ? ' Anything you already typed was kept unchanged.'
+            : '';
         setAutofillFeedback({
           type: 'success',
-          text:
+          text: `${
             data.message ||
-            'Your resume has been read. Auto-filled fields are marked "Filled from your resume" — please review them.',
+            'Auto-filled fields are marked "Filled from your resume" and missing details were left blank.'
+          }${skippedNote}`,
         });
-        toast.success('Resume details loaded into the form.');
+        toast.success('Resume auto-fill completed.');
       } else {
         setAutofillFeedback({
           type: 'warning',
           text:
             data.message ||
-            'We could not read your resume automatically. Your file is saved and you can fill in the form manually below.',
+            'Automatic auto-fill is unavailable right now. Your file is saved and you can fill in the form manually below.',
         });
       }
     } catch (err: any) {
@@ -325,7 +452,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
         text:
           typeof detail === 'string' && !detail.includes('Traceback')
             ? detail
-            : 'We could not read your resume right now. No problem — you can fill in your details manually below.',
+            : 'Automatic auto-fill is unavailable right now. You can continue filling in the form manually below.',
       });
     } finally {
       setUploadingResume(false);
@@ -336,71 +463,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
   const handleResumeFilePicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!profile.ai_consent_given) {
-      toast.error('Please check the consent box above before uploading a resume for auto-fill.');
-      e.target.value = '';
-      return;
-    }
-    await runResumeAutofill(file, false);
-  };
-
-  // Step validation
-  const validateStep = (targetStep: number): boolean => {
-    const nextErrors: Record<string, string> = {};
-
-    if (targetStep === 1) {
-      if (!profile.personal_info.full_name.trim()) {
-        nextErrors['personal_info.full_name'] = 'Please enter your full name.';
-      }
-      if (!profile.personal_info.phone.trim()) {
-        nextErrors['personal_info.phone'] = 'Please enter a mobile or contact number.';
-      }
-      if (!profile.personal_info.location.trim()) {
-        nextErrors['personal_info.location'] = 'Please enter your city or province.';
-      }
-    }
-
-    if (targetStep === 2) {
-      if (profile.education_entries.length === 0) {
-        nextErrors['education_entries'] =
-          'Please add at least one education entry (such as High School, Vocational, or College).';
-      } else {
-        profile.education_entries.forEach((ed, idx) => {
-          if (!ed.level.trim()) {
-            nextErrors[`education.${idx}.level`] = 'Select an education level.';
-          }
-          if (!ed.institution.trim()) {
-            nextErrors[`education.${idx}.institution`] = 'Enter school or institution name.';
-          }
-        });
-      }
-    }
-
-    if (targetStep === 3) {
-      profile.work_experience_entries.forEach((exp, idx) => {
-        if (!exp.job_title.trim()) {
-          nextErrors[`work.${idx}.job_title`] = 'Enter your job title or role.';
-        }
-        if (!exp.company.trim()) {
-          nextErrors[`work.${idx}.company`] = 'Enter the company or organization name.';
-        }
-      });
-    }
-
-    if (targetStep === 4) {
-      if (profile.skills.length === 0) {
-        nextErrors['skills'] = 'Please add at least one skill relevant to your work or training.';
-      }
-    }
-
-    if (targetStep === 8) {
-      if (!confirmedCorrect) {
-        nextErrors['confirm'] = 'Please confirm that your details are correct before continuing.';
-      }
-    }
-
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
+    await runResumeAutofill(file);
   };
 
   const goToStep = (nextStep: number) => {
@@ -408,44 +471,51 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     setErrors({});
     setStep(clamped);
     scheduleAutosave(profile, clamped);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
-  const handleNext = () => {
-    if (!validateStep(step)) {
-      toast.error('Please fix the highlighted fields before moving on.');
+  const handleNext = async () => {
+    const stepErrors = validateApplicationStep(profile, step, confirmedCorrect);
+    setErrors(stepErrors);
+    if (Object.keys(stepErrors).length > 0) {
+      toast.error('Please review the highlighted fields before continuing.');
       return;
     }
     if (step < 8) {
       goToStep(step + 1);
-    } else {
-      // Save immediately and invoke parent callback
-      recruitmentFlowService
-        .saveMyProfile({
-          personal_info: profile.personal_info,
-          education_entries: profile.education_entries,
-          work_experience_entries: profile.work_experience_entries,
-          skills: profile.skills,
-          certifications_trainings: profile.certifications_trainings,
-          languages: profile.languages,
-          availability: profile.availability,
-          expected_salary: profile.expected_salary,
-          documents: profile.documents,
-          field_sources: profile.field_sources,
-          uncertain_fields: profile.uncertain_fields,
-          draft_step: 8,
-        })
-        .catch(() => {});
-      onComplete(profile);
+      return;
     }
+
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    try {
+      await recruitmentFlowService.saveMyProfile({
+        personal_info: profile.personal_info,
+        education_entries: profile.education_entries,
+        work_experience_entries: profile.work_experience_entries,
+        skills: profile.skills,
+        certifications_trainings: profile.certifications_trainings,
+        languages: profile.languages,
+        availability: profile.availability,
+        expected_salary: profile.expected_salary,
+        documents: profile.documents,
+        field_sources: profile.field_sources,
+        uncertain_fields: profile.uncertain_fields,
+        draft_step: 8,
+        confirmed_details_correct: true,
+      });
+      if (isMountedRef.current) setSaveState('saved');
+    } catch {
+      // keep local state intact
+    }
+    onComplete(profile);
   };
 
-  // Helpers for adding/removing list items
+  // List mutators (always transition edited sections to 'typed')
   const addEducation = () =>
     updateProfile((prev) => ({
-      ...prev,
-      field_sources: { ...prev.field_sources, education_entries: 'typed' },
-      uncertain_fields: prev.uncertain_fields.filter((f) => f !== 'education_entries'),
+      ...markProfileFieldTyped(prev, 'education_entries'),
       education_entries: [
         ...prev.education_entries,
         {
@@ -463,8 +533,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
   const updateEducation = (idx: number, patch: Partial<EducationEntry>) =>
     updateProfile((prev) => ({
-      ...prev,
-      field_sources: { ...prev.field_sources, education_entries: 'typed' },
+      ...markProfileFieldTyped(prev, 'education_entries'),
       education_entries: prev.education_entries.map((item, i) =>
         i === idx ? { ...item, ...patch } : item
       ),
@@ -472,15 +541,13 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
   const removeEducation = (idx: number) =>
     updateProfile((prev) => ({
-      ...prev,
+      ...markProfileFieldTyped(prev, 'education_entries'),
       education_entries: prev.education_entries.filter((_, i) => i !== idx),
     }));
 
   const addExperience = () =>
     updateProfile((prev) => ({
-      ...prev,
-      field_sources: { ...prev.field_sources, work_experience_entries: 'typed' },
-      uncertain_fields: prev.uncertain_fields.filter((f) => f !== 'work_experience_entries'),
+      ...markProfileFieldTyped(prev, 'work_experience_entries'),
       work_experience_entries: [
         ...prev.work_experience_entries,
         {
@@ -499,8 +566,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
   const updateExperience = (idx: number, patch: Partial<WorkExperienceEntry>) =>
     updateProfile((prev) => ({
-      ...prev,
-      field_sources: { ...prev.field_sources, work_experience_entries: 'typed' },
+      ...markProfileFieldTyped(prev, 'work_experience_entries'),
       work_experience_entries: prev.work_experience_entries.map((item, i) =>
         i === idx ? { ...item, ...patch } : item
       ),
@@ -508,7 +574,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
   const removeExperience = (idx: number) =>
     updateProfile((prev) => ({
-      ...prev,
+      ...markProfileFieldTyped(prev, 'work_experience_entries'),
       work_experience_entries: prev.work_experience_entries.filter((_, i) => i !== idx),
     }));
 
@@ -521,9 +587,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
       return;
     }
     updateProfile((prev) => ({
-      ...prev,
-      field_sources: { ...prev.field_sources, skills: 'typed' },
-      uncertain_fields: prev.uncertain_fields.filter((f) => f !== 'skills'),
+      ...markProfileFieldTyped(prev, 'skills'),
       skills: [...prev.skills, { name: clean, proficiency: newSkillLevel, years: null }],
     }));
     setNewSkillName('');
@@ -531,14 +595,13 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
   const removeSkill = (idx: number) =>
     updateProfile((prev) => ({
-      ...prev,
+      ...markProfileFieldTyped(prev, 'skills'),
       skills: prev.skills.filter((_, i) => i !== idx),
     }));
 
   const addCertification = () =>
     updateProfile((prev) => ({
-      ...prev,
-      field_sources: { ...prev.field_sources, certifications_trainings: 'typed' },
+      ...markProfileFieldTyped(prev, 'certifications_trainings'),
       certifications_trainings: [
         ...prev.certifications_trainings,
         {
@@ -554,7 +617,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
   const updateCertification = (idx: number, patch: Partial<CertificationTrainingEntry>) =>
     updateProfile((prev) => ({
-      ...prev,
+      ...markProfileFieldTyped(prev, 'certifications_trainings'),
       certifications_trainings: prev.certifications_trainings.map((item, i) =>
         i === idx ? { ...item, ...patch } : item
       ),
@@ -562,25 +625,25 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
   const removeCertification = (idx: number) =>
     updateProfile((prev) => ({
-      ...prev,
+      ...markProfileFieldTyped(prev, 'certifications_trainings'),
       certifications_trainings: prev.certifications_trainings.filter((_, i) => i !== idx),
     }));
 
   const addLanguage = () =>
     updateProfile((prev) => ({
-      ...prev,
+      ...markProfileFieldTyped(prev, 'languages'),
       languages: [...prev.languages, { language: '', proficiency: 'Fluent' }],
     }));
 
   const updateLanguage = (idx: number, patch: Partial<LanguageEntry>) =>
     updateProfile((prev) => ({
-      ...prev,
+      ...markProfileFieldTyped(prev, 'languages'),
       languages: prev.languages.map((item, i) => (i === idx ? { ...item, ...patch } : item)),
     }));
 
   const removeLanguage = (idx: number) =>
     updateProfile((prev) => ({
-      ...prev,
+      ...markProfileFieldTyped(prev, 'languages'),
       languages: prev.languages.filter((_, i) => i !== idx),
     }));
 
@@ -591,35 +654,64 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     try {
       const res = await recruitmentFlowService.uploadSupportingDocument(file, selectedDocType);
       const uploadedDoc = res.data?.document;
-      const docs = res.data?.documents || (uploadedDoc ? [...profile.documents, uploadedDoc] : profile.documents);
+      const docs =
+        res.data?.documents ||
+        (uploadedDoc ? [...profile.documents, uploadedDoc] : profile.documents);
       updateProfile((prev) => ({ ...prev, documents: docs }));
       toast.success(`Uploaded ${file.name}`);
     } catch (err: any) {
-      toast.error(err?.response?.data?.detail || 'Could not upload document. Please check file type and size.');
+      toast.error(
+        err?.response?.data?.detail || 'Could not upload document. Check file type and size.'
+      );
     } finally {
       setUploadingDoc(false);
       e.target.value = '';
     }
   };
 
-  const removeDocument = (idx: number) =>
-    updateProfile((prev) => ({
-      ...prev,
-      documents: prev.documents.filter((_, i) => i !== idx),
-    }));
+  const removeDocument = async (idx: number) => {
+    try {
+      const res = await recruitmentFlowService.deleteSupportingDocument(idx);
+      const docs = res.data?.documents ?? profile.documents.filter((_, i) => i !== idx);
+      setProfile((prev) => ({ ...prev, documents: docs }));
+    } catch {
+      updateProfile((prev) => ({
+        ...prev,
+        documents: prev.documents.filter((_, i) => i !== idx),
+      }));
+    }
+  };
 
   const currentStepMeta = STEPS[step - 1];
 
   return (
-    <div className="space-y-6">
-      {/* Top Status & Stepper Card */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs">
+    <div className="space-y-5">
+      {/* Separate Accessible Reminder Modal (never inline on the page) */}
+      {!onOpenTips && (
+        <ReminderModal
+          open={modalOpen}
+          context={modalContext}
+          initialConsentGiven={profile.ai_consent_given}
+          initialPageIndex={modalInitialPage}
+          allowDontShowAgain={true}
+          onClose={() => {
+            pendingOpenPickerAfterConsentRef.current = false;
+            setModalOpen(false);
+          }}
+          onComplete={handleModalComplete}
+        />
+      )}
+
+      {/* Plain Progress Stepper Header */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#D60041]">
+            <p className="text-xs font-medium text-slate-500">
               Step {step} of {STEPS.length}
             </p>
-            <h2 className="text-lg sm:text-xl font-bold text-slate-900">{currentStepMeta.title}</h2>
+            <h2 className="text-base sm:text-lg font-semibold text-slate-900">
+              {currentStepMeta.title}
+            </h2>
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -630,25 +722,25 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
               {saveState === 'saving' && (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" />
-                  Saving draft...
+                  Saving...
                 </>
               )}
               {saveState === 'saved' && (
                 <>
-                  <Save className="w-3.5 h-3.5 text-emerald-600" />
-                  Draft saved
+                  <Save className="w-3.5 h-3.5 text-slate-600" />
+                  Saved
                 </>
               )}
             </span>
-            {onOpenTips && <ReminderTipsButton onClick={onOpenTips} label="Tips" />}
+            <ReminderTipsButton onClick={handleOpenTipsModal} label="Tips" />
           </div>
         </div>
 
-        {/* Progress Bar (Mobile & Tablet) */}
+        {/* Compact Progress Bar (Mobile & Tablet) */}
         <div className="lg:hidden space-y-2">
-          <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+          <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
             <div
-              className="h-full rounded-full bg-[#D60041] transition-all duration-300"
+              className="h-full rounded-full bg-slate-900 transition-all duration-200"
               style={{ width: `${(step / STEPS.length) * 100}%` }}
             />
           </div>
@@ -661,12 +753,12 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                   key={s.id}
                   type="button"
                   onClick={() => goToStep(s.id)}
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-medium border transition-colors ${
                     active
-                      ? 'bg-[#D60041] text-white'
+                      ? 'bg-slate-900 text-white border-slate-900'
                       : done
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      ? 'bg-slate-50 text-slate-800 border-slate-300'
+                      : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
                   {s.id}. {s.short}
@@ -676,8 +768,8 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
           </div>
         </div>
 
-        {/* Full 8-step horizontal stepper (Desktop 1024px+) */}
-        <nav aria-label="Application steps" className="hidden lg:grid grid-cols-8 gap-2">
+        {/* 8-Step Horizontal Stepper (Desktop 1024px+) */}
+        <nav aria-label="Application form steps" className="hidden lg:grid grid-cols-8 gap-2">
           {STEPS.map((s) => {
             const Icon = s.icon;
             const active = s.id === step;
@@ -688,74 +780,73 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                 type="button"
                 onClick={() => goToStep(s.id)}
                 aria-current={active ? 'step' : undefined}
-                className={`flex flex-col items-center gap-1.5 rounded-xl p-2 text-center border transition-all ${
+                className={`flex flex-col items-center gap-1.5 rounded-lg p-2 text-center border transition-colors ${
                   active
-                    ? 'border-[#D60041] bg-rose-50/70 text-[#D60041] shadow-xs'
+                    ? 'border-slate-900 bg-slate-900 text-white'
                     : done
-                    ? 'border-emerald-200 bg-emerald-50/50 text-emerald-800 hover:bg-emerald-50'
+                    ? 'border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100'
                     : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-700'
                 }`}
               >
                 <span
-                  className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
+                  className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
                     active
-                      ? 'bg-[#D60041] text-white'
+                      ? 'bg-white/15 text-white'
                       : done
-                      ? 'bg-emerald-600 text-white'
+                      ? 'bg-slate-200 text-slate-800'
                       : 'bg-slate-100 text-slate-600'
                   }`}
                 >
-                  {done ? <CheckCircle2 className="w-4 h-4" /> : <Icon className="w-3.5 h-3.5" />}
+                  {done ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Icon className="w-3.5 h-3.5" />}
                 </span>
-                <span className="text-[11px] font-semibold leading-tight">{s.short}</span>
+                <span className="text-[11px] font-medium leading-tight">{s.short}</span>
               </button>
             );
           })}
         </nav>
       </div>
 
-      {/* Main Step Content Card */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs space-y-6">
-        {/* STEP 1: PERSONAL & CONTACT + OPTIONAL RESUME UPLOAD */}
+      {/* Main Step Card */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-6">
+        {/* STEP 1: PERSONAL & CONTACT + OPTIONAL RESUME AUTO-FILL */}
         {step === 1 && (
           <div className="space-y-6">
-            {/* Optional Resume Auto-Fill Box */}
-            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/80 p-4 sm:p-5 space-y-3">
+            <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                    <span className="inline-flex items-center rounded bg-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700">
                       Optional
                     </span>
-                    <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                      Upload your resume to fill in the form, or fill it in yourself.
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Auto-fill from your resume, or enter details manually
                     </h3>
                   </div>
-                  <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                    Supported formats: PDF or DOCX (up to 10 MB). Missing or unclear fields will be
-                    left blank for you to review.
+                  <p className="text-xs text-slate-600 mt-1">
+                    PDF or DOCX up to 10 MB. Filled fields are labelled &quot;Filled from your
+                    resume&quot;; missing or uncertain fields stay blank for you to complete.
                   </p>
                 </div>
 
-                <div>
+                <div className="shrink-0">
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".pdf,.doc,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    accept=".pdf,.doc,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                     onChange={handleResumeFilePicked}
                     className="hidden"
                     id="optional-resume-upload"
                   />
                   <button
                     type="button"
-                    disabled={uploadingResume || !profile.ai_consent_given}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:border-[#D60041] hover:text-[#D60041] disabled:opacity-50 disabled:cursor-not-allowed transition-colors w-full sm:w-auto"
+                    disabled={uploadingResume}
+                    onClick={handleClickUploadResumeButton}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50 transition-colors w-full sm:w-auto"
                   >
                     {uploadingResume ? (
                       <>
-                        <Loader2 className="w-4 h-4 animate-spin text-[#D60041]" />
-                        Reading your resume...
+                        <Loader2 className="w-4 h-4 animate-spin text-slate-600" />
+                        Reading resume...
                       </>
                     ) : (
                       <>
@@ -767,88 +858,41 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                 </div>
               </div>
 
-              {/* Consent Checkbox (required before sending resume to Gemini) */}
-              <label className="flex items-start gap-2.5 rounded-lg bg-white border border-slate-200 p-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={!!profile.ai_consent_given}
-                  disabled={inlineConsentSaving}
-                  onChange={(e) => handleToggleConsent(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#D60041] focus:ring-[#D60041]"
-                />
-                <span className="text-xs text-slate-700 leading-relaxed">
-                  I agree to let the system read my uploaded resume to pre-fill this application form.
-                  {profile.ai_consent_at && (
-                    <span className="ml-1.5 text-emerald-700 font-medium">(Consent recorded)</span>
-                  )}
-                </span>
-              </label>
-
-              {/* Loading Skeleton during extraction */}
               {uploadingResume && (
-                <div className="rounded-lg bg-white border border-rose-100 p-4 space-y-2 animate-pulse">
-                  <div className="h-3 w-48 bg-rose-100 rounded" />
-                  <div className="h-3 w-full bg-slate-100 rounded" />
-                  <div className="h-3 w-3/4 bg-slate-100 rounded" />
+                <div className="rounded-lg bg-white border border-slate-200 p-3.5 space-y-2 animate-pulse">
+                  <p className="text-xs text-slate-600">
+                    Extracting details from your resume into the form...
+                  </p>
+                  <div className="h-2.5 w-1/2 bg-slate-200 rounded" />
+                  <div className="h-2.5 w-3/4 bg-slate-100 rounded" />
                 </div>
               )}
 
-              {/* Friendly Auto-fill Feedback */}
               {autofillFeedback && (
                 <div
-                  className={`rounded-lg border p-3 text-xs sm:text-sm flex items-start gap-2.5 ${
+                  className={`rounded-lg border p-3 text-xs sm:text-sm flex items-start gap-2 ${
                     autofillFeedback.type === 'success'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      : 'bg-amber-50 border-amber-200 text-amber-900'
+                      ? 'bg-slate-50 border-slate-300 text-slate-800'
+                      : 'bg-amber-50 border-amber-300 text-amber-900'
                   }`}
                 >
                   {autofillFeedback.type === 'success' ? (
-                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-slate-700" />
                   ) : (
-                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
                   )}
                   <span>{autofillFeedback.text}</span>
                 </div>
               )}
-
-              {/* Prompt before overwriting typed fields */}
-              {pendingOverwriteFile && (
-                <div className="rounded-lg border border-blue-200 bg-blue-50 p-3.5 text-xs sm:text-sm text-blue-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <p className="font-semibold">We kept details you already typed.</p>
-                    <p className="text-blue-800 mt-0.5">
-                      Some fields already had your entries, so we didn&apos;t replace them. Would
-                      you like to keep what you typed or replace them with details from your resume?
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setPendingOverwriteFile(null)}
-                      className="rounded-lg border border-blue-300 bg-white px-3 py-1.5 text-xs font-semibold text-blue-900 hover:bg-blue-100"
-                    >
-                      Keep what I typed
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => runResumeAutofill(pendingOverwriteFile.file, true)}
-                      className="rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
-                    >
-                      Replace from resume
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
 
-            {/* Personal & Contact Form Fields */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <label htmlFor="full-name" className="text-sm font-semibold text-slate-800">
-                    Full Name <span className="text-[#D60041]">*</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                  <label htmlFor="full-name" className="text-sm font-medium text-slate-800">
+                    Full Name <span className="text-red-600">*</span>
                   </label>
-                  {renderFieldBadge('personal_info.full_name')}
+                  {renderFieldBadge('personal.full_name')}
                 </div>
                 <input
                   id="full-name"
@@ -856,25 +900,22 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                   value={profile.personal_info.full_name}
                   onChange={(e) =>
                     updateProfile((prev) => ({
-                      ...markFieldTyped('personal_info.full_name')(prev),
+                      ...markProfileFieldTyped(prev, 'personal.full_name'),
                       personal_info: { ...prev.personal_info, full_name: e.target.value },
                     }))
                   }
                   placeholder="e.g., Juan Dela Cruz"
-                  className={inputClass(
-                    'personal_info.full_name',
-                    !!errors['personal_info.full_name']
-                  )}
+                  className={inputClass('personal.full_name', !!errors['personal.full_name'])}
                 />
-                {errors['personal_info.full_name'] && (
-                  <p className="mt-1 text-xs text-red-600">{errors['personal_info.full_name']}</p>
+                {errors['personal.full_name'] && (
+                  <p className="mt-1 text-xs text-red-600">{errors['personal.full_name']}</p>
                 )}
               </div>
 
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <label htmlFor="account-email" className="text-sm font-semibold text-slate-800">
-                    Login Account Email
+                  <label htmlFor="account-email" className="text-sm font-medium text-slate-800">
+                    Email Address
                   </label>
                   <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
                     <Lock className="w-3 h-3" /> Account email
@@ -890,11 +931,11 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
               </div>
 
               <div>
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <label htmlFor="phone" className="text-sm font-semibold text-slate-800">
-                    Mobile / Contact Number <span className="text-[#D60041]">*</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                  <label htmlFor="phone" className="text-sm font-medium text-slate-800">
+                    Mobile / Contact Number <span className="text-red-600">*</span>
                   </label>
-                  {renderFieldBadge('personal_info.phone')}
+                  {renderFieldBadge('personal.phone')}
                 </div>
                 <input
                   id="phone"
@@ -902,24 +943,24 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                   value={profile.personal_info.phone}
                   onChange={(e) =>
                     updateProfile((prev) => ({
-                      ...markFieldTyped('personal_info.phone')(prev),
+                      ...markProfileFieldTyped(prev, 'personal.phone'),
                       personal_info: { ...prev.personal_info, phone: e.target.value },
                     }))
                   }
                   placeholder="e.g., 0917 123 4567"
-                  className={inputClass('personal_info.phone', !!errors['personal_info.phone'])}
+                  className={inputClass('personal.phone', !!errors['personal.phone'])}
                 />
-                {errors['personal_info.phone'] && (
-                  <p className="mt-1 text-xs text-red-600">{errors['personal_info.phone']}</p>
+                {errors['personal.phone'] && (
+                  <p className="mt-1 text-xs text-red-600">{errors['personal.phone']}</p>
                 )}
               </div>
 
               <div>
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <label htmlFor="location" className="text-sm font-semibold text-slate-800">
-                    City / Province <span className="text-[#D60041]">*</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                  <label htmlFor="location" className="text-sm font-medium text-slate-800">
+                    City / Province <span className="text-red-600">*</span>
                   </label>
-                  {renderFieldBadge('personal_info.location')}
+                  {renderFieldBadge('personal.location')}
                 </div>
                 <input
                   id="location"
@@ -927,46 +968,46 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                   value={profile.personal_info.location}
                   onChange={(e) =>
                     updateProfile((prev) => ({
-                      ...markFieldTyped('personal_info.location')(prev),
+                      ...markProfileFieldTyped(prev, 'personal.location'),
                       personal_info: { ...prev.personal_info, location: e.target.value },
                     }))
                   }
                   placeholder="e.g., Santo Tomas, Batangas"
-                  className={inputClass(
-                    'personal_info.location',
-                    !!errors['personal_info.location']
-                  )}
+                  className={inputClass('personal.location', !!errors['personal.location'])}
                 />
-                {errors['personal_info.location'] && (
-                  <p className="mt-1 text-xs text-red-600">{errors['personal_info.location']}</p>
+                {errors['personal.location'] && (
+                  <p className="mt-1 text-xs text-red-600">{errors['personal.location']}</p>
                 )}
               </div>
 
               <div className="md:col-span-2">
-                <label htmlFor="address" className="block text-sm font-semibold text-slate-800 mb-1">
-                  Complete Address (optional)
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                  <label htmlFor="address" className="text-sm font-medium text-slate-800">
+                    Complete Address (optional)
+                  </label>
+                  {renderFieldBadge('personal.address')}
+                </div>
                 <input
                   id="address"
                   type="text"
                   value={profile.personal_info.address}
                   onChange={(e) =>
                     updateProfile((prev) => ({
-                      ...prev,
+                      ...markProfileFieldTyped(prev, 'personal.address'),
                       personal_info: { ...prev.personal_info, address: e.target.value },
                     }))
                   }
                   placeholder="House/Unit, Street, Barangay"
-                  className={inputClass('personal_info.address')}
+                  className={inputClass('personal.address')}
                 />
               </div>
 
               <div className="md:col-span-2">
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <label htmlFor="summary" className="text-sm font-semibold text-slate-800">
-                    Short Professional Summary (optional)
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                  <label htmlFor="summary" className="text-sm font-medium text-slate-800">
+                    Short Summary (optional)
                   </label>
-                  {renderFieldBadge('personal_info.summary')}
+                  {renderFieldBadge('personal.summary')}
                 </div>
                 <textarea
                   id="summary"
@@ -974,12 +1015,12 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                   value={profile.personal_info.summary}
                   onChange={(e) =>
                     updateProfile((prev) => ({
-                      ...markFieldTyped('personal_info.summary')(prev),
+                      ...markProfileFieldTyped(prev, 'personal.summary'),
                       personal_info: { ...prev.personal_info, summary: e.target.value },
                     }))
                   }
-                  placeholder="Briefly describe your background, strengths, and career goals."
-                  className={inputClass('personal_info.summary')}
+                  placeholder="Briefly summarize your work background or strengths."
+                  className={inputClass('personal.summary')}
                 />
               </div>
             </div>
@@ -991,9 +1032,10 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Educational Background</h3>
+                <h3 className="text-sm sm:text-base font-semibold text-slate-900">Education</h3>
                 <p className="text-xs sm:text-sm text-slate-600">
-                  Add your highest education first, plus any vocational or college courses.
+                  List your highest educational attainment first, plus any vocational or college
+                  courses.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1001,7 +1043,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                 <button
                   type="button"
                   onClick={addEducation}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 hover:border-[#D60041] hover:text-[#D60041]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-800 hover:bg-slate-100"
                 >
                   <Plus className="w-4 h-4" /> Add education
                 </button>
@@ -1015,18 +1057,18 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
             )}
 
             {profile.education_entries.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
-                <GraduationCap className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+              <div className="rounded-lg border border-dashed border-slate-300 p-7 text-center">
+                <GraduationCap className="w-7 h-7 text-slate-400 mx-auto mb-2" />
                 <p className="text-sm font-medium text-slate-700">No education entries added yet</p>
-                <p className="text-xs text-slate-500 mt-1 mb-4">
-                  Click the button below to add your school, course, and graduation year.
+                <p className="text-xs text-slate-500 mt-1 mb-3">
+                  Add your school, degree or track, and graduation year.
                 </p>
                 <button
                   type="button"
                   onClick={addEducation}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800"
                 >
-                  <Plus className="w-4 h-4" /> Add first education entry
+                  <Plus className="w-4 h-4" /> Add education
                 </button>
               </div>
             ) : (
@@ -1034,10 +1076,10 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                 {profile.education_entries.map((ed, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3"
+                    className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 space-y-3"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      <span className="text-xs font-medium text-slate-600">
                         Education #{idx + 1}
                       </span>
                       <button
@@ -1051,14 +1093,14 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Education Level <span className="text-[#D60041]">*</span>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Education Level <span className="text-red-600">*</span>
                         </label>
                         <select
                           value={ed.level}
                           onChange={(e) => updateEducation(idx, { level: e.target.value })}
                           className={inputClass(
-                            `education.${idx}.level`,
+                            `education_entries[${idx}].level`,
                             !!errors[`education.${idx}.level`]
                           )}
                         >
@@ -1077,8 +1119,8 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          School / University <span className="text-[#D60041]">*</span>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          School / Institution <span className="text-red-600">*</span>
                         </label>
                         <input
                           type="text"
@@ -1086,7 +1128,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                           onChange={(e) => updateEducation(idx, { institution: e.target.value })}
                           placeholder="e.g., Batangas State University"
                           className={inputClass(
-                            `education.${idx}.institution`,
+                            `education_entries[${idx}].institution`,
                             !!errors[`education.${idx}.institution`]
                           )}
                         />
@@ -1098,7 +1140,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                           Degree / Course / Track
                         </label>
                         <input
@@ -1108,12 +1150,12 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                             updateEducation(idx, { degree_or_course: e.target.value })
                           }
                           placeholder="e.g., BS Industrial Engineering"
-                          className={inputClass(`education.${idx}.degree`)}
+                          className={inputClass(`education_entries[${idx}].degree_or_course`)}
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                           Field of Study / Major
                         </label>
                         <input
@@ -1121,13 +1163,13 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                           value={ed.field_of_study}
                           onChange={(e) => updateEducation(idx, { field_of_study: e.target.value })}
                           placeholder="e.g., Manufacturing / Operations"
-                          className={inputClass(`education.${idx}.field`)}
+                          className={inputClass(`education_entries[${idx}].field_of_study`)}
                         />
                       </div>
 
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          <label className="block text-xs font-medium text-slate-700 mb-1">
                             Start Year
                           </label>
                           <input
@@ -1135,11 +1177,11 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                             value={ed.start_year}
                             onChange={(e) => updateEducation(idx, { start_year: e.target.value })}
                             placeholder="2019"
-                            className={inputClass(`education.${idx}.start`)}
+                            className={inputClass(`education_entries[${idx}].start_year`)}
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          <label className="block text-xs font-medium text-slate-700 mb-1">
                             End / Graduation Year
                           </label>
                           <input
@@ -1148,7 +1190,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                             value={ed.is_current ? 'Present' : ed.end_year}
                             onChange={(e) => updateEducation(idx, { end_year: e.target.value })}
                             placeholder="2023"
-                            className={inputClass(`education.${idx}.end`)}
+                            className={inputClass(`education_entries[${idx}].end_year`)}
                           />
                         </div>
                       </div>
@@ -1164,7 +1206,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                                 end_year: e.target.checked ? '' : ed.end_year,
                               })
                             }
-                            className="h-4 w-4 rounded border-slate-300 text-[#D60041]"
+                            className="h-4 w-4 rounded border-slate-300 text-slate-900"
                           />
                           Currently studying here
                         </label>
@@ -1182,9 +1224,11 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Work Experience</h3>
+                <h3 className="text-sm sm:text-base font-semibold text-slate-900">
+                  Work experience
+                </h3>
                 <p className="text-xs sm:text-sm text-slate-600">
-                  Include full-time jobs, part-time roles, OJT, or internships. Fresh graduates with
+                  Include full-time roles, part-time work, OJT, or internships. Fresh graduates with
                   no work history can leave this empty and continue.
                 </p>
               </div>
@@ -1193,7 +1237,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                 <button
                   type="button"
                   onClick={addExperience}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 hover:border-[#D60041] hover:text-[#D60041]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-800 hover:bg-slate-100"
                 >
                   <Plus className="w-4 h-4" /> Add experience
                 </button>
@@ -1201,17 +1245,17 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
             </div>
 
             {profile.work_experience_entries.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
-                <Briefcase className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+              <div className="rounded-lg border border-dashed border-slate-300 p-7 text-center">
+                <Briefcase className="w-7 h-7 text-slate-400 mx-auto mb-2" />
                 <p className="text-sm font-medium text-slate-700">No work experience listed yet</p>
-                <p className="text-xs text-slate-500 mt-1 mb-4">
-                  Add past roles or OJT/internships, or click Next if you are a fresh graduate with
-                  no prior work experience.
+                <p className="text-xs text-slate-500 mt-1 mb-3">
+                  Add past roles or OJT/internships, or click Next if you have no prior work
+                  experience.
                 </p>
                 <button
                   type="button"
                   onClick={addExperience}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800"
                 >
                   <Plus className="w-4 h-4" /> Add work experience
                 </button>
@@ -1221,10 +1265,10 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                 {profile.work_experience_entries.map((exp, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3"
+                    className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 space-y-3"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      <span className="text-xs font-medium text-slate-600">
                         Experience #{idx + 1}
                       </span>
                       <button
@@ -1238,16 +1282,16 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Job Title <span className="text-[#D60041]">*</span>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Job Title <span className="text-red-600">*</span>
                         </label>
                         <input
                           type="text"
                           value={exp.job_title}
                           onChange={(e) => updateExperience(idx, { job_title: e.target.value })}
-                          placeholder="e.g., Production Supervisor"
+                          placeholder="e.g., Production Operator / QA Inspector"
                           className={inputClass(
-                            `work.${idx}.job_title`,
+                            `work_experience_entries[${idx}].job_title`,
                             !!errors[`work.${idx}.job_title`]
                           )}
                         />
@@ -1259,8 +1303,8 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Company / Organization <span className="text-[#D60041]">*</span>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Company / Organization <span className="text-red-600">*</span>
                         </label>
                         <input
                           type="text"
@@ -1268,7 +1312,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                           onChange={(e) => updateExperience(idx, { company: e.target.value })}
                           placeholder="e.g., ABC Manufacturing Corp."
                           className={inputClass(
-                            `work.${idx}.company`,
+                            `work_experience_entries[${idx}].company`,
                             !!errors[`work.${idx}.company`]
                           )}
                         />
@@ -1281,7 +1325,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          <label className="block text-xs font-medium text-slate-700 mb-1">
                             Start Date
                           </label>
                           <input
@@ -1289,11 +1333,11 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                             value={exp.start_date}
                             onChange={(e) => updateExperience(idx, { start_date: e.target.value })}
                             placeholder="YYYY-MM or 2022"
-                            className={inputClass(`work.${idx}.start`)}
+                            className={inputClass(`work_experience_entries[${idx}].start_date`)}
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          <label className="block text-xs font-medium text-slate-700 mb-1">
                             End Date
                           </label>
                           <input
@@ -1302,7 +1346,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                             value={exp.is_current ? 'Present' : exp.end_date}
                             onChange={(e) => updateExperience(idx, { end_date: e.target.value })}
                             placeholder="YYYY-MM or 2025"
-                            className={inputClass(`work.${idx}.end`)}
+                            className={inputClass(`work_experience_entries[${idx}].end_date`)}
                           />
                         </div>
                       </div>
@@ -1318,14 +1362,14 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                                 end_date: e.target.checked ? '' : exp.end_date,
                               })
                             }
-                            className="h-4 w-4 rounded border-slate-300 text-[#D60041]"
+                            className="h-4 w-4 rounded border-slate-300 text-slate-900"
                           />
                           I currently work here
                         </label>
                       </div>
 
                       <div className="md:col-span-2">
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                           Key Responsibilities (one per line)
                         </label>
                         <textarea
@@ -1339,8 +1383,8 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                                 .filter(Boolean),
                             })
                           }
-                          placeholder="Supervised daily kiln line output&#10;Performed ISO 9001 quality inspections"
-                          className={inputClass(`work.${idx}.resp`)}
+                          placeholder={'Supervised daily line output\nPerformed quality inspections'}
+                          className={inputClass(`work_experience_entries[${idx}].responsibilities`)}
                         />
                       </div>
                     </div>
@@ -1356,7 +1400,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Skills & Tools</h3>
+                <h3 className="text-sm sm:text-base font-semibold text-slate-900">Skills</h3>
                 <p className="text-xs sm:text-sm text-slate-600">
                   Add technical, trade, software, and workplace skills you actually use.
                 </p>
@@ -1376,7 +1420,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                   }
                 }}
                 placeholder="Type a skill (e.g., Quality Control, AutoCAD, Excel, Forklift Operation)"
-                className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#D60041] focus:outline-none focus:ring-2 focus:ring-rose-100"
+                className={inputClass('skills', !!errors['skills'])}
               />
               <select
                 value={newSkillLevel}
@@ -1393,7 +1437,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
               <button
                 type="button"
                 onClick={addSkill}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 shrink-0"
               >
                 <Plus className="w-4 h-4" /> Add
               </button>
@@ -1402,7 +1446,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
             {errors['skills'] && <p className="text-xs text-red-600">{errors['skills']}</p>}
 
             {profile.skills.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
+              <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
                 No skills added yet. Type a skill above and press Enter or click Add.
               </p>
             ) : (
@@ -1410,9 +1454,9 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                 {profile.skills.map((sk, idx) => (
                   <span
                     key={`${sk.name}-${idx}`}
-                    className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-800"
+                    className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-sm text-slate-800"
                   >
-                    <span className="font-medium">{sk.name}</span>
+                    <span>{sk.name}</span>
                     {sk.proficiency && (
                       <span className="text-xs text-slate-500">({sk.proficiency})</span>
                     )}
@@ -1436,8 +1480,8 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Certifications, Licenses & Trainings
+                <h3 className="text-sm sm:text-base font-semibold text-slate-900">
+                  Certifications and trainings
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600">
                   Include PRC licenses, TESDA NC certificates, safety trainings (BOSH/COSH), or
@@ -1449,28 +1493,28 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                 <button
                   type="button"
                   onClick={addCertification}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 hover:border-[#D60041] hover:text-[#D60041]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-800 hover:bg-slate-100"
                 >
-                  <Plus className="w-4 h-4" /> Add certification or training
+                  <Plus className="w-4 h-4" /> Add entry
                 </button>
               </div>
             </div>
 
             {profile.certifications_trainings.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
-                <Award className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+              <div className="rounded-lg border border-dashed border-slate-300 p-7 text-center">
+                <Award className="w-7 h-7 text-slate-400 mx-auto mb-2" />
                 <p className="text-sm font-medium text-slate-700">
-                  No certifications or trainings added
+                  No certifications or trainings listed
                 </p>
-                <p className="text-xs text-slate-500 mt-1 mb-4">
+                <p className="text-xs text-slate-500 mt-1 mb-3">
                   Add any licenses or trainings you hold, or continue to the next step.
                 </p>
                 <button
                   type="button"
                   onClick={addCertification}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800"
                 >
-                  <Plus className="w-4 h-4" /> Add entry
+                  <Plus className="w-4 h-4" /> Add certification or training
                 </button>
               </div>
             ) : (
@@ -1478,12 +1522,10 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                 {profile.certifications_trainings.map((cert, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3"
+                    className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 space-y-3"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Entry #{idx + 1}
-                      </span>
+                      <span className="text-xs font-medium text-slate-600">Entry #{idx + 1}</span>
                       <button
                         type="button"
                         onClick={() => removeCertification(idx)}
@@ -1494,7 +1536,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                           Title / Certificate Name
                         </label>
                         <input
@@ -1502,11 +1544,11 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                           value={cert.name}
                           onChange={(e) => updateCertification(idx, { name: e.target.value })}
                           placeholder="e.g., PRC Mechanical Engineer / TESDA NC II"
-                          className={inputClass(`cert.${idx}.name`)}
+                          className={inputClass(`certifications_trainings[${idx}].name`)}
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                           Issuing Organization
                         </label>
                         <input
@@ -1514,24 +1556,25 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                           value={cert.issuer}
                           onChange={(e) => updateCertification(idx, { issuer: e.target.value })}
                           placeholder="e.g., PRC, TESDA, DOLE"
-                          className={inputClass(`cert.${idx}.issuer`)}
+                          className={inputClass(`certifications_trainings[${idx}].issuer`)}
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                           Type
                         </label>
                         <select
                           value={cert.kind || 'certification'}
                           onChange={(e) => updateCertification(idx, { kind: e.target.value })}
-                          className={inputClass(`cert.${idx}.kind`)}
+                          className={inputClass(`certifications_trainings[${idx}].kind`)}
                         >
-                          <option value="certification">Certification / License</option>
+                          <option value="certification">Certification</option>
+                          <option value="license">License</option>
                           <option value="training">Training / Seminar</option>
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                           Year Obtained
                         </label>
                         <input
@@ -1539,7 +1582,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                           value={cert.year}
                           onChange={(e) => updateCertification(idx, { year: e.target.value })}
                           placeholder="e.g., 2024"
-                          className={inputClass(`cert.${idx}.year`)}
+                          className={inputClass(`certifications_trainings[${idx}].year`)}
                         />
                       </div>
                     </div>
@@ -1550,23 +1593,25 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
           </div>
         )}
 
-        {/* STEP 6: LANGUAGES, AVAILABILITY & OPTIONAL SALARY */}
+        {/* STEP 6: LANGUAGES & AVAILABILITY */}
         {step === 6 && (
           <div className="space-y-6">
-            {/* Languages */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Languages</h3>
+                  <h3 className="text-sm sm:text-base font-semibold text-slate-900">Languages</h3>
                   <p className="text-xs text-slate-600">Languages you speak or write.</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={addLanguage}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:border-[#D60041] hover:text-[#D60041]"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Add language
-                </button>
+                <div className="flex items-center gap-2">
+                  {renderFieldBadge('languages')}
+                  <button
+                    type="button"
+                    onClick={addLanguage}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Add language
+                  </button>
+                </div>
               </div>
 
               {profile.languages.length === 0 ? (
@@ -1581,7 +1626,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                         type="text"
                         value={lang.language}
                         onChange={(e) => updateLanguage(idx, { language: e.target.value })}
-                        placeholder="e.g., English, Tagalog"
+                        placeholder="e.g., English, Filipino"
                         className="sm:col-span-6 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                       />
                       <select
@@ -1610,23 +1655,25 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
             <hr className="border-slate-200" />
 
-            {/* Availability */}
             <div className="space-y-3">
-              <h3 className="text-base font-bold text-slate-900">Availability</h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm sm:text-base font-semibold text-slate-900">Availability</h3>
+                {renderFieldBadge('availability')}
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
                     When can you start?
                   </label>
                   <select
                     value={profile.availability.start_availability}
                     onChange={(e) =>
                       updateProfile((prev) => ({
-                        ...prev,
+                        ...markProfileFieldTyped(prev, 'availability'),
                         availability: { ...prev.availability, start_availability: e.target.value },
                       }))
                     }
-                    className={inputClass('availability.start')}
+                    className={inputClass('availability')}
                   >
                     <option value="">Select availability...</option>
                     <option value="Immediately">Immediately</option>
@@ -1637,18 +1684,18 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
                     Preferred Work Setup
                   </label>
                   <select
                     value={profile.availability.work_setup}
                     onChange={(e) =>
                       updateProfile((prev) => ({
-                        ...prev,
+                        ...markProfileFieldTyped(prev, 'availability'),
                         availability: { ...prev.availability, work_setup: e.target.value },
                       }))
                     }
-                    className={inputClass('availability.setup')}
+                    className={inputClass('availability')}
                   >
                     <option value="">Select work setup...</option>
                     <option value="Onsite">Onsite</option>
@@ -1659,7 +1706,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
                     Preferred Schedule (optional)
                   </label>
                   <input
@@ -1667,12 +1714,12 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                     value={profile.availability.preferred_schedule}
                     onChange={(e) =>
                       updateProfile((prev) => ({
-                        ...prev,
+                        ...markProfileFieldTyped(prev, 'availability'),
                         availability: { ...prev.availability, preferred_schedule: e.target.value },
                       }))
                     }
                     placeholder="e.g., Day shift / Open to shifting schedule"
-                    className={inputClass('availability.schedule')}
+                    className={inputClass('availability')}
                   />
                 </div>
 
@@ -1683,109 +1730,16 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                       checked={!!profile.availability.willing_to_relocate}
                       onChange={(e) =>
                         updateProfile((prev) => ({
-                          ...prev,
+                          ...markProfileFieldTyped(prev, 'availability'),
                           availability: {
                             ...prev.availability,
                             willing_to_relocate: e.target.checked,
                           },
                         }))
                       }
-                      className="h-4 w-4 rounded border-slate-300 text-[#D60041]"
+                      className="h-4 w-4 rounded border-slate-300 text-slate-900"
                     />
                     Willing to relocate or commute to workplace
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            <hr className="border-slate-200" />
-
-            {/* Optional Expected Salary */}
-            <div className="space-y-3">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">Expected Salary (Optional)</h3>
-                <p className="text-xs text-slate-600">
-                  Leave blank if you prefer to discuss this during the interview.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Minimum Monthly (PHP)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={profile.expected_salary?.min ?? ''}
-                    onChange={(e) =>
-                      updateProfile((prev) => ({
-                        ...prev,
-                        expected_salary: {
-                          ...(prev.expected_salary || {
-                            min: null,
-                            max: null,
-                            currency: 'PHP',
-                            period: 'monthly',
-                            negotiable: true,
-                          }),
-                          min: e.target.value ? Number(e.target.value) : null,
-                        },
-                      }))
-                    }
-                    placeholder="e.g., 25000"
-                    className={inputClass('salary.min')}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Maximum Monthly (PHP)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={profile.expected_salary?.max ?? ''}
-                    onChange={(e) =>
-                      updateProfile((prev) => ({
-                        ...prev,
-                        expected_salary: {
-                          ...(prev.expected_salary || {
-                            min: null,
-                            max: null,
-                            currency: 'PHP',
-                            period: 'monthly',
-                            negotiable: true,
-                          }),
-                          max: e.target.value ? Number(e.target.value) : null,
-                        },
-                      }))
-                    }
-                    placeholder="e.g., 35000"
-                    className={inputClass('salary.max')}
-                  />
-                </div>
-                <div className="pb-2">
-                  <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={profile.expected_salary?.negotiable ?? true}
-                      onChange={(e) =>
-                        updateProfile((prev) => ({
-                          ...prev,
-                          expected_salary: {
-                            ...(prev.expected_salary || {
-                              min: null,
-                              max: null,
-                              currency: 'PHP',
-                              period: 'monthly',
-                              negotiable: true,
-                            }),
-                            negotiable: e.target.checked,
-                          },
-                        }))
-                      }
-                      className="h-4 w-4 rounded border-slate-300 text-[#D60041]"
-                    />
-                    Negotiable
                   </label>
                 </div>
               </div>
@@ -1795,56 +1749,52 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
         {/* STEP 7: DOCUMENTS */}
         {step === 7 && (
-          <div className="space-y-5">
+          <div className="space-y-4">
             <div>
-              <h3 className="text-base font-bold text-slate-900">Supporting Documents</h3>
-              <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                Upload optional or job-requested files such as a resume, license, transcript, or
-                portfolio (PDF, DOCX, JPG, PNG — up to 10 MB).
+              <h3 className="text-sm sm:text-base font-semibold text-slate-900">Documents</h3>
+              <p className="text-xs sm:text-sm text-slate-600">
+                Attach supporting documents (resume, certificates, licenses, transcript, or
+                portfolio) if applicable. Uploading documents is optional unless requested by the
+                job.
               </p>
+              {requiredDocuments.length > 0 && (
+                <p className="mt-1.5 text-xs font-medium text-slate-700">
+                  Requested for this role: {requiredDocuments.join(', ')}
+                </p>
+              )}
             </div>
 
-            {requiredDocuments.length > 0 && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-amber-800 mb-1.5">
-                  Documents requested for this position
-                </p>
-                <ul className="list-disc pl-5 text-sm text-amber-900 space-y-1">
-                  {requiredDocuments.map((doc, idx) => (
-                    <li key={idx}>{doc}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
               <select
                 value={selectedDocType}
                 onChange={(e) => setSelectedDocType(e.target.value)}
                 aria-label="Document type"
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
               >
                 <option value="resume">Resume / CV</option>
-                <option value="license">PRC License / Certificate</option>
-                <option value="transcript">Transcript of Records / Diploma</option>
-                <option value="portfolio">Portfolio / Work Sample</option>
+                <option value="certificate">Certificate / Training</option>
+                <option value="license">License / Eligibility</option>
+                <option value="transcript">Transcript / Diploma</option>
+                <option value="portfolio">Portfolio</option>
                 <option value="other">Other Supporting Document</option>
               </select>
 
-              <label className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 cursor-pointer">
+              <label className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 cursor-pointer">
                 {uploadingDoc ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" /> Uploading...
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Uploading...
                   </>
                 ) : (
                   <>
-                    <Upload className="w-4 h-4" /> Choose file to upload
+                    <Upload className="w-4 h-4" />
+                    Choose file to attach
                   </>
                 )}
                 <input
                   type="file"
+                  accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.txt"
                   disabled={uploadingDoc}
-                  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
                   onChange={handleUploadSupportingDoc}
                   className="hidden"
                 />
@@ -1852,22 +1802,20 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
             </div>
 
             {profile.documents.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
-                No documents attached yet. Uploading is optional unless requested by the position.
+              <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
+                No documents attached yet. You can attach files above or continue to Review.
               </p>
             ) : (
-              <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 overflow-hidden">
+              <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
                 {profile.documents.map((doc, idx) => (
                   <li
                     key={`${doc.filename}-${idx}`}
-                    className="flex items-center justify-between gap-3 px-4 py-3 bg-white"
+                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <FileText className="w-5 h-5 text-[#D60041] shrink-0" />
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <FileText className="w-4 h-4 text-slate-500 shrink-0" />
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-900 truncate">
-                          {doc.filename || 'Attached document'}
-                        </p>
+                        <p className="font-medium text-slate-900 truncate">{doc.filename}</p>
                         <p className="text-xs text-slate-500 capitalize">{doc.type || 'document'}</p>
                       </div>
                     </div>
@@ -1885,210 +1833,168 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
           </div>
         )}
 
-        {/* STEP 8: REVIEW & CONFIRM */}
+        {/* STEP 8: REVIEW */}
         {step === 8 && (
-          <div className="space-y-5">
+          <div className="space-y-4">
             <div>
-              <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                Review and correct your details
+              <h3 className="text-sm sm:text-base font-semibold text-slate-900">
+                Review your details
               </h3>
               <p className="text-xs sm:text-sm text-slate-600">
-                Check each section below. Click Edit next to any section if you want to make
-                changes — your progress is kept automatically.
+                Check each section below. Click Edit on any section if you need to correct anything.
               </p>
             </div>
 
-            {profile.uncertain_fields.length > 0 && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs sm:text-sm text-amber-900 flex items-start gap-2.5">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>
-                  Some fields were left blank or marked for review after reading your resume. Please
-                  double-check the highlighted sections below.
-                </span>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Section 1 */}
-              <div className="rounded-xl border border-slate-200 p-4 space-y-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {/* 1. Personal */}
+              <div className="rounded-lg border border-slate-200 p-4 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-bold text-slate-900">1. Personal & Contact</h4>
+                  <h4 className="text-sm font-semibold text-slate-900">1. Personal & Contact</h4>
                   <button
                     type="button"
                     onClick={() => goToStep(1)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#D60041] hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900 underline"
                   >
                     <Edit3 className="w-3.5 h-3.5" /> Edit
                   </button>
                 </div>
-                <dl className="text-xs sm:text-sm space-y-1 text-slate-700">
-                  <div>
-                    <span className="text-slate-500">Full Name: </span>
-                    <span className="font-medium">{profile.personal_info.full_name || '—'}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Account Email: </span>
-                    <span className="font-medium">{profile.account_email || accountEmail}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Phone: </span>
-                    <span className="font-medium">{profile.personal_info.phone || '—'}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Location: </span>
-                    <span className="font-medium">{profile.personal_info.location || '—'}</span>
-                  </div>
-                </dl>
+                <p className="text-sm text-slate-800">
+                  {profile.personal_info.full_name || 'Name missing'}
+                </p>
+                <p className="text-xs text-slate-600">
+                  {profile.account_email || accountEmail} ·{' '}
+                  {profile.personal_info.phone || 'Phone missing'}
+                </p>
+                <p className="text-xs text-slate-600">
+                  {profile.personal_info.location || 'Location missing'}
+                </p>
               </div>
 
-              {/* Section 2 */}
-              <div className="rounded-xl border border-slate-200 p-4 space-y-2">
+              {/* 2. Education */}
+              <div className="rounded-lg border border-slate-200 p-4 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-bold text-slate-900">2. Education</h4>
+                  <h4 className="text-sm font-semibold text-slate-900">2. Education</h4>
                   <button
                     type="button"
                     onClick={() => goToStep(2)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#D60041] hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900 underline"
                   >
                     <Edit3 className="w-3.5 h-3.5" /> Edit
                   </button>
                 </div>
                 {profile.education_entries.length === 0 ? (
-                  <p className="text-xs text-slate-500">None listed</p>
+                  <p className="text-xs text-amber-800">No education listed</p>
                 ) : (
-                  <ul className="space-y-1.5 text-xs sm:text-sm text-slate-700">
-                    {profile.education_entries.map((ed, i) => (
-                      <li key={i}>
-                        <span className="font-semibold">{ed.level}</span>
-                        {ed.degree_or_course ? ` — ${ed.degree_or_course}` : ''}
-                        {ed.institution ? `, ${ed.institution}` : ''}
-                      </li>
-                    ))}
-                  </ul>
+                  profile.education_entries.slice(0, 3).map((e, i) => (
+                    <p key={i} className="text-xs text-slate-700">
+                      <span className="font-medium">{e.degree_or_course || e.level}</span> —{' '}
+                      {e.institution}
+                    </p>
+                  ))
                 )}
               </div>
 
-              {/* Section 3 */}
-              <div className="rounded-xl border border-slate-200 p-4 space-y-2">
+              {/* 3. Work Experience */}
+              <div className="rounded-lg border border-slate-200 p-4 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-bold text-slate-900">3. Work Experience</h4>
+                  <h4 className="text-sm font-semibold text-slate-900">3. Work Experience</h4>
                   <button
                     type="button"
                     onClick={() => goToStep(3)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#D60041] hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900 underline"
                   >
                     <Edit3 className="w-3.5 h-3.5" /> Edit
                   </button>
                 </div>
                 {profile.work_experience_entries.length === 0 ? (
-                  <p className="text-xs text-slate-500">No work experience listed (Fresh graduate / Entry level)</p>
+                  <p className="text-xs text-slate-500">None listed (entry-level / fresh graduate)</p>
                 ) : (
-                  <ul className="space-y-1.5 text-xs sm:text-sm text-slate-700">
-                    {profile.work_experience_entries.map((ex, i) => (
-                      <li key={i}>
-                        <span className="font-semibold">{ex.job_title}</span> at {ex.company}{' '}
-                        <span className="text-slate-500">
-                          ({ex.start_date || '?'} – {ex.is_current ? 'Present' : ex.end_date || '?'})
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                  profile.work_experience_entries.slice(0, 3).map((w, i) => (
+                    <p key={i} className="text-xs text-slate-700">
+                      <span className="font-medium">{w.job_title}</span> at {w.company}
+                    </p>
+                  ))
                 )}
               </div>
 
-              {/* Section 4 */}
-              <div className="rounded-xl border border-slate-200 p-4 space-y-2">
+              {/* 4 & 5. Skills & Certifications */}
+              <div className="rounded-lg border border-slate-200 p-4 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-bold text-slate-900">4. Skills</h4>
-                  <button
-                    type="button"
-                    onClick={() => goToStep(4)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#D60041] hover:underline"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" /> Edit
-                  </button>
+                  <h4 className="text-sm font-semibold text-slate-900">
+                    4 & 5. Skills & Certifications
+                  </h4>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => goToStep(4)}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900 underline"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" /> Skills
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => goToStep(5)}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900 underline"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" /> Certs
+                    </button>
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {profile.skills.length === 0 ? (
-                    <span className="text-xs text-slate-500">None listed</span>
-                  ) : (
-                    profile.skills.map((sk, i) => (
-                      <span
-                        key={i}
-                        className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700"
-                      >
-                        {sk.name}
-                      </span>
-                    ))
-                  )}
-                </div>
+                <p className="text-xs text-slate-700">
+                  <span className="text-slate-500">Skills: </span>
+                  {profile.skills.length > 0
+                    ? profile.skills.map((s) => s.name).join(', ')
+                    : 'None listed'}
+                </p>
+                <p className="text-xs text-slate-700">
+                  <span className="text-slate-500">Certifications/Trainings: </span>
+                  {profile.certifications_trainings.length > 0
+                    ? profile.certifications_trainings
+                        .map((c) => c.name)
+                        .filter(Boolean)
+                        .join(', ')
+                    : 'None listed'}
+                </p>
               </div>
 
-              {/* Section 5 */}
-              <div className="rounded-xl border border-slate-200 p-4 space-y-2">
+              {/* 6 & 7. Languages, Availability & Documents */}
+              <div className="md:col-span-2 rounded-lg border border-slate-200 p-4 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-bold text-slate-900">
-                    5. Certifications & Trainings
+                  <h4 className="text-sm font-semibold text-slate-900">
+                    6 & 7. Languages, Availability & Documents
                   </h4>
-                  <button
-                    type="button"
-                    onClick={() => goToStep(5)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#D60041] hover:underline"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" /> Edit
-                  </button>
-                </div>
-                {profile.certifications_trainings.length === 0 ? (
-                  <p className="text-xs text-slate-500">None listed</p>
-                ) : (
-                  <ul className="space-y-1 text-xs sm:text-sm text-slate-700">
-                    {profile.certifications_trainings.map((c, i) => (
-                      <li key={i}>
-                        <span className="font-medium">{c.name}</span>
-                        {c.issuer ? ` (${c.issuer})` : ''}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              {/* Section 6 & 7 */}
-              <div className="rounded-xl border border-slate-200 p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-bold text-slate-900">
-                    6 & 7. Availability & Documents
-                  </h4>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => goToStep(6)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#D60041] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900 underline"
                     >
                       <Edit3 className="w-3.5 h-3.5" /> Availability
                     </button>
                     <button
                       type="button"
                       onClick={() => goToStep(7)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#D60041] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900 underline"
                     >
-                      <Edit3 className="w-3.5 h-3.5" /> Docs
+                      <Edit3 className="w-3.5 h-3.5" /> Documents
                     </button>
                   </div>
                 </div>
-                <p className="text-xs sm:text-sm text-slate-700">
+                <p className="text-xs text-slate-700">
                   <span className="text-slate-500">Start: </span>
                   {profile.availability.start_availability || 'Not specified'} ·{' '}
                   <span className="text-slate-500">Setup: </span>
-                  {profile.availability.work_setup || 'Not specified'}
-                </p>
-                <p className="text-xs sm:text-sm text-slate-700">
+                  {profile.availability.work_setup || 'Not specified'} ·{' '}
                   <span className="text-slate-500">Languages: </span>
                   {profile.languages.length > 0
-                    ? profile.languages.map((l) => l.language).filter(Boolean).join(', ')
+                    ? profile.languages
+                        .map((l) => l.language)
+                        .filter(Boolean)
+                        .join(', ')
                     : 'Not specified'}
                 </p>
-                <p className="text-xs sm:text-sm text-slate-700">
-                  <span className="text-slate-500">Attached Documents: </span>
+                <p className="text-xs text-slate-700">
+                  <span className="text-slate-500">Documents: </span>
                   {profile.documents.length > 0
                     ? profile.documents.map((d) => d.filename).join(', ')
                     : 'None'}
@@ -2097,8 +2003,8 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
             </div>
 
             {/* Required Confirmation Checkbox */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <label className="flex items-start gap-3 cursor-pointer">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={confirmedCorrect}
@@ -2106,12 +2012,12 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                     setConfirmedCorrect(e.target.checked);
                     setErrors((prev) => ({ ...prev, confirm: '' }));
                   }}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#D60041] focus:ring-[#D60041]"
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
                 />
-                <span className="text-sm font-semibold text-slate-900">
+                <span className="text-sm font-medium text-slate-900">
                   These details are correct.
                   <span className="block text-xs font-normal text-slate-600 mt-0.5">
-                    Your profile will also be saved so you don&apos;t need to re-type it for future
+                    Your structured profile is saved automatically so you can reuse it across
                     applications.
                   </span>
                 </span>
@@ -2123,13 +2029,13 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
           </div>
         )}
 
-        {/* Footer Navigation: Back + One Clear Primary Action */}
-        <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-100">
+        {/* Footer Navigation: Back + Primary Action */}
+        <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-200">
           {step > 1 ? (
             <button
               type="button"
               onClick={() => goToStep(step - 1)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
               Back
@@ -2142,12 +2048,12 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
             type="button"
             disabled={submittingFinal}
             onClick={handleNext}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#D60041] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#b80037] disabled:opacity-60 transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60 transition-colors"
           >
             {submittingFinal ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Processing...
+                Saving...
               </>
             ) : step < 8 ? (
               <>

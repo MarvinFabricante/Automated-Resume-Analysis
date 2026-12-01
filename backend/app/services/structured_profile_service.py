@@ -1,24 +1,26 @@
 """
-Reusable Structured Applicant Profile & Optional Resume Auto-Fill Service (Phase 3)
+Reusable Structured Applicant Profile & Optional Resume Auto-Fill Service (Phase 2)
 -----------------------------------------------------------------------------------
-- Persists reusable 8-step profile per authenticated User
-- Records explicit AI-processing consent with UTC timestamp before any Gemini call
-- Optional resume upload auto-fills form fields via unified `gemini_service.extract_resume_to_form`
-  with multimodal image rendering for scanned/image-only PDFs
-- Never overwrites fields the applicant already typed unless `overwrite_typed=True`
-- Login account email ALWAYS stays the account email (never overwritten by resume email)
-- Gracefully allows manual form entry if Gemini or file reading fails
+- Persists reusable 8-step profile per authenticated User with autosave
+- Verifies stored AI-processing consent (UTC timestamp) BEFORE calling Gemini
+- Optional resume upload auto-fills form fields via `gemini_service.extract_resume_to_form`
+  (with multimodal page-image fallback for scanned PDFs)
+- Marks auto-filled fields as `"filled_from_resume"`
+- Leaves uncertain or missing fields blank and tracks them in `uncertain_fields`
+- NEVER overwrites typed input (`field_sources[key] == "typed"` or existing user-entered values)
+  and NEVER overwrites the login account email
+- Never invents values; if Gemini fails, attaches the file and falls back smoothly to manual entry
 """
 
 from __future__ import annotations
 
 import asyncio
 import base64
+from datetime import datetime
 import logging
 import os
 import tempfile
 import time
-from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException, UploadFile, status
@@ -26,8 +28,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.applicant_profile import ApplicantProfile
+from app.models.candidate import Candidate
 from app.models.user import User
-from app.services import gemini_service
+from app.services import consent_service, gemini_service
 from app.utils.file_validator import validate_file_content
 
 logger = logging.getLogger(__name__)
@@ -42,65 +45,32 @@ def _normalize_skills_input(skills_raw: Any) -> List[Dict[str, Any]]:
             if not name or name.lower() in seen:
                 continue
             seen.add(name.lower())
-            out.append({
-                "name": name[:80],
-                "normalized_name": str(item.get("normalized_name") or name).strip()[:80],
-                "proficiency": str(item.get("proficiency") or "").strip()[:40],
-                "years": item.get("years"),
-            })
+            out.append(
+                {
+                    "name": name[:80],
+                    "normalized_name": str(item.get("normalized_name") or name).strip()[:80],
+                    "proficiency": str(item.get("proficiency") or "").strip()[:40],
+                    "years": item.get("years"),
+                }
+            )
         else:
             name = str(item or "").strip()
             if not name or name.lower() in seen:
                 continue
             seen.add(name.lower())
-            out.append({"name": name[:80], "normalized_name": name[:80], "proficiency": "", "years": None})
+            out.append(
+                {
+                    "name": name[:80],
+                    "normalized_name": name[:80],
+                    "proficiency": "",
+                    "years": None,
+                }
+            )
     return out[:60]
 
 
 async def get_or_create_profile(db: AsyncSession, user_id: int) -> ApplicantProfile:
-    res = await db.execute(select(ApplicantProfile).where(ApplicantProfile.user_id == user_id))
-    profile = res.scalar_one_or_none()
-    if profile:
-        return profile
-
-    user_res = await db.execute(select(User).where(User.id == user_id))
-    user = user_res.scalar_one_or_none()
-    init_personal: Dict[str, Any] = {}
-    if user:
-        init_personal = {
-            "full_name": getattr(user, "fullname", "") or "",
-            "contact_email": getattr(user, "email", "") or "",
-            "phone": getattr(user, "phone", "") or "",
-            "location": "",
-            "address": "",
-            "summary": "",
-            "linkedin_url": "",
-            "portfolio_url": "",
-        }
-
-    profile = ApplicantProfile(
-        user_id=user_id,
-        personal_info=init_personal,
-        education_entries=[],
-        work_experience_entries=[],
-        skills=[],
-        certifications_trainings=[],
-        languages=[],
-        availability={},
-        expected_salary=None,
-        documents=[],
-        field_sources={},
-        uncertain_fields=[],
-        ai_consent_given=False,
-        notify_new_openings=False,
-        saved_job_ids=[],
-        dismissed_tip_modals={},
-        draft_step=1,
-    )
-    db.add(profile)
-    await db.commit()
-    await db.refresh(profile)
-    return profile
+    return await consent_service.get_or_create_applicant_profile(db, user_id)
 
 
 async def serialize_profile(db: AsyncSession, profile: ApplicantProfile) -> Dict[str, Any]:
@@ -109,7 +79,7 @@ async def serialize_profile(db: AsyncSession, profile: ApplicantProfile) -> Dict
     account_email = (getattr(user, "email", "") or "") if user else ""
 
     personal = dict(profile.personal_info or {})
-    if account_email and not personal.get("contact_email"):
+    if account_email:
         personal["contact_email"] = account_email
 
     return {
@@ -138,50 +108,157 @@ async def serialize_profile(db: AsyncSession, profile: ApplicantProfile) -> Dict
     }
 
 
+async def _sync_legacy_candidate_summary(db: AsyncSession, profile: ApplicantProfile) -> None:
+    """Keep legacy `users` / `candidates` summary fields synced with the structured profile."""
+    try:
+        user_res = await db.execute(select(User).where(User.id == profile.user_id))
+        user = user_res.scalar_one_or_none()
+        personal = profile.personal_info or {}
+        if user:
+            if str(personal.get("full_name") or "").strip():
+                user.fullname = str(personal["full_name"]).strip()
+            if str(personal.get("phone") or "").strip():
+                user.phone = str(personal["phone"]).strip()
+            if str(personal.get("location") or "").strip():
+                user.location = str(personal["location"]).strip()
+            if str(personal.get("summary") or "").strip():
+                user.bio = str(personal["summary"]).strip()
+
+        cand_res = await db.execute(select(Candidate).where(Candidate.id == profile.user_id))
+        cand = cand_res.scalar_one_or_none()
+        if cand:
+            skill_names = [
+                str(s.get("name") if isinstance(s, dict) else s).strip()
+                for s in (profile.skills or [])
+                if str(s.get("name") if isinstance(s, dict) else s).strip()
+            ]
+            cand.skills = skill_names
+            edu = list(profile.education_entries or [])
+            if edu and isinstance(edu[0], dict):
+                cand.highest_degree = str(edu[0].get("degree_or_course") or edu[0].get("level") or "").strip() or cand.highest_degree
+                cand.university = str(edu[0].get("institution") or "").strip() or cand.university
+            work = list(profile.work_experience_entries or [])
+            if work and isinstance(work[0], dict):
+                cand.current_job_title = str(work[0].get("job_title") or "").strip() or cand.current_job_title
+                cand.current_company = str(work[0].get("company") or "").strip() or cand.current_company
+            docs = list(profile.documents or [])
+            resume_doc = next((d for d in docs if isinstance(d, dict) and d.get("type") == "resume" and d.get("url")), None)
+            if resume_doc:
+                cand.resume_url = str(resume_doc["url"])
+    except Exception as exc:
+        logger.debug("Candidate summary sync skipped: %s", exc)
+
+
 async def upsert_profile(
     db: AsyncSession,
     user_id: int,
     payload: Dict[str, Any],
 ) -> Dict[str, Any]:
     profile = await get_or_create_profile(db, user_id)
+    user_res = await db.execute(select(User).where(User.id == user_id))
+    user = user_res.scalar_one_or_none()
+    account_email = (getattr(user, "email", "") or "") if user else ""
+
+    existing_sources = dict(profile.field_sources or {})
+    incoming_sources = payload.get("field_sources")
+    if isinstance(incoming_sources, dict):
+        # Canonicalize legacy `personal_info.*` keys to `personal.*`
+        for k, v in incoming_sources.items():
+            canon_k = k.replace("personal_info.", "personal.", 1) if k.startswith("personal_info.") else k
+            existing_sources[canon_k] = str(v)
 
     if payload.get("personal_info") is not None:
-        merged_personal = dict(profile.personal_info or {})
-        merged_personal.update(payload["personal_info"])
+        old_personal = dict(profile.personal_info or {})
+        merged_personal = dict(old_personal)
+        for k, v in (payload["personal_info"] or {}).items():
+            if k == "contact_email":
+                continue  # Never overwrite login account email
+            str_v = str(v or "")
+            if str_v.strip() and str_v != str(old_personal.get(k) or ""):
+                canon_k = f"personal.{k}"
+                if not incoming_sources or canon_k not in incoming_sources:
+                    existing_sources[canon_k] = "typed"
+            merged_personal[k] = v
+        if account_email:
+            merged_personal["contact_email"] = account_email
         profile.personal_info = merged_personal
+
     if payload.get("education_entries") is not None:
-        profile.education_entries = list(payload["education_entries"])
+        new_edu = list(payload["education_entries"])
+        if new_edu != list(profile.education_entries or []) and new_edu:
+            if not incoming_sources or "education_entries" not in incoming_sources:
+                existing_sources["education_entries"] = "typed"
+        profile.education_entries = new_edu
+
     if payload.get("work_experience_entries") is not None:
-        profile.work_experience_entries = list(payload["work_experience_entries"])
+        new_work = list(payload["work_experience_entries"])
+        if new_work != list(profile.work_experience_entries or []) and new_work:
+            if not incoming_sources or "work_experience_entries" not in incoming_sources:
+                existing_sources["work_experience_entries"] = "typed"
+        profile.work_experience_entries = new_work
+
     if payload.get("skills") is not None:
-        profile.skills = _normalize_skills_input(payload["skills"])
+        new_skills = _normalize_skills_input(payload["skills"])
+        if new_skills != _normalize_skills_input(profile.skills) and new_skills:
+            if not incoming_sources or "skills" not in incoming_sources:
+                existing_sources["skills"] = "typed"
+        profile.skills = new_skills
+
     if payload.get("certifications_trainings") is not None:
-        profile.certifications_trainings = list(payload["certifications_trainings"])
+        new_certs = list(payload["certifications_trainings"])
+        if new_certs != list(profile.certifications_trainings or []) and new_certs:
+            if not incoming_sources or "certifications_trainings" not in incoming_sources:
+                existing_sources["certifications_trainings"] = "typed"
+        profile.certifications_trainings = new_certs
+
     if payload.get("languages") is not None:
-        profile.languages = list(payload["languages"])
+        new_langs = list(payload["languages"])
+        if new_langs != list(profile.languages or []) and new_langs:
+            if not incoming_sources or "languages" not in incoming_sources:
+                existing_sources["languages"] = "typed"
+        profile.languages = new_langs
+
     if payload.get("availability") is not None:
-        merged_avail = dict(profile.availability or {})
+        old_avail = dict(profile.availability or {})
+        merged_avail = dict(old_avail)
         merged_avail.update(payload["availability"])
+        if merged_avail != old_avail and any(v not in ("", None) for v in merged_avail.values()):
+            if not incoming_sources or "availability" not in incoming_sources:
+                existing_sources["availability"] = "typed"
         profile.availability = merged_avail
+
     if "expected_salary" in payload and payload["expected_salary"] is not None:
         profile.expected_salary = dict(payload["expected_salary"])
+
     if payload.get("documents") is not None:
         profile.documents = list(payload["documents"])
-    if payload.get("field_sources") is not None:
-        merged_sources = dict(profile.field_sources or {})
-        merged_sources.update(payload["field_sources"])
-        profile.field_sources = merged_sources
+
+    profile.field_sources = existing_sources
+
     if payload.get("uncertain_fields") is not None:
-        profile.uncertain_fields = list(payload["uncertain_fields"])
+        canon_uncertain = [
+            (u.replace("personal_info.", "personal.", 1) if str(u).startswith("personal_info.") else str(u))
+            for u in payload["uncertain_fields"]
+            if str(u or "").strip()
+        ]
+        # Any field now marked `typed` with non-empty data is no longer uncertain
+        profile.uncertain_fields = [u for u in canon_uncertain if existing_sources.get(u) != "typed"]
+
     if payload.get("dismissed_tip_modals") is not None:
         merged_tips = dict(profile.dismissed_tip_modals or {})
         merged_tips.update(payload["dismissed_tip_modals"])
         profile.dismissed_tip_modals = merged_tips
+
     if payload.get("draft_step") is not None:
-        profile.draft_step = max(1, min(10, int(payload["draft_step"])))
+        profile.draft_step = max(1, min(8, int(payload["draft_step"])))
+
+    if payload.get("confirmed_details_correct"):
+        existing_sources["_confirmed_details_correct"] = "confirmed"
+        profile.field_sources = existing_sources
 
     profile.draft_updated_at = datetime.utcnow()
     profile.updated_at = datetime.utcnow()
+    await _sync_legacy_candidate_summary(db, profile)
     await db.commit()
     await db.refresh(profile)
     return await serialize_profile(db, profile)
@@ -193,13 +270,13 @@ async def record_ai_consent(
     consent_given: bool,
     version: str = "v1",
 ) -> Dict[str, Any]:
+    await consent_service.record_applicant_consent(
+        db,
+        user_id,
+        consent_given=consent_given,
+        version=version,
+    )
     profile = await get_or_create_profile(db, user_id)
-    profile.ai_consent_given = bool(consent_given)
-    profile.ai_consent_at = datetime.utcnow() if consent_given else None
-    profile.ai_consent_version = version or "v1"
-    profile.updated_at = datetime.utcnow()
-    await db.commit()
-    await db.refresh(profile)
     return await serialize_profile(db, profile)
 
 
@@ -227,10 +304,10 @@ async def toggle_saved_job(db: AsyncSession, user_id: int, job_id: str, save: bo
 
 
 def _render_pdf_pages_as_base64_jpegs(file_bytes: bytes, max_pages: int = 3) -> List[str]:
-    """Render first N pages of a scanned/image-only PDF as JPEG base64 strings for Gemini multimodal."""
     images: List[str] = []
     try:
         import fitz  # PyMuPDF
+
         doc = fitz.open(stream=file_bytes, filetype="pdf")
         for idx, page in enumerate(doc):
             if idx >= max_pages:
@@ -247,6 +324,7 @@ def _render_pdf_pages_as_base64_jpegs(file_bytes: bytes, max_pages: int = 3) -> 
 def _extract_raw_text_safe(tmp_file_path: str, file_ext: str) -> str:
     try:
         from app.extractors.file.file_extractor import extract_file_content
+
         return (extract_file_content(tmp_file_path, file_ext) or "").strip()
     except Exception as exc:
         logger.warning("Raw text extraction failed (%s): %s", file_ext, exc)
@@ -257,6 +335,7 @@ async def _store_uploaded_document(file_bytes: bytes, original_filename: str) ->
     safe_filename = f"{int(time.time())}_{(original_filename or 'document.pdf').replace(' ', '_')}"
     try:
         from app.utils.supabase_storage import upload_resume
+
         result = await upload_resume(file_bytes=file_bytes, original_filename=original_filename)
         return result["public_url"], result.get("storage_path")
     except Exception as exc:
@@ -298,34 +377,54 @@ async def upload_supporting_document(
     }
     docs.append(entry)
     profile.documents = docs
+    profile.draft_updated_at = datetime.utcnow()
+    profile.updated_at = datetime.utcnow()
+    await _sync_legacy_candidate_summary(db, profile)
+    await db.commit()
+    await db.refresh(profile)
+    return {"document": entry, "documents": docs, "profile": await serialize_profile(db, profile)}
+
+
+async def delete_supporting_document(
+    db: AsyncSession,
+    user_id: int,
+    doc_index: int,
+) -> Dict[str, Any]:
+    profile = await get_or_create_profile(db, user_id)
+    docs = list(profile.documents or [])
+    if doc_index < 0 or doc_index >= len(docs):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found.")
+    docs.pop(doc_index)
+    profile.documents = docs
+    profile.draft_updated_at = datetime.utcnow()
     profile.updated_at = datetime.utcnow()
     await db.commit()
-    return entry
+    await db.refresh(profile)
+    return {"documents": docs, "profile": await serialize_profile(db, profile)}
 
 
 async def autofill_profile_from_resume(
     db: AsyncSession,
     user_id: int,
     file: UploadFile,
-    *,
-    overwrite_typed: bool = False,
 ) -> Dict[str, Any]:
     """
-    Optional Step-1 resume auto-fill:
-    1. Requires recorded AI-processing consent (`ai_consent_given` + `ai_consent_at`).
-    2. Validates file size/magic bytes/extension and stores the resume document.
-    3. Extracts text (and renders page JPEGs if PDF is scanned/image-only).
-    4. Calls `gemini_service.extract_resume_to_form(...)` + `normalize_profile_fields_with_gemini(...)`.
-    5. Merges extracted fields into profile WITHOUT overwriting typed fields unless `overwrite_typed=True`.
-    6. NEVER overwrites login account email.
-    7. If Gemini fails or PDF is unreadable, returns `autofill_ok=False` with a friendly message
-       so the applicant can seamlessly continue filling out the form manually.
+    Optional resume upload to auto-fill the 8-step application form:
+    1. Verifies stored DB consent BEFORE sending applicant data to Gemini.
+    2. Validates & stores the uploaded resume document.
+    3. Extracts structured fields via `gemini_service.extract_resume_to_form`.
+    4. Marks auto-filled fields `"filled_from_resume"`.
+    5. NEVER overwrites typed input (`field_sources[key] == "typed"` or existing non-empty data)
+       and NEVER overwrites the login account email.
+    6. Leaves missing or uncertain fields blank and tracks them in `uncertain_fields`.
+    7. If Gemini fails, attaches the file and returns `manual_fallback=True` (HTTP 200) so the
+       applicant continues smoothly with the manual form without error.
     """
     profile = await get_or_create_profile(db, user_id)
     if not profile.ai_consent_given or profile.ai_consent_at is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Please confirm your consent for automated resume reading before uploading, or fill in the form manually.",
+            detail="Please confirm your consent for automated resume processing before uploading, or fill out the form manually.",
         )
 
     orig_name = file.filename or "resume.pdf"
@@ -340,22 +439,28 @@ async def autofill_profile_from_resume(
     if len(file_bytes) == 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The uploaded file appears empty.")
     if len(file_bytes) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Resume must be 10 MB or smaller.")
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Resume must be 10 MB or smaller.",
+        )
 
     is_valid, err = validate_file_content(file_bytes, orig_name)
     if not is_valid:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err)
 
-    # Save document first so it's attached even if auto-fill falls back to manual entry
+    # Save document first so it stays attached even if auto-fill degrades to manual entry
     file_url, storage_path = await _store_uploaded_document(file_bytes, orig_name)
     docs = [d for d in (profile.documents or []) if isinstance(d, dict) and d.get("type") != "resume"]
-    docs.insert(0, {
-        "type": "resume",
-        "filename": orig_name,
-        "url": file_url,
-        "storage_path": storage_path,
-        "uploaded_at": datetime.utcnow().isoformat() + "Z",
-    })
+    docs.insert(
+        0,
+        {
+            "type": "resume",
+            "filename": orig_name,
+            "url": file_url,
+            "storage_path": storage_path,
+            "uploaded_at": datetime.utcnow().isoformat() + "Z",
+        },
+    )
     profile.documents = docs
 
     # Extract raw text from temp file
@@ -367,7 +472,6 @@ async def autofill_profile_from_resume(
         with open(tmp_path, "wb") as f:
             f.write(file_bytes)
         raw_text = await asyncio.to_thread(_extract_raw_text_safe, tmp_path, file_ext)
-        # Image-only / scanned PDF fallback: render page images for Gemini multimodal!
         if file_ext == "pdf" and len(raw_text) < 40:
             page_images = await asyncio.to_thread(_render_pdf_pages_as_base64_jpegs, file_bytes, 3)
     finally:
@@ -378,27 +482,30 @@ async def autofill_profile_from_resume(
         except OSError:
             pass
 
-    # Call unified Gemini service (Task a)
-    task_res = await asyncio.to_thread(
-        gemini_service.extract_resume_to_form,
+    task_res = await gemini_service.extract_resume_to_form_for_user(
+        db,
+        user_id,
         raw_text,
         filename=orig_name,
         page_images_b64=page_images or None,
-        consent_given=bool(profile.ai_consent_given),
-        consent_at=profile.ai_consent_at,
     )
 
     if not task_res.ok or not isinstance(task_res.data, dict):
         profile.updated_at = datetime.utcnow()
+        await _sync_legacy_candidate_summary(db, profile)
         await db.commit()
         await db.refresh(profile)
         return {
+            "ok": False,
             "autofill_ok": False,
             "manual_fallback": True,
+            "used_vision_ocr": bool(page_images),
+            "cached": False,
             "error_category": task_res.error_category or "extraction_unavailable",
-            "message": task_res.user_message or (
+            "message": task_res.user_message
+            or (
                 "We attached your resume file, but could not automatically fill the form right now. "
-                "Please fill in your details below."
+                "Please enter your details manually below."
             ),
             "filled_fields": [],
             "skipped_typed_fields": [],
@@ -409,11 +516,17 @@ async def autofill_profile_from_resume(
 
     extracted = task_res.data
     if extracted.get("is_resume") is False:
+        profile.updated_at = datetime.utcnow()
+        await db.commit()
+        await db.refresh(profile)
         return {
+            "ok": False,
             "autofill_ok": False,
             "manual_fallback": True,
+            "used_vision_ocr": bool(page_images),
+            "cached": task_res.cached,
             "error_category": "not_a_resume",
-            "message": "This file does not look like a resume or CV. Please upload a resume or fill in the form manually.",
+            "message": "This file does not appear to be a resume or CV. Please upload a resume or fill in the form manually.",
             "filled_fields": [],
             "skipped_typed_fields": [],
             "uncertain_fields": [],
@@ -421,33 +534,53 @@ async def autofill_profile_from_resume(
             "profile": await serialize_profile(db, profile),
         }
 
-    # Optional canonical normalization (Task d) — best effort, PII-free
+    # Best-effort canonical normalization (PII-free, falls back deterministically)
     norm_res = await asyncio.to_thread(
         gemini_service.normalize_profile_fields_with_gemini,
         skills=extracted.get("skills") or [],
         education_entries=extracted.get("education_entries") or [],
-        certifications=[c.get("name", "") for c in (extracted.get("certifications_trainings") or []) if isinstance(c, dict)],
+        certifications=[
+            c.get("name", "")
+            for c in (extracted.get("certifications_trainings") or [])
+            if isinstance(c, dict)
+        ],
     )
-    norm_data = norm_res.data if (norm_res.ok and isinstance(norm_res.data, dict)) else {}
+    norm_data = norm_res.data if isinstance(norm_res.data, dict) else {}
 
-    # Preserve login email strictly!
     user_res = await db.execute(select(User).where(User.id == user_id))
     user = user_res.scalar_one_or_none()
     account_email = (getattr(user, "email", "") or "") if user else ""
 
-    existing_sources = dict(profile.field_sources or {})
     existing_personal = dict(profile.personal_info or {})
+    existing_sources = dict(profile.field_sources or {})
     filled_fields: List[str] = []
     skipped_typed_fields: List[str] = []
 
+    def _has_non_empty_value(val: Any) -> bool:
+        if val is None:
+            return False
+        if isinstance(val, str):
+            return bool(val.strip())
+        if isinstance(val, list):
+            return len(val) > 0
+        if isinstance(val, dict):
+            return any(v not in ("", None, False, []) for v in val.values())
+        return True
+
     def _can_fill(field_key: str, current_val: Any) -> bool:
-        if overwrite_typed:
-            return True
-        if existing_sources.get(field_key) == "typed":
-            has_val = bool(current_val) if not isinstance(current_val, list) else len(current_val) > 0
-            if has_val:
-                skipped_typed_fields.append(field_key)
-                return False
+        """
+        Strict rule: NEVER overwrite typed input!
+        - If field_sources[field_key] == 'typed' -> skip and keep user's typed value.
+        - If current_val is already non-empty and was NOT previously auto-filled from resume
+          -> skip and keep existing value.
+        """
+        src = existing_sources.get(field_key)
+        if src == "typed":
+            skipped_typed_fields.append(field_key)
+            return False
+        if _has_non_empty_value(current_val) and src != "filled_from_resume":
+            skipped_typed_fields.append(field_key)
+            return False
         return True
 
     # 1. Personal fields (NEVER overwrite login account email)
@@ -469,7 +602,6 @@ async def autofill_profile_from_resume(
     # 2. Education entries
     ext_edu = list(extracted.get("education_entries") or [])
     if ext_edu and _can_fill("education_entries", profile.education_entries):
-        # Enrich with normalized level labels if available
         norm_edus = norm_data.get("normalized_education") or []
         for idx, entry in enumerate(ext_edu):
             if idx < len(norm_edus) and isinstance(norm_edus[idx], dict):
@@ -511,7 +643,9 @@ async def autofill_profile_from_resume(
 
     # 7. Availability
     ext_avail = extracted.get("availability") or {}
-    if any(ext_avail.get(k) for k in ("start_availability", "work_setup")) and _can_fill("availability", profile.availability):
+    if any(ext_avail.get(k) for k in ("start_availability", "work_setup")) and _can_fill(
+        "availability", profile.availability
+    ):
         merged_av = dict(profile.availability or {})
         for k in ("start_availability", "work_setup", "willing_to_relocate"):
             if ext_avail.get(k) not in (None, ""):
@@ -520,31 +654,41 @@ async def autofill_profile_from_resume(
         existing_sources["availability"] = "filled_from_resume"
         filled_fields.append("availability")
 
-    # Track uncertain / blank core fields so the form highlights them clearly
-    uncertain = list(extracted.get("uncertain_fields") or [])
+    # Highlight uncertain or still-blank required/key sections
+    uncertain: List[str] = []
+    for u in list(extracted.get("uncertain_fields") or []):
+        canon_u = u.replace("personal_info.", "personal.", 1) if str(u).startswith("personal_info.") else str(u)
+        if canon_u and canon_u not in uncertain and existing_sources.get(canon_u) != "typed":
+            uncertain.append(canon_u)
+
     for req_key, cur_val in (
         ("personal.full_name", existing_personal.get("full_name")),
         ("personal.phone", existing_personal.get("phone")),
         ("personal.location", existing_personal.get("location")),
+        ("education_entries", profile.education_entries),
+        ("skills", profile.skills),
     ):
-        if not str(cur_val or "").strip() and req_key not in uncertain:
+        if not _has_non_empty_value(cur_val) and req_key not in uncertain:
             uncertain.append(req_key)
 
     profile.field_sources = existing_sources
     profile.uncertain_fields = uncertain
     profile.draft_updated_at = datetime.utcnow()
     profile.updated_at = datetime.utcnow()
+    await _sync_legacy_candidate_summary(db, profile)
     await db.commit()
     await db.refresh(profile)
 
     return {
+        "ok": True,
         "autofill_ok": True,
         "manual_fallback": False,
         "used_vision_ocr": bool(page_images),
         "cached": task_res.cached,
+        "error_category": None,
         "message": (
-            "We filled in matching sections from your resume. "
-            "Please review each step and complete any blank or highlighted fields."
+            'Your resume has been read. Auto-filled fields are marked "Filled from your resume", '
+            "and missing or unclear fields were left blank for you to complete."
         ),
         "filled_fields": filled_fields,
         "skipped_typed_fields": skipped_typed_fields,

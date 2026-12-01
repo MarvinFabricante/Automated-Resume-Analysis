@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 # Config constant per requirement: 8 seconds minimum view duration
 MIN_VIEW_DURATION_SECONDS = 8.0
 
-# Canonical status order index (Full Recruitment Pipeline)
+# Canonical status order index (Phase 7 8-stage pipeline)
 STATUS_RANK = {
     "ELIGIBILITY CHECK PENDING": 1,
     "PENDING_AI": 1,
@@ -30,12 +30,34 @@ STATUS_RANK = {
     "SHORTLISTED": 3,
     "SHORTLIST": 3,
     "INTERVIEW SCHEDULED": 4,
-    "INITIAL INTERVIEW SCHEDULED": 4,
+    "INITIAL INTERVIEW": 4,
     "TECHNICAL INTERVIEW": 4,
     "INTERVIEW": 4,
     "INTERVIEWED": 5,
     "ON HOLD": 3,
     "ON_HOLD": 3,
+    "PASSED INITIAL INTERVIEW": 6,
+    "PASSED INITIAL INTERVIEW – ENDORSED FOR NEXT STAGE": 6,
+    "PASSED INITIAL INTERVIEW - ENDORSED FOR NEXT STAGE": 6,
+    "PASSED": 6,
+    "ASSESSMENT": 7,
+    "ASSESSMENT ASSIGNED": 7,
+    "ASSESSMENT COMPLETED": 7,
+    "FINAL INTERVIEW": 8,
+    "FINAL INTERVIEW SCHEDULED": 8,
+    "SELECTED": 9,
+    "OFFER SENT": 10,
+    "OFFER_SENT": 10,
+    "OFFER ACCEPTED": 11,
+    "OFFER_ACCEPTED": 11,
+    "ACCEPTED": 11,
+    "HIRED": 11,
+    "OFFER DECLINED": 11,
+    "OFFER_DECLINED": 11,
+    "DECLINED": 11,
+    "OFFER EXPIRED": 11,
+    "OFFER_EXPIRED": 11,
+    "EXPIRED": 11,
     "NOT SELECTED": 0,
     "NOT_SELECTED": 0,
     "REJECTED": 0,
@@ -45,25 +67,6 @@ STATUS_RANK = {
     "WITHDRAWN – HIRED ELSEWHERE IN COMPANY": 0,
     "WITHDRAWN - HIRED ELSEWHERE IN COMPANY": 0,
     "WITHDRAWN_HIRED_ELSEWHERE": 0,
-    "PASSED INITIAL INTERVIEW": 6,
-    "PASSED INITIAL INTERVIEW – ENDORSED FOR NEXT STAGE": 6,
-    "PASSED": 6,
-    "ASSESSMENT SENT": 7,
-    "ASSESSMENT IN PROGRESS": 7,
-    "ASSESSMENT COMPLETED": 8,
-    "ASSESSMENT SUBMITTED": 8,
-    "ASSESSMENT REVIEWED": 9,
-    "FINAL INTERVIEW SCHEDULED": 10,
-    "FINAL INTERVIEW": 10,
-    "FINAL INTERVIEW COMPLETED": 11,
-    "SELECTED": 12,
-    "ACCEPTED": 12,
-    "OFFER SENT": 13,
-    "OFFER": 13,
-    "OFFER ACCEPTED": 14,
-    "HIRED": 14,
-    "OFFER DECLINED": 0,
-    "OFFER EXPIRED": 0,
 }
 
 RESOLVED_CANONICAL_STATUSES = {
@@ -73,6 +76,15 @@ RESOLVED_CANONICAL_STATUSES = {
     "Offer Accepted",
     "Offer Declined",
     "Offer Expired",
+}
+
+SHORTLIST_ELIGIBLE_CANONICAL_STATUSES = {
+    "Submitted",
+    "Under Review",
+    "Shortlisted",
+    "Interview Scheduled",
+    "Interviewed",
+    "On Hold",
 }
 
 WITHDRAWN_CANONICAL_STATUSES = {
@@ -93,7 +105,7 @@ def normalize_status(status: Optional[str]) -> str:
         return "Under Review"
     if s in ("SHORTLISTED", "SHORTLIST"):
         return "Shortlisted"
-    if s in ("INTERVIEW SCHEDULED", "INITIAL INTERVIEW SCHEDULED", "TECHNICAL INTERVIEW", "INTERVIEW"):
+    if s in ("INTERVIEW SCHEDULED", "INITIAL INTERVIEW", "TECHNICAL INTERVIEW", "INTERVIEW"):
         return "Interview Scheduled"
     if s == "INTERVIEWED":
         return "Interviewed"
@@ -116,25 +128,19 @@ def normalize_status(status: Optional[str]) -> str:
         "PASSED",
     ):
         return "Passed initial interview"
-    if s in ("ASSESSMENT SENT", "ASSESSMENT_SENT", "ASSESSMENT IN PROGRESS", "ASSESSMENT_IN_PROGRESS"):
-        return "Assessment Sent"
-    if s in ("ASSESSMENT COMPLETED", "ASSESSMENT_COMPLETED", "ASSESSMENT SUBMITTED", "ASSESSMENT_SUBMITTED"):
-        return "Assessment Completed"
-    if s in ("ASSESSMENT REVIEWED", "ASSESSMENT_REVIEWED"):
-        return "Assessment Reviewed"
-    if s in ("FINAL INTERVIEW SCHEDULED", "FINAL_INTERVIEW_SCHEDULED", "FINAL INTERVIEW"):
-        return "Final Interview Scheduled"
-    if s in ("FINAL INTERVIEW COMPLETED", "FINAL_INTERVIEW_COMPLETED"):
-        return "Final Interview Completed"
-    if s in ("SELECTED", "ACCEPTED"):
+    if s in ("ASSESSMENT", "ASSESSMENT ASSIGNED", "ASSESSMENT COMPLETED"):
+        return "Assessment"
+    if s in ("FINAL INTERVIEW", "FINAL INTERVIEW SCHEDULED"):
+        return "Final Interview"
+    if s == "SELECTED":
         return "Selected"
-    if s in ("OFFER SENT", "OFFER_SENT", "OFFER"):
+    if s in ("OFFER SENT", "OFFER_SENT"):
         return "Offer Sent"
-    if s in ("OFFER ACCEPTED", "OFFER_ACCEPTED", "HIRED"):
+    if s in ("OFFER ACCEPTED", "OFFER_ACCEPTED", "ACCEPTED", "HIRED"):
         return "Offer Accepted"
-    if s in ("OFFER DECLINED", "OFFER_DECLINED"):
+    if s in ("OFFER DECLINED", "OFFER_DECLINED", "DECLINED"):
         return "Offer Declined"
-    if s in ("OFFER EXPIRED", "OFFER_EXPIRED"):
+    if s in ("OFFER EXPIRED", "OFFER_EXPIRED", "EXPIRED"):
         return "Offer Expired"
     return status.title()
 
@@ -157,26 +163,19 @@ def is_withdrawn_status(status: Optional[str]) -> bool:
 
 
 def is_passed_status(status: Optional[str]) -> bool:
-    return normalize_status(status) == "Passed initial interview"
+    return normalize_status(status) in {
+        "Passed initial interview",
+        "Assessment",
+        "Final Interview",
+        "Selected",
+        "Offer Sent",
+        "Offer Accepted",
+    }
 
 
 def is_shortlist_eligible_status(status: Optional[str]) -> bool:
-    """Withdrawn, resolved, and post-initial-interview applications are excluded from initial shortlisting."""
-    norm = normalize_status(status)
-    if is_resolved_status(norm):
-        return False
-    if norm in (
-        "Passed initial interview",
-        "Assessment Sent",
-        "Assessment Completed",
-        "Assessment Reviewed",
-        "Final Interview Scheduled",
-        "Final Interview Completed",
-        "Selected",
-        "Offer Sent",
-    ):
-        return False
-    return True
+    """Withdrawn, Passed/Post-Initial stages, and Resolved applications are excluded from new shortlisting."""
+    return normalize_status(status) in SHORTLIST_ELIGIBLE_CANONICAL_STATUSES
 
 
 def validate_status_transition(
@@ -267,11 +266,8 @@ async def sync_roster_items_for_application_status(
         "Interview Scheduled": "Interview Scheduled",
         "Interviewed": "Interviewed",
         "Passed initial interview": "Passed initial interview",
-        "Assessment Sent": "Assessment Sent",
-        "Assessment Completed": "Assessment Completed",
-        "Assessment Reviewed": "Assessment Reviewed",
-        "Final Interview Scheduled": "Final Interview Scheduled",
-        "Final Interview Completed": "Final Interview Completed",
+        "Assessment": "Assessment",
+        "Final Interview": "Final Interview",
         "Selected": "Selected",
         "Offer Sent": "Offer Sent",
         "Offer Accepted": "Offer Accepted",
@@ -366,6 +362,14 @@ async def apply_application_status_change(
     await db.commit()
     await db.refresh(application)
 
+    # Keep per-job non-withdrawn submitted_applications_count synchronized on withdrawal/un-withdrawal
+    if is_withdrawn_status(old_norm) != is_withdrawn_status(new_norm):
+        try:
+            from app.services.job_description_service import release_job_application_slot
+            await release_job_application_slot(db, getattr(application, "job_id", None))
+        except Exception as cnt_err:
+            logger.warning(f"Could not sync job submitted count for app {application.id}: {cnt_err}")
+
     # Record history (always with a non-empty reason)
     effective_reason = (reason or "").strip() or f"Status updated from {old_norm} to {new_norm}"
     await record_status_history(
@@ -390,6 +394,21 @@ async def apply_application_status_change(
         )
     except Exception as sync_err:
         logger.warning(f"Could not sync roster items for app {application.id}: {sync_err}")
+
+    # Phase 6: Auto-assign Google Form assessment when initial interview result is Passed & job auto_send is enabled
+    if new_norm == "Passed initial interview" and getattr(application, "job_id", None):
+        try:
+            j_res = await db.execute(select(JobDescription).where(JobDescription.id == application.job_id))
+            j_obj = j_res.scalar_one_or_none()
+            if j_obj and getattr(j_obj, "assessment_form_url", None) and bool(getattr(j_obj, "assessment_auto_send", False)):
+                from app.services.assessment_service import assign_assessment_to_application
+                await assign_assessment_to_application(
+                    db,
+                    application_id=application.id,
+                    actor_email=changed_by or "SYSTEM",
+                )
+        except Exception as auto_asg_err:
+            logger.warning(f"Auto-assign assessment skipped for app {application.id}: {auto_asg_err}")
 
     # Resolve recipient email and job title safely without triggering lazy-load MissingGreenlet
     target_email = application.candidate_email

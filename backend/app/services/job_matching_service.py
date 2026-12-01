@@ -4098,6 +4098,9 @@ def structured_profile_to_match_input(
     rule engine (`calculate_match_score(..., use_ai=False)`).
     Same structured inputs ALWAYS produce the exact same deterministic match score.
     """
+    from datetime import datetime
+    from app.services.requirement_rules import EDUCATION_SHORT_LABELS, parse_education_level
+
     personal = profile.get("personal_info") or profile.get("personal") or {}
     edu_entries = list(profile.get("education_entries") or [])
     work_entries = list(profile.get("work_experience_entries") or profile.get("work_experiences") or [])
@@ -4133,7 +4136,6 @@ def structured_profile_to_match_input(
             seen_ct.add(c.lower())
             cert_names.append(c)
 
-    # Normalize work experience entries and compute total months deterministically
     total_months = 0
     work_formatted: list[dict] = []
     exp_lines: list[str] = []
@@ -4147,7 +4149,6 @@ def structured_profile_to_match_input(
         is_curr = bool(w.get("is_current", False))
         dur = w.get("duration_months")
         if dur is None and start_d:
-            # Estimate duration deterministically from YYYY or YYYY-MM dates
             m_start = re.search(r"(19|20)\d{2}", start_d)
             if m_start:
                 y1 = int(m_start.group(0))
@@ -4172,25 +4173,23 @@ def structured_profile_to_match_input(
         resps = w.get("responsibilities") or []
         if isinstance(resps, str):
             resps = [r.strip() for r in resps.splitlines() if r.strip()]
-        work_formatted.append({
-            "job_title": title,
-            "company_name": comp,
-            "start_date": start_d,
-            "end_date": "Present" if is_curr and not end_d else end_d,
-            "is_current": is_curr,
-            "duration_months": dur_int,
-            "responsibilities": list(resps),
-        })
-        if title or comp:
-            line = f"{title} at {comp}".strip(" at")
-            if resps:
-                line = f"{line} — {'; '.join(str(r) for r in resps[:4])}"
+        work_formatted.append(
+            {
+                "job_title": title,
+                "company_name": comp,
+                "start_date": start_d,
+                "end_date": "Present" if is_curr and not end_d else end_d,
+                "is_current": is_curr,
+                "duration_months": dur_int,
+                "responsibilities": list(resps),
+            }
+        )
+        line = " - ".join(p for p in (title, comp, "; ".join(resps[:4])) if p)
+        if line:
             exp_lines.append(line)
 
     years_exp = round(total_months / 12.0, 2) if total_months > 0 else 0.0
 
-    # Education formatting (honor Philippine 1-8 hierarchy)
-    from app.services.requirement_rules import EDUCATION_SHORT_LABELS, parse_education_level
     best_rank = int(overlay.get("highest_education_level") or 0)
     best_label = str(overlay.get("highest_education_label") or "").strip()
     primary_degree = ""
@@ -4216,28 +4215,32 @@ def structured_profile_to_match_input(
         elif not primary_degree and (deg or lvl):
             primary_degree = deg or lvl
             primary_institution = inst
-        edu_formatted.append({
-            "level": lvl,
-            "degree_or_course": deg or lvl,
-            "field_of_study": field,
-            "institution_name": inst,
-            "start_year": e.get("start_year") or "",
-            "end_year": e.get("end_year") or "",
-            "is_current": bool(e.get("is_current", False)),
-            "honors": e.get("honors") or "",
-        })
+        edu_formatted.append(
+            {
+                "level": lvl,
+                "degree_or_course": deg or lvl,
+                "field_of_study": field,
+                "institution_name": inst,
+                "start_year": e.get("start_year") or "",
+                "end_year": e.get("end_year") or "",
+                "is_current": bool(e.get("is_current", False)),
+                "honors": e.get("honors") or "",
+            }
+        )
         if combined or inst:
             edu_parts.append(" - ".join(p for p in (combined, inst) if p))
 
     if best_rank > 0 and not best_label:
         best_label = EDUCATION_SHORT_LABELS.get(best_rank, "")
 
-    # Completeness computed deterministically from core sections
     has_personal = bool(personal.get("full_name") and (personal.get("contact_email") or personal.get("email")))
     has_edu = len(edu_formatted) > 0
     has_work = len(work_formatted) > 0
     has_skills = len(skill_names) > 0
-    completeness = round(((int(has_personal) + int(has_edu) + int(has_work) + int(has_skills)) / 4.0) * 100.0, 1)
+    completeness = round(
+        ((int(has_personal) + int(has_edu) + int(has_work) + int(has_skills)) / 4.0) * 100.0,
+        1,
+    )
 
     return {
         "fullname": str(personal.get("full_name") or "").strip(),
@@ -4278,9 +4281,9 @@ def evaluate_structured_profile_deterministic(
     threshold_override: float | None = None,
 ) -> dict:
     """
-    Deterministic evaluation entry point used for the Eligibility Gate (Phase 4)
-    and General Recommendations (Phase 5).
-    Computes the final score strictly via the deterministic rule engine (`use_ai=False`).
+    Deterministic evaluation entry point for structured applicant profiles.
+    Computes the final score strictly via the deterministic rule engine (`use_ai=False`)
+    with thesis weights 40/30/15/10/5, Philippine education hierarchy, and "None" = not required.
     """
     match_input = structured_profile_to_match_input(
         profile,
