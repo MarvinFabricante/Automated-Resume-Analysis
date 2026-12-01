@@ -136,7 +136,12 @@ def _create_flow(scopes: list[str], redirect_uri: str):
     )
 
 
-def get_candidate_google_auth_url(flow_type: str = "candidate_login", redirect_uri: str = None, user_id: int = None):
+def get_candidate_google_auth_url(
+    flow_type: str = "candidate_login",
+    redirect_uri: str = None,
+    user_id: int = None,
+    return_to: str = None,
+):
     """
     Generate Google OAuth URL specifically for candidate login or registration.
     Uses CANDIDATE_AUTH_SCOPES (openid, email, profile) ONLY.
@@ -158,7 +163,8 @@ def get_candidate_google_auth_url(flow_type: str = "candidate_login", redirect_u
         "role": "candidate",
         "scopes": CANDIDATE_AUTH_SCOPES,
         "redirect_uri": chosen_redirect_uri,
-        "user_id": user_id
+        "user_id": user_id,
+        "return_to": return_to,
     })
     return auth_url, state
 
@@ -195,7 +201,12 @@ def get_hr_google_auth_url(flow_type: str = "hr_login", redirect_uri: str = None
     return auth_url, state
 
 
-def get_admin_google_auth_url(flow_type: str = "admin_login", redirect_uri: str = None, user_id: int = None):
+def get_admin_google_auth_url(
+    flow_type: str = "admin_login",
+    redirect_uri: str = None,
+    user_id: int = None,
+    return_to: str = None,
+):
     """
     Generate Google OAuth URL specifically for System Administrators.
     Uses CANDIDATE_AUTH_SCOPES (identity and profile).
@@ -215,12 +226,20 @@ def get_admin_google_auth_url(flow_type: str = "admin_login", redirect_uri: str 
         "role": "admin",
         "scopes": CANDIDATE_AUTH_SCOPES,
         "redirect_uri": chosen_redirect_uri,
-        "user_id": user_id
+        "user_id": user_id,
+        "return_to": return_to,
     })
     return auth_url, state
 
 
-def get_google_auth_url(role: str = "auto", flow_type: str = "login", redirect_uri: str = None, frontend_origin: str = None, user_id: int = None):
+def get_google_auth_url(
+    role: str = "auto",
+    flow_type: str = "login",
+    redirect_uri: str = None,
+    frontend_origin: str = None,
+    user_id: int = None,
+    return_to: str = None,
+):
     """
     Generate Google OAuth URL based on the requested role and flow.
     - If role is 'auto' (default for login): uses CANDIDATE_AUTH_SCOPES (identity and profile)
@@ -234,13 +253,13 @@ def get_google_auth_url(role: str = "auto", flow_type: str = "login", redirect_u
     norm_flow = (flow_type or "login").strip().lower()
 
     if norm_flow in ["candidate_register", "register"]:
-        return get_candidate_google_auth_url(flow_type="candidate_register", redirect_uri=redirect_uri, user_id=user_id)
+        return get_candidate_google_auth_url(flow_type="candidate_register", redirect_uri=redirect_uri, user_id=user_id, return_to=return_to)
     elif norm_role == "hr" or norm_flow == "hr_login":
-        return get_hr_google_auth_url(flow_type="hr_login", redirect_uri=redirect_uri, user_id=user_id)
+        return get_hr_google_auth_url(flow_type="hr_login", redirect_uri=redirect_uri, user_id=user_id, return_to=return_to)
     elif norm_role == "admin" or norm_flow == "admin_login":
-        return get_admin_google_auth_url(flow_type="admin_login", redirect_uri=redirect_uri, user_id=user_id)
+        return get_admin_google_auth_url(flow_type="admin_login", redirect_uri=redirect_uri, user_id=user_id, return_to=return_to)
     elif norm_role == "candidate":
-        return get_candidate_google_auth_url(flow_type="candidate_login", redirect_uri=redirect_uri, user_id=user_id)
+        return get_candidate_google_auth_url(flow_type="candidate_login", redirect_uri=redirect_uri, user_id=user_id, return_to=return_to)
     else:
         # Universal login with automatic role detection
         chosen_redirect_uri = redirect_uri or _get_redirect_uri()
@@ -258,7 +277,8 @@ def get_google_auth_url(role: str = "auto", flow_type: str = "login", redirect_u
             "role": "auto",
             "scopes": CANDIDATE_AUTH_SCOPES,
             "redirect_uri": chosen_redirect_uri,
-            "user_id": user_id
+            "user_id": user_id,
+            "return_to": return_to,
         })
         return auth_url, state
 

@@ -2846,6 +2846,7 @@ from app.schemas.gemini_schemas import (
     NormalizedProfileOutput,
     OpenAnswerScoreSuggestion,
     ResumeFormExtractionOutput,
+    ResumeOwnershipVerificationOutput,
     strip_percentages_from_text,
 )
 
@@ -3753,6 +3754,67 @@ def run_gemini_health_check() -> GeminiHealthCheckResult:
             message=_FRIENDLY_ERROR_MESSAGES.get(category, "AI service check failed."),
             checked_at=checked_at,
         )
+
+
+def verify_resume_ownership_with_gemini(
+    *,
+    registered_name: str,
+    registered_email: str = "",
+    registered_phone: str = "",
+    extracted_name: str = "",
+    extracted_email: str = "",
+    extracted_phone: str = "",
+    raw_text: str = "",
+    page_images_b64: Optional[Sequence[str]] = None,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+) -> GeminiTaskResult:
+    """
+    Use Gemini to semantically verify whether an uploaded resume belongs to the
+    registered candidate account (handles middle names, initials, nicknames,
+    name ordering, honorifics/suffixes, accents, and formatting differences).
+    """
+    clean_text = (raw_text or "").strip()
+    inline_parts: List[Dict[str, Any]] = []
+    image_hashes: List[str] = []
+    for img_b64 in (page_images_b64 or [])[:2]:
+        if isinstance(img_b64, str) and img_b64.strip():
+            inline_parts.append({"inlineData": {"mimeType": "image/jpeg", "data": img_b64.strip()}})
+            image_hashes.append(hashlib.sha256(img_b64.encode("utf-8")).hexdigest()[:16])
+
+    # Top ~2500 chars are plenty to identify the resume owner without wasting tokens
+    excerpt = clean_text[:2500] if clean_text else (
+        "(No selectable text; inspect the attached resume page image(s) carefully.)"
+        if inline_parts
+        else "(No resume text provided; compare pre-extracted signals only.)"
+    )
+    safe_excerpt = _escape_untrusted_data_block(excerpt, "</RESUME_DATA>")
+
+    return _invoke_structured_gemini_task(
+        task_name="verify_resume_ownership",
+        prompt_name="verify_resume_ownership",
+        template_vars={
+            "registered_name": (registered_name or "").strip()[:160],
+            "registered_email": (registered_email or "").strip()[:160] or "(not provided)",
+            "registered_phone": (registered_phone or "").strip()[:60] or "(not provided)",
+            "extracted_name": (extracted_name or "").strip()[:160] or "(not extracted)",
+            "extracted_email": (extracted_email or "").strip()[:160] or "(not extracted)",
+            "extracted_phone": (extracted_phone or "").strip()[:60] or "(not extracted)",
+            "resume_excerpt": safe_excerpt,
+        },
+        schema_cls=ResumeOwnershipVerificationOutput,
+        cache_payload={
+            "reg_name": (registered_name or "").strip().lower(),
+            "reg_email": (registered_email or "").strip().lower(),
+            "ext_name": (extracted_name or "").strip().lower(),
+            "ext_email": (extracted_email or "").strip().lower(),
+            "excerpt_hash": hashlib.sha256(excerpt.lower().encode("utf-8")).hexdigest()[:24],
+            "images": image_hashes,
+        },
+        cache_ttl_seconds=int(os.getenv("GEMINI_OWNERSHIP_CACHE_TTL_SECONDS", "86400")),
+        max_output_tokens=512,
+        inline_parts=inline_parts or None,
+        prompt_version=prompt_version,
+    )
 
 
 gemini_service = sys.modules[__name__]

@@ -34,6 +34,11 @@ interface ModalState {
   message: string;
 }
 
+const getSafeCandidateRedirect = (raw?: string | null): string => {
+  const val = (raw || '').trim();
+  return val.startsWith('/candidate/') && !val.startsWith('//') ? val : '';
+};
+
 const Login: React.FC = () => {
   const [email, setEmail] = useState<string>(() => {
     const token = localStorage.getItem('token');
@@ -58,14 +63,43 @@ const Login: React.FC = () => {
     title: '',
     message: ''
   });
+  const [unregisteredGoogleModal, setUnregisteredGoogleModal] = useState<{
+    isOpen: boolean;
+    email: string;
+  }>({ isOpen: false, email: '' });
+  const [pendingRedirect, setPendingRedirect] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    const fromUrl = getSafeCandidateRedirect(new URLSearchParams(window.location.search).get('redirect'));
+    const fromStorage = getSafeCandidateRedirect(sessionStorage.getItem('post_auth_redirect'));
+    return fromUrl || fromStorage;
+  });
   const [verifiedUserRole, setVerifiedUserRole] = useState<string>('');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const redirectFromUrl = getSafeCandidateRedirect(params.get('redirect'));
+    if (redirectFromUrl) {
+      sessionStorage.setItem('post_auth_redirect', redirectFromUrl);
+      setPendingRedirect(redirectFromUrl);
+    }
+
+    const codeParam = params.get('code');
     const errorParam = params.get('error');
-    if (params.get('code') === 'ACCOUNT_DEACTIVATED' || isDeactivatedAccount(errorParam)) {
+    const nextUrl = redirectFromUrl
+      ? `${window.location.pathname}?redirect=${encodeURIComponent(redirectFromUrl)}`
+      : window.location.pathname;
+
+    if (codeParam === 'ACCOUNT_DEACTIVATED' || isDeactivatedAccount(errorParam)) {
       setRecoveryOpen(true);
-      window.history.replaceState({}, document.title, window.location.pathname);
+      window.history.replaceState({}, document.title, nextUrl);
+      return;
+    }
+    if (codeParam === 'GOOGLE_ACCOUNT_NOT_REGISTERED') {
+      setUnregisteredGoogleModal({
+        isOpen: true,
+        email: params.get('email') || '',
+      });
+      window.history.replaceState({}, document.title, nextUrl);
       return;
     }
     if (errorParam) {
@@ -75,7 +109,7 @@ const Login: React.FC = () => {
         title: 'Authentication Error',
         message: decodeURIComponent(errorParam)
       });
-      window.history.replaceState({}, document.title, window.location.pathname);
+      window.history.replaceState({}, document.title, nextUrl);
     }
   }, []);
 
@@ -185,7 +219,15 @@ const Login: React.FC = () => {
     const clientOrigin = typeof window !== 'undefined' ? window.location.origin : '';
     const roleParam = detectedRoleInfo?.role === 'hr' ? '&role=hr' : '';
     const hintParam = email.trim() && email.includes('@') ? `&login_hint=${encodeURIComponent(email.trim())}` : '';
-    window.location.href = `${API_BASE_URL}/auth/google/login?origin=${encodeURIComponent(clientOrigin)}${roleParam}${hintParam}`;
+    const effectiveRedirect =
+      pendingRedirect ||
+      getSafeCandidateRedirect(new URLSearchParams(window.location.search).get('redirect')) ||
+      getSafeCandidateRedirect(sessionStorage.getItem('post_auth_redirect'));
+    const returnToParam =
+      effectiveRedirect && detectedRoleInfo?.role !== 'hr'
+        ? `&return_to=${encodeURIComponent(effectiveRedirect)}`
+        : '';
+    window.location.href = `${API_BASE_URL}/auth/google/login?origin=${encodeURIComponent(clientOrigin)}${roleParam}${hintParam}${returnToParam}`;
   };
 
   const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -207,7 +249,16 @@ const Login: React.FC = () => {
     try {
       const response = await authService.login(normalizedEmail, password);
 
-      const { access_token, role: verifiedRole, fullname, user_id, profile_image_url } = response.data;
+      const {
+        access_token,
+        role: verifiedRole,
+        fullname,
+        user_id,
+        profile_image_url,
+        has_calendar_sync,
+        has_forms_sync,
+        google_connect_required,
+      } = response.data;
 
       // Invalidate old query cache so new user gets fresh state
       dispatch(apiSlice.util.resetApiState());
@@ -236,6 +287,25 @@ const Login: React.FC = () => {
       broadcastAuthLogin(user_id, normalizedEmail, verifiedRole);
 
       setVerifiedUserRole(verifiedRole);
+
+      // Automatically connect both Google Calendar and Google Forms APIs on HR login
+      // whenever either scope is not yet linked or has expired.
+      if (
+        (verifiedRole || '').toUpperCase() === 'HR' &&
+        (google_connect_required || !has_calendar_sync || !has_forms_sync)
+      ) {
+        const clientOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+        const hintParam = normalizedEmail.includes('@')
+          ? `&login_hint=${encodeURIComponent(normalizedEmail)}`
+          : '';
+        window.location.href =
+          `${API_BASE_URL}/auth/google/login?flow=link_account&role=hr` +
+          `&user_id=${encodeURIComponent(String(user_id))}` +
+          `&return_to=${encodeURIComponent('/hr/dashboard')}` +
+          `&origin=${encodeURIComponent(clientOrigin)}${hintParam}`;
+        return;
+      }
+
       handleRedirect(verifiedRole);
 
     } catch (err: any) {
@@ -274,8 +344,10 @@ const Login: React.FC = () => {
     const targetRole = roleToUse || verifiedUserRole || localStorage.getItem('role') || '';
     const norm = targetRole.toUpperCase();
     if (norm === 'ADMIN') {
+      sessionStorage.removeItem('post_auth_redirect');
       window.location.href = '/admin/dashboard';
     } else if (norm === 'HR') {
+      sessionStorage.removeItem('post_auth_redirect');
       window.location.href = '/hr/dashboard';
     } else {
       // Only same-origin candidate paths are honored (prevents open redirects)
@@ -284,9 +356,13 @@ const Login: React.FC = () => {
           ? new URLSearchParams(window.location.search).get('redirect') || ''
           : '';
       const safeRedirect =
-        redirectParam.startsWith('/candidate/') && !redirectParam.startsWith('//')
-          ? redirectParam
-          : '/candidate/dashboard';
+        getSafeCandidateRedirect(redirectParam) ||
+        pendingRedirect ||
+        getSafeCandidateRedirect(typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('post_auth_redirect') : '') ||
+        '/candidate/dashboard';
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem('post_auth_redirect');
+      }
       window.location.href = safeRedirect;
     }
   };
@@ -306,6 +382,62 @@ const Login: React.FC = () => {
       </a>
 
       {recoveryOpen && <AccountRecoveryDialog email={email} onClose={() => setRecoveryOpen(false)} />}
+
+      {unregisteredGoogleModal.isOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="unregistered-google-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200"
+        >
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 sm:p-8 transform transition-all animate-in zoom-in-95 duration-200">
+            <div className="flex flex-col items-center text-center">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-amber-50 flex items-center justify-center mb-4 sm:mb-5">
+                <XCircle className="w-7 h-7 sm:w-8 sm:h-8 text-amber-500" />
+              </div>
+              <h3 id="unregistered-google-title" className="text-lg sm:text-xl font-medium text-gray-900 mb-2 tracking-tight">
+                Create a Candidate Account First
+              </h3>
+              <p className="text-xs sm:text-sm text-gray-600 mb-6 px-2 leading-relaxed">
+                No candidate account was found for{' '}
+                <span className="font-semibold text-gray-900">
+                  {unregisteredGoogleModal.email || 'this Google account'}
+                </span>
+                . You need to create a candidate account first before signing in with Google.
+              </p>
+              <div className="w-full space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const regParams = new URLSearchParams();
+                    if (unregisteredGoogleModal.email) {
+                      regParams.set('email', unregisteredGoogleModal.email);
+                    }
+                    const effectiveRedirect =
+                      pendingRedirect ||
+                      getSafeCandidateRedirect(typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('post_auth_redirect') : '');
+                    if (effectiveRedirect) {
+                      regParams.set('redirect', effectiveRedirect);
+                    }
+                    const qs = regParams.toString();
+                    window.location.href = qs ? `/register?${qs}` : '/register';
+                  }}
+                  className="w-full min-h-[44px] font-medium py-2.5 px-4 rounded-full transition-all duration-200 text-xs sm:text-sm cursor-pointer touch-manipulation bg-[#D60041] hover:bg-[#b50037] text-white"
+                >
+                  Create Candidate Account
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUnregisteredGoogleModal({ isOpen: false, email: '' })}
+                  className="w-full min-h-[44px] font-medium py-2.5 px-4 rounded-full transition-all duration-200 text-xs sm:text-sm cursor-pointer touch-manipulation bg-gray-100 hover:bg-gray-200 text-gray-800"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {modalState.isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200">
@@ -463,7 +595,7 @@ const Login: React.FC = () => {
 
               <div className="flex flex-col-reverse sm:flex-row justify-between items-center gap-4 sm:gap-0 mt-6">
                 <a
-                  href="/register"
+                  href={pendingRedirect ? `/register?redirect=${encodeURIComponent(pendingRedirect)}` : '/register'}
                   className="inline-flex items-center justify-center min-h-[44px] text-sm font-medium text-[#D60041] hover:bg-red-50 px-3 py-2 rounded-md transition-colors w-full sm:w-auto text-center cursor-pointer touch-manipulation"
                 >
                   Create account

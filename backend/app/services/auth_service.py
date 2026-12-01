@@ -37,6 +37,16 @@ class DeactivatedAccountExistsError(Exception):
     pass
 
 
+class AccountNotRegisteredError(Exception):
+    """Raised when a guest attempts Google Sign-In with an email that has no registered account yet."""
+    def __init__(self, email: str, message: str = ""):
+        self.email = email
+        super().__init__(
+            message
+            or f"No candidate account was found for {email}. You need to create a candidate account first before signing in with Google."
+        )
+
+
 OTP_EXPIRY_MINUTES = 10
 OTP_MAX_ATTEMPTS = 5
 OTP_RESEND_SECONDS = 60
@@ -321,7 +331,43 @@ async def login_user(db: AsyncSession, email: str, password: str):
             details=f"User {user.email} signed in"
         )
 
-    return {"token": token, "role": user.role, "fullname": user.fullname, "user_id": user.id, "profile_image_url": user.profile_image_url}
+    has_cal, has_forms = _compute_google_sync_flags(user)
+    return {
+        "token": token,
+        "role": user.role,
+        "fullname": user.fullname,
+        "user_id": user.id,
+        "profile_image_url": user.profile_image_url,
+        "has_calendar_sync": has_cal,
+        "has_forms_sync": has_forms,
+        "google_connect_required": (
+            (user.role or "").upper() == "HR" and not (has_cal and has_forms)
+        ),
+    }
+
+
+def _compute_google_sync_flags(user) -> tuple[bool, bool]:
+    """Return (has_calendar_sync, has_forms_sync) for a user ORM object."""
+    if not user:
+        return False, False
+    creds = getattr(user, "google_credentials", None)
+    if not creds:
+        return False, False
+    expiry = getattr(user, "google_token_expiry", None)
+    is_expired = bool(expiry and expiry < datetime.utcnow())
+    has_refresh = bool(
+        getattr(user, "google_refresh_token", None)
+        or "refresh_token" in creds
+    )
+    if is_expired and not has_refresh:
+        return False, False
+    has_cal = "calendar" in creds
+    try:
+        from app.utils.google_auth import has_google_forms_scopes
+        has_forms = has_google_forms_scopes(creds)
+    except Exception:
+        has_forms = "forms." in creds
+    return has_cal, has_forms
 
 
 async def request_password_reset(db: AsyncSession, email: str):
@@ -468,7 +514,10 @@ async def login_with_google(
                 "Administrator accounts must be created by an Administrator."
             )
         else:
-            role = "CANDIDATE"
+            raise AccountNotRegisteredError(
+                email,
+                f"No candidate account was found for {email}. You need to create a candidate account first before signing in with Google.",
+            )
 
         try:
             new_user = await register_user(db, email, "password", role, fullname or email.split("@")[0])
@@ -600,11 +649,7 @@ async def login_with_google(
         details=f"User {email} ({role}) signed in via Google"
     )
 
-    has_calendar_sync = bool(
-        user
-        and user.google_credentials
-        and "calendar" in user.google_credentials
-    )
+    has_calendar_sync, has_forms_sync = _compute_google_sync_flags(user)
 
     return {
         "token": token,
@@ -614,6 +659,7 @@ async def login_with_google(
         "email": email,
         "profile_image_url": user.profile_image_url if user else picture,
         "has_calendar_sync": has_calendar_sync,
+        "has_forms_sync": has_forms_sync,
     }
 
 
@@ -683,11 +729,7 @@ async def register_candidate_with_google(db: AsyncSession, email: str, fullname:
         details=f"Candidate {email} registered via Google"
     )
 
-    has_calendar_sync = bool(
-        user
-        and user.google_credentials
-        and "calendar" in user.google_credentials
-    )
+    has_calendar_sync, has_forms_sync = _compute_google_sync_flags(user)
 
     return {
         "token": token,
@@ -697,6 +739,7 @@ async def register_candidate_with_google(db: AsyncSession, email: str, fullname:
         "email": email,
         "profile_image_url": user.profile_image_url if user else picture,
         "has_calendar_sync": has_calendar_sync,
+        "has_forms_sync": has_forms_sync,
     }
 
 

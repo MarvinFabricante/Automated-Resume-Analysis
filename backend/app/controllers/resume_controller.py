@@ -1,12 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, status, File, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from typing import List
+from typing import List, Optional
 import io
 
 from app.utils.database import get_db
+from app.utils.auth import get_optional_current_user
 from app.schemas.resume_schema import ResumeCreate, ResumeResponse, ResumeUpdate
-from app.services import resume_service
+from app.services import resume_service, resume_ownership_service
 from app.utils.cache import cache_response, clear_cache_pattern
 
 
@@ -30,10 +31,44 @@ async def download_ats_resume_template():
     )
 
 @router.post("/", response_model=ResumeResponse, status_code=status.HTTP_201_CREATED)
-async def create_resume(resume_in: ResumeCreate, db: AsyncSession = Depends(get_db)):
+async def create_resume(
+    resume_in: ResumeCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[dict] = Depends(get_optional_current_user),
+):
     """
     Store a new resume in the database.
+    Enforces account ownership when called by an authenticated candidate.
     """
+    if (
+        current_user
+        and (current_user.get("role") or "CANDIDATE").upper() == "CANDIDATE"
+        and current_user.get("id")
+    ):
+        auth_uid = int(current_user["id"])
+        if resume_in.candidate_id and int(resume_in.candidate_id) != auth_uid:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You can only save resumes to your own candidate account.",
+            )
+        reg_user = await resume_ownership_service.get_registered_user(db, auth_uid)
+        parsed = resume_in.parsed_data if isinstance(resume_in.parsed_data, dict) else {}
+        submitted_name = str(
+            parsed.get("fullname")
+            or parsed.get("full_name")
+            or (parsed.get("personal") or {}).get("full_name")
+            or (parsed.get("personal_info") or {}).get("full_name")
+            or ""
+        ).strip()
+        if reg_user and submitted_name:
+            name_check = await resume_ownership_service.validate_submitted_name_ownership(
+                registered_name=getattr(reg_user, "fullname", "") or "",
+                submitted_name=submitted_name,
+                registered_email=getattr(reg_user, "email", "") or "",
+                registered_phone=getattr(reg_user, "phone", "") or "",
+            )
+            resume_ownership_service.raise_for_ownership_failure(name_check)
+
     result = await resume_service.create_resume(db, resume_in)
     await clear_cache_pattern("cand_resumes*")
     await clear_cache_pattern("storage_resumes*")
@@ -88,10 +123,13 @@ async def delete_resume(resume_id: int, db: AsyncSession = Depends(get_db)):
 async def upload_resume_file(
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
+    current_user: Optional[dict] = Depends(get_optional_current_user),
 ):
     """
     Upload a resume file to Supabase Storage and return the public URL.
     Does NOT parse the file — use /candidate/parse-resume for parsing.
+    When called by an authenticated candidate, enforces resume ownership validation
+    before uploading to storage.
     """
     file_bytes = await file.read()
     orig_filename = file.filename or ""
@@ -127,6 +165,17 @@ async def upload_resume_file(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=resume_check.get("message") or "Only resume or CV documents are accepted."
         )
+
+    # Resume Ownership Gate for authenticated candidates (prevents direct API bypass)
+    if (
+        current_user
+        and (current_user.get("role") or "CANDIDATE").upper() == "CANDIDATE"
+        and current_user.get("id")
+    ):
+        ownership = await resume_ownership_service.validate_resume_bytes_for_user(
+            db, int(current_user["id"]), file_bytes, orig_filename
+        )
+        resume_ownership_service.raise_for_ownership_failure(ownership)
 
     try:
         from app.utils.supabase_storage import upload_resume

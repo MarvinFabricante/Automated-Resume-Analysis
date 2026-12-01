@@ -301,6 +301,7 @@ const GeneralApplicationFlow: React.FC = () => {
               accountEmail={resolvedEmail}
               finalButtonLabel="Find matching positions"
               submittingFinal={findingJobs}
+              startWithEmptyDocuments={true}
               applicationSessionKey="general_application"
               onProfileChange={(next) => setProfile(next)}
               onComplete={handleWizardComplete}

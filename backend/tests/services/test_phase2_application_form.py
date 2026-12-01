@@ -109,7 +109,7 @@ async def test_resume_autofill_requires_consent_marks_provenance_highlights_unce
     _, headers = await _create_candidate_and_headers(db_session, "typedguard@example.com", "Maria Clara")
 
     resume_bytes = (
-        b"Maria Clara\nEmail: different@gmail.com\n"
+        b"Maria Clara\nEmail: typedguard@example.com\n"
         b"Education: BS Industrial Engineering - Batangas State University (2018-2022)\n"
         b"Work Experience: QA Analyst at Ceramic Works Inc. (2022-2025)\n"
         b"Skills: ISO 9001, Statistical Process Control\n"
@@ -247,7 +247,10 @@ async def test_autofill_gemini_failure_attaches_file_and_falls_back_to_manual_fo
     failing_client = MagicMock()
     failing_client.generate_content.side_effect = gemini_service.GeminiAllKeysExhaustedError("All keys exhausted")
 
-    resume_bytes = b"Pedro Penduko - Mechanical Technician with 4 years plant maintenance experience."
+    resume_bytes = (
+        b"Pedro Penduko\nEmail: fallback@example.com\n"
+        b"Mechanical Technician with 4 years plant maintenance experience."
+    )
     with patch.object(gemini_service, "is_gemini_enabled", return_value=True), \
          patch.object(gemini_service, "get_gemini_client", return_value=failing_client):
         r_fail = await client.post(

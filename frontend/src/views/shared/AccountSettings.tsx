@@ -83,6 +83,7 @@ interface SecurityStatus {
   is_google_linked: boolean;
   google_email: string | null;
   has_calendar_sync: boolean;
+  has_forms_sync?: boolean;
   has_custom_password?: boolean;
   last_active: string | null;
 }
@@ -92,6 +93,7 @@ interface AccountFormData {
   email: string;
   phone: string;
   location: string;
+  address: string;
   current_job_title: string;
   current_company: string;
   bio: string;
@@ -156,6 +158,7 @@ const AccountSettings: React.FC = () => {
     email: '',
     phone: '',
     location: '',
+    address: '',
     current_job_title: '',
     current_company: '',
     bio: '',
@@ -211,6 +214,7 @@ const AccountSettings: React.FC = () => {
         email: data.email || userEmail || '',
         phone: data.phone || '',
         location: data.location || '',
+        address: data.address || '',
         current_job_title: data.current_job_title || data.position || '',
         current_company: data.current_company || data.company_name || '',
         bio: data.bio || '',
@@ -244,6 +248,7 @@ const AccountSettings: React.FC = () => {
           is_google_linked: !!res.data.is_google_linked,
           google_email: res.data.google_email || null,
           has_calendar_sync: !!res.data.has_calendar_sync,
+          has_forms_sync: !!res.data.has_forms_sync,
           has_custom_password: res.data.has_custom_password !== undefined ? !!res.data.has_custom_password : true,
           last_active: res.data.last_active || null
         };
@@ -351,6 +356,7 @@ const AccountSettings: React.FC = () => {
       if (userRole === 'CANDIDATE') {
         updatePayload = {
           ...updatePayload,
+          address: formData.address.trim(),
           current_job_title: formData.current_job_title.trim(),
           current_company: formData.current_company.trim(),
           highest_degree: formData.highest_degree.trim(),
@@ -859,7 +865,7 @@ const AccountSettings: React.FC = () => {
                         {/* Location */}
                         <div className="space-y-1.5 sm:space-y-2">
                           <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
-                            Location / Address
+                            City / Province
                           </label>
                           <input
                             type="text"
@@ -870,6 +876,23 @@ const AccountSettings: React.FC = () => {
                             className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
                           />
                         </div>
+
+                        {/* Complete Address (Candidate) */}
+                        {userRole === 'CANDIDATE' && (
+                          <div className="space-y-1.5 sm:space-y-2 sm:col-span-2">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
+                              Complete Address
+                            </label>
+                            <input
+                              type="text"
+                              name="address"
+                              value={formData.address}
+                              onChange={handleInputChange}
+                              placeholder="House/Unit No., Street, Barangay, City/Municipality, Province"
+                              className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                            />
+                          </div>
+                        )}
 
                         {/* ROLE-SPECIFIC FIELDS: CANDIDATE */}
                         {userRole === 'CANDIDATE' && (
@@ -1263,11 +1286,18 @@ const AccountSettings: React.FC = () => {
                           <div className="pt-2.5 border-t border-slate-200/60 text-xs text-slate-500 font-medium space-y-1">
                             <p>• This {userRole === 'ADMIN' ? 'Admin' : userRole === 'HR' ? 'HR' : 'Candidate'} account is registered to a Google account for 1-click Google Sign-In.</p>
                             {userRole === 'HR' && (
-                              securityStatus.has_calendar_sync ? (
-                                <p>• Google Calendar scheduling integration active for automated interview bookings.</p>
-                              ) : (
-                                <p className="text-amber-700 font-semibold">• Google Calendar sync is currently inactive or expired. Click &ldquo;Connect Google Calendar&rdquo; below to enable live calendar sync.</p>
-                              )
+                              <>
+                                {securityStatus.has_calendar_sync ? (
+                                  <p>• Google Calendar scheduling integration active for automated interview bookings.</p>
+                                ) : (
+                                  <p className="text-amber-700 font-semibold">• Google Calendar sync is currently inactive or expired. Click &ldquo;Connect Google Calendar &amp; Forms&rdquo; below to enable live sync.</p>
+                                )}
+                                {securityStatus.has_forms_sync ? (
+                                  <p>• Google Forms API integration active for automated assessment response syncing.</p>
+                                ) : (
+                                  <p className="text-amber-700 font-semibold">• Google Forms API sync is currently inactive or expired. Click &ldquo;Connect Google Calendar &amp; Forms&rdquo; below to enable live sync.</p>
+                                )}
+                              </>
                             )}
                           </div>
                         </div>
@@ -1294,8 +1324,8 @@ const AccountSettings: React.FC = () => {
                             className="w-full sm:w-auto px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 min-h-[44px] cursor-pointer"
                           >
                             <RefreshCw size={14} />{' '}
-                            {userRole === 'HR' && !securityStatus.has_calendar_sync
-                              ? 'Connect Google Calendar'
+                            {userRole === 'HR' && (!securityStatus.has_calendar_sync || !securityStatus.has_forms_sync)
+                              ? 'Connect Google Calendar & Forms'
                               : 'Reconnect / Switch Account'}
                           </button>
                           <button

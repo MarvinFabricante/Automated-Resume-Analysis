@@ -1,11 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useDispatch } from 'react-redux';
 import authService from '../../../services/authService';
 import AccountRecoveryDialog, { isDeactivatedAccount } from '../../../components/auth/AccountRecoveryDialog';
 import { API_BASE_URL } from '../../../services/api';
 import { Users, Eye, EyeOff, Loader2, CheckCircle2, XCircle, ArrowLeft } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import logo from '../../../assets/logo.png';
-import { isTokenExpired, clearAllAuthSessions } from '../../../utils/token';
+import { Role } from '../../../types';
+import { setCredentials } from '../../../redux/slices/authSlice';
+import { apiSlice } from '../../../redux/api/apiSlice';
+import { isTokenExpired, clearAllAuthSessions, broadcastAuthLogin } from '../../../utils/token';
 
 interface ModalState {
   isOpen: boolean;
@@ -14,7 +18,21 @@ interface ModalState {
   message: string;
 }
 
+const getSafeCandidateRedirect = (raw?: string | null): string => {
+  const val = (raw || '').trim();
+  return val.startsWith('/candidate/') && !val.startsWith('//') ? val : '';
+};
+
 const Register: React.FC = () => {
+  const dispatch = useDispatch();
+  const justRegisteredRef = useRef(false);
+  const [autoLoggedIn, setAutoLoggedIn] = useState(false);
+  const [pendingRedirect, setPendingRedirect] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    const fromUrl = getSafeCandidateRedirect(new URLSearchParams(window.location.search).get('redirect'));
+    const fromStorage = getSafeCandidateRedirect(sessionStorage.getItem('post_auth_redirect'));
+    return fromUrl || fromStorage;
+  });
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -38,14 +56,28 @@ const Register: React.FC = () => {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const redirectFromUrl = getSafeCandidateRedirect(params.get('redirect'));
+    if (redirectFromUrl) {
+      sessionStorage.setItem('post_auth_redirect', redirectFromUrl);
+      setPendingRedirect(redirectFromUrl);
+    }
+
+    const emailFromUrl = (params.get('email') || '').trim();
+    if (emailFromUrl) {
+      setFormData(previous => ({ ...previous, email: emailFromUrl }));
+    }
+
     if (params.get('fresh_start')) {
-      setFormData(previous => ({ ...previous, email: sessionStorage.getItem('recovery_email') || '' }));
+      setFormData(previous => ({ ...previous, email: sessionStorage.getItem('recovery_email') || emailFromUrl || '' }));
       sessionStorage.removeItem('recovery_email');
     }
+    const nextUrl = redirectFromUrl
+      ? `${window.location.pathname}?redirect=${encodeURIComponent(redirectFromUrl)}`
+      : window.location.pathname;
     const errorParam = params.get('error');
     if (params.get('code') === 'ACCOUNT_DEACTIVATED' || isDeactivatedAccount(errorParam)) {
       setDeactivatedModalOpen(true);
-      window.history.replaceState({}, document.title, window.location.pathname);
+      window.history.replaceState({}, document.title, nextUrl);
       return;
     }
     if (errorParam) {
@@ -57,12 +89,13 @@ const Register: React.FC = () => {
         title: isExisting ? 'Account Already Exists' : 'Registration Error',
         message: decoded
       });
-      window.history.replaceState({}, document.title, window.location.pathname);
+      window.history.replaceState({}, document.title, nextUrl);
     }
   }, []);
 
   useEffect(() => {
     const checkExistingSession = () => {
+      if (justRegisteredRef.current) return;
       const token = localStorage.getItem('token');
       const role = localStorage.getItem('role');
 
@@ -77,7 +110,12 @@ const Register: React.FC = () => {
         } else if (role.toUpperCase() === 'HR') {
           window.location.href = '/hr/dashboard';
         } else {
-          window.location.href = '/candidate/dashboard';
+          const target =
+            pendingRedirect ||
+            getSafeCandidateRedirect(sessionStorage.getItem('post_auth_redirect')) ||
+            '/candidate/dashboard';
+          sessionStorage.removeItem('post_auth_redirect');
+          window.location.href = target;
         }
       }
     };
@@ -85,7 +123,7 @@ const Register: React.FC = () => {
     checkExistingSession();
     window.addEventListener('storage', checkExistingSession);
     return () => window.removeEventListener('storage', checkExistingSession);
-  }, []);
+  }, [pendingRedirect]);
 
   const handleGoogleRegister = () => {
     const existingToken = localStorage.getItem('token');
@@ -104,7 +142,14 @@ const Register: React.FC = () => {
     }
 
     const clientOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-    window.location.href = `${API_BASE_URL}/auth/google/candidate-register?origin=${encodeURIComponent(clientOrigin)}`;
+    const effectiveRedirect =
+      pendingRedirect ||
+      getSafeCandidateRedirect(new URLSearchParams(window.location.search).get('redirect')) ||
+      getSafeCandidateRedirect(sessionStorage.getItem('post_auth_redirect'));
+    const returnToParam = effectiveRedirect
+      ? `&return_to=${encodeURIComponent(effectiveRedirect)}`
+      : '';
+    window.location.href = `${API_BASE_URL}/auth/google/candidate-register?origin=${encodeURIComponent(clientOrigin)}${returnToParam}`;
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -163,11 +208,41 @@ const Register: React.FC = () => {
       const response = await authService.register(payload);
 
       if (response.status === 200 || response.status === 201) {
+        let signedIn = false;
+        try {
+          justRegisteredRef.current = true;
+          const loginRes = await authService.login(payload.email, payload.password);
+          const { access_token, role: verifiedRole, fullname, user_id, profile_image_url } = loginRes.data;
+          dispatch(apiSlice.util.resetApiState());
+          dispatch(setCredentials({
+            user: payload.email,
+            role: verifiedRole as Role,
+            userId: user_id,
+            profileImageUrl: profile_image_url,
+          }));
+          localStorage.setItem('token', access_token);
+          localStorage.setItem('role', verifiedRole);
+          localStorage.setItem('fullname', fullname || payload.fullname || '');
+          localStorage.setItem('user_id', String(user_id));
+          localStorage.setItem('saved_email', payload.email);
+          if (profile_image_url) {
+            localStorage.setItem('profile_image_url', profile_image_url);
+          } else {
+            localStorage.removeItem('profile_image_url');
+          }
+          broadcastAuthLogin(user_id, payload.email, verifiedRole);
+          signedIn = true;
+        } catch {
+          justRegisteredRef.current = false;
+        }
+        setAutoLoggedIn(signedIn);
         setModalState({
           isOpen: true,
           type: 'success',
           title: 'Account Created!',
-          message: 'Your Candidate account has been registered successfully.'
+          message: signedIn && pendingRedirect
+            ? 'Your Candidate account has been created! Click continue to proceed to your selected job application.'
+            : 'Your Candidate account has been registered successfully.'
         });
       }
     } catch (error: any) {
@@ -261,8 +336,18 @@ const Register: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  if (modalState.type === 'success' || modalState.type === 'exists') {
-                    window.location.href = '/login';
+                  const effectiveRedirect =
+                    pendingRedirect ||
+                    getSafeCandidateRedirect(typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('post_auth_redirect') : '');
+                  if (modalState.type === 'success' && autoLoggedIn) {
+                    if (typeof sessionStorage !== 'undefined') {
+                      sessionStorage.removeItem('post_auth_redirect');
+                    }
+                    window.location.href = effectiveRedirect || '/candidate/dashboard';
+                  } else if (modalState.type === 'success' || modalState.type === 'exists') {
+                    window.location.href = effectiveRedirect
+                      ? `/login?redirect=${encodeURIComponent(effectiveRedirect)}`
+                      : '/login';
                   } else {
                     setModalState({ ...modalState, isOpen: false });
                   }
@@ -272,8 +357,15 @@ const Register: React.FC = () => {
                     'bg-gray-100 hover:bg-gray-200 text-gray-800'
                   }`}
               >
-                {modalState.type === 'success' ? 'Continue to Login' :
-                  modalState.type === 'exists' ? 'Go to Login' : 'Try Again'}
+                {modalState.type === 'success'
+                  ? autoLoggedIn
+                    ? pendingRedirect
+                      ? 'Continue to Job Application'
+                      : 'Continue to Dashboard'
+                    : 'Continue to Login'
+                  : modalState.type === 'exists'
+                    ? 'Go to Login'
+                    : 'Try Again'}
               </button>
             </div>
           </div>
@@ -481,7 +573,7 @@ const Register: React.FC = () => {
 
               <div className="flex flex-col-reverse sm:flex-row justify-between items-center gap-4 sm:gap-0 mt-8">
                 <a
-                  href="/login"
+                  href={pendingRedirect ? `/login?redirect=${encodeURIComponent(pendingRedirect)}` : '/login'}
                   className="inline-flex items-center justify-center min-h-[44px] text-sm font-medium text-[#D60041] hover:bg-red-50 px-3 py-2 rounded-md transition-colors w-full sm:w-auto text-center cursor-pointer touch-manipulation"
                 >
                   Sign in instead

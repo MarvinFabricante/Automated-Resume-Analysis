@@ -80,6 +80,8 @@ export interface ApplicationFormWizardProps {
   onOpenTips?: () => void;
   /** Whether to auto-show `before_upload` modal once per application session (default true) */
   autoShowUploadReminder?: boolean;
+  /** When true, Step 7 Documents starts empty for each new job application instead of carrying over prior uploads */
+  startWithEmptyDocuments?: boolean;
   applicationSessionKey?: string;
   onComplete: (profile: ApplicantProfileData) => void;
   onProfileChange?: (profile: ApplicantProfileData) => void;
@@ -146,15 +148,17 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
   submittingFinal = false,
   onOpenTips,
   autoShowUploadReminder = true,
+  startWithEmptyDocuments = false,
   applicationSessionKey = 'default',
   onComplete,
   onProfileChange,
 }) => {
-  const [profile, setProfile] = useState<ApplicantProfileData>(() =>
-    mergeApplicantProfile(initialProfile, accountEmail)
-  );
+  const [profile, setProfile] = useState<ApplicantProfileData>(() => {
+    const base = mergeApplicantProfile(initialProfile, accountEmail);
+    return startWithEmptyDocuments ? { ...base, documents: [] } : base;
+  });
   const [step, setStep] = useState<number>(
-    Math.min(8, Math.max(1, initialProfile?.draft_step || 1))
+    startWithEmptyDocuments ? 1 : Math.min(8, Math.max(1, initialProfile?.draft_step || 1))
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmedCorrect, setConfirmedCorrect] = useState(false);
@@ -170,9 +174,10 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
   const pendingOpenPickerAfterConsentRef = useRef(false);
   const [uploadingResume, setUploadingResume] = useState(false);
   const [autofillFeedback, setAutofillFeedback] = useState<{
-    type: 'success' | 'warning' | 'info';
+    type: 'success' | 'warning' | 'error' | 'info';
     text: string;
   } | null>(null);
+  const [docUploadError, setDocUploadError] = useState<string | null>(null);
 
   // Separate accessible reminder modal state (shown once per application, reopenable via tips icon)
   const sessionShownKey = `mariwasa_reminder_shown_${applicationSessionKey}`;
@@ -206,13 +211,16 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
   useEffect(() => {
     if (initialProfile) {
       const merged = mergeApplicantProfile(initialProfile, accountEmail);
-      setProfile(merged);
-      if (!initializedStepFromServerRef.current && merged.draft_step >= 1 && merged.draft_step <= 8) {
+      setProfile((prev) => ({
+        ...merged,
+        documents: startWithEmptyDocuments ? prev.documents : merged.documents,
+      }));
+      if (!initializedStepFromServerRef.current && !startWithEmptyDocuments && merged.draft_step >= 1 && merged.draft_step <= 8) {
         setStep(merged.draft_step);
         initializedStepFromServerRef.current = true;
       }
     }
-  }, [initialProfile, accountEmail]);
+  }, [initialProfile, accountEmail, startWithEmptyDocuments]);
 
   const markReminderShown = useCallback(
     (ctx: ReminderContext) => {
@@ -283,8 +291,16 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
             draft_step: nextStep,
           });
           if (isMountedRef.current) setSaveState('saved');
-        } catch {
-          if (isMountedRef.current) setSaveState('idle');
+        } catch (err: any) {
+          if (isMountedRef.current) {
+            setSaveState('idle');
+            const status = err?.response?.status;
+            const detail = err?.response?.data?.detail;
+            if (status === 422 && typeof detail === 'string') {
+              setErrors((prev) => ({ ...prev, 'personal.full_name': detail }));
+              toast.error(detail);
+            }
+          }
         }
       }, 750);
     },
@@ -420,7 +436,18 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
       const res = await recruitmentFlowService.autofillFromResume(file);
       const data = res.data;
-      const merged = mergeApplicantProfile(data.profile, accountEmail);
+      const mergedRaw = mergeApplicantProfile(data.profile, accountEmail);
+      const merged = startWithEmptyDocuments
+        ? {
+            ...mergedRaw,
+            documents: data.resume_document
+              ? [
+                  data.resume_document,
+                  ...profile.documents.filter((d) => d.type !== 'resume'),
+                ]
+              : profile.documents,
+          }
+        : mergedRaw;
       setProfile(merged);
       onProfileChange?.(merged);
 
@@ -438,22 +465,35 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
         });
         toast.success('Resume auto-fill completed.');
       } else {
+        const isOwnershipWarning =
+          data.error_category === 'ownership_ambiguous' ||
+          data.error_category === 'ownership_verification_unavailable';
+        const msg =
+          data.message ||
+          'Automatic auto-fill is unavailable right now. Your file is saved and you can fill in the form manually below.';
         setAutofillFeedback({
           type: 'warning',
-          text:
-            data.message ||
-            'Automatic auto-fill is unavailable right now. Your file is saved and you can fill in the form manually below.',
+          text: msg,
         });
+        if (isOwnershipWarning) {
+          toast.error(msg);
+        }
       }
     } catch (err: any) {
+      const status = err?.response?.status;
       const detail = err?.response?.data?.detail;
+      const isOwnershipReject = status === 422;
+      const fallbackMsg =
+        typeof detail === 'string' && !detail.includes('Traceback')
+          ? detail
+          : 'Automatic auto-fill is unavailable right now. You can continue filling in the form manually below.';
       setAutofillFeedback({
-        type: 'warning',
-        text:
-          typeof detail === 'string' && !detail.includes('Traceback')
-            ? detail
-            : 'Automatic auto-fill is unavailable right now. You can continue filling in the form manually below.',
+        type: isOwnershipReject ? 'error' : 'warning',
+        text: fallbackMsg,
       });
+      if (isOwnershipReject || status === 503) {
+        toast.error(fallbackMsg);
+      }
     } finally {
       setUploadingResume(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -651,18 +691,26 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingDoc(true);
+    setDocUploadError(null);
     try {
       const res = await recruitmentFlowService.uploadSupportingDocument(file, selectedDocType);
       const uploadedDoc = res.data?.document;
-      const docs =
-        res.data?.documents ||
-        (uploadedDoc ? [...profile.documents, uploadedDoc] : profile.documents);
+      const docs = startWithEmptyDocuments
+        ? uploadedDoc
+          ? [...profile.documents, uploadedDoc]
+          : profile.documents
+        : res.data?.documents ||
+          (uploadedDoc ? [...profile.documents, uploadedDoc] : profile.documents);
       updateProfile((prev) => ({ ...prev, documents: docs }));
       toast.success(`Uploaded ${file.name}`);
     } catch (err: any) {
-      toast.error(
-        err?.response?.data?.detail || 'Could not upload document. Check file type and size.'
-      );
+      const detail = err?.response?.data?.detail;
+      const errMsg =
+        typeof detail === 'string' && !detail.includes('Traceback')
+          ? detail
+          : 'Could not upload document. Check file type and size.';
+      setDocUploadError(errMsg);
+      toast.error(errMsg);
     } finally {
       setUploadingDoc(false);
       e.target.value = '';
@@ -670,6 +718,13 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
   };
 
   const removeDocument = async (idx: number) => {
+    if (startWithEmptyDocuments) {
+      updateProfile((prev) => ({
+        ...prev,
+        documents: prev.documents.filter((_, i) => i !== idx),
+      }));
+      return;
+    }
     try {
       const res = await recruitmentFlowService.deleteSupportingDocument(idx);
       const docs = res.data?.documents ?? profile.documents.filter((_, i) => i !== idx);
@@ -823,8 +878,10 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                     </h3>
                   </div>
                   <p className="text-xs text-slate-600 mt-1">
-                    PDF or DOCX up to 10 MB. Filled fields are labelled &quot;Filled from your
-                    resume&quot;; missing or uncertain fields stay blank for you to complete.
+                    PDF or DOCX up to 10 MB. Please upload your own resume containing your
+                    registered account name and email address. Filled fields are labelled
+                    &quot;Filled from your resume&quot;; missing or uncertain fields stay blank for
+                    you to complete.
                   </p>
                 </div>
 
@@ -870,14 +927,19 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
               {autofillFeedback && (
                 <div
+                  role={autofillFeedback.type === 'error' ? 'alert' : 'status'}
                   className={`rounded-lg border p-3 text-xs sm:text-sm flex items-start gap-2 ${
                     autofillFeedback.type === 'success'
                       ? 'bg-slate-50 border-slate-300 text-slate-800'
-                      : 'bg-amber-50 border-amber-300 text-amber-900'
+                      : autofillFeedback.type === 'error'
+                        ? 'bg-red-50 border-red-300 text-red-900'
+                        : 'bg-amber-50 border-amber-300 text-amber-900'
                   }`}
                 >
                   {autofillFeedback.type === 'success' ? (
                     <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-slate-700" />
+                  ) : autofillFeedback.type === 'error' ? (
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-700" />
                   ) : (
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
                   )}
@@ -1767,7 +1829,10 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
               <select
                 value={selectedDocType}
-                onChange={(e) => setSelectedDocType(e.target.value)}
+                onChange={(e) => {
+                  setSelectedDocType(e.target.value);
+                  setDocUploadError(null);
+                }}
                 aria-label="Document type"
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
               >
@@ -1800,6 +1865,16 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                 />
               </label>
             </div>
+
+            {docUploadError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-300 bg-red-50 p-3 text-xs sm:text-sm text-red-900 flex items-start gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-700" />
+                <span>{docUploadError}</span>
+              </div>
+            )}
 
             {profile.documents.length === 0 ? (
               <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
