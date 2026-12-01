@@ -1,6 +1,54 @@
 import pytest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from app.models.job_description import JobDescription, JobType
+
+
+async def _with_eligibility(client, payload: dict) -> dict:
+    form = {
+        "personal_info": {
+            "full_name": payload.get("candidate_name") or "Applicant",
+            "contact_email": payload.get("candidate_email") or "test@example.com",
+            "phone": payload.get("phone") or "",
+        },
+        "education_entries": (
+            [{"level": "Bachelor's Degree", "degree_or_course": payload["degree"]}]
+            if payload.get("degree")
+            else [{"level": "Bachelor's Degree", "degree_or_course": "BS CS"}]
+        ),
+        "work_experience_entries": (
+            [
+                {
+                    "job_title": payload.get("job_title") or "Specialist",
+                    "company": "Corp",
+                    "duration_months": int(payload.get("years_experience") or 3) * 12,
+                }
+            ]
+        ),
+        "skills": [{"name": s} for s in (payload.get("skills") or [])],
+        "certifications_trainings": [],
+        "languages": [],
+        "availability": {},
+        "documents": [],
+    }
+    chk_res = await client.post(
+        f"/application-flow/jobs/{payload['job_id']}/eligibility-check",
+        json={"form_snapshot": form, "followup_answers": []},
+    )
+    assert chk_res.status_code == 200, chk_res.text
+    chk = chk_res.json()
+    if not chk["passed"]:
+        ack_res = await client.post(
+            f"/application-flow/evaluations/{chk['evaluation_id']}/acknowledge",
+            json={"inputs_hash": chk["inputs_hash"]},
+        )
+        assert ack_res.status_code == 200
+    return {
+        **payload,
+        "form_snapshot": form,
+        "followup_answers": [],
+        "eligibility_evaluation_id": chk["evaluation_id"],
+        "eligibility_inputs_hash": chk["inputs_hash"],
+    }
 
 
 @pytest.fixture
@@ -23,13 +71,16 @@ async def test_job_application_crud_endpoints(client, db_session, mock_celery_ta
     await db_session.commit()
 
     # Submit application
-    app_payload = {
-        "job_id": "JOB-CTRL-01",
-        "candidate_name": "Alice Architect",
-        "candidate_email": "alice.arch@example.com",
-        "phone": "+639112223344",
-        "skills": ["Python", "Microservices", "Docker"]
-    }
+    app_payload = await _with_eligibility(
+        client,
+        {
+            "job_id": "JOB-CTRL-01",
+            "candidate_name": "Alice Architect",
+            "candidate_email": "alice.arch@example.com",
+            "phone": "+639112223344",
+            "skills": ["Python", "Microservices", "Docker"],
+        },
+    )
     create_res = await client.post("/applications/", json=app_payload)
     assert create_res.status_code == 201
     data = create_res.json()
@@ -57,12 +108,9 @@ async def test_job_application_crud_endpoints(client, db_session, mock_celery_ta
     assert patch_res.status_code == 200
     assert patch_res.json()["status"] == "TECHNICAL INTERVIEW"
 
-    # Delete application (204)
+    # Hard-delete is forbidden by retention policy (403)
     del_res = await client.delete(f"/applications/{app_id}")
-    assert del_res.status_code == 204
-
-    # Delete non-existent
-    assert (await client.delete("/applications/999999")).status_code == 404
+    assert del_res.status_code == 403
 
 
 @pytest.mark.asyncio
@@ -108,7 +156,8 @@ async def test_duplicate_application_controller_block_and_check(client, db_sessi
     assert chk_res1.json()["is_duplicate"] is False
 
     # First application succeeds
-    res1 = await client.post("/applications/", json=app_payload)
+    ready_payload = await _with_eligibility(client, app_payload)
+    res1 = await client.post("/applications/", json=ready_payload)
     assert res1.status_code == 201
 
     # Check duplicate endpoint now indicates duplicate
@@ -117,7 +166,7 @@ async def test_duplicate_application_controller_block_and_check(client, db_sessi
     assert chk_res2.json()["is_duplicate"] is True
 
     # Second application for same role and applicant is blocked by policy (409 Conflict)
-    res2 = await client.post("/applications/", json=app_payload)
+    res2 = await client.post("/applications/", json=ready_payload)
     assert res2.status_code == 409
     assert "Duplicate application" in res2.json()["detail"]
 
@@ -153,17 +202,21 @@ async def test_new_application_updates_hr_dashboard_counts_list_and_invalidates_
     async def capture_clear(pattern: str):
         cleared_patterns.append(pattern)
 
+    rt_payload = await _with_eligibility(
+        client,
+        {
+            "job_id": "JOB-HR-RT-01",
+            "candidate_name": "Realtime Applicant",
+            "candidate_email": "realtime.app@example.com",
+            "skills": ["Scheduling", "SAP"],
+            "years_experience": 3,
+        },
+    )
     with patch("app.utils.cache.clear_cache_pattern", side_effect=capture_clear), \
          patch("app.services.notification_service.manager.broadcast", new_callable=AsyncMock) as mock_ws:
         create_res = await client.post(
             "/applications/",
-            json={
-                "job_id": "JOB-HR-RT-01",
-                "candidate_name": "Realtime Applicant",
-                "candidate_email": "realtime.app@example.com",
-                "skills": ["Scheduling", "SAP"],
-                "years_experience": 3,
-            },
+            json=rt_payload,
         )
         assert create_res.status_code == 201
         created_id = create_res.json()["id"]
@@ -398,15 +451,19 @@ async def test_archived_job_rejects_new_applications_and_retains_existing(
     await db_session.commit()
 
     # Candidate applies and gets hired while posting is active
-    app_res = await client.post(
-        "/applications/",
-        json={
+    fill_payload = await _with_eligibility(
+        client,
+        {
             "job_id": "JOB-FILL-ARCHIVE-CTRL",
             "candidate_name": "Filled Role Hire",
             "candidate_email": "filled.hire@example.com",
             "skills": ["Chemistry", "ISO 9001"],
             "years_experience": 4,
         },
+    )
+    app_res = await client.post(
+        "/applications/",
+        json=fill_payload,
     )
     assert app_res.status_code == 201
     existing_app_id = app_res.json()["id"]
@@ -417,8 +474,17 @@ async def test_archived_job_rejects_new_applications_and_retains_existing(
     )
     assert status_res.status_code == 200
 
-    # Admin archives the filled job
-    arch_res = await client.patch("/admins/archive-job/JOB-FILL-ARCHIVE-CTRL")
+    # HR archives the filled job (Admin is blocked from job mutations in Phase 5)
+    from app.models import Admin, HR
+    from app.utils.auth import create_access_token, hash_password
+    adm = Admin(fullname="Arch Admin", email="arch.admin@mariwasa.com", password=hash_password("Test123!"), role="ADMIN")
+    hr = HR(fullname="Arch HR", email="arch.hr@mariwasa.com", password=hash_password("Test123!"), role="HR", company_name="Mariwasa Siam Ceramics")
+    db_session.add_all([adm, hr])
+    await db_session.commit()
+    adm_hdrs = {"Authorization": f"Bearer {create_access_token({'sub': adm.email, 'id': adm.id, 'role': 'ADMIN'})}"}
+    hr_hdrs = {"Authorization": f"Bearer {create_access_token({'sub': hr.email, 'id': hr.id, 'role': 'HR'})}"}
+    assert (await client.patch("/admins/archive-job/JOB-FILL-ARCHIVE-CTRL", headers=adm_hdrs)).status_code == 403
+    arch_res = await client.patch("/admins/archive-job/JOB-FILL-ARCHIVE-CTRL", headers=hr_hdrs)
     assert arch_res.status_code == 200
     assert arch_res.json()["is_active"] is False
 

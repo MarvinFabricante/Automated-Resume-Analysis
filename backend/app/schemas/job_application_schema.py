@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, field_validator, computed_field
+from pydantic import BaseModel, EmailStr, Field, field_validator, computed_field
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 from app.services.requirement_rules import extract_criterion_status, STATUS_MANUAL_REVIEW
@@ -8,6 +8,12 @@ class JobInfo(BaseModel):
     job_title: str
     location: str
     department: str
+    assessment_form_url: Optional[str] = Field(default=None, exclude=True)
+
+    @computed_field
+    @property
+    def job_has_assessment(self) -> bool:
+        return bool(self.assessment_form_url)
 
     class Config:
         from_attributes = True
@@ -69,6 +75,20 @@ class JobApplicationBase(BaseModel):
     source: Optional[str] = "Online"
     import_origin: Optional[str] = None
     imported_by: Optional[str] = None
+    form_snapshot: Optional[Dict[str, Any]] = None
+    field_sources: Optional[Dict[str, Any]] = None
+    followup_questions: Optional[List[Dict[str, Any]]] = None
+    followup_answers: Optional[List[Dict[str, Any]]] = None
+    eligibility_evaluation_id: Optional[int] = None
+    eligibility_inputs_hash: Optional[str] = None
+    eligibility_snapshot: Optional[Dict[str, Any]] = None
+    below_minimum_proceeded: Optional[bool] = False
+    below_minimum_acknowledged_at: Optional[datetime] = None
+    eligibility_flag: Optional[str] = None
+    hr_decision: Optional[str] = None
+    hr_decision_note: Optional[str] = None
+    hr_decision_at: Optional[datetime] = None
+    hr_decision_by: Optional[str] = None
 
     @field_validator("years_experience", "total_experience_months", mode="before")
     @classmethod
@@ -154,7 +174,7 @@ class RecommendedPositionSummary(BaseModel):
     job_title: str
     department: Optional[str] = ""
     location: Optional[str] = ""
-    match_percentage: float
+    match_percentage: Optional[float] = None
     match_level: Optional[str] = None
     skills_score: Optional[float] = None
     experience_score: Optional[float] = None

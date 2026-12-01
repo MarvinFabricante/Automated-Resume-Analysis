@@ -195,7 +195,7 @@ async def test_application_endpoint_blocks_below_requirements_and_allows_qualifi
     await db_session.commit()
 
     with patch("app.tasks.analyze_application_task.delay"):
-        # 1. Online applicant well below accepted requirements -> BLOCKED (400)
+        # 1. Online applicant bypassing eligibility check -> BLOCKED (400)
         blocked_res = await client.post(
             "/applications/",
             json={
@@ -208,18 +208,87 @@ async def test_application_endpoint_blocks_below_requirements_and_allows_qualifi
             },
         )
         assert blocked_res.status_code == 400
-        assert "below accepted requirements" in blocked_res.json()["detail"].lower()
+        assert "eligibility check required" in blocked_res.json()["detail"].lower()
 
-        # 2. Qualified online applicant -> ACCEPTED (201)
+        # 1b. Below-threshold applicant without recorded server acknowledgement -> BLOCKED (400),
+        # then ALLOWED (201) with flag once server acknowledgement is recorded
+        low_form = {
+            "personal_info": {"full_name": "Unqualified Applicant", "contact_email": "unqualified@example.com"},
+            "education_entries": [{"level": "High School", "degree_or_course": "High School Diploma"}],
+            "work_experience_entries": [],
+            "skills": [{"name": "Cooking"}, {"name": "Baking"}],
+            "certifications_trainings": [],
+            "languages": [],
+            "availability": {},
+            "documents": [],
+        }
+        chk_low = (
+            await client.post(
+                "/application-flow/jobs/JOB-GATE-API/eligibility-check",
+                json={"form_snapshot": low_form, "followup_answers": []},
+            )
+        ).json()
+        assert chk_low["passed"] is False
+
+        unack_res = await client.post(
+            "/applications/",
+            json={
+                "job_id": "JOB-GATE-API",
+                "candidate_name": "Unqualified Applicant",
+                "candidate_email": "unqualified@example.com",
+                "form_snapshot": low_form,
+                "followup_answers": [],
+                "eligibility_evaluation_id": chk_low["evaluation_id"],
+                "eligibility_inputs_hash": chk_low["inputs_hash"],
+            },
+        )
+        assert unack_res.status_code == 400
+        assert "acknowledgement" in unack_res.json()["detail"].lower()
+
+        # 2. Qualified online applicant passing eligibility check -> ACCEPTED (201)
+        qual_form = {
+            "personal_info": {"full_name": "Qualified Engineer", "contact_email": "qualified.qa@example.com", "phone": "09171234567"},
+            "education_entries": [{"level": "Bachelor's Degree", "degree_or_course": "Bachelor of Science in Industrial Engineering"}],
+            "work_experience_entries": [
+                {
+                    "job_title": "Quality Assurance Engineer",
+                    "company": "Mariwasa",
+                    "duration_months": 36,
+                    "responsibilities": ["Led ISO 9001 audits, quality control inspections, and Six Sigma root cause analysis."],
+                }
+            ],
+            "skills": [
+                {"name": "Quality Control"},
+                {"name": "ISO 9001"},
+                {"name": "Six Sigma"},
+                {"name": "Root Cause Analysis"},
+            ],
+            "certifications_trainings": [],
+            "languages": [],
+            "availability": {},
+            "documents": [],
+        }
+        chk_ok = (
+            await client.post(
+                "/application-flow/jobs/JOB-GATE-API/eligibility-check",
+                json={"form_snapshot": qual_form, "followup_answers": []},
+            )
+        ).json()
+        assert chk_ok["passed"] is True
+
         ok_res = await client.post(
             "/applications/",
             json={
                 "job_id": "JOB-GATE-API",
                 "candidate_name": "Qualified Engineer",
                 "candidate_email": "qualified.qa@example.com",
-                "skills": ["Quality Control", "ISO 9001", "Six Sigma"],
+                "skills": ["Quality Control", "ISO 9001", "Six Sigma", "Root Cause Analysis"],
                 "years_experience": 3,
                 "degree": "Bachelor of Science in Industrial Engineering",
+                "form_snapshot": qual_form,
+                "followup_answers": [],
+                "eligibility_evaluation_id": chk_ok["evaluation_id"],
+                "eligibility_inputs_hash": chk_ok["inputs_hash"],
             },
         )
         assert ok_res.status_code == 201, ok_res.text

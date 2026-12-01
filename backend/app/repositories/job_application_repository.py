@@ -186,7 +186,7 @@ async def get_all(db: AsyncSession) -> List[JobApplication]:
 
 async def get_all_summaries(db: AsyncSession) -> List[Dict[str, Any]]:
     """Get lightweight dashboard summary rows via SQL column projection (checks Redis cache first)."""
-    cache_key = "all_apps:summaries:list:v4"
+    cache_key = "all_apps:summaries:list:v5"
     cached = await get_cache(cache_key)
     if cached is not None:
         return cached
@@ -231,6 +231,10 @@ async def get_all_summaries(db: AsyncSession) -> List[Dict[str, Any]]:
             JobApplication.source,
             JobApplication.import_origin,
             JobApplication.imported_by,
+            JobApplication.eligibility_evaluation_id,
+            JobApplication.below_minimum_proceeded,
+            JobApplication.below_minimum_acknowledged_at,
+            JobApplication.eligibility_flag,
             JobApplication.status,
             JobApplication.created_at,
             JobApplication.updated_at,
@@ -294,6 +298,14 @@ async def get_all_summaries(db: AsyncSession) -> List[Dict[str, Any]]:
             "source": row.source or "Online",
             "import_origin": row.import_origin,
             "imported_by": row.imported_by,
+            "eligibility_evaluation_id": row.eligibility_evaluation_id,
+            "below_minimum_proceeded": bool(row.below_minimum_proceeded),
+            "below_minimum_acknowledged_at": (
+                row.below_minimum_acknowledged_at.isoformat()
+                if row.below_minimum_acknowledged_at
+                else None
+            ),
+            "eligibility_flag": row.eligibility_flag,
             "status": row.status,
             "created_at": row.created_at.isoformat() if row.created_at else None,
             "updated_at": row.updated_at.isoformat() if row.updated_at else None,

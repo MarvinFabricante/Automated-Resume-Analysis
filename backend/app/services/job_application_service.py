@@ -522,6 +522,18 @@ async def create_job_application(
         elif policy == "version":
             # Update/version existing record without creating double records
             from datetime import datetime
+            ev_version = None
+            derived_version = {}
+            if not is_imported and job_desc is not None:
+                from app.services.eligibility_flow_service import verify_server_submit_gate
+                ev_version, derived_version = await verify_server_submit_gate(
+                    db,
+                    user_id=auth_user_id,
+                    account_email=account_email,
+                    job=job_desc,
+                    application_in=application_in,
+                    existing_application_id=existing_app.id,
+                )
             data = application_in.model_dump()
             if 'job_id' in data:
                 del data['job_id']
@@ -529,12 +541,19 @@ async def create_job_application(
                 data['user_id'] = auth_user_id
             _sanitize_application_payload(data)
             _apply_experience_gap_evaluation(data, job_desc)
+            if derived_version:
+                for dk, dv in derived_version.items():
+                    if dv is not None or dk in ("eligibility_flag", "below_minimum_acknowledged_at"):
+                        data[dk] = dv
             valid_cols = set(JobApplication.__table__.columns.keys())
             for k, v in data.items():
-                if v is not None and k in valid_cols:
+                if (v is not None or k in ("eligibility_flag", "below_minimum_acknowledged_at")) and k in valid_cols:
                     setattr(existing_app, k, v)
             existing_app.updated_at = datetime.utcnow()
             updated_app = await JobApplicationRepository.update(db, existing_app)
+            if ev_version is not None:
+                ev_version.application_id = updated_app.id
+                await db.commit()
             try:
                 from app.tasks import analyze_application_task
                 analyze_application_task.delay(updated_app.id)
@@ -626,165 +645,54 @@ async def create_job_application(
     _sanitize_application_payload(data)
     _apply_experience_gap_evaluation(data, job_desc)
 
-    # ── Minimum Accepted Requirements Enforcement Gate ───────────────────────
-    # Block online candidate applications that fall below the job's accepted
-    # requirements (configured minimum_match_score / core required criteria).
-    # HR physical/walk-in imports (source='Imported') are exempt so HR can log
-    # walk-in submissions into their archive as needed.
+    # ── Phase 3: Server Submit Gate (Soft Eligibility Check + Hash + Below-Minimum Acknowledgement) ──
+    # Online submissions require a stored EligibilityEvaluation whose inputs_hash matches the
+    # submitted form_snapshot + followup_answers, plus server-recorded acknowledgement timestamp
+    # when below threshold. HR physical/walk-in imports (source='Imported') remain exempt.
+    verified_ev = None
     if not is_imported and job_desc is not None:
-        from app.services.requirement_rules import normalize_requirement_text as _norm_req
-        has_configured_reqs = any(
-            _norm_req(getattr(job_desc, attr, None))
-            for attr in (
-                "skills_requirements",
-                "experience_requirements",
-                "education_requirements",
-                "certifications_requirements",
-            )
+        from app.services.eligibility_flow_service import verify_server_submit_gate
+        verified_ev, derived_fields = await verify_server_submit_gate(
+            db,
+            user_id=auth_user_id,
+            account_email=account_email,
+            job=job_desc,
+            application_in=application_in,
         )
-        if has_configured_reqs:
-            try:
-                from app.services.job_matching_service import calculate_match_score, get_current_matching_config
-                try:
-                    from app.services.system_config_service import get_matching_parameters
-                    matching_config = await get_matching_parameters(db)
-                except Exception:
-                    matching_config = get_current_matching_config()
-
-                eval_skills = data.get("skills") or []
-                eval_degree = data.get("degree") or data.get("candidate_degree") or ""
-                eval_college = data.get("college") or ""
-                eval_certs = data.get("certifications") or data.get("candidate_certifications") or ""
-                eval_years = _resolve_application_years(
-                    total_months=data.get("total_experience_months") or 0,
-                    work_experiences=data.get("work_experiences"),
-                    relevance=data.get("relevance") or "",
-                    relevant_experience=data.get("relevant_experience") or "",
-                )
-                eval_exp_parts = []
-                if data.get("job_title") or data.get("company"):
-                    eval_exp_parts.append(
-                        f"{data.get('job_title') or ''} at {data.get('company') or ''}".strip(" at")
-                    )
-                if data.get("relevance"):
-                    eval_exp_parts.append(str(data["relevance"]))
-                if data.get("relevant_experience"):
-                    eval_exp_parts.append(str(data["relevant_experience"]))
-
-                eval_resume = {
-                    "fullname": data.get("candidate_name") or "",
-                    "email": data.get("candidate_email") or "",
-                    "phone": data.get("phone") or "",
-                    "location": data.get("location") or "",
-                    "job_title": data.get("job_title") or "",
-                    "skills": " | ".join(eval_skills) if isinstance(eval_skills, list) else str(eval_skills),
-                    "skills_list": eval_skills if isinstance(eval_skills, list) else [],
-                    "experience": " | ".join(p for p in eval_exp_parts if p),
-                    "work_experiences": data.get("work_experiences") or [],
-                    "total_experience_months": data.get("total_experience_months") or 0,
-                    "years_experience": eval_years,
-                    "education": " - ".join(p for p in [eval_degree, eval_college] if p),
-                    "degree": eval_degree,
-                    "highest_degree": eval_degree,
-                    "highest_educational_attainment": data.get("highest_educational_attainment") or eval_degree,
-                    "education_entries": data.get("education_entries") or [],
-                    "certifications": eval_certs,
-                    "candidate_certifications": eval_certs,
-                    "clarification_responses": data.get("clarification_responses") or [],
-                    "completeness_score": data.get("completeness_score"),
-                }
-
-                elig_res = calculate_match_score(
-                    eval_resume,
-                    job_desc,
-                    use_ai=False,
-                    matching_config=matching_config,
-                    log_prediction=False,
-                )
-
-                # Hybrid ATS + Redis-cached Gemini Flash-Lite Eligibility Verification:
-                # Uses 0 Gemini calls for unmistakable passes/failures; invokes cached Flash-Lite
-                # ONLY for borderline or padded/suspect applications to block unqualified applicants
-                # who slipped past literal keyword padding and rescue genuine semantic equivalents.
-                is_eligible = bool(elig_res.get("eligible_to_apply", elig_res.get("meets_threshold", True)))
-                reasons = list(elig_res.get("eligibility_reasons") or [])
-                ai_tips: list[str] = []
-                try:
-                    from app.services.gemini_service import (
-                        gemini_verify_application_eligibility,
-                        should_invoke_gemini_for_eligibility,
-                    )
-                    should_ai_elig, _ = should_invoke_gemini_for_eligibility(elig_res)
-                    if should_ai_elig:
-                        job_payload = {
-                            "job_id": getattr(job_desc, "job_id", db_job_id),
-                            "job_title": getattr(job_desc, "job_title", ""),
-                            "department": getattr(job_desc, "department", ""),
-                            "description": getattr(job_desc, "description", ""),
-                            "skills_requirements": getattr(job_desc, "skills_requirements", ""),
-                            "experience_requirements": getattr(job_desc, "experience_requirements", ""),
-                            "education_requirements": getattr(job_desc, "education_requirements", ""),
-                            "certifications_requirements": getattr(job_desc, "certifications_requirements", ""),
-                        }
-                        ai_elig = gemini_verify_application_eligibility(eval_resume, job_payload, elig_res)
-                        if ai_elig:
-                            ai_conf = float(ai_elig.get("confidence") or 0.0)
-                            ai_tips = list(ai_elig.get("improvement_tips") or [])
-                            if not ai_elig.get("eligible") and ai_conf >= 0.65:
-                                is_eligible = False
-                                ai_block_reasons = list(ai_elig.get("blocking_reasons") or [])
-                                if ai_block_reasons:
-                                    for r_item in ai_block_reasons:
-                                        if r_item not in reasons:
-                                            reasons.append(r_item)
-                                elif ai_elig.get("summary"):
-                                    reasons.append(ai_elig["summary"])
-                            elif (
-                                not is_eligible
-                                and ai_elig.get("eligible") is True
-                                and ai_conf >= 0.85
-                                and float(elig_res.get("match_percentage") or 0.0) >= max(15.0, float(elig_res.get("minimum_match_score") or 30.0) - 10.0)
-                                and not any(
-                                    isinstance(ev, dict) and str(ev.get("answer") or "").lower() == "no"
-                                    for ev in (elig_res.get("requirement_evaluations") or [])
-                                )
-                            ):
-                                is_eligible = True
-                                reasons = []
-                except Exception as ai_elig_err:
-                    logger.debug(f"AI eligibility check fell back to deterministic ATS gate: {ai_elig_err}")
-
-                if not is_eligible:
-                    from fastapi import HTTPException, status as http_status
-                    score_val = float(elig_res.get("match_percentage") or 0.0)
-                    min_req = float(elig_res.get("minimum_match_score") or 30.0)
-                    if not reasons:
-                        reasons = [
-                            f"Your profile match score ({score_val:.1f}%) is below the minimum accepted requirement ({min_req:.1f}%)."
-                        ]
-                    tips_suffix = f" Suggestion: {ai_tips[0]}" if ai_tips else ""
-                    raise HTTPException(
-                        status_code=http_status.HTTP_400_BAD_REQUEST,
-                        detail=(
-                            f"Application blocked — below accepted requirements for {getattr(job_desc, 'job_title', 'this position')}. "
-                            + " ".join(reasons)
-                            + tips_suffix
-                            + " Please update your resume/qualifications or apply for a better-matched position."
-                        ),
-                    )
-            except HTTPException:
-                raise
-            except Exception as elig_err:
-                logger.warning(f"Eligibility check notice for job {db_job_id}: {elig_err}")
+        for dk, dv in derived_fields.items():
+            if dv is not None or dk in ("eligibility_flag", "below_minimum_acknowledged_at"):
+                data[dk] = dv
 
     from app.services.retention_service import compute_email_hash
+    from app.services.job_description_service import (
+        finalize_slot_warnings_and_autoclose,
+        release_job_application_slot,
+        reserve_job_application_slot_atomic,
+    )
     data["email_hash"] = compute_email_hash(account_email or data.get("candidate_email") or submitted_email)
 
-    # Create the application via repository
-    new_application = await JobApplicationRepository.create(db, {
-        "job_id": db_job_id,
-        **data
-    })
+    # ── Phase 5: Atomic DB-layer slot reservation (prevents concurrent race past max_applications or closing_at) ──
+    await reserve_job_application_slot_atomic(db, db_job_id)
+
+    try:
+        # Create the application via repository
+        new_application = await JobApplicationRepository.create(db, {
+            "job_id": db_job_id,
+            **data
+        })
+    except Exception:
+        await release_job_application_slot(db, db_job_id)
+        raise
+
+    if verified_ev is not None and new_application is not None:
+        verified_ev.application_id = new_application.id
+        await db.commit()
+
+    # Sync exact count & fire 80%-cap HR warning or immediate cap_reached auto-close
+    try:
+        await finalize_slot_warnings_and_autoclose(db, db_job_id)
+    except Exception as autoclose_err:
+        logger.warning("Post-submit auto-close/warning check failed for job_pk=%s: %s", db_job_id, autoclose_err)
 
     # Trigger notifications (always send candidate notifications to account login email!)
     notification_target_email = account_email or application_in.candidate_email
@@ -879,6 +787,14 @@ def serialize_application_summary(app: JobApplication) -> dict:
         "highest_educational_attainment": app.highest_educational_attainment,
         "experience_gaps": app.experience_gaps,
         "ai_powered": bool(app.ai_powered),
+        "eligibility_evaluation_id": getattr(app, "eligibility_evaluation_id", None),
+        "below_minimum_proceeded": bool(getattr(app, "below_minimum_proceeded", False)),
+        "below_minimum_acknowledged_at": (
+            app.below_minimum_acknowledged_at.isoformat()
+            if getattr(app, "below_minimum_acknowledged_at", None)
+            else None
+        ),
+        "eligibility_flag": getattr(app, "eligibility_flag", None),
         "status": app.status,
         "created_at": app.created_at.isoformat() if app.created_at else None,
         "updated_at": app.updated_at.isoformat() if app.updated_at else None,
@@ -1083,13 +999,18 @@ async def get_applications_by_job(
     db: AsyncSession,
     job_id: int,
     shortlist_eligible: bool = False,
+    below_minimum_proceeded: Optional[bool] = None,
 ):
-    """Get all applications for a specific job (optionally excluding withdrawn & resolved statuses for shortlisting)."""
+    """Get all applications for a specific job (optionally excluding withdrawn & resolved statuses or filtering by below_minimum_proceeded)."""
     applications = await JobApplicationRepository.get_by_job_id(db, job_id)
     if shortlist_eligible:
         from app.services.status_management_service import is_shortlist_eligible_status
         applications = [
             a for a in applications if is_shortlist_eligible_status(getattr(a, "status", None))
+        ]
+    if below_minimum_proceeded is not None:
+        applications = [
+            a for a in applications if bool(getattr(a, "below_minimum_proceeded", False)) is bool(below_minimum_proceeded)
         ]
     return _enrich_applications(applications, bulk_mode=len(applications) > 25)
 
@@ -1122,11 +1043,17 @@ def _filter_sort_slice_applications(
     sort_by: Optional[str] = None,
     limit: Optional[int] = None,
     offset: int = 0,
+    below_minimum_proceeded: Optional[bool] = None,
 ) -> list:
-    """Filter by position, sort deterministically by score or date, and slice for pagination."""
+    """Filter by position or below_minimum_proceeded, sort deterministically by score or date, and slice for pagination."""
     from datetime import datetime
 
     filtered = items
+    if below_minimum_proceeded is not None:
+        filtered = [
+            item for item in filtered
+            if bool(_get_item_attr(item, "below_minimum_proceeded", False)) is bool(below_minimum_proceeded)
+        ]
     if position and position.strip() and position.strip().lower() not in ("all", "all jobs"):
         pos_q = position.strip().lower()
         filtered = [
@@ -1186,8 +1113,9 @@ async def get_all_applications(
     limit: Optional[int] = None,
     offset: int = 0,
     shortlist_eligible: bool = False,
+    below_minimum_proceeded: Optional[bool] = None,
 ):
-    """Get all job applications, with optional position filter, shortlist-eligibility filter, score/date sorting, and pagination."""
+    """Get all job applications, with optional position filter, shortlist-eligibility filter, below-minimum filter, score/date sorting, and pagination."""
     applications = await JobApplicationRepository.get_all(db)
     if shortlist_eligible:
         from app.services.status_management_service import is_shortlist_eligible_status
@@ -1196,7 +1124,12 @@ async def get_all_applications(
         ]
     enriched = _enrich_applications(applications, bulk_mode=True)
     return _filter_sort_slice_applications(
-        enriched, position=position, sort_by=sort_by, limit=limit, offset=offset
+        enriched,
+        position=position,
+        sort_by=sort_by,
+        limit=limit,
+        offset=offset,
+        below_minimum_proceeded=below_minimum_proceeded,
     )
 
 
@@ -1207,6 +1140,7 @@ async def get_all_applications_summary(
     limit: Optional[int] = None,
     offset: int = 0,
     shortlist_eligible: bool = False,
+    below_minimum_proceeded: Optional[bool] = None,
 ) -> list[dict]:
     """Return fast column-projected summary dictionaries for large HR Dashboard loads."""
     summaries = await JobApplicationRepository.get_all_summaries(db)
@@ -1216,7 +1150,12 @@ async def get_all_applications_summary(
             s for s in summaries if is_shortlist_eligible_status(_get_item_attr(s, "status"))
         ]
     return _filter_sort_slice_applications(
-        summaries, position=position, sort_by=sort_by, limit=limit, offset=offset
+        summaries,
+        position=position,
+        sort_by=sort_by,
+        limit=limit,
+        offset=offset,
+        below_minimum_proceeded=below_minimum_proceeded,
     )
 
 
@@ -1480,7 +1419,11 @@ async def delete_application(db: AsyncSession, application_id: int) -> Optional[
     if not db_application:
         return None
 
+    target_job_id = getattr(db_application, "job_id", None)
     await JobApplicationRepository.delete(db, db_application)
+    if target_job_id:
+        from app.services.job_description_service import release_job_application_slot
+        await release_job_application_slot(db, target_job_id)
     return db_application
 
 

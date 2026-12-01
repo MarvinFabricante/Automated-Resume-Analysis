@@ -354,7 +354,7 @@ setup_cloudflare_tunnel() {
         while [ -z "$ACTIVE_TUNNEL_URL" ] && [ "$waited" -lt "$max_wait" ]; do
             sleep 2
             waited=$((waited + 2))
-            ACTIVE_TUNNEL_URL=$(docker logs "$TUNNEL_CONTAINER" 2>&1 | grep -oP 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' | tail -1 || true)
+            ACTIVE_TUNNEL_URL=$(docker logs "$TUNNEL_CONTAINER" 2>&1 | grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' | grep -v '^https://api\.' | tail -1 || true)
             if [ -z "$ACTIVE_TUNNEL_URL" ]; then
                 echo -e "  ... waiting for Cloudflare edge assignment (${waited}/${max_wait}s)"
             fi
@@ -392,7 +392,7 @@ sync_env_file() {
 
     # 1. Update or append PUBLIC_BASE_URL
     if grep -q "^PUBLIC_BASE_URL=" "$ENV_FILE" 2>/dev/null; then
-        sed -i "s|^PUBLIC_BASE_URL=.*|PUBLIC_BASE_URL=$tunnel_url|" "$ENV_FILE"
+        sed -i.bak "s|^PUBLIC_BASE_URL=.*|PUBLIC_BASE_URL=$tunnel_url|" "$ENV_FILE" && rm -f "$ENV_FILE.bak"
     else
         echo "PUBLIC_BASE_URL=$tunnel_url" >> "$ENV_FILE"
     fi
@@ -412,7 +412,7 @@ sync_env_file() {
     fi
 
     if grep -q "^FRONTEND_URL=" "$ENV_FILE" 2>/dev/null; then
-        sed -i "s|^FRONTEND_URL=.*|FRONTEND_URL=${target_origins}|" "$ENV_FILE"
+        sed -i.bak "s|^FRONTEND_URL=.*|FRONTEND_URL=${target_origins}|" "$ENV_FILE" && rm -f "$ENV_FILE.bak"
     else
         echo "FRONTEND_URL=${target_origins}" >> "$ENV_FILE"
     fi
@@ -538,7 +538,7 @@ show_status() {
         fi
     else
         local tunnel_url=""
-        tunnel_url=$(docker logs "$TUNNEL_CONTAINER" 2>&1 | grep -oP 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' | tail -1 || true)
+        tunnel_url=$(docker logs "$TUNNEL_CONTAINER" 2>&1 | grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' | grep -v '^https://api\.' | tail -1 || true)
         if [ -n "$tunnel_url" ]; then
             echo -e "  Mode:                  ${YELLOW}Quick Tunnel (trycloudflare.com)${NC}"
             echo -e "  Active URL:            ${GREEN}${BOLD}${tunnel_url}${NC}"

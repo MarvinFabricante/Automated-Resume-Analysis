@@ -53,6 +53,14 @@ celery_app.conf.update(
             "task": "send_chat_email_digest_task",
             "schedule": 900.0,
         },
+        "periodic_job_auto_close_and_warnings": {
+            "task": "auto_close_expired_jobs_task",
+            "schedule": 60.0,
+        },
+        "periodic_google_forms_assessment_poll": {
+            "task": "poll_google_forms_assessments_task",
+            "schedule": 120.0,
+        },
     },
 )
 

@@ -91,6 +91,24 @@ class JobApplication(Base):
     is_anonymized = Column(Boolean, default=False, index=True)
     anonymized_token = Column(String, nullable=True)
     email_hash = Column(String, nullable=True, index=True)
+
+    # Phase 3: Structured Form Snapshot & Soft Eligibility Check Metadata
+    form_snapshot = Column(JSON, nullable=True)
+    field_sources = Column(JSON, nullable=True)
+    followup_questions = Column(JSON, nullable=True)
+    followup_answers = Column(JSON, nullable=True)
+    eligibility_evaluation_id = Column(Integer, nullable=True, index=True)
+    eligibility_inputs_hash = Column(String(64), nullable=True, index=True)
+    eligibility_snapshot = Column(JSON, nullable=True)
+    below_minimum_proceeded = Column(Boolean, default=False, nullable=False, index=True)
+    below_minimum_acknowledged_at = Column(DateTime, nullable=True)
+    eligibility_flag = Column(String(128), nullable=True)
+
+    # Phase 7: HR Final Decision (Selected / Not Selected)
+    hr_decision = Column(String(32), nullable=True, index=True)
+    hr_decision_note = Column(Text, nullable=True)
+    hr_decision_at = Column(DateTime, nullable=True)
+    hr_decision_by = Column(String(255), nullable=True)
     
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

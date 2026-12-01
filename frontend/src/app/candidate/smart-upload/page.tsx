@@ -1,7 +1,12 @@
 'use client';
 
-import CandidateSmartUploadPage from '../../../views/candidate/CandidateSmartUploadPage';
+import { useEffect } from 'react';
+import { useNavigate } from '@/utils/navigation';
 
-export default function CandidateSmartUploadPageRoute() {
-  return <CandidateSmartUploadPage />;
+export default function CandidateSmartUploadRedirect() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    navigate('/candidate/apply', { replace: true });
+  }, [navigate]);
+  return null;
 }

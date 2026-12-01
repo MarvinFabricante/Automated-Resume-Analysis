@@ -680,9 +680,11 @@ class GeminiClient:
         prompt: str,
         model_name: str,
         system_instruction: Optional[str] = None,
-        temperature: float = 0.1,
+        temperature: float = 0.0,
         max_output_tokens: int = 4096,
         response_mime_type: Optional[str] = None,
+        response_schema: Optional[Dict[str, Any]] = None,
+        inline_parts: Optional[Sequence[Dict[str, Any]]] = None,
         thinking_budget: Optional[int] = None,
         include_thinking_config: bool = True,
     ) -> Dict[str, Any]:
@@ -692,6 +694,8 @@ class GeminiClient:
         }
         if response_mime_type:
             gen_config["responseMimeType"] = response_mime_type
+        if response_schema:
+            gen_config["responseSchema"] = response_schema
 
         effective_budget = self._default_thinking_budget if thinking_budget is None else thinking_budget
         model_lower = model_name.lower()
@@ -708,11 +712,17 @@ class GeminiClient:
                 elif int(effective_budget) <= 1024:
                     gen_config["thinkingConfig"] = {"thinkingLevel": "low"}
 
+        user_parts: List[Dict[str, Any]] = [{"text": prompt}]
+        if inline_parts:
+            for part in inline_parts:
+                if isinstance(part, dict):
+                    user_parts.append(part)
+
         payload: Dict[str, Any] = {
             "contents": [
                 {
                     "role": "user",
-                    "parts": [{"text": prompt}],
+                    "parts": user_parts,
                 }
             ],
             "generationConfig": gen_config,
@@ -799,9 +809,11 @@ class GeminiClient:
         prompt: str,
         *,
         system_instruction: Optional[str] = None,
-        temperature: float = 0.1,
+        temperature: float = 0.0,
         max_output_tokens: int = 4096,
         response_mime_type: Optional[str] = None,
+        response_schema: Optional[Dict[str, Any]] = None,
+        inline_parts: Optional[Sequence[Dict[str, Any]]] = None,
         thinking_budget: Optional[int] = None,
         models: Optional[Sequence[str]] = None,
         timeout: Optional[float] = None,
@@ -887,6 +899,8 @@ class GeminiClient:
                         temperature=temperature,
                         max_output_tokens=max_output_tokens,
                         response_mime_type=response_mime_type,
+                        response_schema=response_schema,
+                        inline_parts=inline_parts,
                         thinking_budget=thinking_budget,
                         include_thinking_config=include_thinking,
                     )
@@ -1041,9 +1055,11 @@ class GeminiClient:
         prompt: str,
         *,
         system_instruction: Optional[str] = None,
-        temperature: float = 0.1,
+        temperature: float = 0.0,
         max_output_tokens: int = 4096,
         response_mime_type: Optional[str] = None,
+        response_schema: Optional[Dict[str, Any]] = None,
+        inline_parts: Optional[Sequence[Dict[str, Any]]] = None,
         thinking_budget: Optional[int] = None,
         models: Optional[Sequence[str]] = None,
         timeout: Optional[float] = None,
@@ -1128,6 +1144,8 @@ class GeminiClient:
                         temperature=temperature,
                         max_output_tokens=max_output_tokens,
                         response_mime_type=response_mime_type,
+                        response_schema=response_schema,
+                        inline_parts=inline_parts,
                         thinking_budget=thinking_budget,
                         include_thinking_config=include_thinking,
                     )

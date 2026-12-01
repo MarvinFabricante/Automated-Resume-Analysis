@@ -365,132 +365,73 @@ async def upload_admin_profile_image(
 
     return {"image_url": image_url}
 
-# ===================== For Job Management Section
+# ===================== Job Oversight & Legacy Compatibility Aliases (HR-Managed Mutations)
+
+from app.controllers.job_controller import (
+    create_job_handler,
+    delete_job_handler,
+    get_single_job_handler,
+    is_staff_viewer,
+    list_jobs_handler,
+    recalculate_job_scores_handler,
+    require_hr_for_job_management,
+    transition_job_status_handler,
+    update_job_handler,
+)
+
 
 @router.post("/createjob", response_model=JobResponse, status_code=status.HTTP_201_CREATED)
 async def create_job_description(
-    job: JobCreate, 
+    job: JobCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
 ):
-    if job.scoring_weights is not None:
-        _require_admin_for_weights(current_user)
-
-    existing_job = await get_job(db, job_id=job.job_id)
-    if existing_job:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Job ID '{job.job_id}' already exists."
-        )
-    result = await create_job(db=db, job=job)
-    await _invalidate_job_caches(result.job_id if result else job.job_id)
-    
-    # Record in audit log
-    await audit_service.record_activity(
-        db=db,
-        user_id=current_user.get("id"),
-        action="CREATE_JOB",
-        target=f"Job: {result.job_title}",
-        details=f"Admin created a new job position: {result.job_title}"
-    )
-    
-    return result
-
-def _require_hr_or_admin(current_user: Optional[dict]) -> dict:
-    if not current_user or (current_user.get("role") or "").upper() not in ("ADMIN", "HR"):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only HR or Admin users may change job opening status.",
-        )
-    return current_user
+    return await create_job_handler(job=job, db=db, current_user=current_user)
 
 
-@router.get("/read-jobs", response_model=List[JobResponse])
-@cache_response("active_jobs", ttl=600)
+@router.get("/read-jobs")
 async def read_active_jobs(
-    skip: int = 0, 
-    limit: int = 100, 
+    skip: int = 0,
+    limit: int = 100,
     include_inactive: bool = False,
     include_archived: bool = False,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[dict] = Depends(get_optional_current_user),
 ):
-    from sqlalchemy import func, select
-    from app.models.job_application import JobApplication
-
-    jobs = await get_all_active_jobs(
-        db,
+    return await list_jobs_handler(
         skip=skip,
         limit=limit,
         include_inactive=include_inactive,
         include_archived=include_archived,
+        db=db,
+        current_user=current_user,
     )
-    if jobs:
-        job_ids = [j.id for j in jobs]
-        counts_res = await db.execute(
-            select(JobApplication.job_id, func.count(JobApplication.id))
-            .where(JobApplication.job_id.in_(job_ids))
-            .group_by(JobApplication.job_id)
-        )
-        counts_map = dict(counts_res.fetchall())
-        for j in jobs:
-            setattr(j, "applicant_count", counts_map.get(j.id, 0))
-    return jobs
 
-@router.get("/read-job/{job_id}", response_model=JobResponse)
-@cache_response("job_detail", ttl=600)
-async def read_job(job_id: str, db: AsyncSession = Depends(get_db)):
-    from sqlalchemy import func, select
-    from app.models.job_application import JobApplication
 
-    db_job = await get_job(db, job_id=job_id)
-    if not db_job:
-        raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
-    count_res = await db.execute(
-        select(func.count(JobApplication.id)).where(JobApplication.job_id == db_job.id)
-    )
-    setattr(db_job, "applicant_count", int(count_res.scalar() or 0))
-    return db_job
+@router.get("/read-job/{job_id}")
+async def read_job(
+    job_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[dict] = Depends(get_optional_current_user),
+):
+    return await get_single_job_handler(job_id=job_id, db=db, current_user=current_user)
+
 
 @router.patch("/update-job/{job_id}", response_model=JobResponse)
 async def update_job_details(
-    job_id: str, 
-    job_data: JobUpdate, 
+    job_id: str,
+    job_data: JobUpdate,
     rescore_existing: bool = False,
     db: AsyncSession = Depends(get_db),
     current_user: Optional[dict] = Depends(get_optional_current_user),
 ):
-    weights_changed = "scoring_weights" in job_data.model_fields_set
-    if weights_changed:
-        _require_admin_for_weights(current_user)
-
-    existing_job = await get_job(db, job_id=job_id)
-    old_weights = dict(existing_job.scoring_weights) if (existing_job and existing_job.scoring_weights) else None
-
-    db_job = await update_job(
-        db=db,
+    return await update_job_handler(
         job_id=job_id,
         job_data=job_data,
-        rescore_on_weight_change=rescore_existing,
+        rescore_existing=rescore_existing,
+        db=db,
+        current_user=current_user,
     )
-    if db_job:
-        await _invalidate_job_caches(job_id)
-        if weights_changed:
-            await audit_service.record_activity(
-                db=db,
-                user_id=current_user.get("id") if current_user else None,
-                action="UPDATE_JOB_WEIGHTS",
-                target=f"Job: {db_job.job_title}",
-                details=(
-                    f"Admin updated scoring weights for {db_job.job_id} "
-                    f"from ({_describe_weights(old_weights)}) to ({_describe_weights(db_job.scoring_weights)})"
-                ),
-            )
-    if not db_job:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, 
-            detail=f"Job {job_id} not found"
-        )
-    return db_job
 
 
 @router.post("/jobs/{job_id}/recalculate-scores")
@@ -499,41 +440,8 @@ async def recalculate_single_job_scores(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    """Recalculate match scores for all applications of ONE job (Admin only)."""
-    _require_admin_for_weights(current_user)
-    db_job = await get_job(db, job_id=job_id)
-    if not db_job:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Job {job_id} not found")
+    return await recalculate_job_scores_handler(job_id=job_id, db=db, current_user=current_user)
 
-    await audit_service.record_activity(
-        db=db,
-        user_id=current_user.get("id"),
-        action="RECALCULATE_JOB_SCORES",
-        target=f"Job: {db_job.job_title}",
-        details=f"Admin triggered match score recalculation for job {db_job.job_id}",
-    )
-
-    try:
-        from app.tasks import recalculate_job_applications_task
-        task = recalculate_job_applications_task.delay(job_id)
-        return {
-            "status": "processing",
-            "task_id": task.id,
-            "job_id": job_id,
-            "message": f"Match score recalculation queued for {db_job.job_title}.",
-        }
-    except Exception as celery_err:
-        logger.warning(f"Celery dispatch failed for job {job_id} ({celery_err}). Executing synchronously.")
-        from app.services.job_description_service import rescore_job_applications
-        updated = await rescore_job_applications(db, db_job)
-        await _invalidate_job_caches(job_id)
-        return {
-            "status": "completed",
-            "task_id": None,
-            "job_id": job_id,
-            "updated_applications": updated,
-            "message": f"Updated match scores for {updated} application(s).",
-        }
 
 @router.get("/jobs/{job_id}/close-preview")
 async def preview_close_job(
@@ -541,8 +449,8 @@ async def preview_close_job(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    """Preview how many non-shortlisted applicants will be set to Not Selected when closing this job."""
-    _require_hr_or_admin(current_user)
+    if not is_staff_viewer(current_user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Staff access required.")
     preview = await get_close_job_preview(db, job_id)
     if not preview:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Job {job_id} not found")
@@ -556,36 +464,9 @@ async def change_job_lifecycle_status(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    """
-    Transition job opening lifecycle status (DRAFT -> ACTIVE -> CLOSED -> ARCHIVED).
-    Only HR/Admin may change job status; every change is audit logged.
-    """
-    _require_hr_or_admin(current_user)
-    try:
-        result = await transition_job_lifecycle_status(
-            db=db,
-            job_id=job_id,
-            target_status=payload.status,
-            actor_id=current_user.get("id"),
-            actor_email=current_user.get("sub") or current_user.get("email") or "HR",
-        )
-    except LookupError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
-
-    await _invalidate_job_caches(job_id)
-    from app.utils.cache import invalidate_application_dashboard_caches
-    await invalidate_application_dashboard_caches()
-
-    job_resp = JobResponse.model_validate(result["job"]).model_dump(mode="json")
-    return {
-        "job": job_resp,
-        "old_status": result["old_status"],
-        "new_status": result["new_status"],
-        "auto_not_selected_count": result["auto_not_selected_count"],
-        "changed": result["changed"],
-    }
+    return await transition_job_status_handler(
+        job_id=job_id, payload=payload, db=db, current_user=current_user
+    )
 
 
 @router.post("/jobs/{job_id}/close")
@@ -594,7 +475,7 @@ async def close_job_opening(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    return await change_job_lifecycle_status(
+    return await transition_job_status_handler(
         job_id=job_id,
         payload=JobStatusUpdateRequest(status="CLOSED"),
         db=db,
@@ -608,7 +489,7 @@ async def reopen_job_opening(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    _require_hr_or_admin(current_user)
+    require_hr_for_job_management(current_user)
     existing = await get_job(db, job_id)
     if not existing:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Job {job_id} not found")
@@ -618,7 +499,7 @@ async def reopen_job_opening(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Only Closed job openings can be reopened. Archived jobs cannot be reopened.",
         )
-    return await change_job_lifecycle_status(
+    return await transition_job_status_handler(
         job_id=job_id,
         payload=JobStatusUpdateRequest(status="ACTIVE"),
         db=db,
@@ -632,7 +513,7 @@ async def archive_job_opening(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    return await change_job_lifecycle_status(
+    return await transition_job_status_handler(
         job_id=job_id,
         payload=JobStatusUpdateRequest(status="ARCHIVED"),
         db=db,
@@ -646,7 +527,7 @@ async def publish_draft_job(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    return await change_job_lifecycle_status(
+    return await transition_job_status_handler(
         job_id=job_id,
         payload=JobStatusUpdateRequest(status="ACTIVE"),
         db=db,
@@ -660,22 +541,14 @@ async def archive_job(
     db: AsyncSession = Depends(get_db),
     current_user: Optional[dict] = Depends(get_optional_current_user),
 ):
-    _require_hr_or_admin(current_user)
-    try:
-        res = await transition_job_lifecycle_status(
-            db=db,
-            job_id=job_id,
-            target_status="ARCHIVED",
-            actor_id=current_user.get("id") if current_user else None,
-            actor_email=(current_user.get("sub") or current_user.get("email") or "HR") if current_user else "HR",
-        )
-    except LookupError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
-
-    await _invalidate_job_caches(job_id)
+    res = await transition_job_status_handler(
+        job_id=job_id,
+        payload=JobStatusUpdateRequest(status="ARCHIVED"),
+        db=db,
+        current_user=current_user,
+    )
     return res["job"]
+
 
 @router.patch("/unarchive-job/{job_id}", response_model=JobResponse)
 async def unarchive_job(
@@ -683,47 +556,22 @@ async def unarchive_job(
     db: AsyncSession = Depends(get_db),
     current_user: Optional[dict] = Depends(get_optional_current_user),
 ):
-    _require_hr_or_admin(current_user)
-    try:
-        res = await transition_job_lifecycle_status(
-            db=db,
-            job_id=job_id,
-            target_status="ACTIVE",
-            actor_id=current_user.get("id") if current_user else None,
-            actor_email=(current_user.get("sub") or current_user.get("email") or "HR") if current_user else "HR",
-        )
-    except LookupError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
-
-    await _invalidate_job_caches(job_id)
+    res = await transition_job_status_handler(
+        job_id=job_id,
+        payload=JobStatusUpdateRequest(status="ACTIVE"),
+        db=db,
+        current_user=current_user,
+    )
     return res["job"]
+
 
 @router.delete("/delete-job/{job_id}", response_model=JobResponse)
 async def delete_job_endpoint(
-    job_id: str, 
+    job_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
 ):
-    db_job = await delete_job(db=db, job_id=job_id)
-    if db_job:
-        await _invalidate_job_caches(job_id)
-        
-        # Record in audit log
-        await audit_service.record_activity(
-            db=db,
-            user_id=current_user.get("id"),
-            action="DELETE_JOB",
-            target=f"Job: {db_job.job_title}",
-            details=f"Admin deleted the job position: {db_job.job_title}"
-        )
-    if not db_job:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Job {job_id} not found"
-        )
-    return db_job
+    return await delete_job_handler(job_id=job_id, db=db, current_user=current_user)
 
 # ===================== For Data Management & Security Section
 

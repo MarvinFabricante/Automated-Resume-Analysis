@@ -179,10 +179,10 @@ def test_invalid_job_weights_fall_back_to_global_default():
 
 @pytest.mark.asyncio
 async def test_new_job_starts_with_default_weights(client, db_session):
-    headers = await _headers_for(db_session, Admin, "ADMIN")
+    headers = await _headers_for(db_session, HR, "HR")
     job_id = _unique_job_id("W-DEF")
 
-    res = await client.post("/admins/createjob", json=_job_payload(job_id), headers=headers)
+    res = await client.post("/jobs", json=_job_payload(job_id), headers=headers)
     assert res.status_code == 201, res.text
     assert res.json()["scoring_weights"] == THESIS_DEFAULT_WEIGHTS
 
@@ -193,12 +193,12 @@ async def test_new_job_starts_with_default_weights(client, db_session):
 
 
 @pytest.mark.asyncio
-async def test_admin_can_create_job_with_custom_weights(client, db_session):
-    headers = await _headers_for(db_session, Admin, "ADMIN")
+async def test_hr_can_create_job_with_custom_weights(client, db_session):
+    headers = await _headers_for(db_session, HR, "HR")
     job_id = _unique_job_id("W-CUS")
 
     res = await client.post(
-        "/admins/createjob", json=_job_payload(job_id, scoring_weights=CERT_HEAVY), headers=headers
+        "/jobs", json=_job_payload(job_id, scoring_weights=CERT_HEAVY), headers=headers
     )
     assert res.status_code == 201, res.text
     assert res.json()["scoring_weights"] == CERT_HEAVY
@@ -206,12 +206,12 @@ async def test_admin_can_create_job_with_custom_weights(client, db_session):
 
 @pytest.mark.asyncio
 async def test_weights_validation_sum_bounds_and_whole_numbers(client, db_session):
-    headers = await _headers_for(db_session, Admin, "ADMIN")
+    headers = await _headers_for(db_session, HR, "HR")
 
     # 1. Not summing to 100%
     unbalanced = {**CERT_HEAVY, "skills_weight": 0.50}
     res = await client.post(
-        "/admins/createjob",
+        "/jobs",
         json=_job_payload(_unique_job_id("W-SUM"), scoring_weights=unbalanced),
         headers=headers,
     )
@@ -227,7 +227,7 @@ async def test_weights_validation_sum_bounds_and_whole_numbers(client, db_sessio
         "completeness_weight": 0.02,
     }
     res = await client.post(
-        "/admins/createjob",
+        "/jobs",
         json=_job_payload(_unique_job_id("W-MIN"), scoring_weights=below_min),
         headers=headers,
     )
@@ -243,7 +243,7 @@ async def test_weights_validation_sum_bounds_and_whole_numbers(client, db_sessio
         "completeness_weight": 0.05,
     }
     res = await client.post(
-        "/admins/createjob",
+        "/jobs",
         json=_job_payload(_unique_job_id("W-MAX"), scoring_weights=above_max),
         headers=headers,
     )
@@ -259,7 +259,7 @@ async def test_weights_validation_sum_bounds_and_whole_numbers(client, db_sessio
         "completeness_weight": 0.05,
     }
     res = await client.post(
-        "/admins/createjob",
+        "/jobs",
         json=_job_payload(_unique_job_id("W-FRAC"), scoring_weights=fractional),
         headers=headers,
     )
@@ -268,44 +268,56 @@ async def test_weights_validation_sum_bounds_and_whole_numbers(client, db_sessio
 
 
 @pytest.mark.asyncio
-async def test_only_admins_can_set_job_weights_and_recalculate(client, db_session):
+async def test_only_hr_can_manage_jobs_and_set_job_weights_while_admin_keeps_oversight(client, db_session):
     admin_headers = await _headers_for(db_session, Admin, "ADMIN")
     hr_headers = await _headers_for(db_session, HR, "HR")
     job_id = _unique_job_id("W-AUTH")
 
+    # Admin cannot create jobs (HR-only in Phase 5)
     res = await client.post(
-        "/admins/createjob", json=_job_payload(job_id, scoring_weights=CERT_HEAVY), headers=hr_headers
+        "/jobs", json=_job_payload(job_id, scoring_weights=CERT_HEAVY), headers=admin_headers
     )
     assert res.status_code == 403
 
-    res = await client.post("/admins/createjob", json=_job_payload(job_id), headers=admin_headers)
+    # HR creates job
+    res = await client.post("/jobs", json=_job_payload(job_id), headers=hr_headers)
     assert res.status_code == 201
 
+    # Admin and unauthenticated callers cannot edit weights or recalculate job scores
     res = await client.patch(
-        f"/admins/update-job/{job_id}", json={"scoring_weights": CERT_HEAVY}, headers=hr_headers
+        f"/jobs/{job_id}", json={"scoring_weights": CERT_HEAVY}, headers=admin_headers
     )
     assert res.status_code == 403
 
     res = await client.patch(f"/admins/update-job/{job_id}", json={"scoring_weights": CERT_HEAVY})
     assert res.status_code == 403
 
-    res = await client.post(f"/admins/jobs/{job_id}/recalculate-scores", headers=hr_headers)
+    res = await client.post(f"/jobs/{job_id}/recalculate-scores", headers=admin_headers)
     assert res.status_code == 403
 
-    # Non-weight edits keep working for HR
-    res = await client.patch(f"/admins/update-job/{job_id}", json={"salary_range": "120k-160k"}, headers=hr_headers)
+    # Admin keeps read-only oversight
+    oversight = await client.get("/jobs?include_inactive=true&include_archived=true", headers=admin_headers)
+    assert oversight.status_code == 200
+    assert any(j["job_id"] == job_id for j in oversight.json())
+
+    # HR edits job and per-job weights
+    res = await client.patch(
+        f"/jobs/{job_id}",
+        json={"salary_range": "120k-160k", "scoring_weights": CERT_HEAVY},
+        headers=hr_headers,
+    )
     assert res.status_code == 200
-    assert res.json()["scoring_weights"] == THESIS_DEFAULT_WEIGHTS
+    assert res.json()["scoring_weights"] == CERT_HEAVY
 
 
 @pytest.mark.asyncio
 async def test_recalculate_only_affects_chosen_job_stores_snapshot_and_preserves_status_and_roster(client, db_session):
-    headers = await _headers_for(db_session, Admin, "ADMIN")
+    headers = await _headers_for(db_session, HR, "HR")
     job1_id = _unique_job_id("W-J1")
     job2_id = _unique_job_id("W-J2")
 
-    r1 = await client.post("/admins/createjob", json=_job_payload(job1_id), headers=headers)
-    r2 = await client.post("/admins/createjob", json=_job_payload(job2_id), headers=headers)
+    r1 = await client.post("/jobs", json=_job_payload(job1_id), headers=headers)
+    r2 = await client.post("/jobs", json=_job_payload(job2_id), headers=headers)
     assert r1.status_code == 201 and r2.status_code == 201
     j1_pk, j2_pk = r1.json()["id"], r2.json()["id"]
 
@@ -404,10 +416,10 @@ async def test_global_weight_change_writes_audit_log_with_old_and_new(client, db
 
 @pytest.mark.asyncio
 async def test_applicant_matching_endpoint_hides_weights_and_formula(client, db_session):
-    headers = await _headers_for(db_session, Admin, "ADMIN")
+    headers = await _headers_for(db_session, HR, "HR")
     job_id = _unique_job_id("W-APP")
     await client.post(
-        "/admins/createjob", json=_job_payload(job_id, scoring_weights=CERT_HEAVY), headers=headers
+        "/jobs", json=_job_payload(job_id, scoring_weights=CERT_HEAVY), headers=headers
     )
 
     res = await client.post(

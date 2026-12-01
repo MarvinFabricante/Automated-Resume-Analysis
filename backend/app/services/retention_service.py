@@ -33,13 +33,10 @@ from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
-# Statuses that represent a resolved (non-active) application
+# Statuses that represent a resolved (non-active) application under the 8-stage pipeline
+# (Submitted, Under Review, Shortlisted, Initial Interview, Assessment, Final Interview,
+# Selected, Offer Sent, and On Hold remain ACTIVE and count toward the 3-active limit.)
 RESOLVED_STATUS_SET: Set[str] = {
-    "PASSED INITIAL INTERVIEW",
-    "PASSED INITIAL INTERVIEW – ENDORSED FOR NEXT STAGE",
-    "PASSED INITIAL INTERVIEW - ENDORSED FOR NEXT STAGE",
-    "PASSED",
-    "ACCEPTED",
     "NOT SELECTED",
     "NOT_SELECTED",
     "REJECTED",
@@ -50,8 +47,16 @@ RESOLVED_STATUS_SET: Set[str] = {
     "WITHDRAWN – HIRED ELSEWHERE IN COMPANY",
     "WITHDRAWN - HIRED ELSEWHERE IN COMPANY",
     "WITHDRAWN_HIRED_ELSEWHERE",
+    "ACCEPTED",
     "HIRED",
+    "OFFER ACCEPTED",
     "OFFER_ACCEPTED",
+    "DECLINED",
+    "OFFER DECLINED",
+    "OFFER_DECLINED",
+    "EXPIRED",
+    "OFFER EXPIRED",
+    "OFFER_EXPIRED",
     "CLOSED",
 }
 
@@ -312,6 +317,51 @@ async def _anonymize_single_application(
         msg.attachment_name = None
         msg.attachment_type = None
         msg.attachment_size = None
+
+    # Scrub Google Form assessment personal answers/emails while preserving statistical assessment_score
+    try:
+        from app.models.assessment import AssessmentAssignment, AssessmentReviewItem
+
+        asg_res = await db.execute(
+            select(AssessmentAssignment).where(AssessmentAssignment.application_id == app.id)
+        )
+        for asg in asg_res.scalars().all():
+            asg.respondent_email = None
+            asg.raw_answers = []
+            asg.hr_notes = None
+            asg.is_anonymized = True
+
+        rev_res = await db.execute(
+            select(AssessmentReviewItem).where(AssessmentReviewItem.application_id == app.id)
+        )
+        for rev in rev_res.scalars().all():
+            rev.respondent_email = None
+            rev.raw_payload = None
+            rev.is_anonymized = True
+
+        from app.models.phase7_evaluation import InterviewScorecard, JobOffer
+
+        sc_res = await db.execute(
+            select(InterviewScorecard).where(InterviewScorecard.application_id == app.id)
+        )
+        for sc in sc_res.scalars().all():
+            sc.criteria_ratings = []
+            sc.overall_notes = None
+            sc.is_anonymized = True
+
+        off_res = await db.execute(
+            select(JobOffer).where(JobOffer.application_id == app.id)
+        )
+        for off in off_res.scalars().all():
+            if off.offer_file_url:
+                if await delete_stored_file(off.offer_file_url, strict=strict_files):
+                    files_deleted += 1
+            off.offer_file_url = None
+            off.notes = None
+            off.applicant_response_note = None
+            off.is_anonymized = True
+    except Exception as asg_anon_err:
+        logger.warning(f"[Retention] Could not scrub assessment data for app {app.id}: {asg_anon_err}")
 
     return files_deleted
 

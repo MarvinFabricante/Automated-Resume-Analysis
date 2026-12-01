@@ -1,7 +1,15 @@
 'use client';
 
-import CandidatePreviewAndVerify from '../../../../views/candidate/CandidatePreviewAndVerify';
+import { useEffect } from 'react';
+import { useNavigate, useParams } from '@/utils/navigation';
 
-export default function CandidatePreviewProfileWithJobIdPageRoute() {
-  return <CandidatePreviewAndVerify />;
+export default function LegacyCandidatePreviewProfileWithJobRedirect() {
+  const navigate = useNavigate();
+  const { jobId } = useParams<{ jobId?: string }>();
+
+  useEffect(() => {
+    navigate(jobId ? `/candidate/apply/${jobId}` : '/candidate/findjobs', { replace: true });
+  }, [jobId, navigate]);
+
+  return null;
 }

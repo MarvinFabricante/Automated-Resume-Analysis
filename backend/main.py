@@ -9,16 +9,17 @@ if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.utils.limiter import limiter
-from app.utils.database import engine, Base 
+from app.utils.database import engine, Base, get_db
 from app.models import *
 from app.controllers.auth_controller import router as auth_router
 from app.controllers.admin_controller import router as admin_router
@@ -32,6 +33,10 @@ from app.controllers.chat_controller import router as chat_router
 from app.controllers.interview_controller import router as interview_router
 from app.controllers.system_config_controller import router as system_config_router
 from app.controllers.physical_resume_controller import router as physical_resume_router
+from app.controllers.applicant_flow_controller import router as applicant_flow_router
+from app.controllers.job_controller import router as job_router
+from app.controllers.assessment_controller import router as assessment_router
+from app.controllers.phase7_evaluation_controller import router as phase7_evaluation_router
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -380,6 +385,8 @@ async def create_tables():
     from app.models.physical_resume import PhysicalResume
     from app.models.account_otp import AccountOTP
     from app.models.retention_run_log import RetentionRunLog
+    from app.models.applicant_profile import ApplicantProfile
+    from app.models.eligibility_evaluation import EligibilityEvaluation
 
     try:
         async with engine.begin() as conn:
@@ -396,6 +403,16 @@ async def create_tables():
             await upgrade_interview_details(conn)
             from migrations.add_two_way_chat_threads import upgrade as upgrade_two_way_chat
             await upgrade_two_way_chat(conn)
+            from migrations.add_applicant_profile_and_consent import upgrade as upgrade_applicant_profile
+            await upgrade_applicant_profile(conn)
+            from migrations.add_soft_eligibility_and_job_fields import upgrade as upgrade_soft_eligibility
+            await upgrade_soft_eligibility(conn)
+            from migrations.add_phase5_job_autoclose_fields import upgrade as upgrade_phase5_job_autoclose
+            await upgrade_phase5_job_autoclose(conn)
+            from migrations.add_phase6_google_forms_assessments import upgrade as upgrade_phase6_assessments
+            await upgrade_phase6_assessments(conn)
+            from migrations.add_phase7_interviews_scores_decisions_offers import upgrade as upgrade_phase7
+            await upgrade_phase7(conn)
             await ensure_cascade_delete_constraints(conn)
             await ensure_performance_indexes(conn)
     except Exception as e:
@@ -475,7 +492,7 @@ async def lifespan(app_instance: FastAPI):
     finally:
         logger.info("[Shutdown] Cleaning up Gemini client, Redis listeners, and connection pools...")
         try:
-            from app.utils.gemini_client import close_gemini_client
+            from app.services.gemini_service import close_gemini_client
             await close_gemini_client()
         except Exception as e:
             logger.debug(f"Error closing Gemini client: {e}")
@@ -553,6 +570,11 @@ app.include_router(chat_router)
 app.include_router(interview_router)
 app.include_router(system_config_router)
 app.include_router(physical_resume_router)
+app.include_router(applicant_flow_router)
+app.include_router(job_router, prefix="/jobs")
+app.include_router(job_router, prefix="/hr/jobs")
+app.include_router(assessment_router)
+app.include_router(phase7_evaluation_router)
 
 
 @app.get("/", tags=["Testing"])
@@ -561,6 +583,64 @@ async def root():
     return {
         "message": "Automated Resume Analysis with Job Recommendation!",
         "docs_url": "http://127.0.0.1:8000/docs"
+    }
+
+
+@app.get("/health", tags=["Health"])
+async def health_check(db: AsyncSession = Depends(get_db)):
+    """
+    Non-sensitive readiness probe checking Database, Redis, Gemini key-pool configuration,
+    and Google Forms integration without exposing any raw keys or secrets.
+    """
+    from app.services.assessment_service import get_assessment_setup_config
+    from app.services.gemini_service import get_gemini_status
+    from app.utils.redis_client import is_redis_available
+
+    db_ok = False
+    try:
+        await db.execute(text("SELECT 1"))
+        db_ok = True
+    except Exception as db_err:
+        logger.warning("Health check database probe failed: %s", db_err)
+
+    redis_ok = False
+    try:
+        redis_ok = bool(await is_redis_available())
+    except Exception:
+        redis_ok = False
+
+    gemini_info = {"configured": False, "enabled": False, "health": "unconfigured", "total_keys": 0, "models": []}
+    try:
+        gs = get_gemini_status()
+        gemini_info = {
+            "configured": bool(gs.get("configured")),
+            "enabled": bool(gs.get("enabled")),
+            "health": str(gs.get("health") or "unknown"),
+            "total_keys": int(gs.get("total_keys") or 0),
+            "models": list(gs.get("models") or []),
+        }
+    except Exception as gem_err:
+        logger.warning("Health check Gemini probe failed: %s", gem_err)
+
+    forms_info = {"api_configured": False, "fallback_modes": ["csv_upload", "manual_score"]}
+    try:
+        fc = get_assessment_setup_config()
+        forms_info = {
+            "api_configured": bool(fc.get("api_configured")),
+            "fallback_modes": ["csv_upload", "manual_score"],
+        }
+    except Exception as f_err:
+        logger.warning("Health check Google Forms probe failed: %s", f_err)
+
+    overall = "healthy" if db_ok else "degraded"
+    return {
+        "status": overall,
+        "checks": {
+            "database": {"ok": db_ok},
+            "redis": {"ok": redis_ok},
+            "gemini": gemini_info,
+            "google_forms": forms_info,
+        },
     }
 
 

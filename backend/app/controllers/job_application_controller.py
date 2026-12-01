@@ -38,31 +38,34 @@ async def create_job_application(
 ):
     """
     Submit a new job application.
-    Supports duplicate handling policy ('block' or 'version').
-    Links the application to the authenticated candidate's user_id when logged in.
+    Enforces the Phase 3 server submit gate (stored EligibilityEvaluation with matching
+    inputs_hash and recorded below-minimum acknowledgement when applicable) for online
+    submissions, and strips all scores/percentages from applicant responses.
     """
-    # Verify job exists and is open for applications
-    job = await job_application_service.get_and_validate_job(db, application_in.job_id)
+    from app.services import eligibility_flow_service
 
+    job = await job_application_service.get_and_validate_job(db, application_in.job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
-    job_status = (getattr(job, "status", None) or ("ACTIVE" if getattr(job, "is_active", True) else "ARCHIVED")).strip().upper()
-    if job_status == "CLOSED":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This position is closed",
-        )
-    if job_status == "ARCHIVED" or getattr(job, "is_active", True) is False:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This position is archived and is no longer accepting applications.",
-        )
-    if job_status == "DRAFT":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This position is not yet open for applications.",
-        )
-        
+
+    is_imported = (getattr(application_in, "source", None) or "Online").strip().lower() == "imported"
+    if not is_imported:
+        await eligibility_flow_service.check_job_accepting_applications(db, job)
+    else:
+        job_status = (getattr(job, "status", None) or ("ACTIVE" if getattr(job, "is_active", True) else "ARCHIVED")).strip().upper()
+        if job_status == "CLOSED":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This position is closed")
+        if job_status == "ARCHIVED" or getattr(job, "is_active", True) is False:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="This position is archived and is no longer accepting applications.",
+            )
+        if job_status == "DRAFT":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="This position is not yet open for applications.",
+            )
+
     res = await job_application_service.create_job_application(
         db,
         application_in,
@@ -70,10 +73,12 @@ async def create_job_application(
         duplicate_policy=duplicate_policy,
         current_user=current_user,
     )
-    
+
     # Invalidate cache so HR immediately sees the new applicant and updated counts
     await invalidate_application_dashboard_caches(res.id if res else None)
-    
+
+    if not is_imported and not eligibility_flow_service.is_hr_or_admin(current_user):
+        return eligibility_flow_service.sanitize_application_for_applicant(res)
     return res
 
 
@@ -113,18 +118,31 @@ async def get_all_applications(
     offset: int = 0,
     summary: bool = False,
     shortlist_eligible: bool = False,
+    below_minimum_proceeded: Optional[bool] = None,
     db: AsyncSession = Depends(get_db),
 ):
     """
     Get all job applications from all jobs, optionally filtered by position, shortlist-eligibility,
-    sorted, paginated, or projected as lightweight dashboard summaries (`summary=true`).
+    below-minimum flag (`below_minimum_proceeded`), sorted, paginated, or projected as lightweight summaries.
     """
     if summary:
         return await job_application_service.get_all_applications_summary(
-            db, position=position, sort_by=sort_by, limit=limit, offset=offset, shortlist_eligible=shortlist_eligible
+            db,
+            position=position,
+            sort_by=sort_by,
+            limit=limit,
+            offset=offset,
+            shortlist_eligible=shortlist_eligible,
+            below_minimum_proceeded=below_minimum_proceeded,
         )
     apps = await job_application_service.get_all_applications(
-        db, position=position, sort_by=sort_by, limit=limit, offset=offset, shortlist_eligible=shortlist_eligible
+        db,
+        position=position,
+        sort_by=sort_by,
+        limit=limit,
+        offset=offset,
+        shortlist_eligible=shortlist_eligible,
+        below_minimum_proceeded=below_minimum_proceeded,
     )
     return [JobApplicationResponse.model_validate(app).model_dump(mode="json") for app in apps]
 
@@ -133,12 +151,19 @@ async def get_all_applications(
 async def get_applications_for_job(
     job_id: int,
     shortlist_eligible: bool = False,
+    below_minimum_proceeded: Optional[bool] = None,
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Get all applications for a specific job (pass shortlist_eligible=true to exclude withdrawn & resolved apps).
+    Get all applications for a specific job (pass shortlist_eligible=true to exclude withdrawn & resolved apps;
+    pass below_minimum_proceeded=true/false to filter by the soft-eligibility proceed flag).
     """
-    return await job_application_service.get_applications_by_job(db, job_id, shortlist_eligible=shortlist_eligible)
+    return await job_application_service.get_applications_by_job(
+        db,
+        job_id,
+        shortlist_eligible=shortlist_eligible,
+        below_minimum_proceeded=below_minimum_proceeded,
+    )
 
 @router.get("/job/{job_id}/compare")
 async def get_candidate_comparison(job_id: int):
@@ -158,13 +183,16 @@ async def get_my_applications(
     current_user: dict = Depends(get_current_user),
 ):
     """
-    Get all applications for the currently authenticated candidate by user_id.
+    Get all applications for the currently authenticated candidate by user_id (scores stripped).
     """
+    from app.services.eligibility_flow_service import sanitize_application_for_applicant
+
     uid = current_user.get("id")
     u_email = current_user.get("sub") or current_user.get("email")
-    return await job_application_service.get_applications_for_user(
+    apps = await job_application_service.get_applications_for_user(
         db, user_id=uid, fallback_email=u_email
     )
+    return [sanitize_application_for_applicant(a) for a in apps]
 
 
 @router.get("/candidate/{email}", response_model=List[JobApplicationResponse])
@@ -175,34 +203,49 @@ async def get_applications_for_candidate(
 ):
     """
     Get all applications for a candidate.
-    Prioritizes authenticated user_id (or numeric user_id parameter) so applications
-    are linked to the logged-in user account even if the resume email differs.
+    Strips all match scores/percentages unless called by HR or Admin.
     """
+    from app.services.eligibility_flow_service import is_hr_or_admin, sanitize_application_for_applicant
+
     raw_param = (email or "").strip()
     if current_user and (current_user.get("role") or "CANDIDATE").upper() == "CANDIDATE":
         auth_uid = current_user.get("id")
         auth_email = (current_user.get("sub") or current_user.get("email") or "").strip().lower()
         if auth_uid:
-            return await job_application_service.get_applications_for_user(
+            apps = await job_application_service.get_applications_for_user(
                 db, user_id=auth_uid, fallback_email=auth_email
             )
+            return [sanitize_application_for_applicant(a) for a in apps]
 
     if raw_param.isdigit():
-        return await job_application_service.get_applications_for_user(
+        apps = await job_application_service.get_applications_for_user(
             db, user_id=int(raw_param)
         )
+    else:
+        apps = await job_application_service.get_applications_by_email(db, email)
 
-    return await job_application_service.get_applications_by_email(db, email)
+    if is_hr_or_admin(current_user):
+        return apps
+    return [sanitize_application_for_applicant(a) for a in apps]
 
 
 @router.get("/{application_id}", response_model=JobApplicationResponse)
-async def get_application_by_id(application_id: int, db: AsyncSession = Depends(get_db)):
+async def get_application_by_id(
+    application_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[dict] = Depends(get_optional_current_user),
+):
     """
     Get full detailed evaluation and profile data for a single job application.
+    Applicant callers receive sanitized payloads without match scores or percentages.
     """
+    from app.services.eligibility_flow_service import is_hr_or_admin, sanitize_application_for_applicant
+
     app = await job_application_service.get_application_by_id(db, application_id)
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
+    if not is_hr_or_admin(current_user):
+        return sanitize_application_for_applicant(app)
     return app
 
 @router.patch("/{application_id}/status", response_model=JobApplicationResponse)

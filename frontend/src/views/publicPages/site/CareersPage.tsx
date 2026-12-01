@@ -254,6 +254,24 @@ const CareersPage: React.FC = () => {
           <p className="careers-hero-desc text-gray-600 text-sm sm:text-lg md:text-xl max-w-2xl mx-auto font-normal leading-relaxed px-2 will-change-transform">
             Explore exciting opportunities in ceramic manufacturing. Join our team of innovators and help build the homes of tomorrow.
           </p>
+          <div className="mt-5 flex justify-center">
+            <button
+              type="button"
+              onClick={() => {
+                const token = localStorage.getItem('token');
+                const role = (localStorage.getItem('role') || '').toUpperCase();
+                if (token && !isTokenExpired(token) && role === 'CANDIDATE') {
+                  navigate('/candidate/apply');
+                } else {
+                  navigate(`/login?redirect=${encodeURIComponent('/candidate/apply')}`);
+                }
+              }}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-300 bg-white text-xs sm:text-sm font-medium text-gray-800 hover:border-[#D60041] hover:text-[#D60041] transition-colors shadow-2xs"
+            >
+              Not sure which role fits? Start a General Application
+              <ArrowRight size={15} />
+            </button>
+          </div>
         </div>
 
         {/* Search & Filter Bar */}
@@ -335,11 +353,13 @@ const CareersPage: React.FC = () => {
               <div 
                 key={job.id} 
                 onClick={() => {
+                  const token = localStorage.getItem('token');
                   const role = localStorage.getItem('role');
-                  if (role === 'CANDIDATE') {
-                    navigate(`/candidate/upload-resume/${job.job_id}`);
+                  const targetPath = `/candidate/apply/${job.job_id}`;
+                  if (token && role === 'CANDIDATE') {
+                    navigate(targetPath);
                   } else {
-                    navigate(`/apply/${job.job_id}`, { state: { job } });
+                    navigate(`/login?redirect=${encodeURIComponent(targetPath)}`);
                   }
                 }}
                 className="job-card bg-white p-5 sm:p-6 md:p-8 rounded-2xl sm:rounded-[32px] border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 group flex flex-col relative overflow-hidden cursor-pointer will-change-transform"
@@ -355,11 +375,23 @@ const CareersPage: React.FC = () => {
                       {job.title || job.job_title}
                     </h3>
                   </div>
-                  <div className={`shrink-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${job.is_active ? 'bg-green-50 text-green-700 ring-1 ring-green-600/20' : 'bg-gray-100 text-gray-500 ring-1 ring-gray-200'}`}>
-                    <CircleDot size={10} className={job.is_active ? "animate-pulse" : ""} />
-                    {job.is_active ? 'Active' : 'Closed'}
+                  <div className="flex flex-col items-end gap-1.5 shrink-0">
+                    <div className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${job.is_active ? 'bg-green-50 text-green-700 ring-1 ring-green-600/20' : 'bg-gray-100 text-gray-500 ring-1 ring-gray-200'}`}>
+                      <CircleDot size={10} className={job.is_active ? "animate-pulse" : ""} />
+                      {job.is_active ? 'Active' : 'Closed'}
+                    </div>
+                    {job.closing_soon && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold">
+                        Closing soon
+                      </span>
+                    )}
                   </div>
                 </div>
+                {job.closing_at && (
+                  <p className="text-xs text-gray-500 -mt-2 mb-3 relative z-10">
+                    Applications close on {new Date(job.closing_at).toLocaleDateString()}
+                  </p>
+                )}
 
                 <p className="text-gray-600 text-xs sm:text-sm leading-relaxed mb-6 sm:mb-8 font-normal line-clamp-3 relative z-10 flex-grow">
                   {typeof job.skills_requirements === 'string'
@@ -405,11 +437,13 @@ const CareersPage: React.FC = () => {
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
+                      const token = localStorage.getItem('token');
                       const role = localStorage.getItem('role');
-                      if (role === 'CANDIDATE') {
-                        navigate(`/candidate/upload-resume/${job.job_id}`);
+                      const targetPath = `/candidate/apply/${job.job_id}`;
+                      if (token && role === 'CANDIDATE') {
+                        navigate(targetPath);
                       } else {
-                        navigate(`/apply/${job.job_id}`, { state: { job } });
+                        navigate(`/login?redirect=${encodeURIComponent(targetPath)}`);
                       }
                     }}
                     disabled={!job.is_active}

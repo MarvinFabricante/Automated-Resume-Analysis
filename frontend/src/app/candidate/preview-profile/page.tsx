@@ -1,7 +1,12 @@
 'use client';
 
-import CandidatePreviewAndVerify from '../../../views/candidate/CandidatePreviewAndVerify';
+import { useEffect } from 'react';
+import { useNavigate } from '@/utils/navigation';
 
 export default function CandidatePreviewProfilePageRoute() {
-  return <CandidatePreviewAndVerify />;
+  const navigate = useNavigate();
+  useEffect(() => {
+    navigate('/candidate/apply', { replace: true });
+  }, [navigate]);
+  return null;
 }

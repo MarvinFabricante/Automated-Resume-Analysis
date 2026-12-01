@@ -8,10 +8,10 @@ class JobMatchResult(BaseModel):
     department: str
     location: str
     job_type: Optional[str] = None
-    match_percentage: float
-    skills_score: float
-    experience_score: float
-    education_score: float
+    match_percentage: Optional[float] = None
+    skills_score: Optional[float] = None
+    experience_score: Optional[float] = None
+    education_score: Optional[float] = None
     certifications_score: Optional[float] = None
     completeness_score: Optional[float] = None
     location_score: Optional[float] = None

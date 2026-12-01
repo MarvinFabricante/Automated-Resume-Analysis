@@ -87,6 +87,13 @@ const normalizeApplicationItem = (app: any) => ({
   strengths: app.strengths || [],
   weaknesses: app.weaknesses || [],
   ai_powered: Boolean(app.ai_powered),
+  source: app.source || 'Online',
+  import_origin: app.import_origin || null,
+  eligibility_evaluation_id: app.eligibility_evaluation_id ?? null,
+  below_minimum_proceeded: Boolean(app.below_minimum_proceeded),
+  below_minimum_acknowledged_at: app.below_minimum_acknowledged_at || null,
+  eligibility_flag: app.eligibility_flag || null,
+  eligibility_snapshot: app.eligibility_snapshot || null,
   email: app.contact_email || app.candidate_email,
   candidate_email: app.contact_email || app.candidate_email,
   contact_email: app.contact_email || app.candidate_email,
@@ -129,13 +136,13 @@ export const apiSlice = createApi({
       keepUnusedDataFor: 60,
     }),
 
-    // --- JOBS ---
+    // --- JOBS (HR-Managed Mutations, HR/Admin Oversight Reads) ---
     getJobs: builder.query<any[], { include_inactive?: boolean; include_archived?: boolean } | void>({
       query: (params) => {
         const p = params as { include_inactive?: boolean; include_archived?: boolean } | undefined;
         const includeInactive = p?.include_inactive ?? false;
         const includeArchived = p?.include_archived ?? false;
-        return `/admins/read-jobs?include_inactive=${includeInactive}&include_archived=${includeArchived}`;
+        return `/jobs?include_inactive=${includeInactive}&include_archived=${includeArchived}`;
       },
       providesTags: ['Jobs'],
       keepUnusedDataFor: 300,
@@ -157,14 +164,24 @@ export const apiSlice = createApi({
     }),
 
     getJobClosePreview: builder.query<any, number | string>({
-      query: (jobId) => `/admins/jobs/${jobId}/close-preview`,
+      query: (jobId) => `/jobs/${encodeURIComponent(String(jobId))}/close-preview`,
     }),
 
-    changeJobStatus: builder.mutation<any, { jobId: number | string; status: string }>({
-      query: ({ jobId, status }) => ({
-        url: `/admins/jobs/${jobId}/status`,
+    changeJobStatus: builder.mutation<
+      any,
+      {
+        jobId: number | string;
+        status: string;
+        closing_at?: string | null;
+        close_after_days?: number | null;
+        max_applications?: number | null;
+        close_non_shortlisted_action?: string;
+      }
+    >({
+      query: ({ jobId, ...rest }) => ({
+        url: `/jobs/${encodeURIComponent(String(jobId))}/status`,
         method: 'PATCH',
-        body: { status },
+        body: rest,
       }),
       async onQueryStarted(_arg, { queryFulfilled }) {
         try {
@@ -179,7 +196,7 @@ export const apiSlice = createApi({
 
     createJob: builder.mutation<any, any>({
       query: (newJob) => ({
-        url: '/admins/createjob',
+        url: '/jobs',
         method: 'POST',
         body: newJob,
       }),
@@ -196,7 +213,7 @@ export const apiSlice = createApi({
 
     updateJob: builder.mutation<any, { jobId: number | string; body: any }>({
       query: ({ jobId, body }) => ({
-        url: `/admins/update-job/${jobId}`,
+        url: `/jobs/${encodeURIComponent(String(jobId))}`,
         method: 'PATCH',
         body,
       }),
@@ -213,7 +230,7 @@ export const apiSlice = createApi({
 
     recalculateJobScores: builder.mutation<any, number | string>({
       query: (jobId) => ({
-        url: `/admins/jobs/${jobId}/recalculate-scores`,
+        url: `/jobs/${encodeURIComponent(String(jobId))}/recalculate-scores`,
         method: 'POST',
       }),
       invalidatesTags: ['Applications', 'Dashboard', 'Candidates', 'Shortlists'],
@@ -221,8 +238,8 @@ export const apiSlice = createApi({
 
     archiveJob: builder.mutation<any, number | string>({
       query: (jobId) => ({
-        url: `/admins/archive-job/${jobId}`,
-        method: 'PATCH',
+        url: `/jobs/${encodeURIComponent(String(jobId))}/archive`,
+        method: 'POST',
       }),
       async onQueryStarted(_arg, { queryFulfilled }) {
         try {
@@ -237,8 +254,8 @@ export const apiSlice = createApi({
 
     unarchiveJob: builder.mutation<any, number | string>({
       query: (jobId) => ({
-        url: `/admins/unarchive-job/${jobId}`,
-        method: 'PATCH',
+        url: `/jobs/${encodeURIComponent(String(jobId))}/reopen`,
+        method: 'POST',
       }),
       async onQueryStarted(_arg, { queryFulfilled }) {
         try {
@@ -253,7 +270,7 @@ export const apiSlice = createApi({
 
     deleteJob: builder.mutation<any, number | string>({
       query: (jobId) => ({
-        url: `/admins/delete-job/${jobId}`,
+        url: `/jobs/${encodeURIComponent(String(jobId))}`,
         method: 'DELETE',
       }),
       async onQueryStarted(_arg, { queryFulfilled }) {

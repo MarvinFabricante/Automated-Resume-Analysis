@@ -1,7 +1,12 @@
 'use client';
 
-import CandidateSmartMatchResult from '../../../views/candidate/CandidateSmartMatchResult';
+import { useEffect } from 'react';
+import { useNavigate } from '@/utils/navigation';
 
-export default function CandidateSmartMatchesPageRoute() {
-  return <CandidateSmartMatchResult />;
+export default function CandidateSmartMatchesRedirect() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    navigate('/candidate/apply?stage=recommendations', { replace: true });
+  }, [navigate]);
+  return null;
 }

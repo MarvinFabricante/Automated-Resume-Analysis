@@ -100,19 +100,21 @@ async def async_analyze_application(application_id: int):
                 await set_cache(cache_key, ai_result, ttl=cache_ttl)
         
         if ai_result:
-            app.match_score = ai_result.get("ai_match_score")
-            app.skills_score = ai_result.get("ai_skills_score")
-            app.experience_score = ai_result.get("ai_experience_score")
-            app.education_score = ai_result.get("ai_education_score")
-            if ai_result.get("ai_certifications_score") is not None:
-                app.certifications_score = ai_result.get("ai_certifications_score")
-            if ai_result.get("completeness_score") is not None:
-                app.completeness_score = ai_result.get("completeness_score")
-            if ai_result.get("applied_weights") is not None:
-                app.applied_weights = ai_result.get("applied_weights")
-            app.matched_skills = ai_result.get("matched_skills")
-            app.missing_skills = ai_result.get("missing_skills")
-            app.requirement_evaluations = ai_result.get("requirement_evaluations", [])
+            has_locked_deterministic_eval = bool(getattr(app, "eligibility_evaluation_id", None))
+            if not has_locked_deterministic_eval:
+                app.match_score = ai_result.get("ai_match_score")
+                app.skills_score = ai_result.get("ai_skills_score")
+                app.experience_score = ai_result.get("ai_experience_score")
+                app.education_score = ai_result.get("ai_education_score")
+                if ai_result.get("ai_certifications_score") is not None:
+                    app.certifications_score = ai_result.get("ai_certifications_score")
+                if ai_result.get("completeness_score") is not None:
+                    app.completeness_score = ai_result.get("completeness_score")
+                if ai_result.get("applied_weights") is not None:
+                    app.applied_weights = ai_result.get("applied_weights")
+                app.matched_skills = ai_result.get("matched_skills")
+                app.missing_skills = ai_result.get("missing_skills")
+                app.requirement_evaluations = ai_result.get("requirement_evaluations", [])
             app.recommendations = ai_result.get("recommendations")
             raw_ai_summary = str(ai_result.get("ai_summary") or "").strip()
             score_derivation = str(ai_result.get("score_derivation") or "").strip()
@@ -556,6 +558,55 @@ def send_chat_email_digest_task(recipient_id: int | None = None) -> dict:
         return _run_async_task(_run())
     except Exception as e:
         logger.error(f"[Celery] Chat email digest task failed: {e}")
+        return {"status": "error", "error": str(e)}
+
+
+@celery_app.task(name="auto_close_expired_jobs_task")
+def auto_close_expired_jobs_task() -> dict:
+    """
+    Idempotent Celery beat task (runs every minute) to:
+    - Close ACTIVE jobs whose `closing_at` deadline has passed (`reason='deadline_reached'`)
+    - Close ACTIVE jobs whose non-withdrawn `submitted_applications_count >= max_applications` (`reason='cap_reached'`)
+    - Send one-time HR notifications 3 days before deadline and at 80% of application cap
+    """
+    async def _run():
+        from app.services.job_description_service import process_job_auto_close_and_warnings
+        from app.utils.cache import invalidate_application_dashboard_caches
+
+        async with async_session() as db:
+            res = await process_job_auto_close_and_warnings(db)
+            if res.get("closed_deadline") or res.get("closed_cap"):
+                await invalidate_application_dashboard_caches()
+            return res
+
+    try:
+        return _run_async_task(_run())
+    except Exception as e:
+        logger.error(f"[Celery] auto_close_expired_jobs_task failed: {e}")
+        return {"status": "error", "error": str(e)}
+
+
+@celery_app.task(name="poll_google_forms_assessments_task")
+def poll_google_forms_assessments_task() -> dict:
+    """
+    Periodic Celery beat task (Phase 6) to:
+    - Poll Google Forms API responses for jobs with active assessments until deadline
+    - Send 24h pre-deadline reminder notifications to applicants
+    - Alert HR when an assessment deadline passes without response (no auto-reject)
+    """
+    async def _run():
+        from app.services.assessment_service import process_assessment_deadlines_and_polling
+        from app.services.phase7_evaluation_service import expire_overdue_job_offers
+
+        async with async_session() as db:
+            poll_res = await process_assessment_deadlines_and_polling(db)
+            offer_res = await expire_overdue_job_offers(db)
+            return {**poll_res, **offer_res}
+
+    try:
+        return _run_async_task(_run())
+    except Exception as e:
+        logger.error(f"[Celery] poll_google_forms_assessments_task failed: {e}")
         return {"status": "error", "error": str(e)}
 
 

@@ -243,6 +243,20 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
                   {match}% Match
                 </span>
 
+                {/* Soft Eligibility Flag Badge */}
+                {(candidate.below_minimum_proceeded || candidate.eligibility_flag) && (
+                  <span
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-50 text-amber-800 border border-amber-200"
+                    title={
+                      candidate.below_minimum_acknowledged_at
+                        ? `Acknowledged at ${new Date(candidate.below_minimum_acknowledged_at).toLocaleString()}`
+                        : 'Applicant acknowledged below-minimum notice and chose to proceed'
+                    }
+                  >
+                    {candidate.eligibility_flag || 'Below minimum – applicant chose to proceed'}
+                  </span>
+                )}
+
                 {/* Source Badge */}
                 {(() => {
                   const src = candidate.source || 'Online';

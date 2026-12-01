@@ -31,9 +31,25 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from app.utils.gemini_client import (
     GeminiAllKeysExhaustedError,
+    GeminiAuthError,
+    GeminiBadRequestError,
+    GeminiClient,
     GeminiConfigurationError,
     GeminiError,
+    GeminiModelUnavailableError,
+    GeminiQuotaExhaustedError,
+    GeminiRateLimitError,
+    GeminiResponse,
+    GeminiTransientError,
+    close_gemini_client,
     get_gemini_client,
+    reload_gemini_client,
+)
+from app.utils.gemini_key_manager import (
+    GeminiKeyManager,
+    KeyPoolConfig,
+    load_gemini_api_keys_from_env,
+    sanitize_error_message,
 )
 
 logger = logging.getLogger(__name__)
@@ -2750,7 +2766,7 @@ def gemini_polish_notification_email(
         response = client.generate_content(
             prompt,
             system_instruction=EMAIL_POLISH_SYSTEM_INSTRUCTION,
-            temperature=0.1,
+            temperature=0.0,
             max_output_tokens=240,
             response_mime_type="application/json",
             thinking_budget=_get_default_thinking_budget(),
@@ -2807,6 +2823,936 @@ def gemini_polish_notification_email(
     except Exception as exc:
         logger.debug("[GeminiService] Unexpected error in gemini_polish_notification_email: %s", get_gemini_client().key_manager.sanitize(exc))
         return None
+
+
+# ===========================================================================
+# PHASE 1: UNIFIED STRUCTURED GEMINI SERVICE LAYER (REVISED BRIEF)
+# - Single backend entry point for structured Gemini tasks (temperature=0.0)
+# - Strict Pydantic v2 validation + SHA-256 content-hash caching
+# - Stored consent verified BEFORE sending applicant data to Gemini
+# - Untrusted resume/profile text isolated as data only (prompt-injection safe)
+# - Zero invented fields; graceful manual/deterministic fallback on any API error
+# - Old in-system assessment generation is intentionally removed
+# ===========================================================================
+
+import asyncio as _asyncio
+from pydantic import ValidationError as _PydanticValidationError
+from app.prompts.loader import DEFAULT_PROMPT_VERSION, load_prompt as _load_prompt
+from app.schemas.gemini_schemas import (
+    FollowupQuestionsOutput,
+    GeminiHealthCheckResult,
+    GeminiTaskResult,
+    JobRecommendationsOutput,
+    NormalizedProfileOutput,
+    OpenAnswerScoreSuggestion,
+    ResumeFormExtractionOutput,
+    strip_percentages_from_text,
+)
+
+__all_phase1_tasks__ = (
+    "extract_resume_to_form",
+    "extract_resume_to_form_for_user",
+    "normalize_profile_fields_with_gemini",
+    "generate_followup_questions_structured",
+    "generate_job_recommendations_reasons",
+    "suggest_open_answer_score",
+    "run_gemini_health_check",
+    "close_gemini_client",
+)
+
+_FRIENDLY_ERROR_MESSAGES: Dict[str, str] = {
+    "consent_required": "Please confirm your consent for automated document processing before continuing, or fill out the form manually.",
+    "not_configured": "Automatic processing is temporarily unavailable. You can continue filling out the form manually.",
+    "rate_limited": "Our service is busy right now. Please try again in a moment, or continue filling out the form manually.",
+    "quota_exhausted": "Automatic processing is temporarily paused due to high volume. You can continue filling out the form manually.",
+    "timeout": "Automatic processing took longer than expected. Please try again or continue filling out the form manually.",
+    "invalid_json": "We could not read the response clearly. Please try again or fill in any missing details manually.",
+    "validation_error": "Some details could not be mapped automatically. Please review and fill in any blank fields.",
+    "auth_error": "Automatic processing is currently unavailable due to a service configuration issue. You can continue manually.",
+    "model_unavailable": "Automatic processing is currently unavailable due to a service model issue. You can continue manually.",
+    "upstream_error": "Automatic processing is temporarily unavailable. Your progress is safe and you can continue manually.",
+}
+
+
+class GeminiConsentRequiredError(Exception):
+    """Raised when attempting to send applicant data to Gemini without recorded consent."""
+
+
+def _escape_untrusted_data_block(raw_text: str, closing_tag: str) -> str:
+    """Prevent untrusted resume/applicant text from breaking out of XML-style data delimiters."""
+    if not raw_text:
+        return ""
+    pattern = re.compile(re.escape(closing_tag), re.IGNORECASE)
+    return pattern.sub("[DATA_TAG_ESCAPED]", raw_text)
+
+
+def _split_prompt_sections(raw_prompt: str) -> Tuple[str, str]:
+    """Split a versioned prompt file into `(system_instruction, user_template)`."""
+    if "USER:" in raw_prompt:
+        sys_part, user_part = raw_prompt.split("USER:", 1)
+        sys_clean = sys_part.replace("SYSTEM:", "", 1).strip()
+        return sys_clean, user_part.strip()
+    return "", raw_prompt.strip()
+
+
+def _classify_gemini_exception(exc: Exception) -> str:
+    if isinstance(exc, GeminiConsentRequiredError):
+        return "consent_required"
+    if isinstance(exc, GeminiConfigurationError):
+        return "not_configured"
+    if isinstance(exc, GeminiAuthError):
+        return "auth_error"
+    if isinstance(exc, GeminiModelUnavailableError):
+        return "model_unavailable"
+    if isinstance(exc, GeminiQuotaExhaustedError):
+        return "quota_exhausted"
+    if isinstance(exc, GeminiRateLimitError):
+        return "rate_limited"
+    if isinstance(exc, GeminiAllKeysExhaustedError):
+        inner = getattr(exc, "last_error", None)
+        if isinstance(inner, GeminiAuthError):
+            return "auth_error"
+        if isinstance(inner, GeminiQuotaExhaustedError):
+            return "quota_exhausted"
+        if isinstance(inner, GeminiRateLimitError):
+            return "rate_limited"
+        if isinstance(inner, GeminiTransientError) and "timeout" in str(inner).lower():
+            return "timeout"
+        return "rate_limited"
+    if isinstance(exc, GeminiTransientError):
+        code = str(getattr(exc, "error_code", "") or "").lower()
+        msg = str(exc).lower()
+        if "timeout" in code or "timeout" in msg:
+            return "timeout"
+        return "upstream_error"
+    if isinstance(exc, GeminiBadRequestError):
+        return "upstream_error"
+    if isinstance(exc, _PydanticValidationError):
+        return "validation_error"
+    return "upstream_error"
+
+
+def _log_gemini_task_event(
+    *,
+    task: str,
+    prompt_version: str,
+    ok: bool,
+    cached: bool = False,
+    model: Optional[str] = None,
+    key_label: Optional[str] = None,
+    latency_ms: float = 0.0,
+    usage: Optional[Dict[str, Any]] = None,
+    error_category: Optional[str] = None,
+) -> None:
+    """Structured PII-free operational log for every Gemini service invocation."""
+    prompt_tokens = int((usage or {}).get("promptTokenCount") or 0)
+    output_tokens = int((usage or {}).get("candidatesTokenCount") or 0)
+    if ok:
+        logger.info(
+            "[GeminiTask] task=%s version=%s status=ok cached=%s model=%s key=%s latency_ms=%.1f tokens_in=%d tokens_out=%d",
+            task,
+            prompt_version,
+            cached,
+            model or "none",
+            key_label or "none",
+            latency_ms,
+            prompt_tokens,
+            output_tokens,
+        )
+    else:
+        logger.warning(
+            "[GeminiTask] task=%s version=%s status=error category=%s model=%s latency_ms=%.1f",
+            task,
+            prompt_version,
+            error_category or "unknown",
+            model or "none",
+            latency_ms,
+        )
+
+
+def _invoke_structured_gemini_task(
+    *,
+    task_name: str,
+    prompt_name: str,
+    template_vars: Dict[str, Any],
+    schema_cls: type,
+    cache_payload: Dict[str, Any],
+    cache_ttl_seconds: int = 86400,
+    max_output_tokens: int = 4096,
+    timeout: Optional[float] = None,
+    inline_parts: Optional[Sequence[Dict[str, Any]]] = None,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+    use_cache: bool = True,
+    models: Optional[Sequence[str]] = None,
+) -> GeminiTaskResult:
+    """
+    Core single-entry executor for structured Pydantic-validated Gemini tasks:
+    - temperature=0.0 strictly enforced
+    - JSON output validated by Pydantic v2 schema
+    - SHA-256 input-hash caching (in-memory LRU + Redis)
+    - Timeouts, retries, exponential backoff, and key rotation via GeminiClient
+    - Never raises unhandled exceptions; returns friendly fallback metadata on failure
+    """
+    t0 = time.monotonic()
+    raw_prompt, resolved_ver = _load_prompt(prompt_name, version=prompt_version)
+    system_instruction, user_template = _split_prompt_sections(raw_prompt)
+    cache_key = _content_hash(f"gemini_task:{task_name}:{resolved_ver}", cache_payload)
+
+    if use_cache:
+        cached = _cache_get(cache_key)
+        if cached is not None:
+            try:
+                validated = schema_cls.model_validate(cached.get("data"))
+                _log_gemini_task_event(
+                    task=task_name,
+                    prompt_version=resolved_ver,
+                    ok=True,
+                    cached=True,
+                    model=cached.get("model"),
+                    latency_ms=(time.monotonic() - t0) * 1000.0,
+                )
+                return GeminiTaskResult(
+                    ok=True,
+                    data=validated.model_dump(),
+                    fallback_used=False,
+                    cached=True,
+                    model=cached.get("model"),
+                    prompt_version=resolved_ver,
+                    latency_ms=round((time.monotonic() - t0) * 1000.0, 2),
+                )
+            except Exception:
+                pass
+
+    if not is_gemini_enabled():
+        _log_gemini_task_event(
+            task=task_name,
+            prompt_version=resolved_ver,
+            ok=False,
+            error_category="not_configured",
+        )
+        return GeminiTaskResult(
+            ok=False,
+            fallback_used=True,
+            prompt_version=resolved_ver,
+            error_category="not_configured",
+            user_message=_FRIENDLY_ERROR_MESSAGES["not_configured"],
+        )
+
+    user_prompt = user_template.format(**template_vars)
+    effective_timeout = timeout or float(os.getenv("GEMINI_TIMEOUT_SECONDS", "30"))
+
+    try:
+        client = get_gemini_client()
+        response = client.generate_content(
+            user_prompt,
+            system_instruction=system_instruction or None,
+            temperature=0.0,
+            max_output_tokens=max_output_tokens,
+            response_mime_type="application/json",
+            inline_parts=inline_parts,
+            thinking_budget=_get_default_thinking_budget(),
+            models=models or _get_lightweight_models(),
+            timeout=effective_timeout,
+            operation_name=task_name,
+        )
+        _record_token_usage(response.usage)
+
+        parsed = _extract_json(response.text)
+        if not parsed:
+            _log_gemini_task_event(
+                task=task_name,
+                prompt_version=resolved_ver,
+                ok=False,
+                model=response.model,
+                latency_ms=response.latency_ms,
+                error_category="invalid_json",
+            )
+            return GeminiTaskResult(
+                ok=False,
+                fallback_used=True,
+                model=response.model,
+                prompt_version=resolved_ver,
+                latency_ms=response.latency_ms,
+                error_category="invalid_json",
+                user_message=_FRIENDLY_ERROR_MESSAGES["invalid_json"],
+            )
+
+        validated = schema_cls.model_validate(parsed)
+        dumped = validated.model_dump()
+
+        if use_cache:
+            _cache_set(
+                cache_key,
+                {"data": dumped, "model": response.model, "prompt_version": resolved_ver},
+                ttl_seconds=cache_ttl_seconds,
+            )
+
+        _log_gemini_task_event(
+            task=task_name,
+            prompt_version=resolved_ver,
+            ok=True,
+            cached=False,
+            model=response.model,
+            key_label=response.key_label,
+            latency_ms=response.latency_ms,
+            usage=response.usage,
+        )
+        return GeminiTaskResult(
+            ok=True,
+            data=dumped,
+            fallback_used=False,
+            cached=False,
+            model=response.model,
+            prompt_version=resolved_ver,
+            latency_ms=round(response.latency_ms, 2),
+        )
+    except Exception as exc:
+        category = _classify_gemini_exception(exc)
+        elapsed_ms = round((time.monotonic() - t0) * 1000.0, 2)
+        _log_gemini_task_event(
+            task=task_name,
+            prompt_version=resolved_ver,
+            ok=False,
+            latency_ms=elapsed_ms,
+            error_category=category,
+        )
+        return GeminiTaskResult(
+            ok=False,
+            fallback_used=True,
+            prompt_version=resolved_ver,
+            latency_ms=elapsed_ms,
+            error_category=category,
+            user_message=_FRIENDLY_ERROR_MESSAGES.get(category, _FRIENDLY_ERROR_MESSAGES["upstream_error"]),
+        )
+
+
+# ─── Task 1: Resume -> Structured Form Fields (Requires Stored Consent) ─────
+
+def extract_resume_to_form(
+    raw_text: str,
+    *,
+    consent_given: bool,
+    consent_at: Optional[datetime],
+    filename: str = "resume.pdf",
+    page_images_b64: Optional[Sequence[str]] = None,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+) -> GeminiTaskResult:
+    """
+    Extract structured 8-step application form fields from an uploaded resume.
+    - Strictly verifies recorded applicant AI-processing consent BEFORE calling Gemini.
+    - Treats resume text strictly as untrusted data (`<RESUME_DATA>` escaped).
+    - Leaves missing/uncertain fields empty (never invented); if Gemini fails, returns
+      `ok=False, fallback_used=True` so the applicant continues smoothly with the manual form.
+    """
+    if not consent_given or consent_at is None:
+        _log_gemini_task_event(
+            task="resume_to_form",
+            prompt_version=prompt_version,
+            ok=False,
+            error_category="consent_required",
+        )
+        return GeminiTaskResult(
+            ok=False,
+            fallback_used=True,
+            prompt_version=prompt_version,
+            error_category="consent_required",
+            user_message=_FRIENDLY_ERROR_MESSAGES["consent_required"],
+        )
+
+    clean_text = (raw_text or "").strip()
+    inline_parts: List[Dict[str, Any]] = []
+    image_hashes: List[str] = []
+    for img_b64 in (page_images_b64 or [])[:3]:
+        if isinstance(img_b64, str) and img_b64.strip():
+            inline_parts.append({"inlineData": {"mimeType": "image/jpeg", "data": img_b64.strip()}})
+            image_hashes.append(hashlib.sha256(img_b64.encode("utf-8")).hexdigest()[:16])
+
+    if len(clean_text) < 20 and not inline_parts:
+        return GeminiTaskResult(
+            ok=False,
+            fallback_used=True,
+            prompt_version=prompt_version,
+            error_category="unreadable_document",
+            user_message="We could not read text from this file. You can upload a different PDF/Word resume or fill in the form manually.",
+        )
+
+    raw_excerpt = (
+        _build_compact_document_excerpt(clean_text, max_chars=14000)
+        if clean_text
+        else "(No selectable text; inspect the attached resume page image(s) carefully.)"
+    )
+    safe_excerpt = _escape_untrusted_data_block(raw_excerpt, "</RESUME_DATA>")
+    safe_filename = os.path.basename(filename or "resume.pdf")[:80]
+
+    return _invoke_structured_gemini_task(
+        task_name="resume_to_form",
+        prompt_name="resume_to_form",
+        template_vars={"filename": safe_filename, "resume_text": safe_excerpt},
+        schema_cls=ResumeFormExtractionOutput,
+        cache_payload={
+            "text": re.sub(r"\s+", " ", clean_text[:60000]).strip().lower(),
+            "images": image_hashes,
+        },
+        cache_ttl_seconds=int(os.getenv("GEMINI_EXTRACTION_CACHE_TTL_SECONDS", "604800")),
+        max_output_tokens=_get_extraction_max_output_tokens(),
+        inline_parts=inline_parts or None,
+        prompt_version=prompt_version,
+    )
+
+
+async def extract_resume_to_form_for_user(
+    db,
+    user_id: int,
+    raw_text: str,
+    *,
+    filename: str = "resume.pdf",
+    page_images_b64: Optional[Sequence[str]] = None,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+) -> GeminiTaskResult:
+    """
+    Load stored AI-processing consent from `applicant_profiles` in the database BEFORE
+    sending any applicant resume data to Gemini. Never invokes Gemini without DB consent.
+    """
+    from app.services.consent_service import get_applicant_consent
+
+    consent_info = await get_applicant_consent(db, user_id)
+    if not consent_info["ai_consent_given"] or consent_info["ai_consent_at"] is None:
+        _log_gemini_task_event(
+            task="resume_to_form",
+            prompt_version=prompt_version,
+            ok=False,
+            error_category="consent_required",
+        )
+        return GeminiTaskResult(
+            ok=False,
+            fallback_used=True,
+            prompt_version=prompt_version,
+            error_category="consent_required",
+            user_message=_FRIENDLY_ERROR_MESSAGES["consent_required"],
+        )
+
+    return await _asyncio.to_thread(
+        extract_resume_to_form,
+        raw_text,
+        consent_given=consent_info["ai_consent_given"],
+        consent_at=consent_info["ai_consent_at"],
+        filename=filename,
+        page_images_b64=page_images_b64,
+        prompt_version=prompt_version,
+    )
+
+
+# ─── Task 2: Profile Field Normalization (Zero Hallucination, PII-Free) ─────
+
+def _build_deterministic_normalization_fallback(
+    skills: Sequence[str],
+    education_entries: Sequence[Dict[str, Any]],
+    certifications: Sequence[str],
+) -> Dict[str, Any]:
+    """Deterministic local normalization fallback when Gemini is unavailable or skipped."""
+    from app.services.requirement_rules import EDUCATION_SHORT_LABELS, parse_education_level
+
+    clean_skills = _clean_str_list(list(skills or []), max_items=60)
+    clean_certs = _clean_str_list(list(certifications or []), max_items=30)
+    norm_edu: List[Dict[str, Any]] = []
+    best_rank = 0
+    best_label = ""
+    for e in (education_entries or [])[:10]:
+        if not isinstance(e, dict):
+            continue
+        lvl = str(e.get("level") or "").strip()
+        deg = str(e.get("degree_or_course") or e.get("degree") or "").strip()
+        field = str(e.get("field_of_study") or "").strip()
+        combined = " ".join(p for p in (lvl, deg, field) if p).strip()
+        parsed = parse_education_level(combined) if combined else None
+        rank = int(parsed.get("level") or 0) if isinstance(parsed, dict) else 0
+        label = EDUCATION_SHORT_LABELS.get(rank, lvl) if rank > 0 else ""
+        if rank > best_rank:
+            best_rank = rank
+            best_label = label
+        norm_edu.append(
+            {
+                "original_text": combined[:200],
+                "level_rank": rank,
+                "level_label": label,
+                "clean_degree": deg[:160],
+                "field_of_study": field[:120],
+                "is_ongoing": bool(e.get("is_current", False)),
+            }
+        )
+
+    return NormalizedProfileOutput(
+        canonical_skills=clean_skills,
+        skill_synonyms_map={},
+        highest_education_level=best_rank,
+        highest_education_label=best_label,
+        normalized_education=norm_edu,
+        canonical_certifications=clean_certs,
+        education_needs_manual_review=bool(education_entries and best_rank == 0),
+    ).model_dump()
+
+
+def normalize_profile_fields_with_gemini(
+    *,
+    skills: Sequence[str],
+    education_entries: Sequence[Dict[str, Any]],
+    certifications: Sequence[str],
+    consent_given: bool = True,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+) -> GeminiTaskResult:
+    """
+    Normalize raw skills, education entries (to Philippine 1-8 hierarchy), and certifications.
+    - Sends zero PII (no names, emails, phones, addresses, or institution names).
+    - Never invents items in categories that were empty in the input.
+    - Returns deterministic local normalization in `data` on fallback so scoring never stalls.
+    """
+    clean_skills_in = [str(s).strip()[:80] for s in (skills or []) if str(s or "").strip()][:60]
+    clean_edu_in = [
+        {
+            "level": str(e.get("level") or "")[:80],
+            "degree_or_course": str(e.get("degree_or_course") or e.get("degree") or "")[:160],
+            "field_of_study": str(e.get("field_of_study") or "")[:120],
+            "is_current": bool(e.get("is_current", False)),
+        }
+        for e in (education_entries or [])[:10]
+        if isinstance(e, dict)
+        and any(str(e.get(k) or "").strip() for k in ("level", "degree_or_course", "degree", "field_of_study"))
+    ]
+    clean_certs_in = [str(c).strip()[:140] for c in (certifications or []) if str(c or "").strip()][:30]
+
+    if not clean_skills_in and not clean_edu_in and not clean_certs_in:
+        return GeminiTaskResult(
+            ok=True,
+            data=NormalizedProfileOutput().model_dump(),
+            fallback_used=False,
+            prompt_version=prompt_version,
+        )
+
+    fallback_data = _build_deterministic_normalization_fallback(clean_skills_in, clean_edu_in, clean_certs_in)
+
+    if not consent_given:
+        return GeminiTaskResult(
+            ok=False,
+            data=fallback_data,
+            fallback_used=True,
+            prompt_version=prompt_version,
+            error_category="consent_required",
+            user_message=_FRIENDLY_ERROR_MESSAGES["consent_required"],
+        )
+
+    payload = {
+        "skills": clean_skills_in,
+        "education_entries": clean_edu_in,
+        "certifications": clean_certs_in,
+    }
+    safe_json = _escape_untrusted_data_block(json.dumps(payload, ensure_ascii=False), "</INPUT_FIELDS>")
+
+    res = _invoke_structured_gemini_task(
+        task_name="normalize_profile",
+        prompt_name="normalize_profile",
+        template_vars={"fields_json": safe_json},
+        schema_cls=NormalizedProfileOutput,
+        cache_payload=payload,
+        cache_ttl_seconds=604800,
+        max_output_tokens=2048,
+        prompt_version=prompt_version,
+    )
+
+    if not res.ok or not isinstance(res.data, dict):
+        res.data = fallback_data
+        res.fallback_used = True
+        return res
+
+    # Strict no-invention guard: empty input category must remain empty in output
+    if not clean_skills_in:
+        res.data["canonical_skills"] = []
+        res.data["skill_synonyms_map"] = {}
+    if not clean_edu_in:
+        res.data["normalized_education"] = []
+        res.data["highest_education_level"] = 0
+        res.data["highest_education_label"] = ""
+        res.data["education_needs_manual_review"] = False
+    if not clean_certs_in:
+        res.data["canonical_certifications"] = []
+
+    return res
+
+
+# ─── Task 3: Follow-Up Questions for Unconfirmed Requirements ───────────────
+
+def _build_deterministic_followup_fallback(unconfirmed_items: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """Deterministic plain-language follow-up questions when Gemini is unavailable."""
+    questions: List[Dict[str, Any]] = []
+    for it in unconfirmed_items[:25]:
+        field = str(it.get("field") or "skills").strip().lower()
+        if field not in {"skills", "experience", "education", "certifications"}:
+            field = "skills"
+        req = strip_percentages_from_text(str(it.get("requirement") or "").strip())[:160]
+        if not req:
+            continue
+        evidence = [str(x).strip()[:80] for x in (it.get("evidence") or it.get("possible_match_evidence") or []) if str(x).strip()][:5]
+        if field == "certifications":
+            q_text = f"Do you hold or have you completed {req}?"
+        elif field == "education":
+            q_text = f"Does your educational background include {req}?"
+        elif field == "experience":
+            q_text = f"Do you have hands-on work experience with {req}?"
+        else:
+            q_text = f"Do you have practical experience using or working with {req}?"
+        hint = (
+            f"We noticed related background ({', '.join(evidence[:2])}); please confirm if this requirement applies to you."
+            if evidence
+            else "Select Yes, Some experience, or No, and add a brief note if applicable."
+        )
+        questions.append(
+            {
+                "requirement": req,
+                "field": field,
+                "question_text": q_text,
+                "hint": hint,
+                "possible_match_evidence": evidence,
+            }
+        )
+    return FollowupQuestionsOutput(questions=questions).model_dump()
+
+
+def generate_followup_questions_structured(
+    unconfirmed_items: Sequence[Dict[str, Any]],
+    *,
+    job_title: str,
+    department: str = "",
+    consent_given: bool = True,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+) -> GeminiTaskResult:
+    """
+    Produce plain-language follow-up questions for unconfirmed / possible-match job requirements.
+    - Sends zero applicant PII (only job requirement labels and possible-match terms).
+    - Always includes clean deterministic fallback questions if Gemini fails.
+    """
+    if not unconfirmed_items:
+        return GeminiTaskResult(ok=True, data={"questions": []}, fallback_used=False, prompt_version=prompt_version)
+
+    fallback_data = _build_deterministic_followup_fallback(unconfirmed_items)
+    if not consent_given:
+        return GeminiTaskResult(
+            ok=False,
+            data=fallback_data,
+            fallback_used=True,
+            prompt_version=prompt_version,
+            error_category="consent_required",
+            user_message=_FRIENDLY_ERROR_MESSAGES["consent_required"],
+        )
+
+    compact_items = [
+        {
+            "field": str(it.get("field") or "skills"),
+            "requirement": str(it.get("requirement") or "")[:160],
+            "status": str(it.get("status") or "Not confirmed"),
+            "possible_match_evidence": list(it.get("evidence") or it.get("possible_match_evidence") or [])[:5],
+        }
+        for it in unconfirmed_items[:25]
+    ]
+    safe_items_json = _escape_untrusted_data_block(
+        json.dumps(compact_items, ensure_ascii=False),
+        "</UNCONFIRMED_ITEMS>",
+    )
+
+    res = _invoke_structured_gemini_task(
+        task_name="followup_questions",
+        prompt_name="followup_questions",
+        template_vars={
+            "job_title": str(job_title or "Position")[:120],
+            "department": str(department or "")[:80],
+            "items_json": safe_items_json,
+        },
+        schema_cls=FollowupQuestionsOutput,
+        cache_payload={"job_title": job_title, "department": department, "items": compact_items},
+        cache_ttl_seconds=604800,
+        max_output_tokens=2048,
+        prompt_version=prompt_version,
+    )
+    if not res.ok or not isinstance(res.data, dict) or not res.data.get("questions"):
+        res.data = fallback_data
+        res.fallback_used = True
+    return res
+
+
+# ─── Task 4: Job Recommendations (Plain-Language Reasons, NO Percentages) ───
+
+def _build_deterministic_recommendations_fallback(
+    profile_summary: Dict[str, Any],
+    passing_jobs: Sequence[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Deterministic plain-language fit reasons (strictly zero percentages) when Gemini fails."""
+    edu_label = strip_percentages_from_text(
+        str(profile_summary.get("highest_education_label") or profile_summary.get("degree") or "").strip()
+    )
+    years_exp = profile_summary.get("years_experience")
+    recs: List[Dict[str, Any]] = []
+    for j in passing_jobs[:15]:
+        jid = str(j.get("job_id") or j.get("id") or "").strip()
+        if not jid:
+            continue
+        matched_sk = [strip_percentages_from_text(str(s)) for s in (j.get("matched_skills") or []) if str(s).strip()]
+        reasons: List[str] = []
+        if matched_sk:
+            reasons.append(f"Your skills in {', '.join(matched_sk[:3])} align with the main requirements of this role.")
+        if years_exp and int(years_exp) > 0:
+            reasons.append("Your work experience background aligns with the responsibilities of this position.")
+        elif edu_label and len(reasons) < 2:
+            reasons.append(f"Your {edu_label} background supports the qualifications for this opening.")
+        if not reasons:
+            reasons.append("Your profile aligns with the main qualifications for this open position.")
+        recs.append({"job_id": jid, "reasons": reasons[:2]})
+    return JobRecommendationsOutput(recommendations=recs).model_dump()
+
+
+def generate_job_recommendations_reasons(
+    profile_summary: Dict[str, Any],
+    passing_jobs: Sequence[Dict[str, Any]],
+    *,
+    consent_given: bool = True,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+) -> GeminiTaskResult:
+    """
+    Generate 1-2 plain-language fit reasons per recommended Active job (zero percentages).
+    - Strips all PII (names, emails, phones, addresses) before calling Gemini.
+    - Falls back seamlessly to deterministic plain-language reasons on any API failure.
+    """
+    if not passing_jobs:
+        return GeminiTaskResult(ok=True, data={"recommendations": []}, fallback_used=False, prompt_version=prompt_version)
+
+    fallback_data = _build_deterministic_recommendations_fallback(profile_summary, passing_jobs)
+    if not consent_given:
+        return GeminiTaskResult(
+            ok=False,
+            data=fallback_data,
+            fallback_used=True,
+            prompt_version=prompt_version,
+            error_category="consent_required",
+            user_message=_FRIENDLY_ERROR_MESSAGES["consent_required"],
+        )
+
+    pii_free_profile = {
+        "skills": [str(s)[:80] for s in (profile_summary.get("skills") or [])[:40]],
+        "education_level": str(profile_summary.get("highest_education_label") or profile_summary.get("degree") or "")[:120],
+        "education_entries": [
+            {
+                "level": str(e.get("level") or "")[:80],
+                "degree": str(e.get("degree_or_course") or "")[:120],
+                "field": str(e.get("field_of_study") or "")[:120],
+            }
+            for e in (profile_summary.get("education_entries") or [])[:5]
+            if isinstance(e, dict)
+        ],
+        "work_roles": [
+            {
+                "job_title": str(w.get("job_title") or "")[:120],
+                "duration_months": w.get("duration_months"),
+            }
+            for w in (profile_summary.get("work_experience_entries") or [])[:8]
+            if isinstance(w, dict)
+        ],
+        "total_years_experience": profile_summary.get("years_experience", 0),
+        "certifications": [str(c)[:120] for c in (profile_summary.get("certifications") or [])[:20]],
+        "languages": [str(l)[:60] for l in (profile_summary.get("languages") or [])[:10]],
+    }
+
+    compact_jobs = [
+        {
+            "job_id": str(j.get("job_id") or j.get("id") or ""),
+            "job_title": str(j.get("job_title") or "")[:120],
+            "department": str(j.get("department") or "")[:80],
+            "skills_requirements": str(j.get("skills_requirements") or "")[:300],
+            "experience_requirements": str(j.get("experience_requirements") or "")[:200],
+            "education_requirements": str(j.get("education_requirements") or "")[:200],
+            "certifications_requirements": str(j.get("certifications_requirements") or "")[:200],
+            "matched_skills": [str(s)[:80] for s in (j.get("matched_skills") or [])[:10]],
+        }
+        for j in passing_jobs[:15]
+    ]
+
+    safe_profile_json = _escape_untrusted_data_block(
+        json.dumps(pii_free_profile, ensure_ascii=False),
+        "</PROFILE_SUMMARY>",
+    )
+    safe_jobs_json = _escape_untrusted_data_block(
+        json.dumps(compact_jobs, ensure_ascii=False),
+        "</JOBS_DATA>",
+    )
+
+    res = _invoke_structured_gemini_task(
+        task_name="job_recommendations",
+        prompt_name="job_recommendations",
+        template_vars={
+            "profile_summary_json": safe_profile_json,
+            "jobs_json": safe_jobs_json,
+        },
+        schema_cls=JobRecommendationsOutput,
+        cache_payload={"profile": pii_free_profile, "jobs": compact_jobs},
+        cache_ttl_seconds=int(os.getenv("GEMINI_MATCH_CACHE_TTL_SECONDS", "86400")),
+        max_output_tokens=2048,
+        prompt_version=prompt_version,
+    )
+    if not res.ok or not isinstance(res.data, dict) or not res.data.get("recommendations"):
+        res.data = fallback_data
+        res.fallback_used = True
+    return res
+
+
+# ─── Optional Phase 6 Helper: Suggested Score for Open-Ended Form Answer ────
+
+def suggest_open_answer_score(
+    *,
+    question_text: str,
+    applicant_answer: str,
+    max_points: float = 10.0,
+    rubric: str = "",
+    sample_answer: str = "",
+    consent_given: bool = True,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+) -> GeminiTaskResult:
+    """
+    Optional Gemini score suggestion for an open-ended Google Forms response.
+    HR always reviews and confirms or overrides the score (`requires_hr_confirmation=True`).
+    """
+    if not consent_given:
+        return GeminiTaskResult(
+            ok=False,
+            fallback_used=True,
+            prompt_version=prompt_version,
+            error_category="consent_required",
+            user_message=_FRIENDLY_ERROR_MESSAGES["consent_required"],
+        )
+
+    safe_max = max(1.0, float(max_points or 10.0))
+    clean_answer = _escape_untrusted_data_block(str(applicant_answer or "").strip(), "</APPLICANT_ANSWER>")
+    if not clean_answer:
+        return GeminiTaskResult(
+            ok=True,
+            data=OpenAnswerScoreSuggestion(
+                suggested_score=0.0,
+                max_points=safe_max,
+                rationale="No answer was provided by the applicant.",
+                confidence=1.0,
+                requires_hr_confirmation=True,
+            ).model_dump(),
+            fallback_used=False,
+            prompt_version=prompt_version,
+        )
+
+    res = _invoke_structured_gemini_task(
+        task_name="score_open_answer",
+        prompt_name="score_open_answer",
+        template_vars={
+            "question_text": str(question_text or "")[:800],
+            "rubric": str(rubric or "Evaluate clarity, accuracy, and job relevance.")[:800],
+            "sample_answer": str(sample_answer or "")[:1000],
+            "max_points": safe_max,
+            "applicant_answer": clean_answer[:2500],
+        },
+        schema_cls=OpenAnswerScoreSuggestion,
+        cache_payload={
+            "q": question_text[:500],
+            "r": rubric[:500],
+            "s": sample_answer[:500],
+            "m": safe_max,
+            "a": clean_answer[:2500],
+        },
+        cache_ttl_seconds=86400,
+        max_output_tokens=512,
+        prompt_version=prompt_version,
+    )
+    if res.ok and isinstance(res.data, dict):
+        res.data["max_points"] = safe_max
+        res.data["suggested_score"] = round(
+            max(0.0, min(safe_max, float(res.data.get("suggested_score", 0.0)))),
+            2,
+        )
+        res.data["requires_hr_confirmation"] = True
+    return res
+
+
+# ─── Admin / Health Check (Single Tiny JSON Ping, Zero Secrets) ─────────────
+
+def run_gemini_health_check() -> GeminiHealthCheckResult:
+    """
+    Run ONE tiny live Gemini call (temperature=0.0) to verify configuration, key presence,
+    and model reachability. Never exposes raw API keys, headers, or stack traces.
+    """
+    checked_at = datetime.now(timezone.utc).isoformat()
+    client = get_gemini_client()
+    client.refresh_keys_if_env_changed()
+    key_count = client.key_manager.key_count
+    key_present = key_count > 0
+    configured_model = client.models[0] if client.models else None
+
+    if not is_gemini_enabled():
+        return GeminiHealthCheckResult(
+            ok=False,
+            key_present=key_present,
+            key_count=key_count,
+            model=configured_model,
+            model_valid=False,
+            error_category="not_configured" if not key_present else "disabled",
+            message="Gemini API key is missing or Gemini is disabled in environment settings.",
+            checked_at=checked_at,
+        )
+
+    t0 = time.monotonic()
+    try:
+        resp = client.generate_content(
+            'Reply with strict JSON: {"ping": "ok"}',
+            temperature=0.0,
+            max_output_tokens=32,
+            response_mime_type="application/json",
+            thinking_budget=0,
+            timeout=15.0,
+            operation_name="admin_ai_health_check",
+        )
+        latency = round(resp.latency_ms, 1)
+        _log_gemini_task_event(
+            task="admin_health_check",
+            prompt_version="v1",
+            ok=True,
+            model=resp.model,
+            key_label=resp.key_label,
+            latency_ms=latency,
+            usage=resp.usage,
+        )
+        return GeminiHealthCheckResult(
+            ok=True,
+            key_present=True,
+            key_count=key_count,
+            model=resp.model,
+            model_valid=True,
+            latency_ms=latency,
+            error_category=None,
+            message=f"AI service is reachable and responding normally ({latency:.0f} ms).",
+            checked_at=checked_at,
+        )
+    except Exception as exc:
+        category = _classify_gemini_exception(exc)
+        latency = round((time.monotonic() - t0) * 1000.0, 1)
+        _log_gemini_task_event(
+            task="admin_health_check",
+            prompt_version="v1",
+            ok=False,
+            model=configured_model,
+            latency_ms=latency,
+            error_category=category,
+        )
+        return GeminiHealthCheckResult(
+            ok=False,
+            key_present=key_present,
+            key_count=key_count,
+            model=configured_model,
+            model_valid=(category != "model_unavailable"),
+            latency_ms=latency,
+            error_category=category,
+            message=_FRIENDLY_ERROR_MESSAGES.get(category, "AI service check failed."),
+            checked_at=checked_at,
+        )
 
 
 gemini_service = sys.modules[__name__]

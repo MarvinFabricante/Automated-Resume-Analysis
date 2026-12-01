@@ -27,14 +27,14 @@ const StageCircle: React.FC<{ stage: ComputedTrackerStage; isOnHold?: boolean }>
   isOnHold,
 }) => {
   if (stage.state === 'done') {
-    if (stage.outcome === 'not_selected') {
+    if (stage.outcome === 'not_selected' || stage.outcome === 'offer_declined' || stage.outcome === 'offer_expired') {
       return (
         <div className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
           <XCircle size={16} />
         </div>
       );
     }
-    if (stage.outcome === 'passed') {
+    if (stage.outcome === 'passed' || stage.outcome === 'selected' || stage.outcome === 'offer_accepted') {
       return (
         <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-emerald-600/20">
           <Award size={16} />
@@ -65,12 +65,16 @@ const StageCircle: React.FC<{ stage: ComputedTrackerStage; isOnHold?: boolean }>
     }
     return (
       <div className="w-8 h-8 rounded-xl bg-[#D60041] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#D60041]/25 ring-4 ring-rose-100">
-        {stage.key === 'interview_scheduled' ? <Calendar size={15} /> : <Clock size={15} />}
+        {stage.key === 'initial_interview' || stage.key === 'final_interview' ? (
+          <Calendar size={15} />
+        ) : (
+          <Clock size={15} />
+        )}
       </div>
     );
   }
 
-  if (stage.state === 'not_applicable') {
+  if (stage.state === 'not_required' || stage.state === 'not_applicable') {
     return (
       <div className="w-8 h-8 rounded-xl bg-slate-100 border border-slate-200 text-slate-400 flex items-center justify-center shrink-0">
         <MinusCircle size={15} />
@@ -131,9 +135,9 @@ const ApplicationStageTracker: React.FC<ApplicationStageTrackerProps> = ({
             <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-3">
               Application History (Read-Only)
             </p>
-            <div className={compact ? 'grid grid-cols-1 sm:grid-cols-5 gap-2.5' : 'space-y-3'}>
+            <div className={compact ? 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5' : 'space-y-3'}>
               {tracker.stages.map((stage) => {
-                const isNA = stage.state === 'not_applicable';
+                const isNA = stage.state === 'not_applicable' || stage.state === 'not_required';
                 return (
                   <div
                     key={stage.key}
@@ -160,7 +164,11 @@ const ApplicationStageTracker: React.FC<ApplicationStageTrackerProps> = ({
                               : 'bg-emerald-100 text-emerald-700'
                           }`}
                         >
-                          {isNA ? 'Not applicable' : 'Done'}
+                          {stage.state === 'not_required'
+                            ? 'Not required'
+                            : isNA
+                              ? 'Not applicable'
+                              : 'Done'}
                         </span>
                         {stage.skipped && stage.skippedNote && (
                           <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
@@ -186,18 +194,18 @@ const ApplicationStageTracker: React.FC<ApplicationStageTrackerProps> = ({
 
   return (
     <div className={`space-y-3.5 ${className}`} data-testid="application-stage-tracker">
-      {/* 5-Stage Pipeline Steps */}
+      {/* 8-Stage Pipeline Steps */}
       <div
         className={
           compact
-            ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5'
+            ? 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5'
             : 'space-y-3'
         }
       >
         {tracker.stages.map((stage) => {
           const isDone = stage.state === 'done';
           const isActive = stage.state === 'active';
-          const isNA = stage.state === 'not_applicable';
+          const isNA = stage.state === 'not_applicable' || stage.state === 'not_required';
 
           let cardClass = 'bg-slate-50/70 border-slate-200/70';
           if (isDone && stage.outcome === 'passed') {
@@ -282,18 +290,46 @@ const ApplicationStageTracker: React.FC<ApplicationStageTrackerProps> = ({
         })}
       </div>
 
-      {/* Initial Interview Result Outcome Callout */}
+      {/* Pipeline Outcome Callouts */}
       {tracker.resultOutcome === 'passed' && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 flex items-start gap-3">
           <Award size={18} className="text-emerald-600 shrink-0 mt-0.5" />
           <div className="text-xs sm:text-sm">
             <p className="font-black text-emerald-900">
-              Passed Initial Interview – Endorsed for next stage
+              Passed Initial Interview
             </p>
             <p className="text-emerald-800 font-medium mt-0.5">
               {audience === 'candidate'
-                ? 'Congratulations! HR will contact you outside the system regarding the next stage of your application. This record is now read-only.'
-                : 'Applicant passed the initial interview and has been endorsed for the next stage. This record is now read-only.'}
+                ? 'Congratulations! You passed the initial interview and are moving forward to the next stage in your tracker.'
+                : 'Applicant passed the initial interview and is ready for Assessment or Final Interview.'}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {tracker.resultOutcome === 'selected' && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 flex items-start gap-3">
+          <Award size={18} className="text-emerald-600 shrink-0 mt-0.5" />
+          <div className="text-xs sm:text-sm">
+            <p className="font-black text-emerald-900">Selected</p>
+            <p className="text-emerald-800 font-medium mt-0.5">
+              {audience === 'candidate'
+                ? 'Congratulations! You have been selected for this position. Watch for your formal job offer details here.'
+                : 'Applicant marked Selected. You may now send the formal job offer.'}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {tracker.resultOutcome === 'offer_accepted' && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 flex items-start gap-3">
+          <Award size={18} className="text-emerald-600 shrink-0 mt-0.5" />
+          <div className="text-xs sm:text-sm">
+            <p className="font-black text-emerald-900">Job Offer Accepted</p>
+            <p className="text-emerald-800 font-medium mt-0.5">
+              {audience === 'candidate'
+                ? 'Welcome aboard! You accepted the job offer. HR will reach out with onboarding instructions.'
+                : 'Applicant accepted the job offer. This application is now resolved.'}
             </p>
           </div>
         </div>
@@ -306,8 +342,8 @@ const ApplicationStageTracker: React.FC<ApplicationStageTrackerProps> = ({
             <p className="font-black text-slate-900">Not selected</p>
             <p className="text-slate-600 font-medium mt-0.5">
               {audience === 'candidate'
-                ? 'Thank you for applying with Mariwasa. Your resume feedback report remains viewable in your portal.'
-                : 'Application marked as Not selected. The applicant can still view their feedback report.'}
+                ? 'Thank you for applying with Mariwasa. You may continue exploring other open positions anytime.'
+                : 'Application marked as Not selected and resolved.'}
             </p>
           </div>
         </div>

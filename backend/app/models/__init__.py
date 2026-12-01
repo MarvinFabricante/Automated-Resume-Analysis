@@ -17,6 +17,10 @@ from app.models.candidate_note import HRCandidateNote
 from app.models.profile_access_log import ApplicantProfileAccessLog
 from app.models.account_otp import AccountOTP
 from app.models.retention_run_log import RetentionRunLog
+from app.models.applicant_profile import ApplicantProfile
+from app.models.eligibility_evaluation import EligibilityEvaluation
+from app.models.assessment import AssessmentAssignment, AssessmentReviewItem
+from app.models.phase7_evaluation import InterviewScorecard, FinalPerformanceSnapshot, JobOffer
 
 __all__ = [
     "User",
@@ -46,5 +50,12 @@ __all__ = [
     "ApplicantProfileAccessLog",
     "AccountOTP",
     "RetentionRunLog",
+    "ApplicantProfile",
+    "EligibilityEvaluation",
+    "AssessmentAssignment",
+    "AssessmentReviewItem",
+    "InterviewScorecard",
+    "FinalPerformanceSnapshot",
+    "JobOffer",
 ]
 

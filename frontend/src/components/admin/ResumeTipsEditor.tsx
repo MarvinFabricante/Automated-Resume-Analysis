@@ -6,7 +6,7 @@ import {
   DEFAULT_RESUME_TIPS,
   ResumeTipsConfig,
   clearResumeTipsCache,
-} from '../common/ResumeTipsPanel';
+} from '../../utils/resumeTipsConfig';
 
 const ResumeTipsEditor: React.FC = () => {
   const [tips, setTips] = useState<ResumeTipsConfig>(DEFAULT_RESUME_TIPS);

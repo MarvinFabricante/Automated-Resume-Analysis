@@ -119,7 +119,7 @@ const Sidebar: React.FC = () => {
           title: 'MANAGEMENT',
           items: [
             { label: 'User Directory', path: '/admin/users', icon: <Users size={18} /> },
-            { label: 'Job Postings', path: '/admin/jobmanagement', icon: <Briefcase size={18} /> },
+            { label: 'Job Oversight', path: '/admin/jobmanagement', icon: <Briefcase size={18} /> },
             { label: 'System Config', path: '/admin/system-config', icon: <Sliders size={18} /> },
           ],
         },
@@ -145,6 +145,7 @@ const Sidebar: React.FC = () => {
           title: 'TALENT PIPELINE',
           items: [
             { label: 'Dashboard', path: '/hr/dashboard', icon: <LayoutDashboard size={18} /> },
+            { label: 'Job Postings', path: '/hr/jobs', icon: <Briefcase size={18} /> },
             { label: 'Applicants', path: '/hr/applicants', icon: <Users size={18} /> },
             {
               label: 'Screening',
@@ -190,8 +191,8 @@ const Sidebar: React.FC = () => {
               badgeColor: 'bg-[#D60041] text-white',
             },
             {
-              label: 'Upload Resume',
-              path: '/candidate/smart-upload',
+              label: 'General Application',
+              path: '/candidate/apply',
               icon: <FileUp size={18} />,
             },
             { label: 'My Applications', path: '/candidate/applicationtracking', icon: <FileText size={18} /> },

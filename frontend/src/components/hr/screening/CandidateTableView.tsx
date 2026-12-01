@@ -287,6 +287,14 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
                           >
                             {c.name}
                           </button>
+                          {(c.below_minimum_proceeded || c.eligibility_flag) && (
+                            <span
+                              className="inline-flex items-center px-2 py-0.5 text-[10px] font-semibold rounded-full bg-amber-50 text-amber-800 border border-amber-200"
+                              title={c.eligibility_flag || 'Below minimum – applicant chose to proceed'}
+                            >
+                              {c.eligibility_flag || 'Below minimum – applicant chose to proceed'}
+                            </span>
+                          )}
                           {(() => {
                             const src = c.source || 'Online';
                             const isImp = !src.toLowerCase().includes('online');

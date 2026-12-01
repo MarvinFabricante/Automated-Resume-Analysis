@@ -278,7 +278,16 @@ const Login: React.FC = () => {
     } else if (norm === 'HR') {
       window.location.href = '/hr/dashboard';
     } else {
-      window.location.href = '/candidate/dashboard';
+      // Only same-origin candidate paths are honored (prevents open redirects)
+      const redirectParam =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('redirect') || ''
+          : '';
+      const safeRedirect =
+        redirectParam.startsWith('/candidate/') && !redirectParam.startsWith('//')
+          ? redirectParam
+          : '/candidate/dashboard';
+      window.location.href = safeRedirect;
     }
   };
 
