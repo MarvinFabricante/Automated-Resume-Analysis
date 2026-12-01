@@ -329,7 +329,7 @@ const FindJob: React.FC = () => {
                       Not sure which role fits?
                     </p>
                     <p className="text-xs text-slate-300 font-medium">
-                      Fill out your profile once to see open positions that fit your background
+                      Upload your resume to rank your best matches
                     </p>
                   </div>
                   <button

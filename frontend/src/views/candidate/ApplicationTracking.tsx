@@ -43,7 +43,6 @@ import Sidebar from '../../components/layout/Sidebar';
 import HelpTooltip from '../../components/common/HelpTooltip';
 import CandidateRescheduleModal, { isInterviewMissed } from '../../components/modals/candidate/CandidateRescheduleModal';
 import ApplicationThreadPanel from '../../components/chat/ApplicationThreadPanel';
-import CandidateAssessmentOfferPanel from '../../components/candidate/CandidateAssessmentOfferPanel';
 import { getJoinButtonLabel, resolveMeetingPlatform } from '../../utils/meetingPlatform';
 import { ApplicationThreadItem } from '../../services/chatService';
 import { computeApplicationTracker } from '../../utils/applicationTracker';
@@ -608,40 +607,20 @@ const ApplicationTracking: React.FC = () => {
               </div>
             </div>
 
-            {/* End-State & Hold Callout Banners */}
+            {/* End-State & Hold Callout Banners (excluding Withdrawn which replaces the tracker below) */}
             {isPassed && (
               <div className="mt-5 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
                 <Award size={20} className="text-emerald-600 shrink-0 mt-0.5" />
                 <div className="space-y-1 text-xs">
                   <p className="font-black text-emerald-900 text-sm">
-                    Passed Initial Interview
+                    Passed Initial Interview – Endorsed for next stage
                   </p>
                   <p className="text-emerald-800 leading-relaxed">
-                    Congratulations! You passed the initial interview. Watch this page for your job-specific assessment or final interview invitation from Mariwasa HR.
+                    Congratulations! Our HR team will contact you outside the system regarding the next steps. This application is now read-only, while your history and messages remain viewable and you can still apply to other open positions.
                   </p>
                 </div>
               </div>
             )}
-
-            {/* Assessment Action & Job Offer Panel */}
-            <div className="mt-5">
-              <CandidateAssessmentOfferPanel
-                applicationId={Number(activeApplication.id)}
-                status={
-                  activeApplication.rawStatus ||
-                  activeApplication.originalData?.status ||
-                  activeApplication.status
-                }
-                assessmentStatus={activeApplication.originalData?.assessment_status || null}
-                hrDecision={activeApplication.originalData?.hr_decision || null}
-                hrDecisionMessage={activeApplication.originalData?.hr_decision_message || null}
-                isWithdrawn={isWithdrawn}
-                onUpdated={() => {
-                  refetchApplications();
-                  refetchHistory();
-                }}
-              />
-            </div>
 
             {isNotSelected && (
               <div className="mt-5 p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-3">
@@ -1431,7 +1410,7 @@ const ApplicationTracking: React.FC = () => {
                       </span>
                     ) : isPassed ? (
                       <span>
-                        Congratulations on passing your initial interview! Watch this page for your job-specific assessment or final interview schedule.
+                        Congratulations on passing your initial interview! HR will contact you outside the system regarding the next steps.
                       </span>
                     ) : isNotSelected ? (
                       <span>

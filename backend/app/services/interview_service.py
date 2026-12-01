@@ -1360,7 +1360,6 @@ async def schedule_interview(db: AsyncSession, data: InterviewCreateSchema, user
             "end_time": end,
             "interview_stage": requested_stage,
             "interview_type": data.interview_type or "Not specified",
-            "stage": stage_val,
             "instructions": data.instructions,
             "platform": resolved_platform,
             "location": interview_location if data.interview_type != "Online" else None,
@@ -1408,13 +1407,16 @@ async def schedule_interview(db: AsyncSession, data: InterviewCreateSchema, user
                 elif inc_norm in {"Submitted", "Under Review", "Shortlisted", "On Hold"}:
                     if is_combined_interview:
                         sched_reason = f"auto: combined interview scheduled ({job_name})"
+                    elif inc_norm in {"Submitted", "Under Review"}:
+                        sched_reason = f"auto: interview scheduled directly from {inc_norm} for {data.title}"
                     else:
-                        sched_reason = f"auto: {target_sched_status.lower()} for {data.title}"
+                        sched_reason = f"auto: interview scheduled for {data.title}"
 
+                    # Avoid sending duplicate status emails — single interview invite email is sent below
                     await apply_application_status_change(
                         db=db,
                         application=inc_app,
-                        new_status=target_sched_status,
+                        new_status="Interview Scheduled",
                         changed_by=getattr(scheduler_user, "email", "HR") if scheduler_user else "HR",
                         change_type="auto",
                         reason=sched_reason,

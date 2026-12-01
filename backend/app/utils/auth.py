@@ -128,11 +128,9 @@ async def get_optional_current_user(
         return None
 
 
-def require_role(*required_roles: str):
-    allowed = {r.upper() for r in required_roles}
+def require_role(required_role: str):
     def role_checker(user=Depends(get_current_user)):
-        role = str(user.get("role") or "").upper()
-        if role not in allowed:
+        if user.get("role") != required_role:
             raise HTTPException(status_code=403, detail="Forbidden")
         return user
     return role_checker

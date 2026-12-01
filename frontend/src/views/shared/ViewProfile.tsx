@@ -480,7 +480,7 @@ const ViewProfile: React.FC = () => {
                       {isCandidate && (
                         <>
                           <div
-                            onClick={() => navigate('/candidate/general-apply')}
+                            onClick={() => navigate('/candidate/smart-matches')}
                             className="p-4 sm:p-5 bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl hover:bg-white/10 transition-all cursor-pointer group/item flex flex-col justify-between"
                           >
                             <div>

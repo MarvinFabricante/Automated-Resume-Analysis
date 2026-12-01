@@ -32,7 +32,7 @@ test('8-stage tracker defines exact Phase 7 stage order and marks skipped Shortl
       { old_status: 'Under Review', new_status: 'Interview Scheduled', created_at: '2026-11-21T09:00:00Z' },
     ],
     interviews: [
-      { id: 10, stage: 'INITIAL', status: 'SCHEDULED', start_time: futureStart, end_time: futureEnd },
+      { id: 10, status: 'SCHEDULED', start_time: futureStart, end_time: futureEnd },
     ],
     createdAt: '2026-11-19T10:00:00Z',
   });
@@ -59,7 +59,6 @@ test('8-stage tracker defines exact Phase 7 stage order and marks skipped Shortl
   assert.equal(tracker.stages[2].skippedNote, 'Skipped by HR');
   assert.equal(tracker.stages[3].state, 'active');
   assert.equal(tracker.stages[4].state, 'upcoming');
-  assert.equal(tracker.stages[7].state, 'upcoming');
   assert.deepEqual(tracker.skippedStageKeys, ['shortlisted']);
 });
 
@@ -96,7 +95,7 @@ test('Initial Interview shows Awaiting result once interview time has passed wit
       { old_status: 'Shortlisted', new_status: 'Interview Scheduled', created_at: '2026-11-20T08:00:00Z' },
     ],
     interviews: [
-      { id: 12, stage: 'INITIAL', status: 'SCHEDULED', start_time: pastStart, end_time: pastEnd },
+      { id: 12, status: 'SCHEDULED', start_time: pastStart, end_time: pastEnd },
     ],
     createdAt: '2026-11-17T10:00:00Z',
   });

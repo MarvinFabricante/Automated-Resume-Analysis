@@ -9,8 +9,6 @@ import {
   MinusCircle,
   PauseCircle,
   Info,
-  FileCheck2,
-  Gift,
 } from 'lucide-react';
 import {
   ComputedApplicationTracker,
@@ -97,7 +95,7 @@ const ApplicationStageTracker: React.FC<ApplicationStageTrackerProps> = ({
   compact = false,
   className = '',
 }) => {
-  // Withdrawn end-state: clear banner + read-only history
+  // Withdrawn end-state: replace active tracker with clear banner + read-only history
   if (tracker.isWithdrawn && tracker.withdrawalInfo) {
     const { withdrawnDateLabel, reasonCategory, detailNote } = tracker.withdrawalInfo;
     return (
@@ -131,6 +129,7 @@ const ApplicationStageTracker: React.FC<ApplicationStageTrackerProps> = ({
           </div>
         </div>
 
+        {/* Candidate view shows read-only stage history; HR side shows Withdrawn badge & banner only (no tracker) */}
         {audience === 'candidate' && (
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4">
             <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-3">
@@ -151,12 +150,18 @@ const ApplicationStageTracker: React.FC<ApplicationStageTrackerProps> = ({
                     <StageCircle stage={stage} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className={`text-xs font-bold ${isNA ? 'text-slate-400' : 'text-slate-800'}`}>
+                        <span
+                          className={`text-xs font-bold ${
+                            isNA ? 'text-slate-400' : 'text-slate-800'
+                          }`}
+                        >
                           {stage.label}
                         </span>
                         <span
                           className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider ${
-                            isNA ? 'bg-slate-200/80 text-slate-500' : 'bg-emerald-100 text-emerald-700'
+                            isNA
+                              ? 'bg-slate-200/80 text-slate-500'
+                              : 'bg-emerald-100 text-emerald-700'
                           }`}
                         >
                           {stage.state === 'not_required'
@@ -172,7 +177,9 @@ const ApplicationStageTracker: React.FC<ApplicationStageTrackerProps> = ({
                         )}
                       </div>
                       {stage.dateLabel && !isNA && (
-                        <p className="text-[10px] text-slate-500 font-medium mt-0.5">{stage.dateLabel}</p>
+                        <p className="text-[10px] text-slate-500 font-medium mt-0.5">
+                          {stage.dateLabel}
+                        </p>
                       )}
                     </div>
                   </div>
@@ -201,19 +208,9 @@ const ApplicationStageTracker: React.FC<ApplicationStageTrackerProps> = ({
           const isNA = stage.state === 'not_applicable' || stage.state === 'not_required';
 
           let cardClass = 'bg-slate-50/70 border-slate-200/70';
-          if (
-            isDone &&
-            (stage.outcome === 'passed' ||
-              stage.outcome === 'selected' ||
-              stage.outcome === 'offer_accepted')
-          ) {
+          if (isDone && stage.outcome === 'passed') {
             cardClass = 'bg-emerald-50/80 border-emerald-200';
-          } else if (
-            isDone &&
-            (stage.outcome === 'not_selected' ||
-              stage.outcome === 'offer_declined' ||
-              stage.outcome === 'offer_expired')
-          ) {
+          } else if (isDone && stage.outcome === 'not_selected') {
             cardClass = 'bg-rose-50/70 border-rose-200';
           } else if (isDone) {
             cardClass = 'bg-emerald-50/40 border-emerald-200/70';
@@ -222,23 +219,13 @@ const ApplicationStageTracker: React.FC<ApplicationStageTrackerProps> = ({
           } else if (isActive) {
             cardClass = 'bg-rose-50/50 border-[#D60041]/30 shadow-xs';
           } else if (isNA) {
-            cardClass = 'bg-slate-50/50 border-slate-100 opacity-75';
+            cardClass = 'bg-slate-50/50 border-slate-100 opacity-70';
           }
 
           let badgeClass = 'bg-slate-100 text-slate-500';
-          if (
-            isDone &&
-            (stage.outcome === 'passed' ||
-              stage.outcome === 'selected' ||
-              stage.outcome === 'offer_accepted')
-          ) {
+          if (isDone && stage.outcome === 'passed') {
             badgeClass = 'bg-emerald-600 text-white';
-          } else if (
-            isDone &&
-            (stage.outcome === 'not_selected' ||
-              stage.outcome === 'offer_declined' ||
-              stage.outcome === 'offer_expired')
-          ) {
+          } else if (isDone && stage.outcome === 'not_selected') {
             badgeClass = 'bg-rose-100 text-rose-700';
           } else if (isDone) {
             badgeClass = 'bg-emerald-100 text-emerald-700';
@@ -249,7 +236,10 @@ const ApplicationStageTracker: React.FC<ApplicationStageTrackerProps> = ({
           }
 
           return (
-            <div key={stage.key} className={`rounded-2xl border p-3 transition-colors ${cardClass}`}>
+            <div
+              key={stage.key}
+              className={`rounded-2xl border p-3 transition-colors ${cardClass}`}
+            >
               <div className="flex items-start gap-2.5">
                 <StageCircle stage={stage} isOnHold={tracker.isOnHold && isActive} />
                 <div className="min-w-0 flex-1">

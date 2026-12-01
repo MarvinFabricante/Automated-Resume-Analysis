@@ -581,41 +581,65 @@ app.include_router(phase7_evaluation_router)
 async def root():
     logger.info("API Documentation: http://127.0.0.1:8000/docs")
     return {
-        "message": "Mariwasa Recruitment System API",
-        "status": "ok",
-        "docs_url": "http://127.0.0.1:8000/docs",
+        "message": "Automated Resume Analysis with Job Recommendation!",
+        "docs_url": "http://127.0.0.1:8000/docs"
     }
 
 
 @app.get("/health", tags=["Health"])
-async def health_check():
-    """Non-sensitive service health check (DB, Redis, Gemini readiness — zero secrets)."""
+async def health_check(db: AsyncSession = Depends(get_db)):
+    """
+    Non-sensitive readiness probe checking Database, Redis, Gemini key-pool configuration,
+    and Google Forms integration without exposing any raw keys or secrets.
+    """
+    from app.services.assessment_service import get_assessment_setup_config
     from app.services.gemini_service import get_gemini_status
     from app.utils.redis_client import is_redis_available
 
-    db_ok = True
+    db_ok = False
     try:
-        async with engine.connect() as conn:
-            await conn.execute(text("SELECT 1"))
-    except Exception:
-        db_ok = False
+        await db.execute(text("SELECT 1"))
+        db_ok = True
+    except Exception as db_err:
+        logger.warning("Health check database probe failed: %s", db_err)
 
     redis_ok = False
     try:
-        redis_ok = await is_redis_available()
+        redis_ok = bool(await is_redis_available())
     except Exception:
         redis_ok = False
 
-    gem = get_gemini_status()
+    gemini_info = {"configured": False, "enabled": False, "health": "unconfigured", "total_keys": 0, "models": []}
+    try:
+        gs = get_gemini_status()
+        gemini_info = {
+            "configured": bool(gs.get("configured")),
+            "enabled": bool(gs.get("enabled")),
+            "health": str(gs.get("health") or "unknown"),
+            "total_keys": int(gs.get("total_keys") or 0),
+            "models": list(gs.get("models") or []),
+        }
+    except Exception as gem_err:
+        logger.warning("Health check Gemini probe failed: %s", gem_err)
+
+    forms_info = {"api_configured": False, "fallback_modes": ["csv_upload", "manual_score"]}
+    try:
+        fc = get_assessment_setup_config()
+        forms_info = {
+            "api_configured": bool(fc.get("api_configured")),
+            "fallback_modes": ["csv_upload", "manual_score"],
+        }
+    except Exception as f_err:
+        logger.warning("Health check Google Forms probe failed: %s", f_err)
+
+    overall = "healthy" if db_ok else "degraded"
     return {
-        "status": "ok" if db_ok else "degraded",
-        "database": "ok" if db_ok else "error",
-        "redis": "ok" if redis_ok else "degraded",
-        "ai": {
-            "enabled": bool(gem.get("enabled")),
-            "configured": bool(gem.get("configured")),
-            "health": gem.get("health"),
-            "model": (gem.get("models") or [None])[0],
+        "status": overall,
+        "checks": {
+            "database": {"ok": db_ok},
+            "redis": {"ok": redis_ok},
+            "gemini": gemini_info,
+            "google_forms": forms_info,
         },
     }
 

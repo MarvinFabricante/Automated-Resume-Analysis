@@ -252,7 +252,6 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
   const [hasEngaged, setHasEngaged] = useState<boolean>(false);
   const [showStatusHistory, setShowStatusHistory] = useState<boolean>(false);
   const [showMessageModal, setShowMessageModal] = useState<boolean>(false);
-  const [showFinalInterviewModal, setShowFinalInterviewModal] = useState<boolean>(false);
   const hasTriggeredViewedRef = React.useRef<boolean>(false);
   const secondsElapsedRef = React.useRef<number>(0);
   const hasEngagedRef = React.useRef<boolean>(false);
@@ -1654,26 +1653,8 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
               {(activeTab === 'overview' || activeTab === 'all') && (
                 <div className="space-y-6 animate-in fade-in duration-150">
 
-                  {/* Computed 8-Stage Recruitment Tracker / Withdrawn Banner */}
+                  {/* Computed 5-Stage Recruitment Tracker / Withdrawn Banner */}
                   <ApplicationStageTracker tracker={tracker} audience="hr" compact />
-
-                  {/* Phase 6: Assessment, Final Interview, HR Decision & Job Offer */}
-                  {candidate.id && (
-                    <HRRecruitmentStagePanel
-                      applicationId={Number(candidate.id)}
-                      candidateName={candidateName}
-                      jobTitle={candidate.job_title || candidate.position || 'Position'}
-                      status={candidate.status || ''}
-                      assessmentStatus={candidate.assessment_status || null}
-                      hrDecision={candidate.hr_decision || null}
-                      isWithdrawn={isWithdrawn}
-                      onScheduleFinalInterview={() => setShowFinalInterviewModal(true)}
-                      onUpdated={() => {
-                        refetchApplication();
-                        refetchHistory();
-                      }}
-                    />
-                  )}
 
                   {/* Hero Match Verdict Banner */}
                   <div className="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-5 rounded-2xl shadow-md border border-slate-700/50">
@@ -2600,18 +2581,6 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
         applicationId={candidate.id ?? null}
         candidateName={candidateName}
         jobTitle={candidate.job_title || candidate.position || 'Application'}
-      />
-
-      <ScheduleInterviewModal
-        isOpen={showFinalInterviewModal}
-        onClose={() => setShowFinalInterviewModal(false)}
-        candidate={candidate}
-        stage="FINAL"
-        onScheduled={() => {
-          setShowFinalInterviewModal(false);
-          refetchApplication();
-          refetchHistory();
-        }}
       />
     </div>
   );

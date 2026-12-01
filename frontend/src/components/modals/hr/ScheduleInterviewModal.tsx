@@ -29,7 +29,6 @@ interface ScheduleInterviewModalProps {
   isOpen: boolean;
   onClose: () => void;
   candidate?: any;
-  stage?: 'INITIAL' | 'FINAL';
   onScheduled?: (candidate: any) => void;
 }
 
@@ -40,7 +39,7 @@ interface FormDataState {
   selectedSlot: any;
 }
 
-const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen, onClose, candidate, stage = 'INITIAL', onScheduled }) => {
+const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen, onClose, candidate, onScheduled }) => {
   const { data: interviewers = [] } = useGetHRInterviewersQuery();
   const { data: allInterviews = [] } = useGetAllInterviewsQuery();
   const { data: interviewDefaults } = useGetInterviewDefaultsQuery();
@@ -137,11 +136,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
       setVenue({ ...emptyInterviewVenue });
       setFormData({
         date: defaultDate,
-        title: candidate
-          ? `${stage === 'FINAL' ? 'Final Interview' : 'Initial Interview'} with ${candidate.name || candidate.candidate_name}`
-          : stage === 'FINAL'
-            ? 'Final Interview'
-            : 'Initial Interview',
+        title: candidate ? `Interview with ${candidate.name || candidate.candidate_name}` : 'Initial Interview',
         description: '',
         selectedSlot: null
       });
@@ -281,7 +276,6 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
         job_application_id: Number(candidateAppId),
         interviewer_id: selectedInterviewerId || undefined,
         title: formData.title,
-        stage,
         description: formData.description,
         start_time: finalStart,
         end_time: finalEnd,

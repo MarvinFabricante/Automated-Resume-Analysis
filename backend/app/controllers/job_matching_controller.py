@@ -20,8 +20,49 @@ def _sanitize_for_applicant(match: dict) -> dict:
     """
     if not isinstance(match, dict):
         return match
-    from app.services.eligibility_flow_service import sanitize_application_for_applicant
-    cleaned = sanitize_application_for_applicant(match)
+    cleaned = dict(match)
+    weights = cleaned.pop("applied_weights", None) or {}
+    cleaned.pop("weights_source", None)
+    cleaned.pop("nlp_baseline_score", None)
+    cleaned.pop("gemini_semantic_score", None)
+
+    for score_key in (
+        "match_percentage",
+        "skills_score",
+        "experience_score",
+        "education_score",
+        "certifications_score",
+        "completeness_score",
+        "location_score",
+        "minimum_match_score",
+        "score_derivation",
+        "why_this_score",
+    ):
+        cleaned[score_key] = None
+
+    for text_key in (
+        "ai_summary",
+        "skills_reason",
+        "experience_reason",
+        "education_reason",
+        "certifications_reason",
+        "location_reason",
+        "skills_explanation",
+        "experience_explanation",
+        "education_explanation",
+        "certification_explanation",
+        "ai_eligibility_summary",
+    ):
+        if cleaned.get(text_key):
+            cleaned[text_key] = strip_percentages_and_scores(str(cleaned[text_key]))
+
+    for list_key in ("recommendations", "strengths", "weaknesses", "eligibility_reasons", "requirement_gaps"):
+        if isinstance(cleaned.get(list_key), list):
+            cleaned[list_key] = [
+                strip_percentages_and_scores(str(item))
+                for item in cleaned[list_key]
+                if item
+            ]
 
     for score_key in (
         "match_percentage",
@@ -107,7 +148,7 @@ def _sanitize_for_applicant(match: dict) -> dict:
     return cleaned
 
 
-@router.post("/match-resume")
+@router.post("/match-resume", response_model=MatchResponse)
 async def match_resume_file(
     file: UploadFile = File(...),
     use_ai: bool = True,
@@ -156,7 +197,7 @@ async def match_resume_to_single_job(
     Match already-parsed resume data against a single specific job.
     """
     data_dict = resume_data.model_dump()
-    result = await job_matching_service.match_resume_to_job(db, data_dict, job_id, use_ai=False)
+    result = await job_matching_service.match_resume_to_job(db, data_dict, job_id, use_ai=use_ai)
     if not result:
         raise HTTPException(status_code=404, detail="Job not found.")
     if is_hr_or_admin(current_user):

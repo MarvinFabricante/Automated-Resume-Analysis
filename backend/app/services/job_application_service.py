@@ -694,16 +694,6 @@ async def create_job_application(
     except Exception as autoclose_err:
         logger.warning("Post-submit auto-close/warning check failed for job_pk=%s: %s", db_job_id, autoclose_err)
 
-    if verified_eval is not None and new_application is not None:
-        verified_eval.application_id = new_application.id
-        await db.commit()
-        if verified_eval.status == "PENDING_AI":
-            try:
-                from app.tasks import retry_pending_eligibility_task
-                retry_pending_eligibility_task.apply_async(args=[verified_eval.id], countdown=15)
-            except Exception:
-                pass
-
     # Trigger notifications (always send candidate notifications to account login email!)
     notification_target_email = account_email or application_in.candidate_email
     try:
@@ -1258,15 +1248,13 @@ async def update_application_status(
             "PASSED INITIAL INTERVIEW",
             "PASSED",
             "PASSED INITIAL INTERVIEW – ENDORSED FOR NEXT STAGE",
+            "ACCEPTED",
         ):
-            title = f"Passed Initial Interview: {job_title}"
+            title = "Passed Initial Interview – Endorsed for next stage"
             message = (
-                f"Congratulations! You passed the initial interview for {job_title}. "
-                "Your application is advancing to the next stage in your portal."
+                f"Congratulations! Your application for {job_title} passed the initial interview and has been endorsed for the next stage. "
+                "HR will contact you outside the system for the next steps."
             )
-        elif status_upper in ("SELECTED", "ACCEPTED"):
-            title = f"Selected: {job_title}"
-            message = f"Congratulations! You have been selected for {job_title}. HR will send your formal job offer in the portal."
         elif status_upper in ("REJECTED", "ARCHIVED", "PASSED_OVER", "NOT SELECTED", "NOT_SELECTED"):
             title = "Application Update"
             message = f"Your application for {job_title} was marked as Not selected. Your feedback report remains viewable in your portal."
@@ -1380,18 +1368,6 @@ async def update_application_status(
                     )
             except Exception as flag_err:
                 logger.warning(f"Error flagging other applications for hired candidate: {flag_err}")
-
-        if status_upper in (
-            "PASSED INITIAL INTERVIEW",
-            "PASSED",
-            "PASSED INITIAL INTERVIEW – ENDORSED FOR NEXT STAGE",
-        ):
-            # Auto-send approved assessment if job setting enables it
-            try:
-                from app.services.assessment_service import auto_send_assessment_if_configured
-                await auto_send_assessment_if_configured(db, db_application, actor_email=changed_by or "HR")
-            except Exception as auto_assess_err:
-                logger.warning(f"Auto-send assessment check notice: {auto_assess_err}")
 
         # ── REQ085: Combined Initial Interview Suggestion when candidate is shortlisted for 2+ positions ──
         if status_upper in ("SHORTLISTED", "SHORTLIST") and (getattr(db_application, "user_id", None) or db_application.candidate_email):
@@ -1800,69 +1776,6 @@ async def withdraw_hired_elsewhere(
         target=f"Application ID: {app.id}",
         details=f"HR marked application #{app.id} as 'Withdrawn – hired elsewhere in company'. Note: {reason}",
     )
-    return updated
-
-
-async def record_hr_decision(
-    db: AsyncSession,
-    application_id: int,
-    decision: str,
-    *,
-    note: Optional[str] = None,
-    message: Optional[str] = None,
-    actor_id: Optional[int] = None,
-    actor_email: str = "HR",
-    custom_email_subject: Optional[str] = None,
-    custom_email_message: Optional[str] = None,
-):
-    """
-    Phase 6 HR Decision: mark application as Selected or Not Selected
-    with an optional internal note and applicant-facing message.
-    - Not Selected preserves the applicant's feedback report view.
-    - Selected enables sending a formal Job Offer.
-    """
-    from datetime import datetime
-    from app.services.status_management_service import apply_application_status_change
-    from app.services.audit_service import record_activity
-
-    app = await JobApplicationRepository.get_by_id(db, application_id)
-    if not app:
-        raise LookupError("Application not found.")
-
-    norm_dec = (decision or "").strip().upper().replace(" ", "_")
-    if norm_dec not in ("SELECTED", "NOT_SELECTED"):
-        raise ValueError("Decision must be SELECTED or NOT_SELECTED.")
-
-    app.hr_decision = norm_dec
-    app.hr_decision_note = note
-    app.hr_decision_message = message
-    app.hr_decision_by = actor_email
-    app.hr_decision_at = datetime.utcnow()
-
-    target_status = "Selected" if norm_dec == "SELECTED" else "Not Selected"
-    updated = await apply_application_status_change(
-        db=db,
-        application=app,
-        new_status=target_status,
-        changed_by=actor_email,
-        change_type="manual",
-        reason=message or note or f"HR decision: {target_status}",
-        send_email=True,
-        send_notification=True,
-        custom_email_subject=custom_email_subject,
-        custom_email_message=custom_email_message or message,
-    )
-
-    try:
-        await record_activity(
-            db=db,
-            user_id=actor_id,
-            action=f"HR_DECISION_{norm_dec}",
-            target=f"Application ID: {application_id}",
-            details=f"HR recorded decision {target_status} for {app.candidate_name}. Note: {note or 'none'}",
-        )
-    except Exception:
-        pass
     return updated
 
 

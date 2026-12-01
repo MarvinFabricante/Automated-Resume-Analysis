@@ -278,7 +278,6 @@ async def test_application_endpoint_blocks_below_requirements_and_allows_qualifi
 
         ok_res = await client.post(
             "/applications/",
-            headers=cand_hdrs,
             json={
                 "job_id": "JOB-GATE-API",
                 "candidate_name": "Qualified Engineer",

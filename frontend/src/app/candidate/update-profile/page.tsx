@@ -1,7 +1,7 @@
 'use client';
 
-import LegacyApplyRedirect from '../../../components/application/LegacyApplyRedirect';
+import CandidateProfileForm from '../../../views/candidate/CandidateProfileForm';
 
-export default function LegacyCandidateUpdateGeneralRoute() {
-  return <LegacyApplyRedirect mode="general" />;
+export default function CandidateUpdateProfilePageRoute() {
+  return <CandidateProfileForm />;
 }

@@ -1117,9 +1117,6 @@ const SystemSettings: React.FC = () => {
                 </div>
               </div>
 
-              {/* Phase 1/4 Admin AI Service Check, Eligibility Gate & Not-Eligible Audit */}
-              <AdminAIServiceAndAuditPanel />
-
             </div>
           )}
 

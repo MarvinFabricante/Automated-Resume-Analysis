@@ -15,7 +15,6 @@ class Interview(Base):
     end_time = Column(DateTime, nullable=False)
     google_event_id = Column(String, nullable=True)
     interview_type = Column(String, nullable=True, default="Not specified", server_default="Not specified")
-    stage = Column(String(32), nullable=False, default="INITIAL", server_default="INITIAL")  # INITIAL | FINAL
     instructions = Column(Text, nullable=True)
     platform = Column(String, nullable=True)
     meeting_link = Column(String, nullable=True)

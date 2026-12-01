@@ -20,8 +20,6 @@ MIN_VIEW_DURATION_SECONDS = 8.0
 
 # Canonical status order index (Phase 7 8-stage pipeline)
 STATUS_RANK = {
-    "ELIGIBILITY CHECK PENDING": 1,
-    "PENDING_AI": 1,
     "SUBMITTED": 1,
     "PENDING": 1,
     "UNDER REVIEW": 2,
@@ -97,8 +95,6 @@ def normalize_status(status: Optional[str]) -> str:
     if not status:
         return "Submitted"
     s = status.strip().upper()
-    if s in ("ELIGIBILITY CHECK PENDING", "PENDING_AI"):
-        return "Eligibility check pending"
     if s in ("SUBMITTED", "PENDING"):
         return "Submitted"
     if s in ("UNDER REVIEW", "REVIEWED", "SCREENED"):
@@ -442,23 +438,11 @@ async def apply_application_status_change(
         try:
             display_label = get_status_display_label(new_norm)
             if new_norm == "Passed initial interview":
-                notif_title = f"Passed Initial Interview: {job_title}"
+                notif_title = "Passed Initial Interview – Endorsed for next stage"
                 notif_msg = (
-                    f"Congratulations! You passed the initial interview for {job_title}. "
-                    "Watch your portal for the next stage (assessment or final interview)."
+                    f"Congratulations! Your application for {job_title} passed the initial interview and has been endorsed for the next stage. "
+                    "HR will contact you outside the system for the next steps."
                 )
-            elif new_norm == "Assessment Sent":
-                notif_title = f"Job Assessment Ready: {job_title}"
-                notif_msg = f"Your job-specific assessment for {job_title} is now available in your application tracker."
-            elif new_norm == "Final Interview Scheduled":
-                notif_title = f"Final Interview Scheduled: {job_title}"
-                notif_msg = f"Your final interview for {job_title} has been scheduled. Check your tracker for full details."
-            elif new_norm == "Selected":
-                notif_title = f"Congratulations! Selected for {job_title}"
-                notif_msg = f"HR has selected your application for {job_title}. A formal job offer will be sent in your portal."
-            elif new_norm == "Offer Sent":
-                notif_title = f"Job Offer Received: {job_title}"
-                notif_msg = f"You have received a formal job offer for {job_title}. Open your tracker to review and respond."
             elif new_norm == "Not Selected":
                 notif_title = f"Application Update: {job_title}"
                 reason_suffix = f" ({reason})" if reason else ""
@@ -521,10 +505,6 @@ async def apply_application_status_change(
         pass
 
     return application
-
-
-# Alias used by Phase 6 assessment & offer services
-transition_application_status = apply_application_status_change
 
 async def handle_application_viewed_event(
     db: AsyncSession,
