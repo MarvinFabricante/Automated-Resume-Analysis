@@ -268,7 +268,7 @@ const CareersPage: React.FC = () => {
               }}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-300 bg-white text-xs sm:text-sm font-medium text-gray-800 hover:border-[#D60041] hover:text-[#D60041] transition-colors shadow-2xs"
             >
-              Not sure which role fits? Start a General Application
+              Not sure which role to apply for? Get Job Suggestions
               <ArrowRight size={15} />
             </button>
           </div>

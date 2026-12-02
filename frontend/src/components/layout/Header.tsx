@@ -526,15 +526,11 @@ const Header: React.FC = () => {
                         ? "Mariwasa Recruitment HR Portal"
                         : "Mariwasa Recruitment"}
                 </h1>
-                <p className={`text-[9px] sm:text-[10px] font-bold uppercase tracking-widest mt-0.5 truncate ${isGuest || isPublicSitePage ? 'text-gray-400' : 'text-[#D60041]'}`}>
-                  {isGuest || isPublicSitePage
-                    ? "Siam Ceramics Inc."
-                    : isCandidateRole
-                      ? "Careers"
-                      : isHRRole || isAdminRole
-                        ? "Siam Ceramics Inc."
-                        : "Careers"}
-                </p>
+                {(isPublicSitePage || isGuest || (!isHRRole && !isAdminRole)) && (
+                  <p className={`text-[9px] sm:text-[10px] font-bold uppercase tracking-widest mt-0.5 truncate ${isGuest || isPublicSitePage ? 'text-gray-400' : 'text-[#D60041]'}`}>
+                    {isGuest || isPublicSitePage ? "Siam Ceramics Inc." : "Careers"}
+                  </p>
+                )}
               </div>
             </button>
           </div>

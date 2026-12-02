@@ -1,10 +1,12 @@
-import React, { useId } from 'react';
+import React, { useId, useMemo } from 'react';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import {
   detectMeetingPlatform,
   resolveMeetingPlatform,
   validMeetingLink,
 } from '../../../utils/meetingPlatform';
+import { SelectWithOther } from '../../common/SelectWithOther';
+import { MARIWASA_INTERVIEW_LOCATIONS, OptionGroup } from '../../../data/formOptions';
 
 export { validMeetingLink };
 
@@ -35,7 +37,7 @@ export function getInterviewVenueError(value: InterviewVenue): string | null {
     return 'Choose an interview type (Onsite or Online).';
   }
   if (value.interviewType === 'Onsite') {
-    return value.location.trim() ? null : 'Enter the interview location.';
+    return value.location.trim() ? null : 'Select the interview location.';
   }
   if (value.interviewType === 'Online') {
     return validMeetingLink(value.meetingLink)
@@ -71,8 +73,24 @@ export default function InterviewVenueFields({
 }) {
   const id = useId();
 
+  const locationOptions = useMemo<OptionGroup[]>(() => {
+    const trimmedCompanyAddr = (companyAddress || '').trim();
+    if (!trimmedCompanyAddr) return MARIWASA_INTERVIEW_LOCATIONS;
+    const exists = MARIWASA_INTERVIEW_LOCATIONS.some((grp) =>
+      grp.options.some((opt) => opt.toLowerCase() === trimmedCompanyAddr.toLowerCase())
+    );
+    if (exists) return MARIWASA_INTERVIEW_LOCATIONS;
+    return [
+      {
+        group: 'Configured Company Address',
+        options: [trimmedCompanyAddr],
+      },
+      ...MARIWASA_INTERVIEW_LOCATIONS,
+    ];
+  }, [companyAddress]);
+
   const field =
-    'w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041] transition-all';
+    'w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043] transition-all';
   const error = 'text-xs text-red-700 mt-1';
 
   const isOnline = value.interviewType === 'Online';
@@ -127,18 +145,21 @@ export default function InterviewVenueFields({
             <label htmlFor={`${id}-location`} className="block text-sm font-semibold mb-1">
               Location *
             </label>
-            <input
+            <SelectWithOther
               id={`${id}-location`}
-              className={field}
-              required
               value={value.location}
-              aria-invalid={!value.location.trim()}
-              aria-describedby={`${id}-location-error`}
-              onChange={(e) => onChange({ ...value, location: e.target.value })}
+              onChange={(nextLocation) => onChange({ ...value, location: nextLocation })}
+              options={locationOptions}
+              emptyLabel="Select Mariwasa location..."
+              otherPlaceholder="Enter custom interview location..."
+              required
+              selectClassName={`${field} appearance-none pr-10 cursor-pointer ${
+                !value.location.trim() ? 'border-rose-400 focus:border-[#D10043]' : ''
+              }`}
             />
             {!value.location.trim() && (
               <p id={`${id}-location-error`} className={error}>
-                Enter the interview location.
+                Select the interview location.
               </p>
             )}
           </div>

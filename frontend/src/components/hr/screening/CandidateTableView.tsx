@@ -63,7 +63,7 @@ const TableStatusDropdown: React.FC<TableStatusDropdownProps> = ({ status, candi
   if (isWithdrawn) {
     return (
       <span
-        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-black uppercase tracking-wider bg-slate-100 text-slate-600 border-slate-300"
+        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold uppercase tracking-wider bg-slate-100 text-slate-600 border-slate-300"
         title={normStatus}
       >
         <Ban size={11} />
@@ -97,8 +97,8 @@ const TableStatusDropdown: React.FC<TableStatusDropdownProps> = ({ status, candi
       label: s,
       active: isCurrent,
       disabled: isCurrent || isBackwardMove,
-      trailingIcon: isCurrent ? <Check size={11} className="text-[#D60041]" /> : undefined,
-      className: 'text-[11px] uppercase tracking-wider',
+      trailingIcon: isCurrent ? <Check size={11} className="text-[#D10043]" /> : undefined,
+      className: 'text-xs uppercase tracking-wider',
       onSelect: async () => {
         setIsUpdating(true);
         try {
@@ -122,7 +122,7 @@ const TableStatusDropdown: React.FC<TableStatusDropdownProps> = ({ status, candi
           if (!isPassed) setIsOpen((prev) => !prev);
         }}
         disabled={isUpdating || isPassed}
-        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold uppercase tracking-wider transition-all ${currentInfo.color} ${
+        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold uppercase tracking-wider transition-all ${currentInfo.color} ${
           isPassed ? 'cursor-default opacity-90' : 'cursor-pointer hover:shadow-xs'
         } ${isUpdating ? 'opacity-50 animate-pulse' : ''}`}
       >
@@ -193,22 +193,22 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
     selectableCandidates.every((c) => selectedIds.includes(c.id));
 
   return (
-    <div className="bg-white rounded-2xl sm:rounded-3xl border border-gray-200/80 shadow-sm overflow-hidden">
+    <div className="bg-white rounded-xl sm:rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
       {/* Mobile Horizontal Scroll Indicator */}
-      <div className="sm:hidden px-3.5 py-2 bg-gray-50/90 border-b border-gray-100 flex items-center justify-between text-[11px] text-gray-500 font-semibold">
+      <div className="sm:hidden px-3.5 py-2 bg-slate-50/90 border-b border-slate-100 flex items-center justify-between text-xs text-slate-500 font-semibold">
         <span>Table view (scroll right for actions)</span>
-        <span className="text-[#D60041] font-bold">Swipe &rarr;</span>
+        <span className="text-[#D10043] font-semibold">Swipe &rarr;</span>
       </div>
       <div className="overflow-x-auto scrollbar-thin">
         <table className="w-full text-left border-collapse min-w-[760px]">
           <thead>
-            <tr className="bg-gray-50/80 border-b border-gray-200/80 text-[10px] font-black uppercase tracking-wider text-gray-500">
+            <tr className="bg-slate-50/80 border-b border-slate-200/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
               <th className="py-3.5 px-3.5 w-10 text-center">
                 <input
                   type="checkbox"
                   checked={allSelected}
                   onChange={onSelectAll}
-                  className="w-4 h-4 rounded border-gray-300 text-[#D60041] focus:ring-[#D60041] cursor-pointer"
+                  className="w-4 h-4 rounded border-slate-300 text-[#D10043] focus:ring-[#D10043] cursor-pointer"
                   title="Select all"
                 />
               </th>
@@ -221,7 +221,7 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
               <th className="py-3.5 px-3 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100">
+          <tbody className="divide-y divide-slate-100">
             {candidates.map((c) => {
               const isWithdrawn = isWithdrawnStatus(c.status);
               const isPassed = isPassedStatus(c.status);
@@ -246,8 +246,8 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
                     isWithdrawn
                       ? 'bg-slate-50/70 opacity-85'
                       : isSelected
-                        ? 'bg-pink-50/35 hover:bg-pink-50/45'
-                        : 'hover:bg-pink-50/25'
+                        ? 'bg-rose-50/35 hover:bg-rose-50/45'
+                        : 'hover:bg-rose-50/25'
                   }`}
                 >
                   <td className="py-3 px-3.5 text-center">
@@ -259,7 +259,7 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
                         if (!isWithdrawn) onToggleSelect(c.id);
                       }}
                       title={isWithdrawn ? 'Withdrawn applications cannot be selected' : 'Select candidate'}
-                      className={`w-4 h-4 rounded border-gray-300 text-[#D60041] focus:ring-[#D60041] ${
+                      className={`w-4 h-4 rounded border-slate-300 text-[#D10043] focus:ring-[#D10043] ${
                         isWithdrawn ? 'opacity-35 cursor-not-allowed' : 'cursor-pointer'
                       }`}
                     />
@@ -267,7 +267,7 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
 
                   <td className="py-3 px-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl overflow-hidden border border-gray-100 shrink-0 bg-pink-50">
+                      <div className="w-9 h-9 rounded-xl overflow-hidden border border-slate-100 shrink-0 bg-rose-50">
                         <img
                           src={avatarUrl}
                           alt={c.name}
@@ -283,13 +283,13 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenDetails(c)}
-                            className="font-bold text-xs sm:text-sm text-gray-900 hover:text-[#D60041] transition-colors truncate text-left cursor-pointer"
+                            className="font-semibold text-xs sm:text-sm text-slate-900 hover:text-[#D10043] transition-colors truncate text-left cursor-pointer"
                           >
                             {c.name}
                           </button>
                           {(c.below_minimum_proceeded || c.eligibility_flag) && (
                             <span
-                              className="inline-flex items-center px-2 py-0.5 text-[10px] font-semibold rounded-full bg-amber-50 text-amber-800 border border-amber-200"
+                              className="inline-flex items-center px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-50 text-amber-800 border border-amber-200"
                               title={c.eligibility_flag || 'Below minimum – applicant chose to proceed'}
                             >
                               {c.eligibility_flag || 'Below minimum – applicant chose to proceed'}
@@ -301,7 +301,7 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
                             const origin = c.import_origin;
                             return (
                               <span
-                                className={`inline-flex items-center gap-0.5 px-1.5 py-0.2 text-[9px] font-bold rounded-full border ${isImp
+                                className={`inline-flex items-center gap-0.5 px-1.5 py-0.2 text-xs font-semibold rounded-full border ${isImp
                                     ? 'bg-amber-50 text-amber-800 border-amber-200'
                                     : 'bg-slate-100 text-slate-700 border-slate-200'
                                   }`}
@@ -312,14 +312,14 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
                             );
                           })()}
                         </div>
-                        <div className="flex items-center gap-1.5 text-[11px] text-gray-400 font-medium">
+                        <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
                           <span className="truncate max-w-[130px]">{c.email || 'N/A'}</span>
                           {c.email && c.email !== 'N/A' && (
                             <button
                               type="button"
                               onClick={() => handleCopy(c.email, `email-${c.id}`)}
                               title="Copy Email"
-                              className="hover:text-gray-700 transition-colors cursor-pointer"
+                              className="hover:text-slate-700 transition-colors cursor-pointer"
                             >
                               {copiedId === `email-${c.id}` ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
                             </button>
@@ -331,8 +331,8 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
 
                   <td className="py-3 px-3">
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-gray-800 truncate">{c.preferredJob}</p>
-                      <p className="text-[10px] text-gray-400 font-medium flex items-center gap-1 mt-0.5">
+                      <p className="text-xs font-semibold text-slate-800 truncate">{c.preferredJob}</p>
+                      <p className="text-xs text-slate-400 font-medium flex items-center gap-1 mt-0.5">
                         <MapPin size={10} />
                         <span className="truncate">{c.location || "N/A"}</span>
                       </p>
@@ -341,7 +341,7 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
 
                   <td className="py-3 px-3 text-center">
                     <div className="flex flex-col items-center gap-1">
-                      <span className={`inline-flex px-2 py-0.5 rounded-lg border text-xs font-black ${matchColor}`}>
+                      <span className={`inline-flex px-2 py-0.5 rounded-lg border text-xs font-semibold ${matchColor}`}>
                         {match}%
                       </span>
                       {(() => {
@@ -355,7 +355,7 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
                         if (eduSt !== 'Needs manual review' && eduSt !== 'Exceeds requirement') return null;
                         return (
                           <span
-                            className={`inline-flex px-1.5 py-0.5 rounded-full border text-[9px] font-bold ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}
+                            className={`inline-flex px-1.5 py-0.5 rounded-full border text-xs font-semibold ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}
                             title={c.education_reason || eduSt}
                           >
                             {eduSt === 'Needs manual review' ? 'Edu Review' : 'Edu Exceeds'}
@@ -373,13 +373,13 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
                           type="button"
                           onClick={() => onSkillClick && onSkillClick(skill)}
                           title={`Filter by ${skill}`}
-                          className="px-1.5 py-0.5 bg-gray-50 border border-gray-200/80 hover:border-pink-200 hover:text-[#D60041] text-gray-600 text-[10px] font-semibold rounded-md transition-colors truncate max-w-[85px] cursor-pointer"
+                          className="px-1.5 py-0.5 bg-slate-50 border border-slate-200/80 hover:border-rose-200 hover:text-[#D10043] text-slate-600 text-xs font-semibold rounded-md transition-colors truncate max-w-[85px] cursor-pointer"
                         >
                           {skill}
                         </button>
                       ))}
                       {(c.skills || []).length > 3 && (
-                        <span className="px-1 py-0.5 bg-gray-50 text-gray-400 text-[10px] font-bold rounded-md border border-gray-100">
+                        <span className="px-1 py-0.5 bg-slate-50 text-slate-400 text-xs font-semibold rounded-md border border-slate-100">
                           +{(c.skills || []).length - 3}
                         </span>
                       )}
@@ -387,7 +387,7 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
                   </td>
 
                   <td className="py-3 px-3">
-                    <span className="text-xs font-medium text-gray-500 whitespace-nowrap">
+                    <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
                       {formatDate(c.date)}
                     </span>
                   </td>
@@ -410,7 +410,7 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
                             window.open(fullUrl, '_blank');
                           }}
                           title="View Resume"
-                          className="p-1.5 hover:bg-pink-50 text-gray-500 hover:text-[#D60041] rounded-lg transition-colors cursor-pointer"
+                          className="p-1.5 hover:bg-rose-50 text-slate-500 hover:text-[#D10043] rounded-lg transition-colors cursor-pointer"
                         >
                           <FileText size={14} />
                         </button>
@@ -420,7 +420,7 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
                         type="button"
                         onClick={() => onOpenDetails(c)}
                         title="View Details"
-                        className="p-1.5 hover:bg-pink-50 text-gray-500 hover:text-[#D60041] rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 hover:bg-rose-50 text-slate-500 hover:text-[#D10043] rounded-lg transition-colors cursor-pointer"
                       >
                         <Eye size={14} />
                       </button>
@@ -430,7 +430,7 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
                           type="button"
                           onClick={() => onOpenInterview(c)}
                           title="Schedule Interview"
-                          className="p-1.5 hover:bg-pink-50 text-gray-500 hover:text-[#D60041] rounded-lg transition-colors cursor-pointer"
+                          className="p-1.5 hover:bg-rose-50 text-slate-500 hover:text-[#D10043] rounded-lg transition-colors cursor-pointer"
                         >
                           <Calendar size={14} />
                         </button>
@@ -442,7 +442,7 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
                             type="button"
                             onClick={() => onRestoreApplication && onRestoreApplication(c.id)}
                             title="Restore Application"
-                            className="p-1.5 hover:bg-emerald-50 text-gray-400 hover:text-emerald-700 rounded-lg transition-colors cursor-pointer"
+                            className="p-1.5 hover:bg-emerald-50 text-slate-400 hover:text-emerald-700 rounded-lg transition-colors cursor-pointer"
                           >
                             <RotateCcw size={14} />
                           </button>
@@ -451,7 +451,7 @@ const CandidateTableView: React.FC<CandidateTableViewProps> = ({
                             type="button"
                             onClick={() => onArchiveApplication(c.id)}
                             title="Archive Application"
-                            className="p-1.5 hover:bg-amber-50 text-gray-400 hover:text-amber-700 rounded-lg transition-colors cursor-pointer"
+                            className="p-1.5 hover:bg-amber-50 text-slate-400 hover:text-amber-700 rounded-lg transition-colors cursor-pointer"
                           >
                             <Archive size={14} />
                           </button>

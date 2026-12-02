@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
-import { 
+import {
   FileText, Briefcase, Zap, Sparkles, LucideIcon
 } from 'lucide-react';
 import { useNavigate } from '@/utils/navigation';
-import { computeAverageMatchScore } from '../../../utils/hrAnalytics';
+import { categorizeApplicationStatus, computeAverageMatchScore } from '../../../utils/hrAnalytics';
 
 interface StatCardProps {
   icon: LucideIcon;
@@ -18,32 +18,32 @@ interface StatCardProps {
   className?: string;
 }
 
-const StatCard: React.FC<StatCardProps> = ({ 
-  icon: Icon, 
-  label, 
-  value, 
-  subtext, 
-  badge, 
-  badgeColor, 
-  iconBg, 
-  iconColor, 
-  onClick, 
-  className = '' 
+const StatCard: React.FC<StatCardProps> = ({
+  icon: Icon,
+  label,
+  value,
+  subtext,
+  badge,
+  badgeColor,
+  iconBg,
+  iconColor,
+  onClick,
+  className = ''
 }) => (
   <button
     type="button"
     onClick={onClick}
-    className={`relative min-w-0 text-left flex flex-col justify-between p-5 lg:p-6 bg-white border border-slate-200 rounded-2xl hover:border-rose-300 hover:shadow-md transition-all duration-200 group ${className}`}
+    className={`relative min-w-0 text-left flex flex-col justify-between p-4 sm:p-5 bg-white border border-slate-200 rounded-xl hover:border-slate-300 transition-colors group ${className}`}
   >
-    <div className="flex justify-between items-center gap-2 mb-5">
-      <span className="text-sm font-medium text-slate-600">{label}</span>
-      <span className={`w-10 h-10 rounded-xl ${iconBg} flex items-center justify-center shrink-0`}>
-        <Icon className={`h-5 w-5 ${iconColor}`} />
+    <div className="flex justify-between items-center gap-2 mb-2">
+      <span className="text-xs font-medium text-slate-500">{label}</span>
+      <span className={`w-8 h-8 rounded-lg ${iconBg} flex items-center justify-center shrink-0`}>
+        <Icon className={`h-4 w-4 ${iconColor}`} />
       </span>
     </div>
     <div>
-      <span className="block text-4xl font-semibold tracking-tight text-slate-900 tabular-nums">{typeof value === 'number' ? value.toLocaleString() : value}</span>
-      <div className="flex flex-wrap items-center gap-2 mt-4 text-xs text-slate-500">
+      <span className="block text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{typeof value === 'number' ? value.toLocaleString() : value}</span>
+      <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-slate-500">
         {badge && <span className={`px-2 py-1 rounded-md border ${badgeColor}`}>{badge}</span>}
         {subtext && <span>{subtext}</span>}
       </div>
@@ -58,11 +58,11 @@ interface ApplicationFlowCardProps {
   onFilterClick?: (status: string) => void;
 }
 
-const ApplicationFlowCard: React.FC<ApplicationFlowCardProps> = ({ 
-  appStats, 
-  totalApps, 
-  applications = [], 
-  onFilterClick 
+export const ApplicationFlowCard: React.FC<ApplicationFlowCardProps> = ({
+  appStats,
+  totalApps,
+  applications = [],
+  onFilterClick
 }) => {
   // Derive counts from actual applications list when available for 100% accuracy
   const { pending, reviewed, accepted, rejected, validTotal } = useMemo(() => {
@@ -73,12 +73,12 @@ const ApplicationFlowCard: React.FC<ApplicationFlowCardProps> = ({
       let rej = 0;
 
       applications.forEach((app: any) => {
-        const st = (app.status || '').toUpperCase();
-        if (st === 'ACCEPTED') {
+        const bucket = categorizeApplicationStatus(app.status);
+        if (bucket === 'accepted') {
           a += 1;
-        } else if (['REVIEWED', 'TECHNICAL INTERVIEW', 'FINAL INTERVIEW'].includes(st)) {
+        } else if (bucket === 'reviewed') {
           r += 1;
-        } else if (['REJECTED', 'ARCHIVED'].includes(st)) {
+        } else if (bucket === 'rejected' || bucket === 'withdrawn') {
           rej += 1;
         } else {
           p += 1;
@@ -97,7 +97,7 @@ const ApplicationFlowCard: React.FC<ApplicationFlowCardProps> = ({
     const p = appStats?.pending || 0;
     const r = appStats?.reviewed || 0;
     const a = appStats?.accepted || 0;
-    const rej = (appStats?.rejected || 0) + (appStats?.archived || 0);
+    const rej = (appStats?.rejected || 0) + (appStats?.archived || 0) + (appStats?.withdrawn || 0);
     const sum = p + r + a + rej;
     const tot = totalApps > 0 ? Math.max(totalApps, sum) : sum;
 
@@ -122,64 +122,62 @@ const ApplicationFlowCard: React.FC<ApplicationFlowCardProps> = ({
   const rejectedWidth = validTotal > 0 ? (rejected / validTotal) * 100 : 0;
 
   return (
-    <div className="relative flex flex-col justify-between p-3.5 sm:p-5 lg:p-6 bg-white border border-slate-200/80 rounded-2xl hover:border-pink-200 hover:shadow-md transition-all duration-300 group col-span-1 sm:col-span-2 xl:col-span-3">
+    <div className="relative flex flex-col justify-between p-3.5 sm:p-4 sm:p-5 bg-white border border-slate-200/80 rounded-xl hover:border-rose-200 hover:shadow-sm transition-all duration-300 group col-span-1 sm:col-span-2 xl:col-span-3">
       <div className="flex justify-between items-center mb-2.5 sm:mb-4">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-pink-50 text-[#D60041] flex items-center justify-center group-hover:scale-110 transition-transform duration-300 shadow-inner shrink-0">
-            <Zap className="h-4.5 w-4.5 sm:h-6 sm:w-6" />
+          <div className="w-9 h-9 rounded-lg bg-rose-50 text-[#D10043] flex items-center justify-center  transition-transform duration-300 shadow-none shrink-0">
+            <Zap className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <h4 className="text-xs sm:text-sm font-semibold text-slate-900 tracking-tight truncate">Application Pipeline</h4>
-            <p className="text-xs sm:text-xs text-slate-500 font-semibold uppercase tracking-wider truncate">{validTotal} candidates</p>
+            <h4 className="text-base font-semibold text-slate-900">Application Pipeline</h4>
+            <p className="text-xs text-slate-500 font-medium">{validTotal} candidates</p>
           </div>
         </div>
 
-        <span className="text-xs sm:text-xs font-semibold tracking-wider text-[#D60041] uppercase bg-pink-50 border border-pink-100 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full shrink-0">
-          Pipeline overview
-        </span>
+
       </div>
 
       {/* Proportional Multi-Segment Progress Bar */}
       <div className="mb-2.5 sm:mb-3.5">
-        <div className="h-2 sm:h-2.5 w-full bg-slate-100 rounded-full overflow-hidden flex shadow-inner">
-          <div 
-            style={{ width: `${pendingWidth}%` }} 
-            className="bg-amber-400 h-full transition-all duration-700 hover:brightness-110" 
+        <div className="h-2 sm:h-2.5 w-full bg-slate-100 rounded-full overflow-hidden flex shadow-none">
+          <div
+            style={{ width: `${pendingWidth}%` }}
+            className="bg-amber-400 h-full transition-all duration-700 hover:brightness-110"
             title={`Pending: ${pending} (${pendingPct}%)`}
           />
-          <div 
-            style={{ width: `${reviewedWidth}%` }} 
-            className="bg-blue-500 h-full transition-all duration-700 hover:brightness-110" 
+          <div
+            style={{ width: `${reviewedWidth}%` }}
+            className="bg-blue-500 h-full transition-all duration-700 hover:brightness-110"
             title={`Screened: ${reviewed} (${reviewedPct}%)`}
           />
-          <div 
-            style={{ width: `${acceptedWidth}%` }} 
-            className="bg-emerald-500 h-full transition-all duration-700 hover:brightness-110" 
+          <div
+            style={{ width: `${acceptedWidth}%` }}
+            className="bg-emerald-500 h-full transition-all duration-700 hover:brightness-110"
             title={`Accepted: ${accepted} (${acceptedPct}%)`}
           />
-          <div 
-            style={{ width: `${rejectedWidth}%` }} 
-            className="bg-slate-400 h-full transition-all duration-700 hover:brightness-110" 
+          <div
+            style={{ width: `${rejectedWidth}%` }}
+            className="bg-slate-400 h-full transition-all duration-700 hover:brightness-110"
             title={`Archived: ${rejected} (${rejectedPct}%)`}
           />
         </div>
       </div>
 
       {/* Breakdown Pills with interactive filter (2x2 on mobile, 4x1 on tablet/desktop) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 pt-2 sm:pt-2.5 border-t border-slate-100">
+      <div className="grid grid-cols-2 gap-1.5 sm:gap-2 pt-2 sm:pt-2.5 border-t border-slate-100">
         <button
           onClick={() => onFilterClick && onFilterClick('PENDING')}
           className="text-left p-1.5 sm:p-1.5 rounded-xl bg-amber-50/40 sm:bg-transparent hover:bg-amber-50/70 border border-amber-100/60 sm:border-transparent transition-colors group/btn min-w-0 cursor-pointer"
         >
           <div className="flex items-center gap-1 sm:gap-1.5 mb-0.5 min-w-0">
             <span className="w-1.5 sm:w-2 h-1.5 sm:h-2 rounded-full bg-amber-400 shrink-0"></span>
-            <span className="text-xs sm:text-xs font-bold text-slate-500 uppercase tracking-tight truncate">Pending</span>
+            <span className="text-xs sm:text-xs font-semibold text-slate-500 uppercase tracking-tight truncate">Pending</span>
           </div>
           <div className="flex items-baseline gap-1">
             <span className="text-sm sm:text-base lg:text-lg font-semibold text-slate-900 group-hover/btn:text-amber-600">
               {pending}
             </span>
-            <span className="text-xs sm:text-xs font-bold text-slate-500">({pendingPct}%)</span>
+            <span className="text-xs sm:text-xs font-semibold text-slate-500">({pendingPct}%)</span>
           </div>
         </button>
 
@@ -189,13 +187,13 @@ const ApplicationFlowCard: React.FC<ApplicationFlowCardProps> = ({
         >
           <div className="flex items-center gap-1 sm:gap-1.5 mb-0.5 min-w-0">
             <span className="w-1.5 sm:w-2 h-1.5 sm:h-2 rounded-full bg-blue-500 shrink-0"></span>
-            <span className="text-xs sm:text-xs font-bold text-slate-500 uppercase tracking-tight truncate">Screened</span>
+            <span className="text-xs sm:text-xs font-semibold text-slate-500 uppercase tracking-tight truncate">Screened</span>
           </div>
           <div className="flex items-baseline gap-1">
             <span className="text-sm sm:text-base lg:text-lg font-semibold text-slate-900 group-hover/btn:text-blue-600">
               {reviewed}
             </span>
-            <span className="text-xs sm:text-xs font-bold text-slate-500">({reviewedPct}%)</span>
+            <span className="text-xs sm:text-xs font-semibold text-slate-500">({reviewedPct}%)</span>
           </div>
         </button>
 
@@ -205,13 +203,13 @@ const ApplicationFlowCard: React.FC<ApplicationFlowCardProps> = ({
         >
           <div className="flex items-center gap-1 sm:gap-1.5 mb-0.5 min-w-0">
             <span className="w-1.5 sm:w-2 h-1.5 sm:h-2 rounded-full bg-emerald-500 shrink-0"></span>
-            <span className="text-xs sm:text-xs font-bold text-slate-500 uppercase tracking-tight truncate">Accepted</span>
+            <span className="text-xs sm:text-xs font-semibold text-slate-500 uppercase tracking-tight truncate">Accepted</span>
           </div>
           <div className="flex items-baseline gap-1">
             <span className="text-sm sm:text-base lg:text-lg font-semibold text-slate-900 group-hover/btn:text-emerald-600">
               {accepted}
             </span>
-            <span className="text-xs sm:text-xs font-bold text-slate-500">({acceptedPct}%)</span>
+            <span className="text-xs sm:text-xs font-semibold text-slate-500">({acceptedPct}%)</span>
           </div>
         </button>
 
@@ -221,13 +219,13 @@ const ApplicationFlowCard: React.FC<ApplicationFlowCardProps> = ({
         >
           <div className="flex items-center gap-1 sm:gap-1.5 mb-0.5 min-w-0">
             <span className="w-1.5 sm:w-2 h-1.5 sm:h-2 rounded-full bg-slate-400 shrink-0"></span>
-            <span className="text-xs sm:text-xs font-bold text-slate-500 uppercase tracking-tight truncate">Archived</span>
+            <span className="text-xs sm:text-xs font-semibold text-slate-500 uppercase tracking-tight truncate">Archived</span>
           </div>
           <div className="flex items-baseline gap-1">
             <span className="text-sm sm:text-base lg:text-lg font-semibold text-slate-900 group-hover/btn:text-slate-600">
               {rejected}
             </span>
-            <span className="text-xs sm:text-xs font-bold text-slate-500">({rejectedPct}%)</span>
+            <span className="text-xs sm:text-xs font-semibold text-slate-500">({rejectedPct}%)</span>
           </div>
         </button>
       </div>
@@ -243,94 +241,39 @@ interface KeyMetricsProps {
   applications?: any[];
 }
 
-const KeyMetrics: React.FC<KeyMetricsProps> = ({ 
-  activeJobsCount = 0, 
-  totalCandidates = 0, 
-  totalResumes = 0, 
-  appStats = {}, 
-  applications = [] 
+const KeyMetrics: React.FC<KeyMetricsProps> = ({
+  activeJobsCount = 0,
+  totalCandidates = 0,
+  totalResumes = 0,
+  appStats = {},
+  applications = []
 }) => {
   const navigate = useNavigate();
 
   const totalApps = applications.length || (
-    (appStats.pending || 0) + 
-    (appStats.reviewed || 0) + 
-    (appStats.accepted || 0) + 
+    (appStats.pending || 0) +
+    (appStats.reviewed || 0) +
+    (appStats.accepted || 0) +
     (appStats.rejected || 0)
   );
 
   const highMatchCount = applications.filter((a: any) => Number(a.matchScore ?? 0) >= 80).length;
   const avgMatch = computeAverageMatchScore(applications, appStats?.average_score);
 
-  const handleFilterNavigation = (status: string) => {
-    navigate(`/hr/screeningportal?status=${status}`);
-  };
-
   return (
-    <div className="mb-6 sm:mb-8">
-      <div className="flex justify-between items-center mb-3 sm:mb-5">
-        <div>
-          <h3 className="text-base sm:text-xl font-semibold tracking-tight text-slate-900 flex items-center gap-2">
-            <span>Hiring at a glance</span>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs sm:text-xs font-semibold bg-rose-50 text-[#D60041] border border-rose-100">
-              Live
-            </span>
-          </h3>
-          <p className="text-xs sm:text-xs text-slate-500 font-medium mt-0.5">
-            The numbers behind your next hiring decision.
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-4 lg:gap-5">
-        {/* 1. Total Candidates & Resumes (Col 1 on mobile) */}
-        <StatCard
-          icon={FileText}
-          label="Total applications"
-          value={totalApps || totalCandidates || totalResumes}
-          subtext={`${totalResumes} resumes in ATS`}
-          badge="Live"
-          badgeColor="bg-slate-50 text-slate-600 border-slate-200"
-          iconBg="bg-rose-50"
-          iconColor="text-[#D60041]"
-          onClick={() => navigate('/hr/screeningportal')}
-        />
-
-        {/* 2. Active positions (Col 2 on mobile) */}
-        <StatCard
-          icon={Briefcase}
-          label="Active positions"
-          value={activeJobsCount}
-          subtext="Open requisitions"
-          badge="Hiring"
-          badgeColor="bg-blue-50 text-blue-700 border-blue-200"
-          iconBg="bg-blue-50"
-          iconColor="text-blue-600"
-          onClick={() => navigate('/admin/jobmanagement')}
-        />
-
-        {/* 3. Average Match Score & Top Talent Quality Index */}
-        <StatCard
-          icon={Sparkles}
-          label="Strong matches (≥80%)"
-          value={highMatchCount}
-          subtext={`Avg score: ${avgMatch}%`}
-          badge={`Avg ${avgMatch}%`}
-          badgeColor="bg-emerald-50 text-emerald-700 border-emerald-200"
-          iconBg="bg-emerald-50"
-          iconColor="text-emerald-600"
-          onClick={() => navigate('/hr/screeningportal')}
-          className="sm:col-span-2 xl:col-span-1"
-        />
-
-        {/* 4. Application Flow / Multi-Segment Progress (Spans full row on tablet, 2 cols on desktop) */}
-        <ApplicationFlowCard
-          appStats={appStats}
-          totalApps={totalApps}
-          applications={applications}
-          onFilterClick={handleFilterNavigation}
-        />
-      </div>
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+      <StatCard icon={FileText} label="Total applications" value={totalApps || totalCandidates || totalResumes}
+        subtext={`${totalResumes} resumes in ATS`} iconBg="bg-slate-100" iconColor="text-slate-500"
+        onClick={() => navigate('/hr/screeningportal')} />
+      <StatCard icon={Briefcase} label="Active positions" value={activeJobsCount}
+        subtext="Open requisitions" iconBg="bg-blue-50" iconColor="text-blue-600"
+        onClick={() => navigate('/admin/jobmanagement')} />
+      <StatCard icon={Sparkles} label="Strong matches" value={highMatchCount}
+        subtext="Match score of 80% or higher" iconBg="bg-emerald-50" iconColor="text-emerald-600"
+        onClick={() => navigate('/hr/screeningportal')} />
+      <StatCard icon={Zap} label="Average match" value={`${avgMatch}%`}
+        subtext="Across candidate applications" iconBg="bg-purple-50" iconColor="text-purple-600"
+        onClick={() => navigate('/hr/screeningportal')} />
     </div>
   );
 };

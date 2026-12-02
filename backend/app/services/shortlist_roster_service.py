@@ -311,7 +311,7 @@ def _derive_effective_roster_stage(
         return stored_stage or "Shortlisted"
 
     norm = normalize_status(app.status)
-    if norm in ("Offer Accepted", "Offer Declined", "Offer Expired", "Offer Sent"):
+    if norm in ("Offer Accepted", "Offer Signed", "Offer Declined", "Offer Expired", "Offer Sent"):
         return norm
     if norm == "Selected":
         return "Selected"
@@ -437,7 +437,7 @@ async def _sync_and_clean_roster_items(
         "assessment": sum(1 for _, _, st in kept if st == "Assessment"),
         "final_interview": sum(1 for _, _, st in kept if st == "Final Interview"),
         "selected": sum(1 for _, _, st in kept if st == "Selected"),
-        "offer": sum(1 for _, _, st in kept if st in ("Offer Sent", "Offer Accepted", "Offer Declined", "Offer Expired")),
+        "offer": sum(1 for _, _, st in kept if st in ("Offer Sent", "Offer Accepted", "Offer Signed", "Offer Declined", "Offer Expired")),
         "not_selected": sum(1 for _, _, st in kept if st in ("Not selected", "Not Selected")),
     }
     return kept, removed_withdrawn, counts
@@ -520,6 +520,19 @@ async def get_shortlist_roster_by_id(
     cleanup_notice = (
         " ".join(n["message"] for n in removed_withdrawn) if removed_withdrawn else None
     )
+
+    kept_app_ids = [app.id for _, app, _ in kept_items if app is not None]
+    offers_by_app: Dict[int, Any] = {}
+    assessments_by_app: Dict[int, Any] = {}
+    if kept_app_ids:
+        from app.models.phase7_evaluation import JobOffer
+        from app.models.assessment import AssessmentAssignment
+        off_res = await db.execute(select(JobOffer).where(JobOffer.application_id.in_(kept_app_ids)))
+        for off in off_res.scalars().all():
+            offers_by_app[off.application_id] = off
+        asg_res = await db.execute(select(AssessmentAssignment).where(AssessmentAssignment.application_id.in_(kept_app_ids)))
+        for asg in asg_res.scalars().all():
+            assessments_by_app[asg.application_id] = asg
 
     items_data = []
     for item, app, effective_stage in kept_items:
@@ -614,6 +627,8 @@ async def get_shortlist_roster_by_id(
         candidate_name = (app.candidate_name if app and app.candidate_name else (app.candidate_email if app else "Applicant"))
         candidate_email = (getattr(app, "contact_email", None) or app.candidate_email) if app else ""
         match_score = app.match_score if app else None
+        offer_obj = offers_by_app.get(item.application_id) if item.application_id else None
+        asg_obj = assessments_by_app.get(item.application_id) if item.application_id else None
 
         items_data.append({
             "id": item.id,
@@ -628,6 +643,12 @@ async def get_shortlist_roster_by_id(
             "contact_email": candidate_email,
             "resume_email": getattr(app, "resume_email", None) if app else None,
             "match_score": match_score,
+            "assessment_status": getattr(asg_obj, "status", None) if asg_obj else None,
+            "assessment_score": getattr(asg_obj, "assessment_score", None) if asg_obj else None,
+            "offer_status": getattr(offer_obj, "status", None) if offer_obj else None,
+            "offer_sent_at": offer_obj.sent_at.isoformat() if offer_obj and getattr(offer_obj, "sent_at", None) else None,
+            "offer_responded_at": offer_obj.responded_at.isoformat() if offer_obj and getattr(offer_obj, "responded_at", None) else None,
+            "offer_file_url": getattr(offer_obj, "offer_file_url", None) if offer_obj else None,
             "education_score": edu_score,
             "education_reason": edu_reason,
             "education_status": edu_status,
@@ -957,6 +978,24 @@ async def update_roster_item_stage(
                 change_type="manual",
                 reason=f"manual: candidate marked as Selected in roster #{roster_id}",
                 send_email=True
+            )
+        elif stage == "Offer Signed":
+            from app.services.phase7_evaluation_service import mark_job_offer_signed
+            await mark_job_offer_signed(
+                db,
+                application_id=app.id,
+                note=f"Marked Signed by Applicant in roster #{roster_id}",
+                actor_email=updated_by,
+            )
+        elif stage in ("Offer Sent", "Offer Accepted", "Offer Declined", "Offer Expired"):
+            await apply_application_status_change(
+                db=db,
+                application=app,
+                new_status=stage,
+                changed_by=updated_by,
+                change_type="manual",
+                reason=f"manual: job offer status set to {stage} in roster #{roster_id}",
+                send_email=False,
             )
         elif stage == "Shortlisted":
             await apply_application_status_change(

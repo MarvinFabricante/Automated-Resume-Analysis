@@ -93,15 +93,15 @@ const FinalizeShortlistModal: React.FC<FinalizeShortlistModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full p-6 sm:p-7 border border-slate-200 animate-in zoom-in-95 duration-200 space-y-5 max-h-[92vh] overflow-y-auto">
+      <div className="bg-white rounded-xl shadow-lg max-w-2xl w-full p-6 sm:p-7 border border-slate-200 animate-in zoom-in-95 duration-200 space-y-5 max-h-[92vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-purple-50 text-purple-700 flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center font-semibold">
               <Layers size={20} />
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+              <h3 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight">
                 Shortlist Roster &amp; Non-Shortlisted Applicants
               </h3>
               <p className="text-xs text-slate-500">
@@ -112,7 +112,7 @@ const FinalizeShortlistModal: React.FC<FinalizeShortlistModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors"
+            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
           >
             <X size={18} />
           </button>
@@ -127,33 +127,33 @@ const FinalizeShortlistModal: React.FC<FinalizeShortlistModalProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="bg-purple-50/70 border border-purple-100 rounded-2xl p-3.5 flex items-center justify-between">
+            <div className="bg-purple-50/70 border border-purple-100 rounded-xl p-3.5 flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold text-purple-900">Shortlisted</p>
-                <p className="text-[11px] text-purple-700 mt-0.5">Added to this roster</p>
+                <p className="text-xs font-semibold text-purple-900">Shortlisted</p>
+                <p className="text-xs text-purple-700 mt-0.5">Added to this roster</p>
               </div>
-              <span className="text-xl font-black text-purple-800 bg-white px-3 py-1 rounded-xl shadow-2xs border border-purple-200">
+              <span className="text-xl font-semibold text-purple-800 bg-white px-3 py-1 rounded-xl shadow-2xs border border-purple-200">
                 {candidateIds.length}
               </span>
             </div>
-            <div className="bg-amber-50/70 border border-amber-200/70 rounded-2xl p-3.5 flex items-center justify-between">
+            <div className="bg-amber-50/70 border border-amber-200/70 rounded-xl p-3.5 flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                <p className="text-xs font-semibold text-amber-900 flex items-center gap-1.5">
                   <Users size={13} />
                   <span>Not Shortlisted (Affected)</span>
                 </p>
-                <p className="text-[11px] text-amber-800 mt-0.5">
+                <p className="text-xs text-amber-800 mt-0.5">
                   {isLoadingPreview ? 'Calculating...' : 'Submitted / Under Review not on a roster'}
                 </p>
               </div>
-              <span className="text-xl font-black text-amber-900 bg-white px-3 py-1 rounded-xl shadow-2xs border border-amber-200">
+              <span className="text-xl font-semibold text-amber-900 bg-white px-3 py-1 rounded-xl shadow-2xs border border-amber-200">
                 {isLoadingPreview ? '…' : affectedCount}
               </span>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+            <label className="text-xs font-semibold text-slate-700 normal-case tracking-normal">
               Roster Name
             </label>
             <input
@@ -167,8 +167,8 @@ const FinalizeShortlistModal: React.FC<FinalizeShortlistModalProps> = ({
           </div>
 
           {/* Non-Shortlisted Applicants Policy Prompt */}
-          <div className="space-y-2 p-4 rounded-2xl bg-slate-50 border border-slate-200">
-            <p className="text-xs font-black text-slate-800 uppercase tracking-wider">
+          <div className="space-y-2 p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <p className="text-xs font-semibold text-slate-800 uppercase tracking-wider">
               What should happen to applicants who are not shortlisted?
             </p>
             <div className="space-y-2">
@@ -184,8 +184,8 @@ const FinalizeShortlistModal: React.FC<FinalizeShortlistModalProps> = ({
                   className="mt-0.5 text-purple-700 focus:ring-purple-600"
                 />
                 <div className="text-xs">
-                  <span className="font-bold text-slate-900">Keep them under review until the job is closed</span>
-                  <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold bg-emerald-50 text-emerald-700 rounded border border-emerald-200">Default</span>
+                  <span className="font-semibold text-slate-900">Keep them under review until the job is closed</span>
+                  <span className="ml-1.5 px-1.5 py-0.5 text-xs font-semibold bg-emerald-50 text-emerald-700 rounded border border-emerald-200">Default</span>
                   <p className="text-slate-500 mt-0.5">Non-shortlisted applicants stay Under Review; if the job closes later, they are notified automatically.</p>
                 </div>
               </label>
@@ -199,7 +199,7 @@ const FinalizeShortlistModal: React.FC<FinalizeShortlistModalProps> = ({
                   className="mt-0.5 text-purple-700 focus:ring-purple-600"
                 />
                 <div className="text-xs">
-                  <span className="font-bold text-slate-900">Notify them as Not Selected when the shortlist is finalized</span>
+                  <span className="font-semibold text-slate-900">Notify them as Not Selected when the shortlist is finalized</span>
                   <p className="text-slate-500 mt-0.5">
                     Sets {affectedCount} non-shortlisted applicant(s) to <strong>Not Selected</strong> and sends the editable Not Selected notification (feedback report stays viewable).
                   </p>
@@ -218,7 +218,7 @@ const FinalizeShortlistModal: React.FC<FinalizeShortlistModalProps> = ({
                   className="mt-0.5 text-purple-700 focus:ring-purple-600"
                 />
                 <div className="text-xs">
-                  <span className="font-bold text-slate-900">Decide later</span>
+                  <span className="font-semibold text-slate-900">Decide later</span>
                   <p className="text-slate-500 mt-0.5">No immediate status change for non-shortlisted applicants. You can update the policy before finalizing.</p>
                 </div>
               </label>
@@ -237,16 +237,16 @@ const FinalizeShortlistModal: React.FC<FinalizeShortlistModalProps> = ({
 
           {/* Message preview & explicit confirmation before applying Not Selected */}
           {nonShortlistedAction === 'notify_on_finalize' && previewData?.message_preview && (
-            <div className="p-4 rounded-2xl bg-rose-50/60 border border-rose-200 space-y-2.5">
+            <div className="p-4 rounded-xl bg-rose-50/60 border border-rose-200 space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-rose-900 flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-rose-900 flex items-center gap-1.5">
                   <Mail size={14} />
                   <span>Not Selected Message Preview ({affectedCount} applicant{affectedCount === 1 ? '' : 's'} affected)</span>
                 </span>
-                <span className="text-[10px] font-semibold text-rose-700">No scores, weights, or formulas</span>
+                <span className="text-xs font-semibold text-rose-700">No scores, weights, or formulas</span>
               </div>
               <div className="bg-white rounded-xl border border-rose-100 p-3 text-xs space-y-1">
-                <p className="font-bold text-slate-900">Subject: {previewData.message_preview.subject}</p>
+                <p className="font-semibold text-slate-900">Subject: {previewData.message_preview.subject}</p>
                 <p className="text-slate-600 whitespace-pre-wrap leading-relaxed">{previewData.message_preview.message}</p>
               </div>
               {finalizeNow && (
@@ -266,7 +266,7 @@ const FinalizeShortlistModal: React.FC<FinalizeShortlistModalProps> = ({
           )}
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+            <label className="text-xs font-semibold text-slate-700 normal-case tracking-normal">
               Notes (Optional)
             </label>
             <textarea
@@ -289,14 +289,14 @@ const FinalizeShortlistModal: React.FC<FinalizeShortlistModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors"
+              className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting || candidateIds.length === 0 || (requiresExplicitConfirm && !confirmNotify)}
-              className="px-5 py-2.5 bg-purple-700 hover:bg-purple-800 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-purple-200 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="px-5 py-2.5 bg-purple-700 hover:bg-purple-800 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm shadow-purple-200 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <Layers size={14} />
               <span>{isSubmitting ? 'Saving...' : finalizeNow ? 'Finalize Shortlist' : 'Save Draft Shortlist'}</span>

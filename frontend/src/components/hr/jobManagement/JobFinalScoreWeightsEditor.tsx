@@ -25,13 +25,13 @@ const JobFinalScoreWeightsEditor: React.FC<JobFinalScoreWeightsEditorProps> = ({
   const check = validateFinalPerformanceWeights(weights);
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 className="text-xs sm:text-sm font-bold text-slate-900">
+          <h4 className="text-xs sm:text-sm font-semibold text-slate-900">
             Final Performance Score Weights (HR Evaluation)
           </h4>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             Combines Job Match, Assessment, Initial Interview, and Final Interview (default 25 / 35 / 10 / 30 = 100%).
           </p>
         </div>
@@ -65,7 +65,7 @@ const JobFinalScoreWeightsEditor: React.FC<JobFinalScoreWeightsEditorProps> = ({
               ] as const
             ).map(([key, label]) => (
               <div key={key} className="rounded-xl border border-slate-200 bg-white p-2.5">
-                <label className="block text-[10px] font-semibold text-slate-600 mb-1">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
                   {label}
                 </label>
                 <input
@@ -80,7 +80,7 @@ const JobFinalScoreWeightsEditor: React.FC<JobFinalScoreWeightsEditorProps> = ({
                       [key]: Number(e.target.value || 0),
                     })
                   }
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-900"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-900"
                 />
               </div>
             ))}

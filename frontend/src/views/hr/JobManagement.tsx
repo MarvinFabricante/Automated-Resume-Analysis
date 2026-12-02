@@ -1,5 +1,7 @@
 'use client';
 
+import { portalPageClassName } from '@/styles/portal';
+
 import React, { useState, useMemo, useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useSearchParams } from '@/utils/navigation';
@@ -420,24 +422,24 @@ const HRJobManagementPage: React.FC = () => {
   }, [filteredJobs, currentPage, itemsPerPage]);
 
   return (
-    <div className="bg-[#FAFAFC] text-gray-800 antialiased min-h-screen font-['Inter'] flex flex-col relative">
+    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-['Inter'] flex flex-col relative">
       <Helmet>
         <title>Job Postings | Mariwasa Recruitment HR Portal</title>
       </Helmet>
       <Header />
 
       {toast && (
-        <div className="fixed top-20 right-6 z-50 flex items-center gap-3 px-4 py-3 bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border border-gray-100 text-sm font-semibold">
+        <div className="fixed top-20 right-6 z-50 flex items-center gap-3 px-4 py-3 bg-white/95 backdrop-blur-md rounded-xl shadow-sm border border-slate-100 text-sm font-semibold">
           {toast.type === 'success' ? (
             <CheckCircle2 className="text-emerald-500 shrink-0" size={20} />
           ) : (
             <AlertCircle className="text-rose-500 shrink-0" size={20} />
           )}
-          <span className="text-gray-800">{toast.message}</span>
+          <span className="text-slate-800">{toast.message}</span>
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="text-gray-400 hover:text-gray-600 p-1 rounded-lg ml-2 cursor-pointer"
+            className="text-slate-400 hover:text-slate-600 p-1 rounded-lg ml-2 cursor-pointer"
           >
             <X size={15} />
           </button>
@@ -446,7 +448,7 @@ const HRJobManagementPage: React.FC = () => {
 
       <div className="flex flex-1 relative">
         <Sidebar />
-        <main className="flex-1 min-w-0 max-w-[1500px] mx-auto px-4 sm:px-8 lg:px-10 py-8 sm:py-10 w-full overflow-x-hidden flex flex-col gap-6">
+        <main className={`${portalPageClassName} overflow-x-hidden flex flex-col gap-6`}>
           <JobManagementHeader
             onCreateJob={() => setModalState({ type: 'create', selectedJob: null })}
             onExportCsv={handleExportCSV}
@@ -461,24 +463,24 @@ const HRJobManagementPage: React.FC = () => {
                 setStatusFilter('All Status');
                 setCustomWeightsOnly(false);
               }}
-              className={`text-left p-4 rounded-2xl border bg-white transition-all cursor-pointer ${
+              className={`text-left p-4 rounded-xl border bg-white transition-all cursor-pointer ${
                 statusFilter === 'All Status' && !customWeightsOnly
                   ? 'border-[#D10043]/60 ring-2 ring-[#D10043]/10 shadow-xs'
                   : 'border-slate-200/80 hover:border-slate-300'
               }`}
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                   Total Positions
                 </span>
                 <span className="p-1.5 rounded-lg bg-slate-100 text-slate-600">
                   <Briefcase size={14} />
                 </span>
               </div>
-              <div className="text-2xl font-bold text-slate-900 tabular-nums">
+              <div className="text-2xl font-semibold text-slate-900 tabular-nums">
                 {isLoading ? '—' : metrics.total}
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">All job requisitions</div>
+              <div className="text-xs text-slate-400 mt-0.5">All job requisitions</div>
             </button>
 
             <button
@@ -487,24 +489,24 @@ const HRJobManagementPage: React.FC = () => {
                 setStatusFilter('Active');
                 setCustomWeightsOnly(false);
               }}
-              className={`text-left p-4 rounded-2xl border bg-white transition-all cursor-pointer ${
+              className={`text-left p-4 rounded-xl border bg-white transition-all cursor-pointer ${
                 statusFilter === 'Active' && !customWeightsOnly
                   ? 'border-emerald-500/60 ring-2 ring-emerald-500/10 shadow-xs'
                   : 'border-slate-200/80 hover:border-slate-300'
               }`}
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">
+                <span className="text-xs font-semibold text-emerald-700 uppercase tracking-wider">
                   Active
                 </span>
                 <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600">
                   <Sparkles size={14} />
                 </span>
               </div>
-              <div className="text-2xl font-bold text-slate-900 tabular-nums">
+              <div className="text-2xl font-semibold text-slate-900 tabular-nums">
                 {isLoading ? '—' : metrics.active}
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Open for applications</div>
+              <div className="text-xs text-slate-400 mt-0.5">Open for applications</div>
             </button>
 
             <button
@@ -513,70 +515,70 @@ const HRJobManagementPage: React.FC = () => {
                 setStatusFilter('Closed');
                 setCustomWeightsOnly(false);
               }}
-              className={`text-left p-4 rounded-2xl border bg-white transition-all cursor-pointer ${
+              className={`text-left p-4 rounded-xl border bg-white transition-all cursor-pointer ${
                 statusFilter === 'Closed' && !customWeightsOnly
                   ? 'border-amber-500/60 ring-2 ring-amber-500/10 shadow-xs'
                   : 'border-slate-200/80 hover:border-slate-300'
               }`}
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-semibold text-amber-700 uppercase tracking-wider">
+                <span className="text-xs font-semibold text-amber-700 uppercase tracking-wider">
                   Closed
                 </span>
                 <span className="p-1.5 rounded-lg bg-amber-50 text-amber-600">
                   <Archive size={14} />
                 </span>
               </div>
-              <div className="text-2xl font-bold text-slate-900 tabular-nums">
+              <div className="text-2xl font-semibold text-slate-900 tabular-nums">
                 {isLoading ? '—' : metrics.closed}
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Can be reopened by HR</div>
+              <div className="text-xs text-slate-400 mt-0.5">Can be reopened by HR</div>
             </button>
 
             <button
               type="button"
               onClick={() => setSortBy(sortBy === 'applicants' ? 'newest' : 'applicants')}
-              className={`text-left p-4 rounded-2xl border bg-white transition-all cursor-pointer ${
+              className={`text-left p-4 rounded-xl border bg-white transition-all cursor-pointer ${
                 sortBy === 'applicants'
                   ? 'border-indigo-400 ring-2 ring-indigo-500/10 shadow-xs'
                   : 'border-slate-200/80 hover:border-slate-300'
               }`}
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-semibold text-indigo-700 uppercase tracking-wider">
+                <span className="text-xs font-semibold text-indigo-700 uppercase tracking-wider">
                   Submitted Apps
                 </span>
                 <span className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600">
                   <Users size={14} />
                 </span>
               </div>
-              <div className="text-2xl font-bold text-slate-900 tabular-nums">
+              <div className="text-2xl font-semibold text-slate-900 tabular-nums">
                 {isLoading ? '—' : metrics.totalApplicants}
               </div>
-              <div className="text-[11px] text-indigo-600/80 mt-0.5">Excluding withdrawn</div>
+              <div className="text-xs text-indigo-600/80 mt-0.5">Excluding withdrawn</div>
             </button>
 
             <button
               type="button"
               onClick={() => setCustomWeightsOnly((prev) => !prev)}
-              className={`col-span-2 sm:col-span-1 text-left p-4 rounded-2xl border bg-white transition-all cursor-pointer ${
+              className={`col-span-2 sm:col-span-1 text-left p-4 rounded-xl border bg-white transition-all cursor-pointer ${
                 customWeightsOnly
                   ? 'border-[#D10043]/60 ring-2 ring-[#D10043]/10 shadow-xs'
                   : 'border-slate-200/80 hover:border-slate-300'
               }`}
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-semibold text-[#D10043] uppercase tracking-wider">
+                <span className="text-xs font-semibold text-[#D10043] uppercase tracking-wider">
                   Custom Priorities
                 </span>
                 <span className="p-1.5 rounded-lg bg-[#D10043]/10 text-[#D10043]">
                   <Sliders size={14} />
                 </span>
               </div>
-              <div className="text-2xl font-bold text-slate-900 tabular-nums">
+              <div className="text-2xl font-semibold text-slate-900 tabular-nums">
                 {isLoading ? '—' : metrics.customWeighted}
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Per-job matching weights</div>
+              <div className="text-xs text-slate-400 mt-0.5">Per-job matching weights</div>
             </button>
           </div>
 
@@ -617,7 +619,7 @@ const HRJobManagementPage: React.FC = () => {
               {[1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className="bg-white rounded-2xl border border-slate-200/80 p-5 animate-pulse space-y-3"
+                  className="bg-white rounded-xl border border-slate-200/80 p-5 animate-pulse space-y-3"
                 >
                   <div className="h-5 w-56 bg-slate-200 rounded-md" />
                   <div className="h-3.5 w-72 bg-slate-100 rounded-md" />
@@ -625,7 +627,7 @@ const HRJobManagementPage: React.FC = () => {
               ))}
             </div>
           ) : error ? (
-            <div className="bg-rose-50 border border-rose-200 text-rose-700 p-5 rounded-2xl text-center text-sm font-semibold">
+            <div className="bg-rose-50 border border-rose-200 text-rose-700 p-5 rounded-xl text-center text-sm font-semibold">
               {error}
             </div>
           ) : (
@@ -645,7 +647,7 @@ const HRJobManagementPage: React.FC = () => {
               />
 
               {totalPages > 1 && (
-                <div className="mt-2 flex flex-col sm:flex-row items-center justify-between gap-3 bg-white px-5 py-3.5 rounded-2xl border border-slate-200/90 shadow-2xs">
+                <div className="mt-2 flex flex-col sm:flex-row items-center justify-between gap-3 bg-white px-5 py-3.5 rounded-xl border border-slate-200/90 shadow-2xs">
                   <div className="text-xs sm:text-sm text-slate-500">
                     Showing {(currentPage - 1) * itemsPerPage + 1}–
                     {Math.min(currentPage * itemsPerPage, filteredJobs.length)} of {filteredJobs.length} positions
@@ -700,7 +702,7 @@ const HRJobManagementPage: React.FC = () => {
 
       {confirmModal.isOpen && (
         <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl overflow-hidden p-6 sm:p-7">
+          <div className="bg-white w-full max-w-md rounded-xl border border-slate-200 shadow-lg overflow-hidden p-6 sm:p-7">
             <div
               className={`flex items-center justify-center w-12 h-12 rounded-xl mb-4 mx-auto border ${
                 confirmModal.variant === 'archive'
@@ -715,7 +717,7 @@ const HRJobManagementPage: React.FC = () => {
               )}
             </div>
 
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 text-center mb-1.5">
+            <h3 className="text-base sm:text-lg font-semibold text-slate-900 text-center mb-1.5">
               {confirmModal.title}
             </h3>
             <p className="text-xs sm:text-sm text-slate-500 text-center leading-relaxed mb-6">

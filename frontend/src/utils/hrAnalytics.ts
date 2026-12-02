@@ -1,4 +1,85 @@
+import { normalizeAppStatus } from './applicationTracker';
+
 const ANALYTICS_PALETTE = ['#D60041', '#F43F5E', '#3B82F6', '#10B981', '#8B5CF6', '#F59E0B'];
+
+export type DashboardStatusBucket = 'pending' | 'reviewed' | 'accepted' | 'rejected' | 'withdrawn';
+
+const ACTIVE_REVIEW_STATUSES = new Set([
+  'Under Review',
+  'Shortlisted',
+  'Interview Scheduled',
+  'Interviewed',
+  'Assessment',
+  'Final Interview',
+  'On Hold',
+]);
+
+const PASSED_OFFER_STATUSES = new Set([
+  'Passed initial interview',
+  'Selected',
+  'Offer Sent',
+  'Offer Accepted',
+  'Offer Signed',
+]);
+
+const NOT_SELECTED_STATUSES = new Set([
+  'Not Selected',
+  'Offer Declined',
+  'Offer Expired',
+]);
+
+/** Map any raw or normalized application status into its HR dashboard pipeline bucket. */
+export function categorizeApplicationStatus(status?: string | null): DashboardStatusBucket {
+  const norm = normalizeAppStatus(status);
+  if (norm === 'Withdrawn by applicant' || norm === 'Withdrawn – hired elsewhere in company') {
+    return 'withdrawn';
+  }
+  if (NOT_SELECTED_STATUSES.has(norm)) {
+    return 'rejected';
+  }
+  if (PASSED_OFFER_STATUSES.has(norm)) {
+    return 'accepted';
+  }
+  if (ACTIVE_REVIEW_STATUSES.has(norm)) {
+    return 'reviewed';
+  }
+  return 'pending';
+}
+
+export function computeStatusCounts(
+  applications: any[] = [],
+  appStats?: Record<string, any>
+): Record<DashboardStatusBucket, number> & { total: number } {
+  if (Array.isArray(applications) && applications.length > 0) {
+    const counts = {
+      pending: 0,
+      reviewed: 0,
+      accepted: 0,
+      rejected: 0,
+      withdrawn: 0,
+      total: applications.length,
+    };
+    for (const app of applications) {
+      const bucket = categorizeApplicationStatus(app?.status);
+      counts[bucket] += 1;
+    }
+    return counts;
+  }
+
+  const pending = Number(appStats?.pending ?? 0);
+  const reviewed = Number(appStats?.reviewed ?? 0);
+  const accepted = Number(appStats?.accepted ?? 0);
+  const rejected = Number(appStats?.rejected ?? 0);
+  const withdrawn = Number(appStats?.withdrawn ?? 0);
+  return {
+    pending,
+    reviewed,
+    accepted,
+    rejected,
+    withdrawn,
+    total: pending + reviewed + accepted + rejected + withdrawn,
+  };
+}
 
 export interface AnalyticsBucket {
   label: string;

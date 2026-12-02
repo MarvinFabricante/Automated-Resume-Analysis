@@ -266,9 +266,23 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
     }
   };
 
+  const handleMarkOfferSigned = async () => {
+    setSavingOffer(true);
+    try {
+      await phase7Service.markOfferSigned(applicationId);
+      toast.success('Job offer marked as Signed by applicant.');
+      await loadBundle();
+      if (onStatusChanged) onStatusChanged();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.detail || 'Could not mark offer as signed.');
+    } finally {
+      setSavingOffer(false);
+    }
+  };
+
   if (loading) {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 flex items-center gap-2 text-xs text-slate-500">
+      <div className="bg-white border border-slate-200 rounded-xl p-6 flex items-center gap-2 text-xs text-slate-500">
         <Loader2 className="w-4 h-4 animate-spin" />
         <span>Loading interview scorecards, final performance score, and offer details...</span>
       </div>
@@ -293,15 +307,16 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
     bundle.hr_decision === 'Selected' ||
     bundle.application_status === 'Selected' ||
     bundle.application_status === 'Offer Sent' ||
-    bundle.application_status === 'Offer Accepted';
+    bundle.application_status === 'Offer Accepted' ||
+    bundle.application_status === 'Offer Signed';
 
   return (
     <div data-testid="phase7-hr-evaluation-panel" className="space-y-6">
       {/* 1. INTERVIEW SCORING RUBRIC (Initial & Final) */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div>
-            <h4 className="text-sm font-bold text-slate-900">
+            <h4 className="text-sm font-semibold text-slate-900">
               Interview Scoring Rubric (1–5 Scale → 0–100 Score)
             </h4>
             <p className="text-xs text-slate-500">
@@ -320,7 +335,7 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
                 key={stg}
                 type="button"
                 onClick={() => setActiveRubricStage(stg)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   activeRubricStage === stg
                     ? 'bg-white text-slate-900 shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -346,9 +361,9 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-xs font-bold text-slate-900">{c.label}</p>
+                    <p className="text-xs font-semibold text-slate-900">{c.label}</p>
                     {c.description && (
-                      <p className="text-[11px] text-slate-500">{c.description}</p>
+                      <p className="text-xs text-slate-500">{c.description}</p>
                     )}
                   </div>
 
@@ -367,7 +382,7 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
                             },
                           }))
                         }
-                        className={`w-8 h-8 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                        className={`w-8 h-8 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                           curRating === num
                             ? 'bg-slate-900 text-white border-slate-900'
                             : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -431,7 +446,7 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
                     type="button"
                     disabled={readOnly || isWithdrawn}
                     onClick={() => setInitialResult(resOpt)}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                    className={`py-2.5 px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                       initialResult === resOpt
                         ? resOpt === 'Passed'
                           ? 'bg-emerald-600 text-white border-emerald-600'
@@ -446,7 +461,7 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
             </div>
           ) : (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col justify-center">
-              <span className="text-[11px] font-semibold text-slate-500">
+              <span className="text-xs font-semibold text-slate-500">
                 Final Interview Outcome
               </span>
               <p className="text-xs text-slate-700 mt-0.5">
@@ -457,7 +472,7 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-          <span className="text-xs font-bold text-slate-800">
+          <span className="text-xs font-semibold text-slate-800">
             Converted Interview Score: <strong className="text-sm">{liveRubricScore.toFixed(1)} / 100</strong>
           </span>
 
@@ -467,7 +482,7 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
               disabled={activeRubricStage === 'initial' ? savingInitial : savingFinal}
               onClick={() => handleSaveInterviewScore(activeRubricStage)}
               data-testid={`save-${activeRubricStage}-interview-score-btn`}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
             >
               {(activeRubricStage === 'initial' ? savingInitial : savingFinal) && (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -483,13 +498,13 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
       {/* 2. FINAL PERFORMANCE SCORE BREAKDOWN & FINALIST RANKING (HR ONLY) */}
       <div
         data-testid="final-performance-score-card"
-        className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4"
+        className="bg-white border border-slate-200 rounded-xl p-5 space-y-4"
       >
         <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-100">
           <div>
             <div className="flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-slate-700" />
-              <h4 className="text-sm font-bold text-slate-900">
+              <h4 className="text-sm font-semibold text-slate-900">
                 Final Performance Score (HR Only)
               </h4>
             </div>
@@ -501,16 +516,16 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
           <div className="text-right">
             {fp.status === 'Complete' && fp.final_score !== null && fp.final_score !== undefined ? (
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
                   Final Performance Score
                 </span>
-                <p className="text-2xl font-black text-slate-900">
+                <p className="text-2xl font-semibold text-slate-900">
                   {fp.final_score.toFixed(1)} <span className="text-xs font-semibold text-slate-400">/ 100</span>
                 </p>
               </div>
             ) : (
               <div>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold uppercase">
                   <Clock className="w-3 h-3" /> Pending
                 </span>
                 <p className="text-xs font-semibold text-slate-600 mt-1">
@@ -524,7 +539,7 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
                 <th className="py-2 pr-3">Component</th>
                 <th className="py-2 px-3">Score</th>
                 <th className="py-2 px-3">Configured Wt.</th>
@@ -546,14 +561,14 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
                   <td className="py-2.5 px-3">
                     {row.applicable ? `${row.effective_weight}%` : '—'}
                   </td>
-                  <td className="py-2.5 px-3 font-bold">
+                  <td className="py-2.5 px-3 font-semibold">
                     {row.contribution !== null && row.contribution !== undefined
                       ? `${row.contribution.toFixed(2)} pts`
                       : '—'}
                   </td>
                   <td className="py-2.5 pl-3 text-right">
                     <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                      className={`px-2 py-0.5 rounded text-xs font-semibold ${
                         row.status_label === 'Scored'
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                           : row.status_label === 'Not applicable'
@@ -570,7 +585,7 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
           </table>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500">
           <span>
             Weights stored with result: Job Match {fp.weights_used?.job_match}% · Assessment{' '}
             {fp.weights_used?.assessment}% · Initial {fp.weights_used?.initial_interview}% · Final{' '}
@@ -580,7 +595,7 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
           <button
             type="button"
             onClick={handleToggleRanking}
-            className="inline-flex items-center gap-1 text-xs font-bold text-slate-800 hover:underline cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-800 hover:underline cursor-pointer"
           >
             <Trophy className="w-3.5 h-3.5 text-amber-600" />
             <span>{showRanking ? 'Hide finalist ranking' : 'View finalist ranking for this job'}</span>
@@ -592,7 +607,7 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
             data-testid="job-finalists-ranking-table"
             className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2"
           >
-            <h5 className="text-xs font-bold text-slate-900">
+            <h5 className="text-xs font-semibold text-slate-900">
               Finalist Ranking (HR View)
             </h5>
             {rankingLoading ? (
@@ -606,7 +621,7 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
+                    <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
                       <th className="py-1.5 pr-2">Rank</th>
                       <th className="py-1.5 px-2">Candidate</th>
                       <th className="py-1.5 px-2">Final / Partial Score</th>
@@ -624,7 +639,7 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
                             : ''
                         }
                       >
-                        <td className="py-2 pr-2 font-bold">#{r.rank}</td>
+                        <td className="py-2 pr-2 font-semibold">#{r.rank}</td>
                         <td className="py-2 px-2">{r.candidate_name}</td>
                         <td className="py-2 px-2">
                           {r.final_performance.status === 'Complete' &&
@@ -647,17 +662,17 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
 
       {/* 3. HR FINAL DECISION (Selected / Not Selected) */}
       {!readOnly && !isWithdrawn && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
             <div>
-              <h4 className="text-sm font-bold text-slate-900">HR Final Decision</h4>
+              <h4 className="text-sm font-semibold text-slate-900">HR Final Decision</h4>
               <p className="text-xs text-slate-500">
                 Record Selected or Not Selected. Not Selected keeps the applicant&apos;s feedback view accessible.
               </p>
             </div>
             {bundle.hr_decision && (
               <span
-                className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
                   bundle.hr_decision === 'Selected'
                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                     : 'bg-rose-50 text-rose-700 border border-rose-200'
@@ -674,7 +689,7 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
                 key={opt}
                 type="button"
                 onClick={() => setDecisionChoice(opt)}
-                className={`py-2.5 px-4 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                className={`py-2.5 px-4 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                   decisionChoice === opt
                     ? opt === 'Selected'
                       ? 'bg-emerald-600 text-white border-emerald-600'
@@ -722,7 +737,7 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
               disabled={savingDecision}
               onClick={handleSaveDecision}
               data-testid="save-hr-decision-btn"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
             >
               {savingDecision && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>Confirm Decision ({decisionChoice})</span>
@@ -735,22 +750,39 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
       {isCandidateSelected && !isWithdrawn && (
         <div
           data-testid="hr-job-offer-section"
-          className="bg-white border border-emerald-200 rounded-2xl p-5 space-y-4"
+          className="bg-white border border-emerald-200 rounded-xl p-5 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <Award className="w-4 h-4 text-emerald-600" />
               <div>
-                <h4 className="text-sm font-bold text-slate-900">Job Offer</h4>
+                <h4 className="text-sm font-semibold text-slate-900">Job Offer</h4>
                 <p className="text-xs text-slate-500">
                   Send offer details for applicant response. Contract signing and onboarding happen outside the system.
                 </p>
               </div>
             </div>
 
-            {bundle.offer && (
-              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                Status: {bundle.offer.status}
+            {(bundle.offer || bundle.application_status === 'Offer Signed') && (
+              <span
+                className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${
+                  bundle.offer?.status === 'Signed' || bundle.application_status === 'Offer Signed'
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                    : bundle.offer?.status === 'Accepted'
+                      ? 'bg-teal-50 text-teal-800 border-teal-200'
+                      : bundle.offer?.status === 'Declined'
+                        ? 'bg-rose-50 text-rose-800 border-rose-200'
+                        : bundle.offer?.status === 'Expired'
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : 'bg-blue-50 text-blue-800 border-blue-200'
+                }`}
+              >
+                Status:{' '}
+                {bundle.offer?.status === 'Signed' || bundle.application_status === 'Offer Signed'
+                  ? 'Signed by Applicant'
+                  : bundle.offer?.status === 'Offer Sent'
+                    ? 'Offer Sent (Online)'
+                    : bundle.offer?.status}
               </span>
             )}
           </div>
@@ -857,20 +889,33 @@ const Phase7EvaluationHRPanel: React.FC<Phase7EvaluationHRPanelProps> = ({
             </div>
 
             {!readOnly && (
-              <button
-                type="button"
-                disabled={savingOffer}
-                onClick={handleSendOffer}
-                data-testid="send-job-offer-btn"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
-              >
-                {savingOffer ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Send className="w-3.5 h-3.5" />
+              <div className="flex flex-wrap items-center gap-2">
+                {bundle.offer?.status !== 'Signed' && bundle.application_status !== 'Offer Signed' && (
+                  <button
+                    type="button"
+                    disabled={savingOffer}
+                    onClick={handleMarkOfferSigned}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Mark Signed by Applicant</span>
+                  </button>
                 )}
-                <span>{bundle.offer ? 'Update & Resend Offer' : 'Send Job Offer'}</span>
-              </button>
+                <button
+                  type="button"
+                  disabled={savingOffer}
+                  onClick={handleSendOffer}
+                  data-testid="send-job-offer-btn"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {savingOffer ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Send className="w-3.5 h-3.5" />
+                  )}
+                  <span>{bundle.offer ? 'Update & Resend Offer' : 'Send Job Offer'}</span>
+                </button>
+              </div>
             )}
           </div>
 

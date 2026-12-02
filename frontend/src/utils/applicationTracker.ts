@@ -166,6 +166,15 @@ export function normalizeAppStatus(status?: string | null): string {
   if (s === 'OFFER SENT' || s === 'OFFER_SENT') {
     return 'Offer Sent';
   }
+  if (
+    s === 'OFFER SIGNED' ||
+    s === 'OFFER_SIGNED' ||
+    s === 'SIGNED' ||
+    s === 'SIGNED BY APPLICANT' ||
+    s === 'CONTRACT SIGNED'
+  ) {
+    return 'Offer Signed';
+  }
   if (s === 'OFFER ACCEPTED' || s === 'OFFER_ACCEPTED' || s === 'ACCEPTED' || s === 'HIRED') {
     return 'Offer Accepted';
   }
@@ -204,7 +213,8 @@ export function isPassedStatus(status?: string | null): boolean {
     norm === 'Final Interview' ||
     norm === 'Selected' ||
     norm === 'Offer Sent' ||
-    norm === 'Offer Accepted'
+    norm === 'Offer Accepted' ||
+    norm === 'Offer Signed'
   );
 }
 
@@ -216,6 +226,7 @@ export function isOfferTerminalStatus(status?: string | null): boolean {
   const norm = normalizeAppStatus(status);
   return (
     norm === 'Offer Accepted' ||
+    norm === 'Offer Signed' ||
     norm === 'Offer Declined' ||
     norm === 'Offer Expired'
   );
@@ -272,6 +283,7 @@ export function getStageIndexForNormalizedStatus(normStatus: string): number {
       return 6;
     case 'Offer Sent':
     case 'Offer Accepted':
+    case 'Offer Signed':
     case 'Offer Declined':
     case 'Offer Expired':
       return 7;
@@ -391,7 +403,8 @@ export function computeApplicationTracker(
   const notSelected = isNotSelectedStatus(normStatus);
   const selected = normStatus === 'Selected';
   const offerSent = normStatus === 'Offer Sent';
-  const offerAccepted = normStatus === 'Offer Accepted';
+  const offerSigned = normStatus === 'Offer Signed';
+  const offerAccepted = normStatus === 'Offer Accepted' || offerSigned;
   const offerDeclined = normStatus === 'Offer Declined';
   const offerExpired = normStatus === 'Offer Expired';
   const offerTerminal = offerAccepted || offerDeclined || offerExpired;
@@ -688,16 +701,20 @@ export function computeApplicationTracker(
       : offerDeclined
         ? 'offer_declined'
         : 'offer_expired';
-    const offerBadge = offerAccepted
-      ? 'Accepted'
-      : offerDeclined
-        ? 'Declined'
-        : 'Expired';
-    const offerSub = offerAccepted
-      ? 'Job offer accepted — HR will coordinate onboarding outside the system.'
-      : offerDeclined
-        ? 'Job offer declined by applicant.'
-        : 'Job offer expired before a response was recorded.';
+    const offerBadge = offerSigned
+      ? 'Signed by applicant'
+      : offerAccepted
+        ? 'Accepted'
+        : offerDeclined
+          ? 'Declined'
+          : 'Expired';
+    const offerSub = offerSigned
+      ? 'Job offer signed by applicant — HR will coordinate onboarding.'
+      : offerAccepted
+        ? 'Job offer accepted — HR will coordinate onboarding outside the system.'
+        : offerDeclined
+          ? 'Job offer declined by applicant.'
+          : 'Job offer expired before a response was recorded.';
 
     const stages: ComputedTrackerStage[] = TRACKER_STAGE_DEFINITIONS.map((def) => {
       if (def.key === 'assessment' && !jobHasAssessment) {

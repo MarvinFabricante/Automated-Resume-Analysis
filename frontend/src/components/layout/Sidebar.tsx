@@ -1,8 +1,8 @@
 import React, { ReactNode, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from '@/utils/navigation';
 import {
-  LayoutDashboard, Users, Building2, User, Settings, Search, Briefcase,
-  BookOpen, MessageSquare, Scale, Sliders, Calendar, Sparkles,
+  LayoutDashboard, Users, User, Settings, Search, Briefcase,
+  BookOpen, MessageSquare, Scale, Sliders, Calendar,
   PanelLeftClose, PanelLeftOpen, X, LogOut, FolderArchive, FileText, FileUp,
   Bell, ChevronDown, ChevronUp, Check
 } from 'lucide-react';
@@ -191,7 +191,7 @@ const Sidebar: React.FC = () => {
               badgeColor: 'bg-[#D60041] text-white',
             },
             {
-              label: 'General Application',
+              label: 'Find Job Suggestions',
               path: '/candidate/apply',
               icon: <FileUp size={18} />,
             },
@@ -222,20 +222,6 @@ const Sidebar: React.FC = () => {
 
   const navSections = getNavSections();
 
-  const getWorkspaceTitle = () => {
-    if (isHR) return 'Mariwasa HR';
-    if (isAdminRole) return 'Admin Suite';
-    if (isCandidateRole) return 'Mariwasa Recruitment';
-    return 'Mariwasa Recruitment';
-  };
-
-  const getWorkspaceSubtitle = () => {
-    if (isHR) return 'Talent Operations';
-    if (isAdminRole) return 'System Control';
-    if (isCandidateRole) return 'Careers';
-    return 'Recruitment System';
-  };
-
   const settingsPath = isHR ? '/hr/settings' : isAdminRole ? '/admin/settings' : '/candidate/settings';
 
   return (
@@ -264,55 +250,34 @@ const Sidebar: React.FC = () => {
           ${isSidebarOpen ? 'md:w-64' : 'md:w-20'}
         `}
       >
-        {/* WORKSPACE HEADER */}
-        <div data-slot="workspace-header" className={`p-4 border-b border-slate-100 flex items-center shrink-0 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
+        {/* SIDEBAR COLLAPSE CONTROL */}
+        <div data-slot="workspace-header" className={`px-3 py-2.5 border-b border-slate-100 flex items-center shrink-0 ${isSidebarOpen ? 'justify-end' : 'justify-center'}`}>
           {isSidebarOpen ? (
-            <>
-              {/* Workspace Identity */}
-              <div className="flex items-center space-x-3 min-w-0">
-                <div data-slot="brand-icon" className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#D60041] to-[#B50037] text-white flex items-center justify-center shadow-xs shadow-[#D60041]/25 shrink-0">
-                  {isHR ? <Building2 size={18} /> : isAdminRole ? <Sliders size={18} /> : <Sparkles size={18} />}
-                </div>
-                <div className="min-w-0">
-                  <h3 data-slot="brand-title" className="text-sm font-black text-slate-900 tracking-tight leading-tight truncate">
-                    {getWorkspaceTitle()}
-                  </h3>
-                  <div className="flex items-center space-x-1.5 mt-0.5">
-                    <span data-slot="brand-dot" className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shadow-xs" />
-                    <span data-slot="brand-subtitle" className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider truncate">
-                      {getWorkspaceSubtitle()}
-                    </span>
-                  </div>
-                </div>
-              </div>
+            <div className="flex items-center">
+              {/* Mobile: Close Drawer Button */}
+              <button
+                type="button"
+                onClick={() => dispatch(closeSidebar())}
+                data-slot="sidebar-control"
+                className="md:hidden w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer"
+                title="Close sidebar"
+                aria-label="Close sidebar"
+              >
+                <X size={17} />
+              </button>
 
-              {/* Single Open/Close Control */}
-              <div className="flex items-center">
-                {/* Mobile: Close Drawer Button */}
-                <button
-                  type="button"
-                  onClick={() => dispatch(closeSidebar())}
-                  data-slot="sidebar-control"
-                  className="md:hidden w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer"
-                  title="Close sidebar"
-                  aria-label="Close sidebar"
-                >
-                  <X size={17} />
-                </button>
-
-                {/* Tablet and Desktop: Collapse Sidebar Button */}
-                <button
-                  type="button"
-                  onClick={() => dispatch(toggleSidebar())}
-                  data-slot="sidebar-control"
-                  className="hidden md:flex w-8 h-8 rounded-xl items-center justify-center transition-all cursor-pointer"
-                  title="Collapse sidebar (Ctrl+B)"
-                  aria-label="Collapse sidebar"
-                >
-                  <PanelLeftClose size={17} />
-                </button>
-              </div>
-            </>
+              {/* Tablet and Desktop: Collapse Sidebar Button */}
+              <button
+                type="button"
+                onClick={() => dispatch(toggleSidebar())}
+                data-slot="sidebar-control"
+                className="hidden md:flex w-8 h-8 rounded-xl items-center justify-center transition-all cursor-pointer"
+                title="Collapse sidebar (Ctrl+B)"
+                aria-label="Collapse sidebar"
+              >
+                <PanelLeftClose size={17} />
+              </button>
+            </div>
           ) : (
             /* Collapsed Mode: Single Expand Sidebar Button */
             <div className="relative group flex justify-center py-0.5">

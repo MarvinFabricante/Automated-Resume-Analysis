@@ -6,6 +6,7 @@ import threading
 import requests
 from dotenv import load_dotenv
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from typing import List, Optional, Union
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,6 +40,14 @@ from app.services.interview_details import (
     detect_meeting_platform,
     resolve_meeting_platform,
 )
+
+_MANILA_TZ = ZoneInfo("Asia/Manila")
+
+
+def _now_manila_naive() -> datetime:
+    """Return current local Asia/Manila wall-clock time as a naive datetime matching DB timestamps."""
+    return datetime.now(_MANILA_TZ).replace(tzinfo=None)
+
 
 def _populate_candidate_info(interview, app_override=None, interviewer_override=None):
     """Helper to attach candidate details and interviewer info to the interview model."""
@@ -113,7 +122,7 @@ def _populate_candidate_info(interview, app_override=None, interviewer_override=
         status_upper in {"MISSED", "NO_SHOW"}
         or (
             end_dt is not None
-            and end_dt.replace(tzinfo=None) < datetime.now()
+            and end_dt.replace(tzinfo=None) < _now_manila_naive()
             and status_upper not in INACTIVE_INTERVIEW_STATUSES
         )
     )
@@ -967,6 +976,12 @@ async def get_available_slots(
         if slot_end > day_end:
             next_day = current_time + timedelta(days=1)
             current_time = next_day.replace(hour=WORK_START_HOUR, minute=0, second=0, microsecond=0)
+            continue
+
+        # Skip slots on today's Manila date whose start time has already passed
+        now_manila = _now_manila_naive()
+        if current_time.date() == now_manila.date() and current_time <= now_manila:
+            current_time += timedelta(minutes=30)
             continue
 
         # Check against all busy intervals (Google Calendar + DB interviews)
@@ -2910,7 +2925,7 @@ async def candidate_reschedule_interview(
 
     start = data.start_time.replace(tzinfo=None)
     end = data.end_time.replace(tzinfo=None)
-    if start <= datetime.now():
+    if start <= _now_manila_naive():
         raise ValueError("Cannot reschedule an interview to a past date or time.")
 
     await _validate_interview_time_slot(db, interview, start, end, interview.interviewer_id)

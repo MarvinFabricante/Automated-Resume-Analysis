@@ -235,14 +235,39 @@ async def get_application_assessment_for_staff(
     current_user: dict = Depends(get_current_user),
 ):
     _require_staff(current_user)
+    from app.models.job_application import JobApplication
+    from app.models.job_description import JobDescription
+
+    app_job_row = (
+        await db.execute(
+            select(JobDescription.id, JobDescription.assessment_form_url)
+            .join(JobApplication, JobApplication.job_id == JobDescription.id)
+            .where(JobApplication.id == application_id)
+        )
+    ).first()
+    job_pk = app_job_row[0] if app_job_row else None
+    job_form_url = app_job_row[1] if app_job_row else None
+
     asg = (
         await db.execute(
             select(AssessmentAssignment).where(AssessmentAssignment.application_id == application_id)
         )
     ).scalar_one_or_none()
     if not asg:
-        return {"assigned": False, "assessment": None}
-    return {"assigned": True, "assessment": assessment_service.serialize_assessment_for_hr(asg)}
+        return {
+            "assigned": False,
+            "assessment": None,
+            "job_id": job_pk,
+            "job_has_assessment_form": bool(job_form_url),
+            "job_assessment_form_url": job_form_url,
+        }
+    return {
+        "assigned": True,
+        "assessment": assessment_service.serialize_assessment_for_hr(asg),
+        "job_id": job_pk,
+        "job_has_assessment_form": bool(job_form_url or asg.form_url),
+        "job_assessment_form_url": job_form_url or asg.form_url,
+    }
 
 
 @router.post("/jobs/{job_id}/sync")

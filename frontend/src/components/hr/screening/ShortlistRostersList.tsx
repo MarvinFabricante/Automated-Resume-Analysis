@@ -126,8 +126,8 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
   return (
     <div className="space-y-6">
       {autoRemovedNotices.length > 0 && (
-        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
-          <p className="font-black">Withdrawn applicant(s) were automatically removed from shortlist rosters:</p>
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+          <p className="font-semibold">Withdrawn applicant(s) were automatically removed from shortlist rosters:</p>
           {autoRemovedNotices.map((msg, i) => (
             <p key={i} className="font-medium">{msg}</p>
           ))}
@@ -136,9 +136,9 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
       {/* Header & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
+          <h2 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight flex items-center gap-2.5">
             <span>Shortlist Rosters</span>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
               {activeCount} Active
             </span>
           </h2>
@@ -150,7 +150,7 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
         <button
           type="button"
           onClick={onStartScreening}
-          className="px-4 py-2.5 bg-[#D60041] hover:bg-[#b50037] text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-rose-200 transition-all flex items-center gap-2 cursor-pointer shrink-0"
+          className="px-4 py-2.5 bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm shadow-rose-200 transition-all flex items-center gap-2 cursor-pointer shrink-0"
         >
           <Sparkles size={14} />
           <span>New Shortlist Screening</span>
@@ -164,7 +164,7 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
           <button
             type="button"
             onClick={() => setViewTab('active')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${viewTab === 'active'
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${viewTab === 'active'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-500 hover:text-slate-800'
               }`}
@@ -174,7 +174,7 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
           <button
             type="button"
             onClick={() => setViewTab('archived')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${viewTab === 'archived'
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${viewTab === 'archived'
                 ? 'bg-white text-purple-700 shadow-xs'
                 : 'text-slate-500 hover:text-slate-800'
               }`}
@@ -192,7 +192,7 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search roster or job..."
-              className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-[#D60041]"
+              className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-[#D10043]"
             />
           </div>
 
@@ -200,7 +200,7 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
             <select
               value={positionFilter}
               onChange={(e) => setPositionFilter(e.target.value)}
-              className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#D60041]"
+              className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#D10043]"
             >
               {positions.map((p: any) => (
                 <option key={p} value={p}>
@@ -214,9 +214,9 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
 
       {/* Rosters Cards Grid */}
       {filteredRosters.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center space-y-3">
+        <div className="bg-white rounded-xl border border-slate-200 p-12 text-center space-y-3">
           <Layers size={40} className="mx-auto text-slate-300" />
-          <h3 className="text-base font-bold text-slate-800">
+          <h3 className="text-base font-semibold text-slate-800">
             {viewTab === 'archived' ? 'No Archived Rosters' : 'No Shortlist Rosters Found'}
           </h3>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
@@ -230,7 +230,7 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
             <button
               type="button"
               onClick={onStartScreening}
-              className="mt-4 px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
+              className="mt-4 px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
             >
               Start Screening
             </button>
@@ -257,27 +257,27 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
               <div
                 key={roster.id}
                 onClick={() => onOpenRoster(roster)}
-                className={`bg-white rounded-3xl border p-5 sm:p-6 shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group ${isArchived ? 'border-dashed border-slate-300 opacity-90' : 'border-slate-200/90 hover:border-purple-300'
+                className={`bg-white rounded-xl border p-5 sm:p-6 shadow-xs hover:shadow-sm transition-all cursor-pointer flex flex-col justify-between group ${isArchived ? 'border-dashed border-slate-300 opacity-90' : 'border-slate-200/90 hover:border-purple-300'
                   }`}
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-100">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-100">
                           {roster.job_title}
                         </span>
                         {isArchived && (
-                          <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-md">
+                          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-md">
                             Archived
                           </span>
                         )}
                       </div>
-                      <h3 className="text-base font-black text-slate-900 tracking-tight group-hover:text-purple-700 transition-colors truncate">
+                      <h3 className="text-base font-semibold text-slate-900 tracking-tight group-hover:text-purple-700 transition-colors truncate">
                         {roster.name}
                       </h3>
                     </div>
-                    <span className="text-xs font-black text-purple-900 bg-purple-50 px-2.5 py-1 rounded-xl border border-purple-100 shrink-0">
+                    <span className="text-xs font-semibold text-purple-900 bg-purple-50 px-2.5 py-1 rounded-xl border border-purple-100 shrink-0">
                       {total} {total === 1 ? 'Candidate' : 'Candidates'}
                     </span>
                   </div>
@@ -288,42 +288,42 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
 
                   {/* Stage Counts Chips */}
                   <div className="flex flex-wrap gap-1.5 pt-1">
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700">
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700">
                       Shortlisted: {shortlisted}
                     </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700">
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700">
                       Scheduled: {scheduled}
                     </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800">
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800">
                       Interviewed: {interviewed}
                     </span>
                     {passed > 0 && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-teal-50 text-teal-700">
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-lg bg-teal-50 text-teal-700">
                         Passed Initial: {passed}
                       </span>
                     )}
                     {assessment > 0 && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700">
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700">
                         Assessment: {assessment}
                       </span>
                     )}
                     {finalInterview > 0 && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-violet-50 text-violet-700">
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-lg bg-violet-50 text-violet-700">
                         Final Interview: {finalInterview}
                       </span>
                     )}
                     {selected > 0 && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700">
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700">
                         Selected: {selected}
                       </span>
                     )}
                     {offer > 0 && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800">
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800">
                         Job Offer: {offer}
                       </span>
                     )}
                     {notSelected > 0 && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700">
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700">
                         Not Selected: {notSelected}
                       </span>
                     )}
@@ -331,9 +331,9 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
 
                   {/* Progress Bar */}
                   <div className="space-y-1 pt-2">
-                    <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+                    <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
                       <span>Interview Progress</span>
-                      <span className="text-slate-800 font-bold">{progressPct}%</span>
+                      <span className="text-slate-800 font-semibold">{progressPct}%</span>
                     </div>
                     <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                       <div
@@ -372,7 +372,7 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
                       <Trash2 size={14} />
                     </button>
 
-                    <span className="text-purple-700 font-bold flex items-center gap-0.5 group-hover:translate-x-1 transition-transform ml-1">
+                    <span className="text-purple-700 font-semibold flex items-center gap-0.5 group-hover:translate-x-1 transition-transform ml-1">
                       <span>Open</span>
                       <ChevronRight size={14} />
                     </span>
@@ -395,7 +395,7 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
           }}
         >
           <div
-            className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 animate-in zoom-in-95 duration-150"
+            className="bg-white rounded-xl shadow-lg border border-slate-200 max-w-md w-full p-6 space-y-4 animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3.5">
@@ -415,7 +415,7 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900">
                   {rosterConfirm.type === 'delete'
                     ? 'Delete Shortlist Roster?'
                     : rosterConfirm.currentlyArchived

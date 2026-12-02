@@ -1,3 +1,4 @@
+import { portalPageClassName } from '@/styles/portal';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useNavigate } from '@/utils/navigation';
@@ -171,7 +172,7 @@ const CandidateDashboard: React.FC = () => {
       <div className="flex flex-1">
         <Sidebar />
 
-        <main className="flex-1 max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 w-full flex-grow min-w-0">
+        <main className={portalPageClassName}>
 
           {/* WELCOME BANNER */}
           <WelcomeHeader
@@ -417,7 +418,7 @@ const CandidateDashboard: React.FC = () => {
                     Upload your resume to get started
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                    We compare your resume with open positions at Mariwasa to show you the jobs that fit you best.
+                    We review your profile against open positions at Mariwasa to suggest roles related to your background.
                   </p>
                 </div>
               </div>
@@ -426,7 +427,7 @@ const CandidateDashboard: React.FC = () => {
                 onClick={() => navigate('/candidate/apply')}
                 className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 self-end sm:self-auto"
               >
-                <span>General Application</span>
+                <span>Find Job Suggestions</span>
                 <ChevronRight size={14} />
               </button>
             </div>

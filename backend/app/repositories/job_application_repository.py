@@ -242,6 +242,7 @@ async def get_all_summaries(db: AsyncSession) -> List[Dict[str, Any]]:
             JobDescription.job_title.label("rel_job_title"),
             JobDescription.location.label("rel_job_location"),
             JobDescription.department.label("rel_job_department"),
+            JobDescription.assessment_form_url.label("rel_job_assessment_form_url"),
         )
         .select_from(JobApplication)
         .outerjoin(JobDescription, JobApplication.job_id == JobDescription.id)
@@ -315,6 +316,7 @@ async def get_all_summaries(db: AsyncSession) -> List[Dict[str, Any]]:
                     "job_title": row.rel_job_title,
                     "location": row.rel_job_location,
                     "department": row.rel_job_department,
+                    "job_has_assessment": bool(row.rel_job_assessment_form_url),
                 }
                 if row.rel_job_id is not None
                 else None

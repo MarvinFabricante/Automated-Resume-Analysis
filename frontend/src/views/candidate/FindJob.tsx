@@ -325,7 +325,7 @@ const FindJob: React.FC = () => {
                       Not sure which role fits?
                     </p>
                     <p className="text-xs text-slate-600">
-                      Upload your resume to rank your best matches
+                      Upload your resume to get AI-suggested openings
                     </p>
                   </div>
                   <button
@@ -334,7 +334,7 @@ const FindJob: React.FC = () => {
                     className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
                   >
                     <FileUp size={14} />
-                    <span>General Application</span>
+                    <span>Find Job Suggestions</span>
                   </button>
                 </div>
               </div>
@@ -580,7 +580,7 @@ const FindJob: React.FC = () => {
                     className="inline-flex items-center gap-2 px-4 py-2 bg-[#D10043] hover:bg-[#b00038] text-white rounded-lg font-medium text-sm transition-colors cursor-pointer"
                   >
                     <FileUp size={14} />
-                    <span>General Application</span>
+                    <span>Find Job Suggestions</span>
                   </button>
                 </div>
               </div>

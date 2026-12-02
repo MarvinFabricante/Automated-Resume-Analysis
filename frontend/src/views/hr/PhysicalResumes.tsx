@@ -1,3 +1,4 @@
+import { portalPageClassName } from '@/styles/portal';
 import React, { useState, useMemo } from 'react';
 import { Helmet } from 'react-helmet-async';
 import {
@@ -187,7 +188,7 @@ const PhysicalResumes: React.FC = () => {
   const totalPages = resumesData?.total_pages || 1;
 
   return (
-    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col selection:bg-rose-100 selection:text-[#D60041]">
+    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col selection:bg-rose-100 selection:text-[#D10043]">
       <Helmet>
         <title>Import Resumes | Mariwasa Recruitment HR Portal</title>
       </Helmet>
@@ -204,7 +205,7 @@ const PhysicalResumes: React.FC = () => {
           {/* TOAST ALERT */}
           {toast && (
             <div
-              className={`fixed top-20 right-4 sm:right-6 z-50 flex items-center space-x-2.5 px-4 py-3 rounded-2xl shadow-xl border text-xs font-bold animate-in slide-in-from-top-4 duration-300 max-w-[90vw] sm:max-w-md ${toast.type === 'success'
+              className={`fixed top-20 right-4 sm:right-6 z-50 flex items-center space-x-2.5 px-4 py-3 rounded-xl shadow-sm border text-xs font-semibold animate-in slide-in-from-top-4 duration-300 max-w-[90vw] sm:max-w-md ${toast.type === 'success'
                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                   : 'bg-rose-50 text-rose-800 border-rose-200'
                 }`}
@@ -219,22 +220,21 @@ const PhysicalResumes: React.FC = () => {
           )}
 
           {/* MAIN PAGE VIEW */}
-          <main className="w-full max-w-full px-3.5 sm:px-6 md:px-8 lg:px-10 py-4 sm:py-6 md:py-8 space-y-4 sm:space-y-6">
+          <main className={`${portalPageClassName} space-y-4 sm:space-y-6`}>
 
             {/* PAGE HERO BANNER */}
-            <section className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-2xl sm:rounded-3xl p-5 sm:p-8 text-white relative overflow-hidden shadow-xl shadow-slate-900/10">
-              <div className="absolute top-0 right-0 w-96 h-96 bg-[#D60041]/20 rounded-full blur-3xl -mr-32 -mt-32 pointer-events-none" />
+            <section className="bg-white border border-slate-200 rounded-xl sm:rounded-xl p-5 sm:p-8 text-slate-900 relative overflow-hidden ">
               <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6">
                 <div className="max-w-2xl min-w-0">
-                  <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-pink-300 text-xs font-bold mb-3">
+                  <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-slate-50 backdrop-blur-md border border-slate-200 text-[#D10043] text-xs font-semibold mb-3">
                     <FolderArchive size={14} className="shrink-0" />
                     <span className="truncate">Walk-In & Imported Resumes</span>
                   </div>
-                  <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white leading-tight flex items-center gap-2">
+                  <h1 className="text-xl sm:text-2xl md:text-2xl font-semibold tracking-tight text-slate-900 leading-tight flex items-center gap-2">
                     <span>Import Resumes</span>
                     <HelpTooltip text="Add resumes that did not come through the website, such as printed copies, scans or emailed files, so they can be screened with the others." />
                   </h1>
-                  <p className="text-xs sm:text-sm text-slate-300 font-medium mt-2 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-slate-600 font-medium mt-2 leading-relaxed">
                     Add resumes that did not come through the website, such as printed copies, scans or emailed files, so they can be screened with the others.
                   </p>
                 </div>
@@ -248,7 +248,7 @@ const PhysicalResumes: React.FC = () => {
                       refetchStats();
                       showToast('Data refreshed.', 'success');
                     }}
-                    className="p-2.5 sm:p-3 bg-white/10 hover:bg-white/15 border border-white/10 rounded-xl sm:rounded-2xl text-white transition-all cursor-pointer"
+                    className="p-2.5 sm:p-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl sm:rounded-xl text-slate-900 transition-all cursor-pointer"
                     title="Refresh repository"
                     aria-label="Refresh repository"
                   >
@@ -258,7 +258,7 @@ const PhysicalResumes: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleExportCSV}
-                    className="px-3.5 sm:px-4 py-2.5 sm:py-3 bg-white/10 hover:bg-white/15 border border-white/15 text-white rounded-xl sm:rounded-2xl text-xs font-bold transition-all flex items-center gap-1.5 sm:gap-2 cursor-pointer"
+                    className="px-3.5 sm:px-4 py-2.5 sm:py-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-900 rounded-lg sm:rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 sm:gap-2 cursor-pointer"
                   >
                     <Download size={15} />
                     <span>Export CSV</span>
@@ -267,7 +267,7 @@ const PhysicalResumes: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setUploadModalOpen(true)}
-                    className="px-4 sm:px-5 py-2.5 sm:py-3 bg-[#D60041] hover:bg-[#B50037] text-white rounded-xl sm:rounded-2xl text-xs font-black shadow-lg shadow-pink-600/30 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+                    className="px-4 sm:px-5 py-2.5 sm:py-3 bg-[#D10043] hover:bg-[#b00038] text-white rounded-xl sm:rounded-xl text-xs font-semibold  active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
                   >
                     <Upload size={16} />
                     <span>Import Resume</span>
@@ -278,57 +278,57 @@ const PhysicalResumes: React.FC = () => {
 
             {/* METRIC CARDS */}
             <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              <div className="bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs flex items-center space-x-3 sm:space-x-4 min-w-0">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-pink-50 text-[#D60041] flex items-center justify-center shrink-0">
+              <div className="bg-white p-3.5 sm:p-5 rounded-xl sm:rounded-xl border border-slate-200/80 shadow-xs flex items-center space-x-3 sm:space-x-4 min-w-0">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-xl bg-rose-50 text-[#D10043] flex items-center justify-center shrink-0">
                   <FolderArchive className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-lg sm:text-2xl font-black text-slate-900 leading-tight">
+                  <p className="text-lg sm:text-2xl font-semibold text-slate-900 leading-tight">
                     {statsData?.total_stored ?? totalItems}
                   </p>
-                  <p className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-0.5 truncate">
+                  <p className="text-xs sm:text-xs font-semibold text-slate-400 uppercase tracking-wider mt-0.5 truncate">
                     Total Imported Resumes
                   </p>
                 </div>
               </div>
 
-              <div className="bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs flex items-center space-x-3 sm:space-x-4 min-w-0">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <div className="bg-white p-3.5 sm:p-5 rounded-xl sm:rounded-xl border border-slate-200/80 shadow-xs flex items-center space-x-3 sm:space-x-4 min-w-0">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                   <Calendar className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-lg sm:text-2xl font-black text-slate-900 leading-tight">
+                  <p className="text-lg sm:text-2xl font-semibold text-slate-900 leading-tight">
                     {statsData?.received_this_month ?? 0}
                   </p>
-                  <p className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-0.5 truncate">
+                  <p className="text-xs sm:text-xs font-semibold text-slate-400 uppercase tracking-wider mt-0.5 truncate">
                     Received This Month
                   </p>
                 </div>
               </div>
 
-              <div className="bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs flex items-center space-x-3 sm:space-x-4 min-w-0">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+              <div className="bg-white p-3.5 sm:p-5 rounded-xl sm:rounded-xl border border-slate-200/80 shadow-xs flex items-center space-x-3 sm:space-x-4 min-w-0">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
                   <CheckCircle2 className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-lg sm:text-2xl font-black text-slate-900 leading-tight">
+                  <p className="text-lg sm:text-2xl font-semibold text-slate-900 leading-tight">
                     {(statsData?.status_counts?.SHORTLISTED ?? 0) + (statsData?.status_counts?.UNDER_REVIEW ?? 0)}
                   </p>
-                  <p className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-0.5 truncate">
+                  <p className="text-xs sm:text-xs font-semibold text-slate-400 uppercase tracking-wider mt-0.5 truncate">
                     In Review / Shortlist
                   </p>
                 </div>
               </div>
 
-              <div className="bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs flex items-center space-x-3 sm:space-x-4 min-w-0">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <div className="bg-white p-3.5 sm:p-5 rounded-xl sm:rounded-xl border border-slate-200/80 shadow-xs flex items-center space-x-3 sm:space-x-4 min-w-0">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                   <Layers className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-lg sm:text-2xl font-black text-slate-900 leading-tight">
+                  <p className="text-lg sm:text-2xl font-semibold text-slate-900 leading-tight">
                     {statsData?.status_counts?.RECEIVED ?? 0}
                   </p>
-                  <p className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-0.5 truncate">
+                  <p className="text-xs sm:text-xs font-semibold text-slate-400 uppercase tracking-wider mt-0.5 truncate">
                     Unreviewed / New
                   </p>
                 </div>
@@ -336,7 +336,7 @@ const PhysicalResumes: React.FC = () => {
             </section>
 
             {/* SEARCH, STATUS TABS & TOOLBAR */}
-            <section className="bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs space-y-3.5 sm:space-y-4">
+            <section className="bg-white p-3.5 sm:p-5 rounded-xl sm:rounded-xl border border-slate-200/80 shadow-xs space-y-3.5 sm:space-y-4">
               {/* Status Pills */}
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 custom-scrollbar">
                 {STATUS_FILTERS.map((tab) => {
@@ -349,8 +349,8 @@ const PhysicalResumes: React.FC = () => {
                         setStatusFilter(tab.value);
                         setPage(1);
                       }}
-                      className={`px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${isActive
-                          ? 'bg-[#D60041] text-white shadow-xs'
+                      className={`px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${isActive
+                          ? 'bg-[#D10043] text-white shadow-xs'
                           : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-100'
                         }`}
                     >
@@ -374,13 +374,13 @@ const PhysicalResumes: React.FC = () => {
                         setSearchQuery(e.target.value);
                         setPage(1);
                       }}
-                      className={`w-full pl-10 ${searchQuery ? 'pr-16' : 'pr-4'} py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041] transition-all`}
+                      className={`w-full pl-10 ${searchQuery ? 'pr-16' : 'pr-4'} py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043] transition-all`}
                     />
                     {searchQuery && (
                       <button
                         type="button"
                         onClick={() => setSearchQuery('')}
-                        className="absolute right-3 top-2.5 text-xs text-slate-400 hover:text-slate-600 font-bold px-1.5 py-0.5 rounded cursor-pointer"
+                        className="absolute right-3 top-2.5 text-xs text-slate-400 hover:text-slate-600 font-semibold px-1.5 py-0.5 rounded cursor-pointer"
                       >
                         Clear
                       </button>
@@ -396,7 +396,7 @@ const PhysicalResumes: React.FC = () => {
                           setJobFilter(e.target.value);
                           setPage(1);
                         }}
-                        className="w-full pl-3.5 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041] appearance-none cursor-pointer truncate"
+                        className="w-full pl-3.5 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043] appearance-none cursor-pointer truncate"
                       >
                         <option value="">All Requisitions</option>
                         {jobs.map((j: any) => (
@@ -412,7 +412,7 @@ const PhysicalResumes: React.FC = () => {
 
                 {/* View Mode Toggle & Counter */}
                 <div className="flex items-center justify-between lg:justify-end gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
-                  <span className="text-xs font-bold text-slate-500">
+                  <span className="text-xs font-semibold text-slate-500">
                     Showing <strong className="text-slate-900">{items.length}</strong> of {totalItems}
                   </span>
 
@@ -443,18 +443,18 @@ const PhysicalResumes: React.FC = () => {
             {/* MAIN LISTINGS SECTION */}
             {isLoading ? (
               <div className="py-24 flex flex-col items-center justify-center space-y-3">
-                <div className="w-10 h-10 border-4 border-[#D60041] border-t-transparent rounded-full animate-spin" />
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                <div className="w-10 h-10 border-4 border-[#D10043] border-t-transparent rounded-full animate-spin" />
+                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                   Loading imported resumes...
                 </p>
               </div>
             ) : items.length === 0 ? (
               /* EMPTY STATE */
-              <div className="py-16 sm:py-24 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 text-center px-4 flex flex-col items-center justify-center">
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-3xl bg-pink-50 text-[#D60041] flex items-center justify-center mb-4 shadow-sm">
+              <div className="py-16 sm:py-24 bg-white rounded-xl sm:rounded-xl border border-slate-200/80 text-center px-4 flex flex-col items-center justify-center">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl sm:rounded-xl bg-rose-50 text-[#D10043] flex items-center justify-center mb-4 shadow-sm">
                   <FolderArchive size={32} className="sm:w-9 sm:h-9" />
                 </div>
-                <h3 className="text-base sm:text-lg font-black text-slate-900 mb-1">
+                <h3 className="text-base sm:text-lg font-semibold text-slate-900 mb-1">
                   No Imported Resumes Found
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-500 font-medium max-w-md mb-6 leading-relaxed">
@@ -471,7 +471,7 @@ const PhysicalResumes: React.FC = () => {
                       setJobFilter('');
                       setPage(1);
                     }}
-                    className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                    className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-all cursor-pointer"
                   >
                     Reset All Filters
                   </button>
@@ -479,7 +479,7 @@ const PhysicalResumes: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setUploadModalOpen(true)}
-                    className="px-5 py-2.5 bg-[#D60041] hover:bg-[#B50037] text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-md transition-all flex items-center gap-2 cursor-pointer"
+                    className="px-5 py-2.5 bg-[#D10043] hover:bg-[#b00038] text-white rounded-xl text-xs font-semibold shadow-xs hover:shadow-sm transition-all flex items-center gap-2 cursor-pointer"
                   >
                     <Upload size={15} />
                     <span>Import Resume Now</span>
@@ -495,26 +495,26 @@ const PhysicalResumes: React.FC = () => {
                     <div
                       key={resume.id}
                       onClick={() => handleOpenView(resume)}
-                      className="group bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 hover:border-pink-300 p-4 sm:p-5 shadow-xs hover:shadow-xl hover:shadow-slate-200/50 transition-all duration-200 flex flex-col justify-between cursor-pointer relative overflow-hidden"
+                      className="group bg-white rounded-xl sm:rounded-xl border border-slate-200/80 hover:border-rose-300 p-4 sm:p-5 shadow-xs hover:shadow-sm hover:shadow-slate-200/50 transition-all duration-200 flex flex-col justify-between cursor-pointer relative overflow-hidden"
                     >
                       {/* Top status & format */}
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-2.5">
                           <span
-                            className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${statusColor(
+                            className={`text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border ${statusColor(
                               resume.status
                             )}`}
                           >
                             {resume.status}
                           </span>
 
-                          <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md uppercase">
+                          <span className="text-xs font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md uppercase">
                             {ext || 'DOC'}
                           </span>
                         </div>
 
                         {/* Candidate Name & Title */}
-                        <h4 className="text-sm font-black text-slate-900 group-hover:text-[#D60041] transition-colors truncate" title={resume.candidate_name}>
+                        <h4 className="text-sm font-semibold text-slate-900 group-hover:text-[#D10043] transition-colors truncate" title={resume.candidate_name}>
                           {resume.candidate_name}
                         </h4>
                         <p className="text-xs text-slate-500 font-semibold truncate mt-0.5 flex items-center gap-1.5" title={resume.target_job_title || 'General Applicant'}>
@@ -523,9 +523,9 @@ const PhysicalResumes: React.FC = () => {
                         </p>
 
                         {/* PHYSICAL FILING LOCATION TAG (Prominent) */}
-                        <div className="mt-3 p-2.5 rounded-xl bg-slate-50 border border-slate-100 group-hover:bg-pink-50/50 group-hover:border-pink-100 transition-colors">
-                          <div className="flex items-center justify-between text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                            <span className="flex items-center gap-1 text-[#D60041]">
+                        <div className="mt-3 p-2.5 rounded-xl bg-slate-50 border border-slate-100 group-hover:bg-rose-50/50 group-hover:border-rose-100 transition-colors">
+                          <div className="flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                            <span className="flex items-center gap-1 text-[#D10043]">
                               <FolderArchive size={11} className="shrink-0" /> Physical Storage Ref
                             </span>
                             <button
@@ -542,13 +542,13 @@ const PhysicalResumes: React.FC = () => {
                               )}
                             </button>
                           </div>
-                          <p className="text-xs font-black text-slate-800 break-words line-clamp-2">
+                          <p className="text-xs font-semibold text-slate-800 break-words line-clamp-2">
                             {resume.physical_location || 'General HR Archive'}
                           </p>
                         </div>
 
                         {/* File Details & Hand-in Date */}
-                        <div className="mt-3 space-y-1 text-[11px] text-slate-500 font-medium">
+                        <div className="mt-3 space-y-1 text-xs text-slate-500 font-medium">
                           <div className="flex items-center justify-between">
                             <span className="flex items-center gap-1">
                               <Calendar size={12} className="text-slate-400 shrink-0" /> Hand-in Date:
@@ -569,7 +569,7 @@ const PhysicalResumes: React.FC = () => {
 
                         {/* Notes snippet */}
                         {resume.notes && (
-                          <p className="mt-2 text-[11px] text-slate-500 italic line-clamp-1 border-t border-slate-100 pt-1.5" title={resume.notes}>
+                          <p className="mt-2 text-xs text-slate-500 italic line-clamp-1 border-t border-slate-100 pt-1.5" title={resume.notes}>
                             "{resume.notes}"
                           </p>
                         )}
@@ -584,10 +584,10 @@ const PhysicalResumes: React.FC = () => {
                             e.stopPropagation();
                             handleOpenView(resume);
                           }}
-                          className="flex-1 py-2 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="flex-1 py-2 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                           title="View resume inside application"
                         >
-                          <Eye size={13} className="text-[#D60041] shrink-0" />
+                          <Eye size={13} className="text-[#D10043] shrink-0" />
                           <span>View</span>
                         </button>
 
@@ -595,7 +595,7 @@ const PhysicalResumes: React.FC = () => {
                         <button
                           type="button"
                           onClick={(e) => handleDirectDownload(e, resume)}
-                          className="py-2 px-3 bg-pink-50 hover:bg-[#D60041] text-[#D60041] hover:text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="py-2 px-3 bg-rose-50 hover:bg-[#D10043] text-[#D10043] hover:text-white rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                           title="Download resume file"
                         >
                           <Download size={13} className="shrink-0" />
@@ -622,10 +622,10 @@ const PhysicalResumes: React.FC = () => {
               </div>
             ) : (
               /* TABLE VIEW (With horizontal scroll wrapper & minimum width) */
-              <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+              <div className="bg-white rounded-xl sm:rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
                 <div className="overflow-x-auto custom-scrollbar">
                   <table className="w-full text-left text-xs min-w-[760px]">
-                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-black uppercase tracking-wider text-[10px]">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-xs">
                       <tr>
                         <th className="px-5 py-3.5">Candidate</th>
                         <th className="px-4 py-3.5">Target Position</th>
@@ -644,17 +644,17 @@ const PhysicalResumes: React.FC = () => {
                           className="hover:bg-slate-50/80 transition-colors cursor-pointer"
                         >
                           <td className="px-5 py-3.5">
-                            <p className="font-black text-slate-900">{resume.candidate_name}</p>
-                            <p className="text-[11px] text-slate-400 font-medium">
+                            <p className="font-semibold text-slate-900">{resume.candidate_name}</p>
+                            <p className="text-xs text-slate-400 font-medium">
                               {resume.candidate_email || resume.candidate_phone || 'No contact info'}
                             </p>
                           </td>
-                          <td className="px-4 py-3.5 font-bold text-slate-800">
+                          <td className="px-4 py-3.5 font-semibold text-slate-800">
                             {resume.target_job_title || 'General Applicant'}
                           </td>
                           <td className="px-4 py-3.5">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-bold text-xs">
-                              <FolderArchive size={12} className="text-[#D60041] shrink-0" />
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold text-xs">
+                              <FolderArchive size={12} className="text-[#D10043] shrink-0" />
                               <span className="truncate max-w-[200px]">{resume.physical_location || 'General HR Archive'}</span>
                             </span>
                           </td>
@@ -663,11 +663,11 @@ const PhysicalResumes: React.FC = () => {
                           </td>
                           <td className="px-4 py-3.5 text-slate-500">
                             <p className="font-semibold text-slate-700 truncate max-w-[160px]" title={resume.filename}>{resume.filename}</p>
-                            <p className="text-[10px] text-slate-400">{resume.formatted_file_size || 'N/A'}</p>
+                            <p className="text-xs text-slate-400">{resume.formatted_file_size || 'N/A'}</p>
                           </td>
                           <td className="px-4 py-3.5 whitespace-nowrap">
                             <span
-                              className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${statusColor(
+                              className={`text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border ${statusColor(
                                 resume.status
                               )}`}
                             >
@@ -682,9 +682,9 @@ const PhysicalResumes: React.FC = () => {
                                 e.stopPropagation();
                                 handleOpenView(resume);
                               }}
-                              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold transition-all inline-flex items-center gap-1 cursor-pointer"
+                              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1 cursor-pointer"
                             >
-                              <Eye size={12} className="text-[#D60041]" />
+                              <Eye size={12} className="text-[#D10043]" />
                               <span>View</span>
                             </button>
 
@@ -692,7 +692,7 @@ const PhysicalResumes: React.FC = () => {
                             <button
                               type="button"
                               onClick={(e) => handleDirectDownload(e, resume)}
-                              className="px-2.5 py-1.5 bg-pink-50 hover:bg-[#D60041] text-[#D60041] hover:text-white rounded-lg text-xs font-bold transition-all inline-flex items-center gap-1 cursor-pointer"
+                              className="px-2.5 py-1.5 bg-rose-50 hover:bg-[#D10043] text-[#D10043] hover:text-white rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1 cursor-pointer"
                             >
                               <Download size={12} />
                               <span>Download</span>
@@ -722,8 +722,8 @@ const PhysicalResumes: React.FC = () => {
 
             {/* PAGINATION (Responsive for mobile & desktop) */}
             {totalPages > 1 && (
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white px-4 sm:px-5 py-3 rounded-2xl border border-slate-200/80 shadow-xs">
-                <span className="text-xs font-bold text-slate-500">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white px-4 sm:px-5 py-3 rounded-xl border border-slate-200/80 shadow-xs">
+                <span className="text-xs font-semibold text-slate-500">
                   Page <strong className="text-slate-900">{page}</strong> of {totalPages} ({totalItems} total)
                 </span>
 
@@ -748,8 +748,8 @@ const PhysicalResumes: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setPage(p)}
-                          className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl text-xs font-bold transition-all cursor-pointer ${page === p
-                              ? 'bg-[#D60041] text-white shadow-xs'
+                          className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl text-xs font-semibold transition-all cursor-pointer ${page === p
+                              ? 'bg-[#D10043] text-white shadow-xs'
                               : 'text-slate-600 hover:bg-slate-100 border border-slate-200'
                             }`}
                         >

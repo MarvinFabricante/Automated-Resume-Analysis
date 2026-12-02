@@ -1,12 +1,13 @@
-import styles from './HRDashboard.module.css';
+import { portalPageClassName } from '@/styles/portal';
+import DashboardWelcome from '../../components/common/dashboard/DashboardWelcome';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@/utils/navigation';
 import {
   Download, FileText, AlertCircle, Briefcase, BarChart3, Calendar,
-  Sparkles, CheckCircle2, FolderArchive, Plus
+  Sparkles, CheckCircle2, FolderArchive, Plus, ChevronRight
 } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
-import KeyMetrics from '../../components/hr/dashboard/KeyMetrics';
+import KeyMetrics, { ApplicationFlowCard } from '../../components/hr/dashboard/KeyMetrics';
 import ApplicationTrends from '../../components/hr/dashboard/ApplicationTrends';
 import RecentSubmissions from '../../components/hr/dashboard/RecentSubmissions';
 import UpcomingInterviews from '../../components/hr/dashboard/UpcomingInterviews';
@@ -158,15 +159,9 @@ const HRDashboard: React.FC = () => {
   };
 
   const userName = localStorage.getItem('fullname') || 'Recruitment Team';
-  const currentDateFormatted = new Date().toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric'
-  });
 
   return (
-    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col selection:bg-rose-100 selection:text-[#D60041]">
+    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col selection:bg-rose-100 selection:text-[#D10043]">
       <Helmet>
         <title>Dashboard | Mariwasa Recruitment HR Portal</title>
       </Helmet>
@@ -179,101 +174,115 @@ const HRDashboard: React.FC = () => {
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Toast Notification */}
           {toastMessage && (
-            <div role="status" className="fixed bottom-8 right-8 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-bold z-50 border border-slate-800 animate-in fade-in slide-in-from-bottom-4 duration-300">
+            <div role="status" className="fixed bottom-8 right-8 bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-lg flex items-center gap-3 text-xs font-semibold z-50 border border-slate-800 animate-in fade-in slide-in-from-bottom-4 duration-300">
               <CheckCircle2 size={16} className="text-emerald-400" />
               <span>{toastMessage}</span>
             </div>
           )}
 
-          <main className={styles.dashboard}>
-
-            <header className={styles.pageHeader}>
-              <div>
-                <p className={styles.eyebrow}>MARIWASA / TALENT ACQUISITION</p>
-                <h1>Recruitment overview</h1>
-                <p className={styles.intro}>A clear view of your people, pipeline, and next steps.</p>
-              </div>
-              <div className={styles.reportActions} aria-label="Export reports">
-                <button type="button" data-testid="btn-export-csv" onClick={handleExportFullReport} className={styles.secondaryButton}>
-                  <Download size={16} /> Export CSV
+          <main className={portalPageClassName}>
+            <DashboardWelcome
+              name={userName}
+              description="Review applications, manage interviews, and find the right people for Mariwasa Siam Ceramics."
+              status={<>
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-md">
+                  <span className={`w-2 h-2 rounded-full ${activeJobsCount > 0 ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                  <strong className="font-semibold">{activeJobsCount}</strong> Open Positions
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#D10043] bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-md">
+                  <strong className="font-semibold">{appStats.pending ?? 0}</strong> Awaiting Review
+                </span>
+              </>}
+              actions={<>
+                <button type="button" onClick={() => navigate('/hr/screeningportal')}
+                  className="px-4 py-2 rounded-lg bg-[#D10043] hover:bg-[#b00038] text-white font-medium text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                  <Sparkles size={14} /> Screen Applicants
                 </button>
-                <button type="button" data-testid="btn-export-pdf" onClick={handleExportPdfReport} disabled={isExportingPdf} className={styles.secondaryButton}>
-                  <FileText size={16} /> {isExportingPdf ? 'Exporting…' : 'Export PDF'}
+                <button type="button" onClick={() => setIsScheduleModalOpen(true)}
+                  className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-medium text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                  <Plus size={14} /> Schedule Interview
                 </button>
-              </div>
-            </header>
+              </>}
+            />
 
-            <section className={styles.welcome} aria-label="Recruitment workspace">
-              <div className={styles.artwork} aria-hidden="true"><span /><span /><span /><span /></div>
-              <div className={styles.welcomeContent}>
-                <p className={styles.welcomeDate}><Calendar size={15} /> {currentDateFormatted}</p>
-                <h2>Welcome back,<br /><span>{userName}.</span></h2>
-                <p>Great teams start with the right connections.<br className="hidden sm:block" /> Find your next great hire, right here.</p>
-                <div className={styles.welcomeActions}>
-                  <button type="button" onClick={() => navigate('/hr/screeningportal')} className={styles.primaryButton}>
-                    <Sparkles size={17} /> Screen applicants
+            <KeyMetrics activeJobsCount={activeJobsCount} totalCandidates={totalCandidates}
+              totalResumes={totalResumes} appStats={appStats} applications={applications} />
+
+            <section className="bg-white border border-rose-200 rounded-xl p-5 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="w-10 h-10 rounded-lg bg-rose-50 text-[#D10043] flex items-center justify-center shrink-0 border border-rose-200">
+                  <AlertCircle size={20} />
+                </div>
+                <div>
+                  <span className="text-xs font-medium text-[#D10043] bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">Next Action</span>
+                  <h2 className="text-base font-semibold text-slate-900 mt-1">Review new applications</h2>
+                  <p className="text-xs sm:text-sm text-slate-600 mt-0.5">{(appStats.pending ?? 0).toLocaleString()} applications awaiting review. Open the queue to review candidate qualifications.</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => navigate('/hr/screeningportal?status=SUBMITTED')}
+                className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 self-end sm:self-auto">
+                Open Review Queue <ChevronRight size={14} />
+              </button>
+            </section>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6 items-start">
+              <div className="lg:col-span-2 min-w-0 space-y-6">
+                <RecentSubmissions candidates={applications} />
+            <section aria-label="Recruitment analytics">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900">Recruitment Analytics</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">Application trends and hiring performance</p>
+                </div>
+                <div className="flex flex-wrap gap-2" aria-label="Export reports">
+                  <button type="button" data-testid="btn-export-csv" onClick={handleExportFullReport}
+                    className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-medium text-xs flex items-center gap-2 cursor-pointer">
+                    <Download size={14} /> Export CSV
                   </button>
-                  <button type="button" onClick={() => setIsScheduleModalOpen(true)} className={styles.lightButton}>
-                    <Plus size={17} /> Schedule interview
+                  <button type="button" data-testid="btn-export-pdf" onClick={handleExportPdfReport} disabled={isExportingPdf}
+                    className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-medium text-xs flex items-center gap-2 cursor-pointer disabled:opacity-50">
+                    <FileText size={14} /> {isExportingPdf ? 'Exporting…' : 'Export PDF'}
                   </button>
                 </div>
               </div>
-              <div className={styles.focusCard}>
-                <span className={styles.focusLabel}>YOUR NEXT STEP</span>
-                <div className={styles.focusValue}>{(appStats.pending ?? 0).toLocaleString()}</div>
-                <h3>applications awaiting review</h3>
-                <p>Give every new possibility a closer look.</p>
-                <button type="button" onClick={() => navigate('/hr/screeningportal?status=SUBMITTED')}>Open review queue</button>
-              </div>
+              <ApplicationTrends applications={applications} appStats={appStats} />
             </section>
 
-            <div className={styles.workspaceBar}>
-              <span><span className={styles.statusDot} /> Recruitment workspace</span>
-              <button type="button" onClick={() => navigate('/hr/physical-resumes')}><FolderArchive size={16} /> Import resumes</button>
+              </div>
+              <div className="min-w-0 space-y-6">
+                <UpcomingInterviews onScheduleClick={() => setIsScheduleModalOpen(true)} />
+                <ApplicationFlowCard appStats={appStats} applications={applications}
+                  totalApps={applications.length || ((appStats.pending || 0) + (appStats.reviewed || 0) + (appStats.accepted || 0) + (appStats.rejected || 0))}
+                  onFilterClick={(status) => navigate(`/hr/screeningportal?status=${status}`)} />
+                <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4">
+                  <div className="pb-3 border-b border-slate-200">
+                    <h2 className="text-base font-semibold text-slate-900">Quick Actions</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">Direct access to recruitment tools</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                    {[
+                      { icon: Briefcase, title: 'Open Positions', description: 'Manage job openings', path: '/admin/jobmanagement', color: 'bg-blue-50 text-blue-600 border-blue-100' },
+                      { icon: FolderArchive, title: 'Import Resumes', description: 'Add walk-in applicants', path: '/hr/physical-resumes', color: 'bg-rose-50 text-[#D10043] border-rose-100' },
+                      { icon: BarChart3, title: 'Compare Candidates', description: 'Review matches side by side', path: '/hr/comparecandidates', color: 'bg-emerald-50 text-emerald-600 border-emerald-100' },
+                      { icon: Calendar, title: 'Interview Calendar', description: 'Manage your schedule', path: '/hr/scheduling', color: 'bg-purple-50 text-purple-600 border-purple-100' },
+                    ].map(({ icon: Icon, title, description, path, color }) => (
+                      <button key={title} type="button" onClick={() => navigate(path)}
+                        className="flex flex-col justify-between p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-rose-200 transition-colors group text-left cursor-pointer min-w-0">
+                        <div className="flex items-center justify-between w-full mb-2">
+                          <span className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${color}`}><Icon size={16} /></span>
+                          <ChevronRight size={14} className="text-slate-400" />
+                        </div>
+                        <div>
+                          <h3 className="text-xs sm:text-sm font-semibold text-slate-900 group-hover:text-[#D10043] leading-tight">{title}</h3>
+                          <p className="text-xs text-slate-500 mt-0.5">{description}</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              </div>
             </div>
 
-            {/* 2. Key Metrics Section */}
-            <KeyMetrics
-              activeJobsCount={activeJobsCount}
-              totalCandidates={totalCandidates}
-              totalResumes={totalResumes}
-              appStats={appStats}
-              applications={applications}
-            />
-
-            {/* 3. Application Trends & Pipeline Distribution Analytics */}
-            <ApplicationTrends
-              applications={applications}
-              appStats={appStats}
-            />
-
-            {/* 4. Operations Stack: Recent Submissions & Upcoming Interviews as Full-Width Rows */}
-            <div className="space-y-6 sm:space-y-8 mb-8">
-              <RecentSubmissions candidates={applications} />
-              <UpcomingInterviews onScheduleClick={() => setIsScheduleModalOpen(true)} />
-            </div>
-
-            <section className={styles.tools} aria-labelledby="recruitment-tools-heading">
-              <div className={styles.sectionHeading}>
-                <h2 id="recruitment-tools-heading">Your recruitment toolkit</h2>
-                <p>Everything you need to keep hiring moving.</p>
-              </div>
-              <div className={styles.toolGrid}>
-                {[
-                  { icon: AlertCircle, title: 'Review applications', description: 'Explore new submissions and candidate matches.', detail: `${appStats.pending} awaiting review`, path: '/hr/screeningportal?status=SUBMITTED' },
-                  { icon: Calendar, title: 'Interview calendar', description: 'Coordinate conversations with your next great hire.', detail: 'Manage your schedule', path: '/hr/scheduling' },
-                  { icon: Briefcase, title: 'Active positions', description: 'Keep your open roles and requirements up to date.', detail: `${activeJobsCount} open positions`, path: '/admin/jobmanagement' },
-                  { icon: BarChart3, title: 'Compare candidates', description: 'Review skills and experience side by side.', detail: 'Explore candidate matches', path: '/hr/comparecandidates' },
-                ].map(({ icon: Icon, title, description, detail, path }) => (
-                  <button key={title} type="button" onClick={() => navigate(path)} className={styles.toolCard}>
-                    <span className={styles.toolIcon}><Icon size={21} /></span>
-                    <h3>{title}</h3>
-                    <p>{description}</p>
-                    <span className={styles.toolDetail}>{detail}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
 
             {/* Floating Chat Widget */}
             <ChatWidget />

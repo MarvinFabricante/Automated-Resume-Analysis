@@ -144,8 +144,8 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
       active: isCurrent,
       disabled: isCurrent || isBackwardMove,
       leadingIcon: <span className={info.color}>{info.icon}</span>,
-      trailingIcon: isCurrent ? <Check className="w-3.5 h-3.5 text-[#D60041]" /> : undefined,
-      className: 'text-[11px] uppercase tracking-wider',
+      trailingIcon: isCurrent ? <Check className="w-3.5 h-3.5 text-[#D10043]" /> : undefined,
+      className: 'text-xs uppercase tracking-wider',
       onSelect: async () => {
         setIsUpdating(true);
         try {
@@ -181,12 +181,12 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
   const matchTheme = getMatchTheme();
 
   return (
-    <div className={`p-4 sm:p-5 md:p-6 rounded-2xl sm:rounded-3xl border card-hover-smooth gpu-accelerated group ${
+    <div className={`p-4 sm:p-5 md:p-6 rounded-xl sm:rounded-xl border card-hover-smooth gpu-accelerated group ${
       isWithdrawn
         ? 'bg-slate-50/70 border-slate-200/90 opacity-90'
         : isSelected
-          ? 'bg-white border-[#D60041] ring-2 ring-[#D60041]/10 shadow-md'
-          : 'bg-white border-gray-200/80 shadow-sm hover:border-gray-300'
+          ? 'bg-white border-[#D10043] ring-2 ring-[#D10043]/10 shadow-sm'
+          : 'bg-white border-slate-200/80 shadow-sm hover:border-slate-300'
     }`}>
       <div className="flex flex-col lg:flex-row gap-4 sm:gap-6 items-start lg:items-center">
 
@@ -200,7 +200,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
               onChange={() => {
                 if (!isWithdrawn) onToggleSelect(candidate.id);
               }}
-              className={`w-4 h-4 rounded border-gray-300 text-[#D60041] focus:ring-[#D60041] ${
+              className={`w-4 h-4 rounded border-slate-300 text-[#D10043] focus:ring-[#D10043] ${
                 isWithdrawn ? 'opacity-35 cursor-not-allowed' : 'cursor-pointer'
               }`}
               title={isWithdrawn ? 'Withdrawn applications cannot be selected' : 'Select candidate'}
@@ -208,7 +208,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
           )}
 
           <div className="relative shrink-0">
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden border-2 border-white shadow-sm bg-pink-50">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border-2 border-white shadow-sm bg-rose-50">
               <img
                 src={avatarUrl}
                 alt={candidate.name}
@@ -232,13 +232,13 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
               <div className="flex flex-wrap items-center gap-2 mb-1">
                 <h3
                   onClick={() => onOpenDetails(candidate)}
-                  className="text-base sm:text-lg font-bold text-gray-900 tracking-tight hover:text-[#D60041] cursor-pointer transition-colors"
+                  className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight hover:text-[#D10043] cursor-pointer transition-colors"
                 >
                   {candidate.name}
                 </h3>
 
                 {/* Match Score Badge */}
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider rounded-full border ${matchTheme.badge}`}>
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider rounded-full border ${matchTheme.badge}`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${matchTheme.dot}`}></span>
                   {match}% Match
                 </span>
@@ -246,7 +246,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
                 {/* Soft Eligibility Flag Badge */}
                 {(candidate.below_minimum_proceeded || candidate.eligibility_flag) && (
                   <span
-                    className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-50 text-amber-800 border border-amber-200"
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-50 text-amber-800 border border-amber-200"
                     title={
                       candidate.below_minimum_acknowledged_at
                         ? `Acknowledged at ${new Date(candidate.below_minimum_acknowledged_at).toLocaleString()}`
@@ -264,7 +264,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
                   const origin = candidate.import_origin;
                   return (
                     <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full border ${
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-full border ${
                         isImp
                           ? 'bg-amber-50 text-amber-800 border-amber-200'
                           : 'bg-slate-100 text-slate-700 border-slate-200'
@@ -278,20 +278,20 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
                 })()}
 
                 {candidate.ai_powered && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-gradient-to-r from-purple-50 to-pink-50 text-purple-700 border border-purple-100 text-[10px] font-bold uppercase tracking-wider rounded-md">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-gradient-to-r from-purple-50 to-rose-50 text-purple-700 border border-purple-100 text-xs font-semibold uppercase tracking-wider rounded-md">
                     <Sparkles size={11} className="text-purple-600" />
                     AI Verified
                   </span>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-y-1 gap-x-2 text-xs text-gray-500 font-semibold">
-                <span className="flex items-center gap-1.5 text-gray-700 font-bold">
-                  <span className="w-1.5 h-1.5 bg-[#D60041] rounded-full shrink-0"></span>
+              <div className="flex flex-wrap items-center gap-y-1 gap-x-2 text-xs text-slate-500 font-semibold">
+                <span className="flex items-center gap-1.5 text-slate-700 font-semibold">
+                  <span className="w-1.5 h-1.5 bg-[#D10043] rounded-full shrink-0"></span>
                   <span className="truncate">{candidate.preferredJob}</span>
                 </span>
                 {candidate.company && candidate.company !== 'N/A' && (
-                  <span className="text-gray-400 font-normal">
+                  <span className="text-slate-400 font-normal">
                     • Prev: {candidate.company}
                   </span>
                 )}
@@ -299,31 +299,31 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
             </div>
 
             {/* Mini Score Pillar Breakdown */}
-            <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto bg-gray-50/90 px-2.5 py-1.5 rounded-xl border border-gray-100 mt-2 sm:mt-0">
+            <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto bg-slate-50/90 px-2.5 py-1.5 rounded-xl border border-slate-100 mt-2 sm:mt-0">
               <div
-                className="flex items-center justify-center sm:justify-start gap-1 text-[10px] font-bold text-blue-700"
+                className="flex items-center justify-center sm:justify-start gap-1 text-xs font-semibold text-blue-700"
                 title={`Skills score (${candidate.applied_weights?.skills ?? 40}% weight)`}
               >
                 <Zap size={11} className="text-blue-500 shrink-0" />
-                <span className="text-[9px] uppercase tracking-wider text-gray-400 font-semibold sm:hidden">Skill</span>
+                <span className="text-xs uppercase tracking-wider text-slate-400 font-semibold sm:hidden">Skill</span>
                 <span>{Math.round(candidate.skillsScore || 0)}%</span>
               </div>
-              <span className="hidden sm:inline text-gray-300 text-xs">|</span>
+              <span className="hidden sm:inline text-slate-300 text-xs">|</span>
               <div
-                className="flex items-center justify-center sm:justify-start gap-1 text-[10px] font-bold text-purple-700"
+                className="flex items-center justify-center sm:justify-start gap-1 text-xs font-semibold text-purple-700"
                 title={`Experience score (${candidate.applied_weights?.experience ?? 30}% weight)`}
               >
                 <Briefcase size={11} className="text-purple-500 shrink-0" />
-                <span className="text-[9px] uppercase tracking-wider text-gray-400 font-semibold sm:hidden">Exp</span>
+                <span className="text-xs uppercase tracking-wider text-slate-400 font-semibold sm:hidden">Exp</span>
                 <span>{Math.round(candidate.experienceScore || 0)}%</span>
               </div>
-              <span className="hidden sm:inline text-gray-300 text-xs">|</span>
+              <span className="hidden sm:inline text-slate-300 text-xs">|</span>
               <div
-                className="flex items-center justify-center sm:justify-start gap-1 text-[10px] font-bold text-amber-700"
+                className="flex items-center justify-center sm:justify-start gap-1 text-xs font-semibold text-amber-700"
                 title={candidate.education_reason || `Education score (${candidate.applied_weights?.education ?? 15}% weight)`}
               >
                 <GraduationCap size={11} className="text-amber-500 shrink-0" />
-                <span className="text-[9px] uppercase tracking-wider text-gray-400 font-semibold sm:hidden">Edu</span>
+                <span className="text-xs uppercase tracking-wider text-slate-400 font-semibold sm:hidden">Edu</span>
                 <span>{Math.round(candidate.educationScore || 0)}%</span>
               </div>
               {(() => {
@@ -337,7 +337,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
                 if (eduStatus !== 'Needs manual review' && eduStatus !== 'Exceeds requirement') return null;
                 return (
                   <span
-                    className={`hidden md:inline-flex items-center px-1.5 py-0.5 text-[9px] font-bold rounded-full border ${getCriterionStatusBadgeStyle(eduStatus).badgeClass}`}
+                    className={`hidden md:inline-flex items-center px-1.5 py-0.5 text-xs font-semibold rounded-full border ${getCriterionStatusBadgeStyle(eduStatus).badgeClass}`}
                     title={candidate.education_reason || eduStatus}
                   >
                     {eduStatus === 'Needs manual review' ? 'Edu Review' : 'Edu Exceeds'}
@@ -355,39 +355,39 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
                 type="button"
                 onClick={() => onSkillClick && onSkillClick(skill)}
                 title={`Filter candidates by skill: ${skill}`}
-                className="bg-gray-50 hover:bg-pink-50 text-gray-600 hover:text-[#D60041] border border-gray-200/80 hover:border-pink-200 text-[10px] font-semibold uppercase tracking-tight px-2 py-0.8 rounded-lg transition-all duration-150 cursor-pointer"
+                className="bg-slate-50 hover:bg-rose-50 text-slate-600 hover:text-[#D10043] border border-slate-200/80 hover:border-rose-200 text-xs font-semibold uppercase tracking-tight px-2 py-0.8 rounded-lg transition-all duration-150 cursor-pointer"
               >
                 {skill}
               </button>
             ))}
             {(candidate.skills || []).length > 5 && (
-              <span className="bg-gray-50 text-gray-400 text-[10px] font-semibold px-1.5 py-0.8 rounded-lg border border-gray-200/70">
+              <span className="bg-slate-50 text-slate-400 text-xs font-semibold px-1.5 py-0.8 rounded-lg border border-slate-200/70">
                 +{(candidate.skills || []).length - 5}
               </span>
             )}
           </div>
 
           {/* Meta Info & Quick Contact */}
-          <div className="flex flex-wrap items-center gap-y-1.5 gap-x-4 pt-2.5 border-t border-gray-100 text-[11px] text-gray-500 font-medium">
+          <div className="flex flex-wrap items-center gap-y-1.5 gap-x-4 pt-2.5 border-t border-slate-100 text-xs text-slate-500 font-medium">
             <div className="flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+              <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span>Applied {formatDate(candidate.date)}</span>
             </div>
 
             <div className="flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span className="truncate max-w-[140px]">{candidate.location || "N/A"}</span>
             </div>
 
             {candidate.email && candidate.email !== 'N/A' && (
-              <div className="flex items-center gap-1 text-gray-600">
-                <Mail className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+              <div className="flex items-center gap-1 text-slate-600">
+                <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 <span className="truncate max-w-[150px] sm:max-w-[180px]">{candidate.email}</span>
                 <button
                   type="button"
                   onClick={() => handleCopy(candidate.email, 'email')}
                   title="Copy email"
-                  className="hover:text-gray-900 transition-colors p-0.5 cursor-pointer"
+                  className="hover:text-slate-900 transition-colors p-0.5 cursor-pointer"
                 >
                   {copiedField === 'email' ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
                 </button>
@@ -395,16 +395,16 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
             )}
 
             {candidate.phone && candidate.phone !== 'N/A' && (
-              <div className="flex items-center gap-1 text-gray-600">
-                <Phone className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                <a href={`tel:${candidate.phone}`} className="hover:text-[#D60041] transition-colors">
+              <div className="flex items-center gap-1 text-slate-600">
+                <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <a href={`tel:${candidate.phone}`} className="hover:text-[#D10043] transition-colors">
                   {candidate.phone}
                 </a>
                 <button
                   type="button"
                   onClick={() => handleCopy(candidate.phone, 'phone')}
                   title="Copy phone"
-                  className="hover:text-gray-900 transition-colors p-0.5 cursor-pointer"
+                  className="hover:text-slate-900 transition-colors p-0.5 cursor-pointer"
                 >
                   {copiedField === 'phone' ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
                 </button>
@@ -414,7 +414,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
         </div>
 
         {/* Action Section - Responsive Two-tier on mobile, inline on desktop */}
-        <div className="w-full lg:w-auto shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-gray-100 flex flex-col sm:flex-row lg:flex-row items-stretch sm:items-center gap-2">
+        <div className="w-full lg:w-auto shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100 flex flex-col sm:flex-row lg:flex-row items-stretch sm:items-center gap-2">
 
           {/* Row 1 on mobile: Quick Icon Actions + Status Dropdown */}
           <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
@@ -427,7 +427,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
                   window.open(fullUrl, '_blank');
                 }}
                 title="View / Download Resume"
-                className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-gray-50 border border-gray-200 text-gray-600 hover:bg-pink-50 hover:border-pink-200 hover:text-[#D60041] rounded-xl transition-all cursor-pointer shadow-xs hover:shadow-sm shrink-0"
+                className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-slate-50 border border-slate-200 text-slate-600 hover:bg-rose-50 hover:border-rose-200 hover:text-[#D10043] rounded-xl transition-all cursor-pointer shadow-xs hover:shadow-sm shrink-0"
               >
                 <FileText size={15} />
               </button>
@@ -449,7 +449,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
                   type="button"
                   onClick={() => onArchiveApplication(candidate.id)}
                   title="Archive Candidate"
-                  className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-gray-50 border border-gray-200 text-gray-500 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-700 rounded-xl transition-all cursor-pointer shadow-xs hover:shadow-sm shrink-0"
+                  className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-slate-50 border border-slate-200 text-slate-500 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-700 rounded-xl transition-all cursor-pointer shadow-xs hover:shadow-sm shrink-0"
                 >
                   <Archive size={15} />
                 </button>
@@ -459,7 +459,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
             {/* Status Badge (Withdrawn) OR Portal Status Dropdown */}
             {isWithdrawn ? (
               <span
-                className="flex-1 sm:flex-none sm:min-w-[130px] h-9 sm:h-10 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border text-[11px] font-black uppercase tracking-wider bg-slate-100 text-slate-600 border-slate-300"
+                className="flex-1 sm:flex-none sm:min-w-[130px] h-9 sm:h-10 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border text-xs font-semibold uppercase tracking-wider bg-slate-100 text-slate-600 border-slate-300"
                 title={normStatus}
               >
                 <Ban className="w-3.5 h-3.5 shrink-0" />
@@ -475,7 +475,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
                   onClick={() => setIsDropdownOpen((prev) => !prev)}
                   disabled={isUpdating || isPassed}
                   title={isPassed ? 'Passed initial interview (read-only end state)' : 'Update application status'}
-                  className={`w-full h-9 sm:h-10 flex items-center justify-between gap-1.5 px-2.5 rounded-xl border text-[11px] font-bold uppercase tracking-wider transition-all ${statusInfo.bg} ${statusInfo.color} ${statusInfo.border} ${
+                  className={`w-full h-9 sm:h-10 flex items-center justify-between gap-1.5 px-2.5 rounded-xl border text-xs font-semibold uppercase tracking-wider transition-all ${statusInfo.bg} ${statusInfo.color} ${statusInfo.border} ${
                     isPassed ? 'cursor-default opacity-90' : 'cursor-pointer hover:brightness-95 hover:shadow-xs'
                   } ${isUpdating ? 'opacity-50 animate-pulse' : ''}`}
                 >
@@ -506,7 +506,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
             <button
               type="button"
               onClick={() => onOpenDetails(candidate)}
-              className="flex-1 sm:flex-none h-9 sm:h-10 px-3.5 sm:px-4 flex items-center justify-center bg-gray-50 hover:bg-pink-50 text-gray-700 hover:text-[#D60041] rounded-xl text-xs font-bold transition-all border border-gray-200 hover:border-pink-200 text-center cursor-pointer shadow-xs hover:shadow-sm"
+              className="flex-1 sm:flex-none h-9 sm:h-10 px-3.5 sm:px-4 flex items-center justify-center bg-slate-50 hover:bg-rose-50 text-slate-700 hover:text-[#D10043] rounded-xl text-xs font-semibold transition-all border border-slate-200 hover:border-rose-200 text-center cursor-pointer shadow-xs hover:shadow-sm"
             >
               Details
             </button>
@@ -514,7 +514,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenInterview(candidate)}
-                className="flex-1 sm:flex-none h-9 sm:h-10 px-3.5 sm:px-4 flex items-center justify-center bg-[#D60041] hover:bg-[#B50037] text-white rounded-xl text-xs font-bold transition-all shadow-xs hover:shadow-md hover:shadow-pink-500/25 active:scale-[0.98] text-center cursor-pointer whitespace-nowrap"
+                className="flex-1 sm:flex-none h-9 sm:h-10 px-3.5 sm:px-4 flex items-center justify-center bg-[#D10043] hover:bg-[#b00038] text-white rounded-xl text-xs font-semibold transition-all shadow-xs hover:shadow-sm hover:shadow-rose-500/25 active:scale-[0.98] text-center cursor-pointer whitespace-nowrap"
               >
                 Schedule
               </button>

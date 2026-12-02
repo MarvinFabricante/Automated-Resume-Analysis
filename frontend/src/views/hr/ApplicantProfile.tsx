@@ -1,3 +1,4 @@
+import { portalPageClassName } from '@/styles/portal';
 import React, { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useNavigate, useParams } from '@/utils/navigation';
@@ -152,15 +153,15 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
   if (!isAuthorized) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 text-center">
-        <div className="bg-white p-8 rounded-2xl shadow-xl max-w-md border border-slate-200">
+        <div className="bg-white p-8 rounded-xl shadow-sm max-w-md border border-slate-200">
           <ShieldCheck size={40} className="text-rose-500 mx-auto mb-3" />
-          <h2 className="text-xl font-bold text-slate-900">Restricted Access</h2>
+          <h2 className="text-xl font-semibold text-slate-900">Restricted Access</h2>
           <p className="text-xs text-slate-500 mt-2">
             This applicant profile is restricted to authorized HR personnel in accordance with the Data Privacy Act.
           </p>
           <button
             onClick={() => navigate('/hr/screening')}
-            className="mt-6 px-4 py-2 bg-[#D60041] text-white text-xs font-bold rounded-xl"
+            className="mt-6 px-4 py-2 bg-[#D10043] text-white text-xs font-semibold rounded-xl"
           >
             Return to HR Screening
           </button>
@@ -179,15 +180,15 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
 
   const content = isLoading ? (
     <div className="w-full max-w-6xl mx-auto py-16 flex flex-col items-center justify-center text-slate-500 space-y-3">
-      <div className="w-8 h-8 border-2 border-slate-300 border-t-[#D60041] rounded-full animate-spin" />
+      <div className="w-8 h-8 border-2 border-slate-300 border-t-[#D10043] rounded-full animate-spin" />
       <p className="text-sm font-medium">Loading candidate profile...</p>
     </div>
   ) : isError || !profile ? (
     <div className="w-full max-w-6xl mx-auto py-12">
-      <div className="bg-white rounded-2xl border border-rose-200 p-8 text-center max-w-lg mx-auto space-y-4 shadow-xs">
+      <div className="bg-white rounded-xl border border-rose-200 p-8 text-center max-w-lg mx-auto space-y-4 shadow-xs">
         <AlertTriangle size={36} className="text-rose-500 mx-auto" />
         <div className="space-y-1">
-          <h2 className="text-lg font-bold text-slate-900">Unable to Load Candidate Profile</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Unable to Load Candidate Profile</h2>
           <p className="text-xs text-slate-500">
             We couldn&apos;t retrieve the profile details for <span className="font-semibold text-slate-700">{emailParam}</span>.
           </p>
@@ -197,7 +198,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="px-4 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
+              className="px-4 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl cursor-pointer"
             >
               Go Back
             </button>
@@ -205,7 +206,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
           <button
             type="button"
             onClick={() => refetch()}
-            className="px-4 py-2 bg-[#D60041] hover:bg-[#b50037] text-white text-xs font-bold rounded-xl cursor-pointer"
+            className="px-4 py-2 bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold rounded-xl cursor-pointer"
           >
             Retry
           </button>
@@ -227,9 +228,9 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
             </button>
           )}
           <div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight flex items-center gap-2">
               <span>{candidate.name || emailParam}</span>
-              <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
                 {candidate.source || 'Online Application'}
               </span>
             </h1>
@@ -241,11 +242,11 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
 
         {/* Interview Mode Toggle */}
         <div className="flex items-center gap-3">
-          <div className="flex items-center bg-white border border-slate-200 rounded-2xl p-1 shadow-xs">
+          <div className="flex items-center bg-white border border-slate-200 rounded-xl p-1 shadow-xs">
             <button
               type="button"
               onClick={() => setInterviewMode(false)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${!interviewMode ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${!interviewMode ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
             >
               Full Profile
@@ -253,7 +254,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
             <button
               type="button"
               onClick={() => setInterviewMode(true)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${interviewMode ? 'bg-[#D60041] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${interviewMode ? 'bg-[#D10043] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
             >
               <Sparkles size={12} />
@@ -266,7 +267,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
               href={getAssetUrl(candidate.resume_url)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold rounded-xl shadow-xs transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl shadow-xs transition-colors"
             >
               <Download size={13} />
               <span>Resume</span>
@@ -276,14 +277,14 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
       </div>
 
       {/* ─── TOP SUMMARY STRIP FOR INTERVIEWS ─── */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-md flex items-center justify-between gap-4 flex-wrap">
+      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white px-5 py-3.5 rounded-xl shadow-sm flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
-            <Calendar size={16} className="text-pink-300" />
+            <Calendar size={16} className="text-rose-300" />
           </div>
           <div className="min-w-0">
             <p className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Interview Brief</p>
-            <p className="text-sm font-bold text-white truncate">{summaryStrip}</p>
+            <p className="text-sm font-semibold text-white truncate">{summaryStrip}</p>
           </div>
         </div>
 
@@ -294,13 +295,13 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
           </span>
           {candidate.account_email &&
             candidate.account_email.toLowerCase() !== (candidate.contact_email || candidate.email || '').toLowerCase() && (
-              <span className="px-2 py-0.5 rounded-md bg-white/10 text-[11px] text-slate-200 border border-white/15">
+              <span className="px-2 py-0.5 rounded-md bg-white/10 text-xs text-slate-200 border border-white/15">
                 Account: {candidate.account_email}
               </span>
             )}
           {candidate.resume_email &&
             candidate.resume_email.toLowerCase() !== (candidate.contact_email || candidate.email || '').toLowerCase() && (
-              <span className="px-2 py-0.5 rounded-md bg-white/10 text-[11px] text-slate-200 border border-white/15">
+              <span className="px-2 py-0.5 rounded-md bg-white/10 text-xs text-slate-200 border border-white/15">
                 Resume: {candidate.resume_email}
               </span>
             )}
@@ -317,15 +318,15 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
       {(profile?.other_active_flag || profile?.previous_application_flag || actionFeedback) && (
         <div className="space-y-2.5">
           {profile?.other_active_flag && (
-            <div className="bg-indigo-50 border border-indigo-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-bold text-indigo-900">{profile.other_active_flag}</p>
+                <p className="text-xs font-semibold text-indigo-900">{profile.other_active_flag}</p>
                 {Array.isArray(profile.active_applications) && profile.active_applications.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 mt-1.5">
                     {profile.active_applications.map((a: any) => (
                       <span
                         key={a.id}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-indigo-200 text-indigo-800"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white border border-indigo-200 text-indigo-800"
                       >
                         <span>{a.job_title}</span>
                         <span className="text-indigo-400">•</span>
@@ -339,9 +340,9 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
           )}
 
           {profile?.previous_application_flag && (
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-center gap-2.5">
+            <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex items-center gap-2.5">
               <AlertTriangle size={16} className="text-amber-600 shrink-0" />
-              <p className="text-xs font-bold text-amber-900">
+              <p className="text-xs font-semibold text-amber-900">
                 {profile.previous_application_flag}
                 <span className="font-normal text-amber-800 ml-1.5">
                   (Matched via salted one-way email hash — no personal data from prior records is exposed.)
@@ -351,7 +352,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
           )}
 
           {actionFeedback && (
-            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-2.5 text-xs font-semibold text-emerald-800">
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5 text-xs font-semibold text-emerald-800">
               {actionFeedback}
             </div>
           )}
@@ -363,8 +364,8 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in duration-200">
           {/* Position Strengths & Gaps for Interviewer */}
           <div className="lg:col-span-2 space-y-4">
-            <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-              <FileCheck size={16} className="text-[#D60041]" />
+            <h2 className="text-sm font-semibold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+              <FileCheck size={16} className="text-[#D10043]" />
               <span>Applications & Qualifications Summary</span>
             </h2>
 
@@ -391,14 +392,14 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                 resolvedAt: app.resolved_at,
               });
               return (
-              <div key={app.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+              <div key={app.id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-3">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div>
-                    <h3 className="text-base font-bold text-slate-900">{app.job_title}</h3>
+                    <h3 className="text-base font-semibold text-slate-900">{app.job_title}</h3>
                     <p className="text-xs text-slate-500">{app.department} • Applied {new Date(app.created_at).toLocaleDateString()}</p>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                       {Math.round(app.match_score || 0)}% Match
                     </span>
                     {(() => {
@@ -411,7 +412,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                       });
                       return (
                         <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full border ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-full border ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}
                           title={app.education_reason || eduSt}
                         >
                           <GraduationCap size={11} />
@@ -419,7 +420,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                         </span>
                       );
                     })()}
-                    <span className={`px-2.5 py-1 text-xs font-bold rounded-full border ${appIsWithdrawn ? 'bg-slate-200 text-slate-700 border-slate-300' : 'bg-slate-100 text-slate-700 border-slate-200'}`}>
+                    <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${appIsWithdrawn ? 'bg-slate-200 text-slate-700 border-slate-300' : 'bg-slate-100 text-slate-700 border-slate-200'}`}>
                       {appIsWithdrawn ? 'Withdrawn' : app.status}
                     </span>
                     {!appIsWithdrawn && (
@@ -428,7 +429,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                         onClick={() =>
                           setMessageModalApp({ id: app.id, jobTitle: app.job_title || 'Position' })
                         }
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded-full bg-rose-50 text-[#D60041] hover:bg-[#D60041] hover:text-white border border-rose-200 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full bg-rose-50 text-[#D10043] hover:bg-[#D10043] hover:text-white border border-rose-200 transition-colors cursor-pointer"
                       >
                         <MessageSquare size={12} />
                         <span>Message applicant</span>
@@ -446,7 +447,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                             setActionFeedback(err?.data?.detail || 'Could not resume application.');
                           }
                         }}
-                        className="px-2.5 py-1 text-xs font-bold rounded-full bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                        className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
                       >
                         Resume
                       </button>
@@ -467,7 +468,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                               setActionFeedback(err?.data?.detail || 'Action failed.');
                             }
                           }}
-                          className="px-2.5 py-1 text-xs font-bold rounded-full bg-slate-700 text-white hover:bg-slate-800 cursor-pointer"
+                          className="px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-700 text-white hover:bg-slate-800 cursor-pointer"
                         >
                           Withdraw – Hired Elsewhere
                         </button>
@@ -481,7 +482,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                 {/* Strengths & Missing Skills */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
                   <div className="bg-emerald-50/60 rounded-xl p-3 border border-emerald-100">
-                    <p className="text-xs font-bold text-emerald-800 flex items-center gap-1.5 mb-2">
+                    <p className="text-xs font-semibold text-emerald-800 flex items-center gap-1.5 mb-2">
                       <CheckCircle2 size={13} />
                       <span>Key Strengths & Qualifications</span>
                     </p>
@@ -497,7 +498,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                   </div>
 
                   <div className="bg-amber-50/60 rounded-xl p-3 border border-amber-100">
-                    <p className="text-xs font-bold text-amber-800 flex items-center gap-1.5 mb-2">
+                    <p className="text-xs font-semibold text-amber-800 flex items-center gap-1.5 mb-2">
                       <AlertTriangle size={13} />
                       <span>Questions / Areas to Probe</span>
                     </p>
@@ -528,24 +529,24 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
 
           {/* Quick Note Taking Box */}
           <div className="space-y-4">
-            <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-              <MessageSquare size={16} className="text-[#D60041]" />
+            <h2 className="text-sm font-semibold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+              <MessageSquare size={16} className="text-[#D10043]" />
               <span>Live Interview Notes</span>
             </h2>
 
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-3">
               <form onSubmit={handleAddNote} className="space-y-3">
                 <textarea
                   value={newNoteContent}
                   onChange={(e) => setNewNoteContent(e.target.value)}
                   placeholder="Record observations, responses to technical questions, cultural fit notes..."
                   rows={6}
-                  className="w-full text-xs sm:text-sm p-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#D60041] focus:ring-2 focus:ring-[#D60041]/10 outline-none resize-none"
+                  className="w-full text-xs sm:text-sm p-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#D10043] focus:ring-2 focus:ring-[#D10043]/10 outline-none resize-none"
                 />
                 <button
                   type="submit"
                   disabled={isAddingNote || !newNoteContent.trim()}
-                  className="w-full py-2 px-4 bg-[#D60041] hover:bg-[#b50037] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="w-full py-2 px-4 bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold rounded-lg shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   <Send size={13} />
                   <span>{isAddingNote ? 'Saving...' : 'Save Interview Note'}</span>
@@ -558,14 +559,14 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
 
               {/* Past notes */}
               <div className="pt-3 border-t border-slate-100 space-y-2 max-h-64 overflow-y-auto">
-                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Previous Notes ({hrNotes.length})</p>
+                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Previous Notes ({hrNotes.length})</p>
                 {hrNotes.length === 0 ? (
                   <p className="text-xs text-slate-400 italic">No notes recorded yet.</p>
                 ) : (
                   hrNotes.map((note: any) => (
                     <div key={note.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1">
                       <p className="text-slate-800 whitespace-pre-wrap">{note.content}</p>
-                      <div className="flex items-center justify-between text-[10px] text-slate-400">
+                      <div className="flex items-center justify-between text-xs text-slate-400">
                         <span>{note.author_email}</span>
                         <span>{new Date(note.created_at).toLocaleDateString()}</span>
                       </div>
@@ -580,10 +581,10 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
         /* ─── FULL PROFILE VIEW ─── */
         <div className="space-y-6 animate-in fade-in duration-200">
           {/* Section 1: All Applications by this Person */}
-          <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+          <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-base font-bold text-slate-900">Application History ({applications.length})</h2>
+                <h2 className="text-base font-semibold text-slate-900">Application History ({applications.length})</h2>
                 <p className="text-xs text-slate-500">Every position this candidate has applied to at Mariwasa.</p>
               </div>
             </div>
@@ -608,7 +609,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                   <tbody className="divide-y divide-slate-100">
                     {applications.map((app: any) => (
                       <tr key={app.id} className="hover:bg-slate-50/60">
-                        <td className="py-3 font-bold text-slate-900">{app.job_title}</td>
+                        <td className="py-3 font-semibold text-slate-900">{app.job_title}</td>
                         <td className="py-3 text-slate-600">{app.department}</td>
                         <td className="py-3 text-slate-500">
                           {app.created_at || app.applied_date
@@ -616,7 +617,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                             : '-'}
                         </td>
                         <td className="py-3">
-                          <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                          <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                             {app.match_score !== null && app.match_score !== undefined ? `${Math.round(app.match_score)}%` : '-'}
                           </span>
                         </td>
@@ -631,7 +632,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                             });
                             return (
                               <span
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-xs font-semibold ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}
                                 title={app.education_reason || eduSt}
                               >
                                 {eduSt}
@@ -641,7 +642,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                         </td>
                         <td className="py-3">
                           {isWithdrawnStatus(app.raw_status || app.status) ? (
-                            <span className="font-bold text-slate-700 bg-slate-200 border border-slate-300 px-2 py-0.5 rounded-full">
+                            <span className="font-semibold text-slate-700 bg-slate-200 border border-slate-300 px-2 py-0.5 rounded-full">
                               Withdrawn
                             </span>
                           ) : (
@@ -654,7 +655,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                           {Array.isArray(app.shortlist_rosters) && app.shortlist_rosters.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
                               {app.shortlist_rosters.map((r: any, idx: number) => (
-                                <span key={idx} className="px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-bold">
+                                <span key={idx} className="px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-xs font-semibold">
                                   {r.name || r}
                                 </span>
                               ))}
@@ -662,7 +663,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                           ) : Array.isArray(app.shortlists) && app.shortlists.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
                               {app.shortlists.map((s: string, idx: number) => (
-                                <span key={idx} className="px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-bold">
+                                <span key={idx} className="px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-xs font-semibold">
                                   {s}
                                 </span>
                               ))}
@@ -673,14 +674,14 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                         </td>
                         <td className="py-3 text-right">
                           {isWithdrawnStatus(app.raw_status || app.status) ? (
-                            <span className="text-[11px] font-semibold text-slate-400 italic">Withdrawn</span>
+                            <span className="text-xs font-semibold text-slate-400 italic">Withdrawn</span>
                           ) : (
                             <button
                               type="button"
                               onClick={() =>
                                 setMessageModalApp({ id: app.id, jobTitle: app.job_title || 'Position' })
                               }
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-[#D60041] text-[#D60041] hover:text-white border border-rose-200 text-[11px] font-bold transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-[#D10043] text-[#D10043] hover:text-white border border-rose-200 text-xs font-semibold transition-colors cursor-pointer"
                             >
                               <MessageSquare size={12} />
                               <span>Message applicant</span>
@@ -697,7 +698,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
             {/* Per-Application Computed Recruitment Trackers / Withdrawn Banners */}
             {applications.length > 0 && (
               <div className="pt-4 border-t border-slate-100 space-y-3">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Recruitment Stage Progress
                 </p>
                 {applications.map((app: any) => {
@@ -723,7 +724,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                   });
                   return (
                     <div key={`tracker-${app.id}`} className="space-y-1.5">
-                      <p className="text-xs font-bold text-slate-700">{app.job_title}</p>
+                      <p className="text-xs font-semibold text-slate-700">{app.job_title}</p>
                       <ApplicationStageTracker tracker={appTracker} audience="hr" compact />
                     </div>
                   );
@@ -733,11 +734,11 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
           </section>
 
           {/* Section 1.5: Consolidated Application Status History & Audit Log */}
-          <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+          <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Clock size={16} className="text-[#D60041]" />
+                <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                  <Clock size={16} className="text-[#D10043]" />
                   <span>Status History & Audit Trail ({statusHistory.length})</span>
                 </h2>
                 <p className="text-xs text-slate-500">
@@ -756,23 +757,23 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                     className="p-3 bg-slate-50/80 rounded-xl border border-slate-200/80 text-xs flex flex-wrap items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-2 h-2 rounded-full bg-[#D60041]" />
+                      <span className="w-2 h-2 rounded-full bg-[#D10043]" />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-slate-900">{h.job_title || 'Position'}</span>
+                          <span className="font-semibold text-slate-900">{h.job_title || 'Position'}</span>
                           <span className="text-slate-400">·</span>
-                          <span className="text-slate-500 line-through text-[11px]">{h.old_status || 'Initial'}</span>
+                          <span className="text-slate-500 line-through text-xs">{h.old_status || 'Initial'}</span>
                           <span className="text-slate-400">→</span>
-                          <span className="font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200 text-[11px]">
+                          <span className="font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200 text-xs">
                             {h.new_status}
                           </span>
                         </div>
-                        {h.reason && <p className="text-[11px] text-slate-500 mt-0.5 italic">{h.reason}</p>}
+                        {h.reason && <p className="text-xs text-slate-500 mt-0.5 italic">{h.reason}</p>}
                       </div>
                     </div>
-                    <div className="text-right text-[11px] text-slate-400 shrink-0">
+                    <div className="text-right text-xs text-slate-400 shrink-0">
                       <p>{h.created_at ? new Date(h.created_at).toLocaleString() : ''}</p>
-                      <p className="text-[10px] uppercase font-semibold text-slate-500">{h.changed_by || 'auto'}</p>
+                      <p className="text-xs uppercase font-semibold text-slate-500">{h.changed_by || 'auto'}</p>
                     </div>
                   </div>
                 ))}
@@ -783,9 +784,9 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
           {/* Section 2: Interview Schedules & Call History */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Interviews */}
-            <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-3">
-              <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                <Calendar size={15} className="text-[#D60041]" />
+            <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-3">
+              <h2 className="text-sm font-semibold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                <Calendar size={15} className="text-[#D10043]" />
                 <span>Interview Schedule ({interviews.length})</span>
               </h2>
 
@@ -795,9 +796,9 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                 <div className="space-y-2 max-h-56 overflow-y-auto">
                   {interviews.map((iv: any) => (
                     <div key={iv.id} className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1">
-                      <div className="flex items-center justify-between font-bold text-slate-900">
+                      <div className="flex items-center justify-between font-semibold text-slate-900">
                         <span>{iv.job_title || 'Initial Interview'}</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-blue-50 text-blue-700">{iv.status}</span>
+                        <span className="text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700">{iv.status}</span>
                       </div>
                       <p className="text-slate-500">
                         {iv.scheduled_date
@@ -806,7 +807,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                             ? `${new Date(iv.start_time).toLocaleDateString()} • ${new Date(iv.start_time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true })}`
                             : 'Time TBD'}
                       </p>
-                      {iv.location && <p className="text-slate-400 text-[11px]">{iv.location}</p>}
+                      {iv.location && <p className="text-slate-400 text-xs">{iv.location}</p>}
                     </div>
                   ))}
                 </div>
@@ -814,9 +815,9 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
             </section>
 
             {/* HR Private Notes */}
-            <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-3">
-              <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                <MessageSquare size={15} className="text-[#D60041]" />
+            <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-3">
+              <h2 className="text-sm font-semibold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                <MessageSquare size={15} className="text-[#D10043]" />
                 <span>HR Private Notes ({hrNotes.length})</span>
               </h2>
 
@@ -826,13 +827,13 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                   onChange={(e) => setNewNoteContent(e.target.value)}
                   placeholder="Add confidential interview or screening notes..."
                   rows={2}
-                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#D60041] outline-none resize-none"
+                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#D10043] outline-none resize-none"
                 />
                 <div className="flex justify-end">
                   <button
                     type="submit"
                     disabled={isAddingNote || !newNoteContent.trim()}
-                    className="py-1.5 px-3 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
+                    className="py-1.5 px-3 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     {isAddingNote ? 'Saving...' : 'Add Note'}
                   </button>
@@ -846,7 +847,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                   hrNotes.map((n: any) => (
                     <div key={n.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs">
                       <p className="text-slate-800 whitespace-pre-wrap">{n.content}</p>
-                      <p className="text-[10px] text-slate-400 mt-1">
+                      <p className="text-xs text-slate-400 mt-1">
                         By {n.author_email} on {new Date(n.created_at).toLocaleString()}
                       </p>
                     </div>
@@ -871,11 +872,11 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
   if (isModal) {
     return (
       <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-        <div className="bg-slate-50 rounded-3xl shadow-2xl border border-slate-200 max-w-6xl w-full p-6 max-h-[92vh] overflow-y-auto">
+        <div className="bg-slate-50 rounded-xl shadow-lg border border-slate-200 max-w-6xl w-full p-6 max-h-[92vh] overflow-y-auto">
           <div className="flex justify-end mb-2">
             <button
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-200 transition-colors"
+              className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200 transition-colors"
             >
               ✕
             </button>
@@ -894,7 +895,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
       <Header />
       <div className="flex flex-1">
         <Sidebar />
-        <main className="flex-1 min-w-0 p-4 sm:p-6 md:p-8">
+        <main className={portalPageClassName}>
           {content}
         </main>
       </div>

@@ -1,6 +1,7 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { API_BASE_URL } from '../../services/api';
 import { broadcastAtsUpdate } from '../../utils/realtimeSync';
+import { parseNotificationDate } from '../../utils/notificationUtils';
 
 const normalizeApplicationItem = (app: any) => ({
   id: app.id,
@@ -469,7 +470,7 @@ export const apiSlice = createApi({
             id: app.id,
             role: app.job?.job_title || app.job_title || "Unknown Position",
             company: app.company || "Mariwasa Siam Ceramics",
-            appliedDate: new Date(app.created_at).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
+            appliedDate: parseNotificationDate(app.created_at).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
             status: formattedStatus,
             rawStatus: uStatus,
             group,

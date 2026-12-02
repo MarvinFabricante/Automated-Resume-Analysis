@@ -84,7 +84,7 @@ const JobCard: React.FC<JobCardProps> = ({
 
   return (
     <div
-      className={`bg-white rounded-2xl border border-l-[3px] transition-all duration-200 overflow-hidden group hover:shadow-md ${
+      className={`bg-white rounded-xl border border-l-[3px] transition-all duration-200 overflow-hidden group hover:shadow-sm ${
         job.is_active
           ? 'border-slate-200/90 border-l-[#D10043] hover:border-slate-300'
           : 'border-slate-200/80 border-l-slate-300 bg-slate-50/40 hover:border-slate-300'
@@ -98,19 +98,19 @@ const JobCard: React.FC<JobCardProps> = ({
               <button
                 type="button"
                 onClick={() => onView(job)}
-                className="text-left text-base sm:text-lg font-bold text-slate-900 group-hover:text-[#D10043] transition-colors tracking-tight break-words cursor-pointer"
+                className="text-left text-base sm:text-lg font-semibold text-slate-900 group-hover:text-[#D10043] transition-colors tracking-tight break-words cursor-pointer"
               >
                 {jobTitle}
               </button>
 
               {jobId && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-slate-100 text-slate-600 border border-slate-200/70">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-slate-100 text-slate-600 border border-slate-200/70">
                   {jobId}
                 </span>
               )}
 
               <span
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusBadge.cls}`}
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold border ${statusBadge.cls}`}
               >
                 <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`} />
                 {statusBadge.label}
@@ -251,7 +251,7 @@ const JobCard: React.FC<JobCardProps> = ({
         <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           {skillsArray.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">
                 Skills
               </span>
               {skillsArray.slice(0, 5).map((skill: string, idx: number) => (

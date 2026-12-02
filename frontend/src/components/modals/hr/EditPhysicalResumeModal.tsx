@@ -114,18 +114,18 @@ const EditPhysicalResumeModal: React.FC<EditPhysicalResumeModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200">
+      <div className="bg-white rounded-xl sm:rounded-xl shadow-lg max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-slate-50 to-white shrink-0">
           <div className="flex items-center space-x-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-[#D60041] text-white flex items-center justify-center shadow-xs shrink-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-xl bg-[#D10043] text-white flex items-center justify-center shadow-xs shrink-0">
               <FolderArchive size={18} className="sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-black text-slate-900 tracking-tight truncate">
+              <h3 className="text-sm sm:text-base font-semibold text-slate-900 tracking-tight truncate">
                 Edit Filing Details
               </h3>
-              <p className="text-[11px] sm:text-xs text-slate-500 font-medium truncate">
+              <p className="text-xs sm:text-xs text-slate-500 font-medium truncate">
                 Update storage location, candidate status, or remarks
               </p>
             </div>
@@ -134,7 +134,7 @@ const EditPhysicalResumeModal: React.FC<EditPhysicalResumeModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer shrink-0 ml-2"
+            className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer shrink-0 ml-2"
           >
             <X size={18} />
           </button>
@@ -150,21 +150,21 @@ const EditPhysicalResumeModal: React.FC<EditPhysicalResumeModalProps> = ({
           )}
 
           <div>
-            <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1">
-              Candidate Name <span className="text-[#D60041]">*</span>
+            <label className="block text-xs font-semibold normal-case tracking-normal text-slate-700 mb-1">
+              Candidate Name <span className="text-[#D10043]">*</span>
             </label>
             <input
               type="text"
               required
               value={formData.candidate_name}
               onChange={(e) => setFormData({ ...formData, candidate_name: e.target.value })}
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
             />
           </div>
 
-          <div className="bg-slate-50 p-3 sm:p-3.5 rounded-2xl border border-slate-200 space-y-2">
-            <label className="block text-xs font-black uppercase tracking-wider text-slate-800">
-              Physical Storage Location Ref <span className="text-[#D60041]">*</span>
+          <div className="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200 space-y-2">
+            <label className="block text-xs font-semibold normal-case tracking-normal text-slate-800">
+              Physical Storage Location Ref <span className="text-[#D10043]">*</span>
             </label>
             <SelectWithOther
               required
@@ -173,19 +173,19 @@ const EditPhysicalResumeModal: React.FC<EditPhysicalResumeModalProps> = ({
               options={PHYSICAL_ARCHIVE_LOCATIONS}
               placeholder="Select storage location..."
               otherPlaceholder="e.g. Cabinet A • Shelf 2 • Folder #14"
-              selectClassName="w-full appearance-none px-3.5 py-2.5 pr-9 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041] cursor-pointer"
+              selectClassName="w-full appearance-none px-3.5 py-2.5 pr-9 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043] cursor-pointer"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
             <div>
-              <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1">
+              <label className="block text-xs font-semibold normal-case tracking-normal text-slate-700 mb-1">
                 Filing Status
               </label>
               <select
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
               >
                 <option value="RECEIVED">RECEIVED</option>
                 <option value="UNDER_REVIEW">UNDER REVIEW</option>
@@ -196,27 +196,27 @@ const EditPhysicalResumeModal: React.FC<EditPhysicalResumeModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1">
+              <label className="block text-xs font-semibold normal-case tracking-normal text-slate-700 mb-1">
                 Submission Date
               </label>
               <input
                 type="date"
                 value={formData.submission_date}
                 onChange={(e) => setFormData({ ...formData, submission_date: e.target.value })}
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
               >
               </input>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1">
+            <label className="block text-xs font-semibold normal-case tracking-normal text-slate-700 mb-1">
               Target Requisition
             </label>
             <select
               value={formData.target_job_id}
               onChange={handleJobSelect}
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
             >
               <option value="">Unassigned / Open</option>
               {jobs.map((job: any) => (
@@ -229,7 +229,7 @@ const EditPhysicalResumeModal: React.FC<EditPhysicalResumeModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
             <div>
-              <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1">
+              <label className="block text-xs font-semibold normal-case tracking-normal text-slate-700 mb-1">
                 Candidate Email
               </label>
               <input
@@ -237,11 +237,11 @@ const EditPhysicalResumeModal: React.FC<EditPhysicalResumeModalProps> = ({
                 value={formData.candidate_email}
                 onChange={(e) => setFormData({ ...formData, candidate_email: e.target.value })}
                 placeholder="candidate@example.com"
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
               />
             </div>
             <div>
-              <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1">
+              <label className="block text-xs font-semibold normal-case tracking-normal text-slate-700 mb-1">
                 Contact Phone
               </label>
               <input
@@ -249,13 +249,13 @@ const EditPhysicalResumeModal: React.FC<EditPhysicalResumeModalProps> = ({
                 value={formData.candidate_phone}
                 onChange={(e) => setFormData({ ...formData, candidate_phone: e.target.value })}
                 placeholder="+63 912 345 6789"
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1">
+            <label className="block text-xs font-semibold normal-case tracking-normal text-slate-700 mb-1">
               HR Notes & Filing Remarks
             </label>
             <textarea
@@ -263,7 +263,7 @@ const EditPhysicalResumeModal: React.FC<EditPhysicalResumeModalProps> = ({
               value={formData.notes}
               onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
               placeholder="Add any candidate notes, referrals, or interview stage details..."
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041] resize-none"
+              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043] resize-none"
             />
           </div>
 
@@ -273,14 +273,14 @@ const EditPhysicalResumeModal: React.FC<EditPhysicalResumeModalProps> = ({
               type="button"
               onClick={onClose}
               disabled={isLoading}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isLoading}
-              className="px-5 py-2 bg-[#D60041] hover:bg-[#B50037] text-white rounded-xl text-xs font-bold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-5 py-2 bg-[#D10043] hover:bg-[#b00038] text-white rounded-lg text-xs font-semibold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {isLoading ? <Loader2 size={14} className="animate-spin" /> : null}
               <span>Save Changes</span>

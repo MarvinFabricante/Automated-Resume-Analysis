@@ -208,6 +208,16 @@ const phase7Service = {
     return res.data;
   },
 
+  async markOfferSigned(
+    applicationId: number | string,
+    note?: string
+  ): Promise<HRJobOfferDetail> {
+    const res = await api.post(`/evaluations/applications/${applicationId}/offer/mark-signed`, {
+      note: note || null,
+    });
+    return res.data;
+  },
+
   async uploadOfferFile(
     applicationId: number | string,
     file: File

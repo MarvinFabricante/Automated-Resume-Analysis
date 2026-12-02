@@ -161,18 +161,18 @@ const GoogleFormAssessmentSetup: React.FC<GoogleFormAssessmentSetupProps> = ({
   const inputClasses = (hasErr?: boolean) =>
     `w-full px-3.5 py-2.5 bg-white border ${
       hasErr ? 'border-red-300 ring-1 ring-red-50' : 'border-slate-200'
-    } rounded-xl text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-[#d81159] focus:ring-2 focus:ring-pink-50 transition-colors`;
+    } rounded-xl text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-[#D10043] focus:ring-2 focus:ring-pink-50 transition-colors`;
 
   return (
     <div
       data-testid="google-form-assessment-setup"
-      className="md:col-span-2 p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-4"
+      className="md:col-span-2 p-4 sm:p-5 rounded-xl border border-slate-200 bg-slate-50/60 space-y-4"
     >
       <div>
-        <span className="text-xs sm:text-sm font-bold text-slate-900 block">
+        <span className="text-xs sm:text-sm font-semibold text-slate-900 block">
           Google Form Assessment (Optional)
         </span>
-        <span className="text-[11px] text-slate-500">
+        <span className="text-xs text-slate-500">
           Attach a Google Form quiz for candidates who pass the initial interview. Leave blank if this position does not use an assessment.
         </span>
       </div>
@@ -194,7 +194,7 @@ const GoogleFormAssessmentSetup: React.FC<GoogleFormAssessmentSetupProps> = ({
               ) : (
                 <AlertCircle size={15} className="text-amber-600 shrink-0" />
               )}
-              <span className="text-[11px] sm:text-xs font-semibold">
+              <span className="text-xs sm:text-xs font-semibold">
                 {oauthConnected
                   ? `Google Forms API connected via ${config.oauth_connected_email || 'HR Google account'}`
                   : serviceAccountConfigured
@@ -209,7 +209,7 @@ const GoogleFormAssessmentSetup: React.FC<GoogleFormAssessmentSetupProps> = ({
                 type="button"
                 onClick={handleConnectGoogleForms}
                 data-testid="connect-google-forms-btn"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
               >
                 <PlugZap size={12} />
                 <span>{oauthNeedsReconnect ? 'Reconnect Google for Forms' : 'Connect Google Forms'}</span>
@@ -218,8 +218,8 @@ const GoogleFormAssessmentSetup: React.FC<GoogleFormAssessmentSetupProps> = ({
           </div>
         )}
 
-        <p className="font-bold text-slate-900">How to prepare your Google Form:</p>
-        <ol className="list-decimal list-inside space-y-1 text-[11px] sm:text-xs text-slate-600 leading-relaxed">
+        <p className="font-semibold text-slate-900">How to prepare your Google Form:</p>
+        <ol className="list-decimal list-inside space-y-1 text-xs sm:text-xs text-slate-600 leading-relaxed">
           <li>
             In Google Forms, open <strong>Settings</strong> and turn on <strong>Make this a quiz</strong> with answer keys and point values.
           </li>
@@ -249,7 +249,7 @@ const GoogleFormAssessmentSetup: React.FC<GoogleFormAssessmentSetupProps> = ({
         {serviceAccountConfigured && serviceAccountEmail && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
             <div className="min-w-0">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <span className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
                 System Service Account Email
               </span>
               <code
@@ -295,7 +295,7 @@ const GoogleFormAssessmentSetup: React.FC<GoogleFormAssessmentSetupProps> = ({
             disabled={isTesting}
             onClick={handleTestConnection}
             data-testid="test-google-form-connection-btn"
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-800 transition-colors disabled:opacity-60 cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-800 transition-colors disabled:opacity-60 cursor-pointer shrink-0"
           >
             {isTesting ? (
               <Loader2 size={14} className="animate-spin text-slate-600" />
@@ -342,7 +342,7 @@ const GoogleFormAssessmentSetup: React.FC<GoogleFormAssessmentSetupProps> = ({
               <div className="space-y-1.5 flex-1">
                 <p className="font-semibold leading-relaxed">{testResult.message}</p>
                 {testResult.form_title && (
-                  <p className="text-[11px] opacity-85">
+                  <p className="text-xs opacity-85">
                     Form: <strong>{testResult.form_title}</strong>
                     {typeof testResult.is_quiz === 'boolean' &&
                       ` • Quiz mode: ${testResult.is_quiz ? 'Yes' : 'Not enabled'}`}
@@ -356,7 +356,7 @@ const GoogleFormAssessmentSetup: React.FC<GoogleFormAssessmentSetupProps> = ({
                   <button
                     type="button"
                     onClick={handleConnectGoogleForms}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
                   >
                     <PlugZap size={12} />
                     <span>Connect / Reconnect Google for Forms</span>
@@ -381,7 +381,7 @@ const GoogleFormAssessmentSetup: React.FC<GoogleFormAssessmentSetupProps> = ({
             value={values.assessment_form_id}
             onChange={(e) => handleFormIdChange(e.target.value)}
           />
-          <p className="mt-1 text-[11px] text-slate-500">
+          <p className="mt-1 text-xs text-slate-500">
             Used by the background reader to pull quiz scores automatically. CSV upload and manual entry also work as fallbacks.
           </p>
         </div>
@@ -399,7 +399,7 @@ const GoogleFormAssessmentSetup: React.FC<GoogleFormAssessmentSetupProps> = ({
             value={values.assessment_deadline_days}
             onChange={(e) => onChange({ assessment_deadline_days: e.target.value })}
           />
-          <p className="mt-1 text-[11px] text-slate-500">
+          <p className="mt-1 text-xs text-slate-500">
             Sends a reminder before due date; HR decides if overdue (no auto-rejection).
           </p>
         </div>
@@ -430,7 +430,7 @@ const GoogleFormAssessmentSetup: React.FC<GoogleFormAssessmentSetupProps> = ({
             value={values.assessment_prefill_entry}
             onChange={(e) => onChange({ assessment_prefill_entry: e.target.value })}
           />
-          <p className="mt-1 text-[11px] text-slate-500">
+          <p className="mt-1 text-xs text-slate-500">
             Auto-detected if you paste a prefilled link above.
           </p>
         </div>

@@ -41,6 +41,8 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
   const [loading, setLoading] = useState(true);
   const [assigned, setAssigned] = useState(false);
   const [assessment, setAssessment] = useState<HRAssessmentDetail | null>(null);
+  const [serverHasForm, setServerHasForm] = useState<boolean | null>(null);
+  const [jobFormUrl, setJobFormUrl] = useState<string | null>(null);
   const [reviewItems, setReviewItems] = useState<AssessmentReviewItem[]>([]);
 
   const [assigning, setAssigning] = useState(false);
@@ -75,6 +77,12 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
       const res = await assessmentService.getApplicationAssessment(applicationId);
       setAssigned(Boolean(res.assigned));
       setAssessment(res.assessment);
+      if (typeof res.job_has_assessment_form === 'boolean') {
+        setServerHasForm(res.job_has_assessment_form);
+      }
+      if (res.job_assessment_form_url !== undefined) {
+        setJobFormUrl(res.job_assessment_form_url || null);
+      }
       if (res.assessment) {
         const initGrades: Record<string, string> = {};
         for (const ans of res.assessment.raw_answers || []) {
@@ -297,22 +305,40 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
 
   if (loading) {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 flex items-center gap-2 text-xs text-slate-500">
+      <div className="bg-white border border-slate-200 rounded-xl p-6 flex items-center gap-2 text-xs text-slate-500">
         <Loader2 className="w-4 h-4 animate-spin" />
         <span>Loading assessment details...</span>
       </div>
     );
   }
 
+  const effectiveJobHasForm = serverHasForm !== null ? serverHasForm : jobHasAssessmentForm;
+  const attachedFormUrl = (jobFormUrl || assessment?.form_url || '').trim() || null;
+
+  const renderAttachedFormLink = () =>
+    attachedFormUrl ? (
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
+        <span className="font-semibold text-slate-700 shrink-0">Attached Google Form:</span>
+        <a
+          href={attachedFormUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[#D10043] hover:underline break-all font-medium"
+        >
+          {attachedFormUrl}
+        </a>
+      </div>
+    ) : null;
+
   return (
     <div
       data-testid="hr-assessment-panel"
-      className="bg-white border border-slate-200 rounded-2xl p-5 space-y-5"
+      className="bg-white border border-slate-200 rounded-xl p-5 space-y-5"
     >
       {/* Header Row */}
       <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-100">
         <div>
-          <h4 className="text-sm font-bold text-slate-900">Google Form Assessment</h4>
+          <h4 className="text-sm font-semibold text-slate-900">Google Form Assessment</h4>
           <p className="text-xs text-slate-500">
             Quiz responses are converted to a 0–100 assessment score (HR view only — never shown to applicants).
           </p>
@@ -323,10 +349,10 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
             {!assigned ? (
               <button
                 type="button"
-                disabled={assigning || !jobHasAssessmentForm}
+                disabled={assigning || !(effectiveJobHasForm || attachedFormUrl)}
                 onClick={handleAssign}
                 data-testid="hr-assign-assessment-btn"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
               >
                 {assigning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                 <span>{assigning ? 'Sending...' : 'Send assessment'}</span>
@@ -339,7 +365,7 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
                     disabled={syncing}
                     onClick={handleSyncResponses}
                     data-testid="hr-sync-assessment-btn"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 disabled:opacity-50 cursor-pointer"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
                     <span>{syncing ? 'Syncing...' : 'Sync Google Form'}</span>
@@ -411,7 +437,7 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
                 onClick={() => {
                   window.location.href = buildHrGoogleFormsConnectUrl();
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer shrink-0"
               >
                 <PlugZap className="w-3.5 h-3.5" />
                 <span>Connect Google Forms</span>
@@ -422,13 +448,23 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
 
       {/* Unassigned Empty State */}
       {!assigned || !assessment ? (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
-          {jobHasAssessmentForm
-            ? 'No assessment has been sent to this candidate yet. Click "Send assessment" after the initial interview is passed, or enter a manual score if conducted offline.'
-            : 'No Google Form link is attached to this job posting. You can attach one in Edit Job, or record a manual assessment score.'}
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600 space-y-2">
+          {effectiveJobHasForm || attachedFormUrl ? (
+            <>
+              <p>
+                No assessment has been sent to this candidate yet. Click &ldquo;Send assessment&rdquo; after the initial interview is passed, or enter a manual score if conducted offline.
+              </p>
+              {renderAttachedFormLink()}
+            </>
+          ) : (
+            <p>
+              No Google Form link is attached to this job posting. You can attach one in Edit Job, or record a manual assessment score.
+            </p>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
+          {renderAttachedFormLink()}
           {/* Deadline Passed Without Submission Alert (No Auto-Reject) */}
           {assessment.is_past_deadline &&
             assessment.status !== 'Submitted' &&
@@ -436,7 +472,7 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 flex items-start gap-2">
                 <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-bold">Assessment deadline passed with no matched response</p>
+                  <p className="font-semibold">Assessment deadline passed with no matched response</p>
                   <p className="text-amber-800 mt-0.5">
                     The system never auto-rejects an overdue assessment. You can sync again, follow up with the candidate, enter a manual score, or update their application status.
                   </p>
@@ -447,19 +483,19 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
           {/* Summary Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <span className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Status
               </span>
-              <p className="text-sm font-bold text-slate-900 mt-0.5">{assessment.status}</p>
+              <p className="text-sm font-semibold text-slate-900 mt-0.5">{assessment.status}</p>
             </div>
 
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <span className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Assessment Score (0–100)
               </span>
               <p
                 data-testid="hr-assessment-score-value"
-                className="text-base font-black text-slate-900 mt-0.5"
+                className="text-base font-semibold text-slate-900 mt-0.5"
               >
                 {assessment.assessment_score !== null && assessment.assessment_score !== undefined
                   ? `${assessment.assessment_score.toFixed(1)}`
@@ -468,23 +504,23 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
               {assessment.total_earned_points !== null &&
                 assessment.total_earned_points !== undefined &&
                 assessment.total_max_points ? (
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-xs text-slate-500">
                     {assessment.total_earned_points} / {assessment.total_max_points} pts
                   </span>
                 ) : null}
             </div>
 
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <span className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Application Code
               </span>
-              <code className="text-xs font-mono font-bold text-slate-900 mt-0.5 block">
+              <code className="text-xs font-mono font-semibold text-slate-900 mt-0.5 block">
                 {assessment.application_code}
               </code>
             </div>
 
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <span className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Respondent Email
               </span>
               <p className="text-xs font-medium text-slate-800 mt-0.5 truncate">
@@ -499,11 +535,11 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
           {assessment.raw_answers && assessment.raw_answers.length > 0 && (
             <div className="space-y-3 pt-2">
               <div className="flex items-center justify-between">
-                <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                <h5 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
                   Submitted Responses ({assessment.raw_answers.length})
                 </h5>
                 {assessment.has_unscored_open_ended && (
-                  <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-bold">
+                  <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-xs font-semibold">
                     Open-ended grading needed
                   </span>
                 )}
@@ -522,11 +558,11 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <p className="font-semibold text-slate-900">{ans.question_title}</p>
                         {!ans.is_open_ended ? (
-                          <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800">
+                          <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
                             Auto: {ans.auto_points ?? 0} / {ans.max_points ?? 0} pts
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded bg-slate-200/70 text-[11px] font-semibold text-slate-700">
+                          <span className="px-2 py-0.5 rounded bg-slate-200/70 text-xs font-semibold text-slate-700">
                             Open-ended (max {maxPts} pts)
                           </span>
                         )}
@@ -539,7 +575,7 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
                       {ans.is_open_ended && !readOnly && (
                         <div className="pt-1 space-y-2">
                           <div className="flex flex-wrap items-center gap-2">
-                            <label className="text-[11px] font-semibold text-slate-700">
+                            <label className="text-xs font-semibold text-slate-700">
                               HR Score (0–{maxPts}):
                             </label>
                             <input
@@ -567,7 +603,7 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
                                   maxPts
                                 )
                               }
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 disabled:opacity-50 cursor-pointer"
                             >
                               {suggestion?.loading ? (
                                 <Loader2 className="w-3 h-3 animate-spin" />
@@ -579,7 +615,7 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
                           </div>
 
                           {suggestion && !suggestion.loading && (
-                            <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] text-slate-700">
+                            <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs text-slate-700">
                               {suggestion.ok ? (
                                 <>
                                   <strong>
@@ -609,7 +645,7 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
                     type="button"
                     disabled={savingOpenGrades}
                     onClick={handleSaveOpenGrades}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
                   >
                     {savingOpenGrades && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <span>Confirm open-ended scores</span>
@@ -627,12 +663,12 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
           data-testid="hr-manual-score-box"
           className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3"
         >
-          <p className="text-xs font-bold text-slate-900">
+          <p className="text-xs font-semibold text-slate-900">
             Manual Assessment Score Override / Fallback (0–100)
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Score (0–100)
               </label>
               <input
@@ -647,7 +683,7 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 HR Notes
               </label>
               <input
@@ -671,7 +707,7 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
               type="button"
               disabled={savingManual}
               onClick={handleSaveManualScore}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
             >
               {savingManual && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>Save manual score</span>
@@ -687,10 +723,10 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
           className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 space-y-2.5"
         >
           <div className="flex items-center justify-between">
-            <h5 className="text-xs font-bold text-amber-900">
+            <h5 className="text-xs font-semibold text-amber-900">
               Duplicate / Unmatched Form Submissions ({reviewItems.length})
             </h5>
-            <span className="text-[11px] text-amber-800">
+            <span className="text-xs text-amber-800">
               Only the first valid submission per application is scored automatically.
             </span>
           </div>
@@ -703,7 +739,7 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
               >
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold uppercase">
+                    <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-xs font-semibold uppercase">
                       {item.issue_type}
                     </span>
                     <span className="font-mono font-semibold text-slate-800">
@@ -713,7 +749,7 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
                       <span className="text-slate-500">• {item.respondent_email}</span>
                     )}
                   </div>
-                  <p className="text-[11px] text-slate-600">
+                  <p className="text-xs text-slate-600">
                     Response ID: {item.response_id}
                   </p>
                 </div>
@@ -722,7 +758,7 @@ const AssessmentHRPanel: React.FC<AssessmentHRPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => handleResolveReviewItem(item.id)}
-                    className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
                   >
                     Dismiss
                   </button>

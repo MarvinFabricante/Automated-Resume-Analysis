@@ -305,4 +305,20 @@ export const getInterviewSmsStatus = (iv: any): 'QUEUED' | 'FAILED' | null => {
   return smsLogs[0].status === 'FAILED' ? 'FAILED' : 'QUEUED';
 };
 
+export const isPastInterviewSlot = (
+  startTime?: string | Date | null,
+  now: Date = new Date()
+): boolean => {
+  const startMs = parseInterviewTimestampMs(startTime);
+  if (Number.isNaN(startMs)) return false;
+  return startMs <= now.getTime();
+};
+
+export const filterFutureInterviewSlots = <T extends { start_time?: string | Date | null }>(
+  slots: T[] = [],
+  now: Date = new Date()
+): T[] => {
+  return (slots || []).filter((slot) => !isPastInterviewSlot(slot?.start_time, now));
+};
+
 
