@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   X,
   Upload,
@@ -21,7 +21,9 @@ import {
   GraduationCap,
   Award,
   AlertTriangle,
-  HelpCircle
+  HelpCircle,
+  Search,
+  ChevronDown
 } from 'lucide-react';
 import { useUploadPhysicalResumeMutation, useGetJobsQuery, useLazyCheckImportDuplicateQuery } from '../../../redux/api/apiSlice';
 import { API_BASE_URL } from '../../../services/api';
@@ -284,6 +286,38 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
     setCurrentStep(3);
   };
 
+  // Step 3: Searchable job combobox state
+  const [jobSearchQuery, setJobSearchQuery] = useState<string>('');
+  const [isJobDropdownOpen, setIsJobDropdownOpen] = useState<boolean>(false);
+  const jobDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (jobDropdownRef.current && !jobDropdownRef.current.contains(event.target as Node)) {
+        setIsJobDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const selectedJobObj = useMemo(
+    () => activeJobs.find((j: any) => String(j.id) === String(formData.target_job_id)) || null,
+    [activeJobs, formData.target_job_id]
+  );
+
+  const filteredActiveJobs = useMemo(() => {
+    const q = jobSearchQuery.trim().toLowerCase();
+    if (!q) return activeJobs;
+    return activeJobs.filter((job: any) => {
+      const title = String(job.job_title || job.title || '').toLowerCase();
+      const dept = String(job.department || '').toLowerCase();
+      const code = String(job.job_id || '').toLowerCase();
+      const loc = String(job.location || '').toLowerCase();
+      return title.includes(q) || dept.includes(q) || code.includes(q) || loc.includes(q);
+    });
+  }, [activeJobs, jobSearchQuery]);
+
   // Step 3: Check duplicate on job/email change
   const handleJobSelect = async (jobId: string) => {
     const selected = activeJobs.find((j: any) => String(j.id) === String(jobId));
@@ -292,6 +326,14 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
       target_job_id: jobId,
       target_job_title: selected?.job_title || selected?.title || '',
     }));
+    setErrors((prev) => {
+      if (!prev.target_job_id) return prev;
+      const next = { ...prev };
+      delete next.target_job_id;
+      return next;
+    });
+    setJobSearchQuery('');
+    setIsJobDropdownOpen(false);
 
     if (formData.candidate_email && jobId) {
       try {
@@ -304,6 +346,8 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
       } catch {
         setDuplicateWarning(null);
       }
+    } else if (!jobId) {
+      setDuplicateWarning(null);
     }
   };
 
@@ -768,8 +812,8 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                 </div>
               )}
 
-              {/* Position Applied For */}
-              <div className="space-y-1.5">
+              {/* Position Applied For (Searchable Combobox) */}
+              <div className="space-y-1.5" ref={jobDropdownRef}>
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                     <Briefcase size={14} className="text-[#D60041]" />
@@ -777,19 +821,105 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                   </label>
                   <HelpTooltip text="Assigns this candidate to an active job opening so the system can compute match scores and add them to screening." />
                 </div>
-                <select
-                  required
-                  value={formData.target_job_id}
-                  onChange={(e) => handleJobSelect(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#D60041] bg-white cursor-pointer"
-                >
-                  <option value="">-- Choose an active position --</option>
-                  {activeJobs.map((job: any) => (
-                    <option key={job.id} value={job.id}>
-                      {job.job_title || job.title} ({job.department || 'General'})
-                    </option>
-                  ))}
-                </select>
+
+                <div className="relative">
+                  <Search
+                    size={15}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                  />
+                  <input
+                    type="text"
+                    value={
+                      isJobDropdownOpen
+                        ? jobSearchQuery
+                        : selectedJobObj
+                          ? `${selectedJobObj.job_title || selectedJobObj.title} (${selectedJobObj.department || 'General'})`
+                          : jobSearchQuery
+                    }
+                    onFocus={() => setIsJobDropdownOpen(true)}
+                    onChange={(e) => {
+                      setJobSearchQuery(e.target.value);
+                      if (!isJobDropdownOpen) setIsJobDropdownOpen(true);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        setIsJobDropdownOpen(false);
+                      }
+                    }}
+                    placeholder="Search active position by title, department, or code..."
+                    aria-label="Search active position"
+                    className={`w-full h-11 pl-10 pr-16 rounded-xl border text-xs font-semibold text-slate-800 placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:border-[#D60041] bg-white transition-colors ${
+                      errors.target_job_id ? 'border-rose-400' : 'border-slate-200'
+                    }`}
+                  />
+
+                  <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                    {(formData.target_job_id || jobSearchQuery) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setJobSearchQuery('');
+                          handleJobSelect('');
+                          setIsJobDropdownOpen(true);
+                        }}
+                        title="Clear selected position"
+                        className="p-1 text-slate-400 hover:text-slate-700 rounded-md hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setIsJobDropdownOpen((prev) => !prev)}
+                      title="Toggle positions list"
+                      className="p-1 text-slate-400 hover:text-slate-700 rounded-md hover:bg-slate-100 transition-colors cursor-pointer"
+                    >
+                      <ChevronDown
+                        size={15}
+                        className={`transition-transform duration-150 ${isJobDropdownOpen ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+                  </div>
+
+                  {isJobDropdownOpen && (
+                    <div className="absolute z-30 mt-1.5 w-full bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto py-1">
+                      {filteredActiveJobs.length === 0 ? (
+                        <div className="px-4 py-5 text-center text-xs text-slate-500">
+                          No active positions match &ldquo;{jobSearchQuery}&rdquo;.
+                        </div>
+                      ) : (
+                        filteredActiveJobs.map((job: any) => {
+                          const isSelected = String(job.id) === String(formData.target_job_id);
+                          return (
+                            <button
+                              key={job.id}
+                              type="button"
+                              onClick={() => handleJobSelect(String(job.id))}
+                              className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                isSelected
+                                  ? 'bg-rose-50 text-[#D60041]'
+                                  : 'hover:bg-slate-50 text-slate-800'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold truncate">
+                                  {job.job_title || job.title}
+                                </p>
+                                <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                                  {job.department || 'General'}
+                                  {job.job_id ? ` • ${job.job_id}` : ''}
+                                  {job.location ? ` • ${job.location}` : ''}
+                                </p>
+                              </div>
+                              {isSelected && <Check size={14} className="text-[#D60041] shrink-0" />}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 {errors.target_job_id && (
                   <p className="text-[11px] font-bold text-rose-600">{errors.target_job_id}</p>
                 )}

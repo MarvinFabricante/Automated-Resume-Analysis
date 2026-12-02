@@ -103,6 +103,10 @@ class ShortlistRosterResponse(BaseModel):
     interview_scheduled_count: int = 0
     interviewed_count: int = 0
     passed_count: int = 0
+    assessment_count: int = 0
+    final_interview_count: int = 0
+    selected_count: int = 0
+    offer_count: int = 0
     not_selected_count: int = 0
     items: Optional[List[ShortlistRosterItemResponse]] = []
 

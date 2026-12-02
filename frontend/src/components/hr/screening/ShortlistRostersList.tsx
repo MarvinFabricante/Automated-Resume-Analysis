@@ -60,32 +60,50 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
     });
   }, [rosters, viewTab, positionFilter, search]);
 
-  const handleToggleArchive = async (e: React.MouseEvent, rosterId: number, currentlyArchived: boolean) => {
+  const [rosterConfirm, setRosterConfirm] = useState<{
+    type: 'archive' | 'delete';
+    rosterId: number;
+    rosterName?: string;
+    currentlyArchived?: boolean;
+  } | null>(null);
+  const [isExecutingConfirm, setIsExecutingConfirm] = useState(false);
+
+  const handleToggleArchive = (e: React.MouseEvent, rosterId: number, currentlyArchived: boolean) => {
     e.stopPropagation();
-    const action = currentlyArchived ? 'restore' : 'archive';
-    if (!window.confirm(`Are you sure you want to ${action} this shortlist roster?`)) return;
-    try {
-      await archiveRoster({ rosterId, archived: !currentlyArchived }).unwrap();
-      refetch();
-    } catch (err) {
-      console.error('Failed to toggle archive roster:', err);
-    }
+    setRosterConfirm({
+      type: 'archive',
+      rosterId,
+      currentlyArchived,
+    });
   };
 
-  const handleDelete = async (e: React.MouseEvent, rosterId: number, rosterName: string) => {
+  const handleDelete = (e: React.MouseEvent, rosterId: number, rosterName: string) => {
     e.stopPropagation();
-    if (
-      !window.confirm(
-        `Are you sure you want to permanently delete the roster "${rosterName}"?\n\nCandidates not in another roster for this position will return to Under Review status.`
-      )
-    ) {
-      return;
-    }
+    setRosterConfirm({
+      type: 'delete',
+      rosterId,
+      rosterName,
+    });
+  };
+
+  const handleExecuteRosterConfirm = async () => {
+    if (!rosterConfirm) return;
+    setIsExecutingConfirm(true);
     try {
-      await deleteRoster(rosterId).unwrap();
+      if (rosterConfirm.type === 'archive') {
+        await archiveRoster({
+          rosterId: rosterConfirm.rosterId,
+          archived: !rosterConfirm.currentlyArchived,
+        }).unwrap();
+      } else {
+        await deleteRoster(rosterConfirm.rosterId).unwrap();
+      }
       refetch();
+      setRosterConfirm(null);
     } catch (err) {
-      console.error('Failed to delete roster:', err);
+      console.error('Failed to execute roster action:', err);
+    } finally {
+      setIsExecutingConfirm(false);
     }
   };
 
@@ -226,8 +244,12 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
             const scheduled = roster.interview_scheduled_count ?? roster.stage_counts?.['Interview Scheduled'] ?? 0;
             const interviewed = roster.interviewed_count ?? roster.stage_counts?.['Interviewed'] ?? 0;
             const passed = roster.passed_count ?? roster.stage_counts?.['Passed initial interview'] ?? 0;
+            const assessment = roster.assessment_count ?? roster.stage_counts?.['Assessment'] ?? 0;
+            const finalInterview = roster.final_interview_count ?? roster.stage_counts?.['Final Interview'] ?? 0;
+            const selected = roster.selected_count ?? roster.stage_counts?.['Selected'] ?? 0;
+            const offer = roster.offer_count ?? 0;
             const notSelected = roster.not_selected_count ?? roster.stage_counts?.['Not selected'] ?? 0;
-            const completedCount = interviewed + passed + notSelected;
+            const completedCount = interviewed + passed + assessment + finalInterview + selected + offer + notSelected;
             const progressPct = total > 0 ? Math.round((completedCount / total) * 100) : 0;
             const isArchived = Boolean(roster.is_archived);
 
@@ -276,8 +298,28 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
                       Interviewed: {interviewed}
                     </span>
                     {passed > 0 && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-teal-50 text-teal-700">
+                        Passed Initial: {passed}
+                      </span>
+                    )}
+                    {assessment > 0 && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700">
+                        Assessment: {assessment}
+                      </span>
+                    )}
+                    {finalInterview > 0 && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-violet-50 text-violet-700">
+                        Final Interview: {finalInterview}
+                      </span>
+                    )}
+                    {selected > 0 && (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700">
-                        Passed: {passed}
+                        Selected: {selected}
+                      </span>
+                    )}
+                    {offer > 0 && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800">
+                        Job Offer: {offer}
                       </span>
                     )}
                     {notSelected > 0 && (
@@ -339,6 +381,94 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Styled In-App Confirmation Modal (Archive / Restore / Delete Roster) */}
+      {rosterConfirm && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => {
+            if (!isExecutingConfirm) setRosterConfirm(null);
+          }}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3.5">
+              <div
+                className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                  rosterConfirm.type === 'delete'
+                    ? 'bg-rose-50 border-rose-200 text-rose-600'
+                    : 'bg-purple-50 border-purple-200 text-purple-700'
+                }`}
+              >
+                {rosterConfirm.type === 'delete' ? (
+                  <Trash2 size={18} />
+                ) : rosterConfirm.currentlyArchived ? (
+                  <RotateCcw size={18} />
+                ) : (
+                  <Archive size={18} />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-bold text-slate-900">
+                  {rosterConfirm.type === 'delete'
+                    ? 'Delete Shortlist Roster?'
+                    : rosterConfirm.currentlyArchived
+                      ? 'Restore Shortlist Roster?'
+                      : 'Archive Shortlist Roster?'}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
+                  {rosterConfirm.type === 'delete' ? (
+                    <>
+                      Are you sure you want to permanently delete{' '}
+                      <span className="font-semibold text-slate-900">
+                        &ldquo;{rosterConfirm.rosterName}&rdquo;
+                      </span>
+                      ? Candidates not in another roster for this position will return to Under Review status.
+                    </>
+                  ) : rosterConfirm.currentlyArchived ? (
+                    'Are you sure you want to restore this shortlist roster back to active rosters?'
+                  ) : (
+                    'Are you sure you want to archive this shortlist roster?'
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={isExecutingConfirm}
+                onClick={() => setRosterConfirm(null)}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isExecutingConfirm}
+                onClick={handleExecuteRosterConfirm}
+                className={`px-4 py-2 rounded-lg text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                  rosterConfirm.type === 'delete'
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-purple-700 hover:bg-purple-800'
+                }`}
+              >
+                {isExecutingConfirm
+                  ? 'Processing...'
+                  : rosterConfirm.type === 'delete'
+                    ? 'Delete Roster'
+                    : rosterConfirm.currentlyArchived
+                      ? 'Restore Roster'
+                      : 'Archive Roster'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -45,11 +45,11 @@ const QuickActions: React.FC = () => {
   ];
 
   return (
-    <div className="bg-white border border-slate-200/80 rounded-2xl sm:rounded-3xl p-5 sm:p-7 shadow-xs space-y-4">
-      <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+    <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4">
+      <div className="flex items-center justify-between pb-3 border-b border-slate-200">
         <div>
-          <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">Quick Actions</h3>
-          <p className="text-xs text-slate-400 font-medium">Direct access to candidate tools</p>
+          <h3 className="text-base font-semibold text-slate-900">Quick Actions</h3>
+          <p className="text-xs text-slate-500 mt-0.5">Direct access to candidate tools</p>
         </div>
       </div>
 
@@ -61,20 +61,20 @@ const QuickActions: React.FC = () => {
               key={i}
               type="button"
               onClick={() => navigate(action.path)}
-              className={`flex flex-col justify-between p-3.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 bg-slate-50/40 hover:bg-white ${action.hoverBorder} hover:shadow-xs transition-all duration-200 group text-left cursor-pointer`}
+              className={`flex flex-col justify-between p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white ${action.hoverBorder} transition-colors group text-left cursor-pointer`}
             >
               <div className="flex items-center justify-between w-full mb-2">
-                <div className={`w-9 h-9 rounded-xl ${action.iconBg} ${action.iconColor} border flex items-center justify-center shrink-0 shadow-2xs`}>
-                  <Icon size={17} />
+                <div className={`w-8 h-8 rounded-lg ${action.iconBg} ${action.iconColor} border flex items-center justify-center shrink-0`}>
+                  <Icon size={16} />
                 </div>
-                <ChevronRight size={14} className="text-slate-300 group-hover:text-slate-700 group-hover:translate-x-0.5 transition-all" />
+                <ChevronRight size={14} className="text-slate-400 group-hover:text-slate-700 transition-colors" />
               </div>
 
               <div>
-                <p className="text-xs sm:text-sm font-black text-slate-900 group-hover:text-[#D10043] transition-colors leading-tight truncate">
+                <p className="text-xs sm:text-sm font-semibold text-slate-900 group-hover:text-[#D10043] transition-colors leading-tight truncate">
                   {action.label}
                 </p>
-                <p className="text-[10px] sm:text-[11px] text-slate-400 font-medium truncate mt-0.5">
+                <p className="text-[11px] text-slate-500 truncate mt-0.5">
                   {action.desc}
                 </p>
               </div>

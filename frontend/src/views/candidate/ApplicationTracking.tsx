@@ -311,36 +311,32 @@ const ApplicationTracking: React.FC = () => {
         <Header />
         <div className="flex flex-1">
           <Sidebar />
-          <main className="flex-1 max-w-[1400px] mx-auto px-4 sm:px-6 py-8 sm:py-12 w-full flex-grow">
+          <main className="flex-1 max-w-[1400px] mx-auto px-4 sm:px-6 py-6 sm:py-8 w-full flex-grow">
             <button
               onClick={() => navigate('/candidate/dashboard')}
-              className="flex items-center text-xs font-black text-slate-400 uppercase tracking-widest hover:text-[#D10043] transition-colors mb-6 group cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors mb-5 cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4 mr-2 group-hover:-translate-x-1 transition-transform" />
+              <ArrowLeft className="w-3.5 h-3.5" />
               Back to Dashboard
             </button>
 
-            <div className="bg-white border border-slate-200/80 rounded-3xl p-6 sm:p-12 shadow-sm text-center max-w-4xl mx-auto space-y-6">
-              <div className="w-16 h-16 bg-rose-50 text-[#D10043] rounded-2xl flex items-center justify-center mx-auto border border-rose-100 shadow-xs">
-                <Briefcase size={32} />
+            <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 text-center max-w-4xl mx-auto space-y-6">
+              <div className="w-12 h-12 bg-rose-50 text-[#D10043] rounded-xl flex items-center justify-center mx-auto border border-rose-200">
+                <Briefcase size={24} />
               </div>
 
-              <div className="space-y-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-rose-50 text-[#D10043] border border-rose-100">
-                  <Sparkles size={13} />
-                  Application Progress
-                </span>
-                <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              <div className="space-y-1.5">
+                <h1 className="text-xl sm:text-2xl font-semibold text-slate-900">
                   No Active Applications Found
                 </h1>
-                <p className="text-sm text-slate-500 font-medium leading-relaxed max-w-lg mx-auto">
+                <p className="text-sm text-slate-600 leading-relaxed max-w-lg mx-auto">
                   You have not submitted an application yet. When you apply for a position at Mariwasa Siam Ceramics, you can track every step of your application here.
                 </p>
               </div>
 
               {/* 8 Pipeline Stages Preview */}
-              <div className="pt-4 border-t border-slate-100 text-left">
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-4 text-center">
+              <div className="pt-4 border-t border-slate-200 text-left">
+                <h3 className="text-xs font-semibold text-slate-500 mb-4 text-center">
                   How Your Application Progresses
                 </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -354,33 +350,33 @@ const ApplicationTracking: React.FC = () => {
                     { step: 7, title: 'Decision', desc: 'HR records Selected or Not Selected' },
                     { step: 8, title: 'Offer', desc: 'Review and respond to your job offer' },
                   ].map((s) => (
-                    <div key={s.step} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/60 flex flex-col justify-between">
+                    <div key={s.step} className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-col justify-between">
                       <div className="flex items-center justify-between mb-1.5">
-                        <span className="w-5 h-5 rounded-full bg-[#D10043] text-white text-[10px] font-black flex items-center justify-center">
+                        <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] font-semibold flex items-center justify-center">
                           {s.step}
                         </span>
-                        <span className="text-[9px] font-mono font-bold text-slate-400">STAGE</span>
+                        <span className="text-[10px] font-medium text-slate-400">Stage {s.step}</span>
                       </div>
-                      <p className="text-xs font-black text-slate-900">{s.title}</p>
-                      <p className="text-[10px] text-slate-500 font-medium mt-0.5 leading-snug">{s.desc}</p>
+                      <p className="text-xs font-semibold text-slate-900">{s.title}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{s.desc}</p>
                     </div>
                   ))}
                 </div>
               </div>
 
-              <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => navigate('/candidate/findjobs')}
-                  className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#D10043] hover:bg-slate-900 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-sm shadow-[#D10043]/20 active:scale-95 cursor-pointer"
+                  className="w-full sm:w-auto px-4 py-2 rounded-lg bg-[#D10043] hover:bg-[#b00038] text-white font-medium text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  <Search size={15} />
+                  <Search size={14} />
                   <span>Browse Open Opportunities</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate('/candidate/dashboard')}
-                  className="w-full sm:w-auto px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+                  className="w-full sm:w-auto px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium text-sm transition-colors cursor-pointer"
                 >
                   Return to Dashboard
                 </button>
@@ -439,7 +435,7 @@ const ApplicationTracking: React.FC = () => {
           : 'bg-[#D10043]/10 text-[#D10043]';
 
   return (
-    <div className="bg-[#F8FAFC] text-slate-900 antialiased min-h-screen font-['Inter',_sans-serif] flex flex-col">
+    <div className="bg-slate-50 text-slate-900 antialiased min-h-screen font-['Inter',_sans-serif] flex flex-col">
       <Helmet>
         <title>Track Application | {jobDetails.role} - Mariwasa Recruitment</title>
       </Helmet>
@@ -448,28 +444,28 @@ const ApplicationTracking: React.FC = () => {
 
       <div className="flex flex-1">
         <Sidebar />
-        <main className="flex-1 max-w-[1400px] mx-auto px-4 sm:px-6 py-8 sm:py-12 w-full flex-grow min-w-0">
+        <main className="flex-1 max-w-[1400px] mx-auto px-4 sm:px-6 py-6 sm:py-8 w-full flex-grow min-w-0">
 
           {/* Back Navigation */}
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center justify-between mb-5">
             <button
               onClick={() => navigate('/candidate/dashboard')}
-              className="flex items-center text-xs font-black text-slate-400 uppercase tracking-widest hover:text-[#D10043] transition-colors group cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4 mr-2 group-hover:-translate-x-1 transition-transform" />
+              <ArrowLeft className="w-3.5 h-3.5" />
               Back to Dashboard
             </button>
 
-            <span className="text-xs font-bold text-slate-400">
+            <span className="text-xs font-medium text-slate-500">
               Mariwasa Recruitment
             </span>
           </div>
 
           {/* MULTI-APPLICATION SELECTOR TABS */}
           {applications.length > 1 && (
-            <div className="mb-6 bg-white p-3 rounded-2xl border border-slate-200/80 shadow-2xs">
+            <div className="mb-5 bg-white p-3 rounded-xl border border-slate-200">
               <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 shrink-0 px-2 flex items-center gap-1.5">
+                <span className="text-xs font-medium text-slate-500 shrink-0 px-2 flex items-center gap-1.5">
                   <Layers size={14} className="text-[#D10043]" />
                   Switch Application:
                 </span>
@@ -483,15 +479,15 @@ const ApplicationTracking: React.FC = () => {
                         setSelectedId(app.id);
                         setWithdrawFeedback(null);
                       }}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-2 cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors shrink-0 flex items-center gap-2 cursor-pointer ${
                         isSelected
-                          ? 'bg-[#D10043] text-white shadow-sm shadow-[#D10043]/20'
-                          : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/60'
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200'
                       }`}
                     >
                       <span className="truncate max-w-[180px]">{app.role}</span>
                       <span
-                        className={`text-[10px] px-1.5 py-0.2 rounded font-mono font-black ${
+                        className={`text-[11px] px-1.5 py-0.2 rounded font-medium ${
                           isSelected ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
                         }`}
                       >
@@ -505,46 +501,38 @@ const ApplicationTracking: React.FC = () => {
           )}
 
           {/* Hero Application Header */}
-          <div className="relative overflow-hidden bg-white border border-slate-200/80 p-6 sm:p-10 rounded-3xl sm:rounded-[36px] shadow-sm mb-8 sm:mb-10">
-            <div
-              className={`absolute top-0 right-0 w-1/3 h-full pointer-events-none ${
-                isWithdrawn
-                  ? 'bg-gradient-to-l from-slate-100/70 to-transparent'
-                  : 'bg-gradient-to-l from-rose-50/40 to-transparent'
-              }`}
-            />
-
-            <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-              <div className="flex gap-4 sm:gap-6 items-start sm:items-center min-w-0">
+          <div className="bg-white border border-slate-200 p-5 sm:p-6 rounded-xl mb-6">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+              <div className="flex gap-4 items-start sm:items-center min-w-0">
                 <div
-                  className={`w-14 h-14 sm:w-20 sm:h-20 rounded-2xl sm:rounded-3xl flex items-center justify-center border shrink-0 shadow-xs ${
+                  className={`w-12 h-12 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center border shrink-0 ${
                     isWithdrawn
                       ? 'bg-slate-100 border-slate-200'
-                      : 'bg-rose-50 border-rose-100'
+                      : 'bg-rose-50 border-rose-200'
                   }`}
                 >
                   {isWithdrawn ? (
-                    <Ban className="w-7 h-7 sm:w-10 sm:h-10 text-slate-500" />
+                    <Ban className="w-6 h-6 text-slate-500" />
                   ) : (
-                    <Briefcase className="w-7 h-7 sm:w-10 sm:h-10 text-[#D10043]" />
+                    <Briefcase className="w-6 h-6 text-[#D10043]" />
                   )}
                 </div>
-                <div className="min-w-0 space-y-1.5">
+                <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`${heroBadgeStyle} text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider`}>
+                    <span className={`${heroBadgeStyle} text-xs font-medium px-2.5 py-0.5 rounded-md`}>
                       {heroBadgeLabel}
                     </span>
                     <span className="text-slate-300">•</span>
-                    <span className="text-[10px] font-black font-mono text-slate-500 uppercase tracking-widest bg-slate-100 px-2 py-0.5 rounded-md">
+                    <span className="text-xs font-medium font-mono text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">
                       ID: #ARA-88{activeApplication.id}
                     </span>
                   </div>
 
-                  <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 tracking-tight leading-tight truncate">
+                  <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 leading-tight truncate">
                     {jobDetails.role}
                   </h1>
 
-                  <div className="flex flex-wrap gap-y-2 gap-x-4 text-xs text-slate-500 font-semibold">
+                  <div className="flex flex-wrap gap-y-1.5 gap-x-4 text-xs text-slate-600">
                     <span className="flex items-center"><Building2 className="w-3.5 h-3.5 mr-1.5 text-slate-400" /> {jobDetails.company}</span>
                     <span className="flex items-center"><MapPin className="w-3.5 h-3.5 mr-1.5 text-slate-400" /> {jobDetails.location}</span>
                     <span className="flex items-center"><Clock className="w-3.5 h-3.5 mr-1.5 text-slate-400" /> Submitted {jobDetails.appliedDate}</span>
@@ -552,12 +540,12 @@ const ApplicationTracking: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 sm:gap-4 bg-slate-50/80 p-3 sm:p-4 rounded-2xl border border-slate-200/60 self-start lg:self-center shrink-0">
+              <div className="flex flex-wrap items-center gap-3 bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200 self-start lg:self-center shrink-0">
                 <div className="text-right mr-1">
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">
+                  <p className="text-xs text-slate-500 mb-0.5">
                     {isWithdrawn ? 'Application Status' : 'Current Stage'}
                   </p>
-                  <p className="text-sm font-black text-slate-900 tracking-tight">
+                  <p className="text-sm font-semibold text-slate-900">
                     {isWithdrawn ? 'Withdrawn' : jobDetails.status}
                   </p>
                 </div>
@@ -567,21 +555,21 @@ const ApplicationTracking: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowWithdrawModal(true)}
-                    className="px-3.5 py-2 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-bold transition-colors cursor-pointer"
+                    className="px-3.5 py-2 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-medium transition-colors cursor-pointer"
                   >
                     Withdraw Application
                   </button>
                 )}
 
                 <div
-                  className={`w-3.5 h-3.5 rounded-full ${
+                  className={`w-2.5 h-2.5 rounded-full ${
                     isWithdrawn
                       ? 'bg-slate-400'
                       : isPassed
-                        ? 'bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]'
+                        ? 'bg-emerald-500'
                         : isNotSelected
-                          ? 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.5)]'
-                          : 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.5)] animate-pulse'
+                          ? 'bg-rose-500'
+                          : 'bg-amber-500'
                   }`}
                 />
 
@@ -593,12 +581,12 @@ const ApplicationTracking: React.FC = () => {
                         .getElementById('application-messages-section')
                         ?.scrollIntoView({ behavior: 'smooth' });
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 bg-rose-50 hover:bg-[#D10043] text-[#D10043] hover:text-white rounded-xl border border-rose-200 text-xs font-bold transition-all cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 bg-rose-50 hover:bg-[#D10043] text-[#D10043] hover:text-white rounded-lg border border-rose-200 text-xs font-medium transition-colors cursor-pointer"
                   >
                     <MessageSquare size={14} />
                     <span>Message from HR</span>
                     {(activeAppThread.unread_count || 0) > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full bg-[#D10043] text-white text-[10px] font-black">
+                      <span className="px-1.5 py-0.2 rounded-full bg-[#D10043] text-white text-[10px] font-semibold">
                         {activeAppThread.unread_count}
                       </span>
                     )}
@@ -900,17 +888,17 @@ const ApplicationTracking: React.FC = () => {
             )}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
             {/* Main Recruitment Journey + Messages Panel */}
-            <div className="lg:col-span-2 space-y-6 sm:space-y-8">
-              <div className="bg-white border border-slate-200/80 rounded-3xl p-6 sm:p-10 shadow-sm space-y-8">
-                <div className="flex items-center justify-between gap-3 flex-wrap pb-4 border-b border-slate-100">
+            <div className="lg:col-span-2 space-y-6">
+              <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-6">
+                <div className="flex items-center justify-between gap-3 flex-wrap pb-4 border-b border-slate-200">
                   <div>
-                    <h3 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+                    <h3 className="text-base font-semibold text-slate-900">
                       {isWithdrawn ? 'Withdrawal Record & History' : 'Recruitment Journey'}
                     </h3>
-                    <p className="text-xs text-slate-400 font-medium">
+                    <p className="text-xs text-slate-500 mt-0.5">
                       {isWithdrawn
                         ? 'Read-only record of stages reached prior to withdrawal'
                         : 'Step-by-step progress through Mariwasa hiring pipeline'}
@@ -919,7 +907,7 @@ const ApplicationTracking: React.FC = () => {
 
                   {/* Journey Status Pill (NEVER shows Active when Withdrawn or Resolved!) */}
                   <div
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest border ${
+                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border ${
                       isWithdrawn
                         ? 'bg-slate-100 text-slate-700 border-slate-300'
                         : isPassed
@@ -930,7 +918,7 @@ const ApplicationTracking: React.FC = () => {
                               ? 'bg-amber-50 text-amber-800 border-amber-200'
                               : interviewMissed
                                 ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                : 'bg-emerald-50/70 text-emerald-700 border-emerald-200/70'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                     }`}
                   >
                     {isWithdrawn ? (
@@ -1330,20 +1318,20 @@ const ApplicationTracking: React.FC = () => {
             </div>
 
             {/* Sidebar Cards */}
-            <div className="space-y-6 sm:space-y-8">
+            <div className="space-y-6">
 
               {/* Submitted Documents Card */}
-              <div className="bg-white border border-slate-200/80 rounded-3xl p-6 sm:p-8 shadow-sm space-y-5">
-                <div className="flex justify-between items-center pb-3 border-b border-slate-100">
+              <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4">
+                <div className="flex justify-between items-center pb-3 border-b border-slate-200">
                   <div>
-                    <h3 className="text-base font-black text-slate-900 tracking-tight">Application Documents</h3>
-                    <p className="text-[11px] text-slate-400 font-medium">Uploaded resume & credentials</p>
+                    <h3 className="text-base font-semibold text-slate-900">Application Documents</h3>
+                    <p className="text-xs text-slate-500">Uploaded resume & credentials</p>
                   </div>
                   {!isWithdrawn && !isReadOnly && (
                     <button
                       type="button"
                       onClick={() => navigate('/candidate/settings')}
-                      className="text-[10px] font-black text-[#D10043] uppercase tracking-wider hover:underline cursor-pointer"
+                      className="text-xs font-medium text-[#D10043] hover:underline cursor-pointer"
                     >
                       Update Profile
                     </button>
@@ -1351,16 +1339,16 @@ const ApplicationTracking: React.FC = () => {
                 </div>
 
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-200/70 bg-slate-50/60 hover:bg-white hover:border-[#D10043]/30 transition-all duration-200 group">
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center text-slate-400 group-hover:text-[#D10043] border border-slate-200 transition-colors shrink-0 shadow-2xs">
-                        <FileText size={18} />
+                  <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-white transition-colors group">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 bg-white rounded-lg flex items-center justify-center text-slate-500 group-hover:text-[#D10043] border border-slate-200 transition-colors shrink-0">
+                        <FileText size={16} />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-black text-slate-800 truncate">
+                        <p className="text-xs sm:text-sm font-semibold text-slate-800 truncate">
                           {resumeFilename}
                         </p>
-                        <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mt-0.5">
+                        <p className="text-[11px] text-slate-500 mt-0.5">
                           PDF • Attached to #ARA-88{activeApplication.id}
                         </p>
                       </div>
@@ -1370,14 +1358,14 @@ const ApplicationTracking: React.FC = () => {
                       type="button"
                       onClick={handleDownloadResume}
                       title="View / Download Resume"
-                      className="p-2 hover:bg-slate-100 rounded-xl transition-all text-slate-400 hover:text-slate-900 cursor-pointer shrink-0"
+                      className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-slate-500 hover:text-slate-900 cursor-pointer shrink-0"
                     >
                       <Download size={16} />
                     </button>
                   </div>
                 </div>
 
-                <p className="text-[11px] text-slate-400 font-medium leading-relaxed">
+                <p className="text-xs text-slate-500 leading-relaxed">
                   {isWithdrawn
                     ? 'This document is preserved for your historical application record.'
                     : 'Recruiters evaluate your qualifications using the document attached during submission. Keep your profile updated for future matching.'}
@@ -1385,25 +1373,23 @@ const ApplicationTracking: React.FC = () => {
               </div>
 
               {/* Feedback Report / Next Priority Card */}
-              <div className="bg-slate-900 rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-900/10 text-white relative overflow-hidden group">
-                <div className="absolute top-0 right-0 w-36 h-36 bg-[#D10043]/15 rounded-full blur-3xl pointer-events-none" />
-
-                <div className="relative z-10 space-y-4">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-2 bg-rose-500/10 border border-rose-500/20 rounded-xl text-[#D10043]">
-                      {isWithdrawn ? <Ban size={18} /> : <AlertCircle size={18} />}
+              <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4">
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2.5 pb-3 border-b border-slate-200">
+                    <div className="p-2 bg-rose-50 border border-rose-200 rounded-lg text-[#D10043]">
+                      {isWithdrawn ? <Ban size={17} /> : <AlertCircle size={17} />}
                     </div>
                     <div>
-                      <h4 className="font-black text-xs uppercase tracking-wider text-rose-400">
+                      <h4 className="font-semibold text-sm text-slate-900">
                         {isWithdrawn ? 'Application Closed' : isNotSelected ? 'Feedback Report' : 'Next Priority'}
                       </h4>
-                      <p className="text-xs font-semibold text-slate-300">
+                      <p className="text-xs text-slate-500">
                         {isWithdrawn ? 'Read-Only Record' : 'Actionable Candidate Guidance'}
                       </p>
                     </div>
                   </div>
 
-                  <div className="text-xs text-slate-300 leading-relaxed font-medium">
+                  <div className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                     {isWithdrawn ? (
                       <span>
                         This application was withdrawn ({tracker.withdrawalInfo?.reasonCategory || 'Withdrawn by applicant'}). Your application slot is free and you may browse other open positions anytime.
@@ -1433,25 +1419,25 @@ const ApplicationTracking: React.FC = () => {
 
                   {/* Action Buttons (Hidden for Withdrawn; Feedback Report stays viewable for Not Selected!) */}
                   {!isWithdrawn && (
-                    <div className="pt-2 space-y-2">
+                    <div className="pt-1 space-y-2">
                       {!isPassed && !isNotSelected && tracker.currentStageIndex === 3 ? (
                         <button
                           type="button"
                           onClick={() => setIsEnvModalOpen(true)}
-                          className="w-full py-3 px-4 bg-[#D10043] hover:bg-white hover:text-slate-900 text-white rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-md shadow-[#D10043]/20 cursor-pointer"
+                          className="w-full py-2.5 px-4 bg-[#D10043] hover:bg-[#b00038] text-white rounded-lg font-medium text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
                         >
                           <Laptop size={14} />
                           <span>Check Environment</span>
-                          <ChevronRight size={13} />
+                          <ChevronRight size={14} />
                         </button>
                       ) : (
                         <button
                           type="button"
                           onClick={() => setIsDetailsModalOpen(true)}
-                          className="w-full py-3 px-4 bg-[#D10043] hover:bg-white hover:text-slate-900 text-white rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-md shadow-[#D10043]/20 cursor-pointer"
+                          className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-medium text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
                         >
                           <span>{isNotSelected ? 'View Feedback Report' : 'View Details'}</span>
-                          <ChevronRight size={13} />
+                          <ChevronRight size={14} />
                         </button>
                       )}
 
@@ -1463,17 +1449,17 @@ const ApplicationTracking: React.FC = () => {
                               .getElementById('application-messages-section')
                               ?.scrollIntoView({ behavior: 'smooth' })
                           }
-                          className="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer"
+                          className="w-full py-2 px-4 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg font-medium text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
                         >
-                          <MessageSquare size={13} />
+                          <MessageSquare size={14} />
                           <span>View Message from HR</span>
                         </button>
                       )}
                     </div>
                   )}
 
-                  <div className="flex items-center justify-center gap-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider pt-1">
-                    <ShieldCheck size={13} className="text-emerald-400" />
+                  <div className="flex items-center justify-center gap-1.5 text-xs text-slate-500 pt-1">
+                    <ShieldCheck size={14} className="text-emerald-600" />
                     Mariwasa Recruitment Portal
                   </div>
                 </div>

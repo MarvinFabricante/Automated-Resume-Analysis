@@ -323,10 +323,31 @@ export const apiSlice = createApi({
         if (!Array.isArray(response)) return [];
         return response.map((app: any) => {
           const uStatus = (app.status || 'SUBMITTED').trim().toUpperCase();
-          const isPassed =
+          const isOfferAccepted =
+            uStatus === 'OFFER ACCEPTED' ||
+            uStatus === 'OFFER_ACCEPTED' ||
+            uStatus === 'ACCEPTED' ||
+            uStatus === 'HIRED';
+          const isOfferDeclined =
+            uStatus === 'OFFER DECLINED' ||
+            uStatus === 'OFFER_DECLINED' ||
+            uStatus === 'DECLINED';
+          const isOfferExpired =
+            uStatus === 'OFFER EXPIRED' ||
+            uStatus === 'OFFER_EXPIRED' ||
+            uStatus === 'EXPIRED';
+          const isOfferSent =
+            uStatus === 'OFFER SENT' || uStatus === 'OFFER_SENT';
+          const isSelected = uStatus === 'SELECTED';
+          const isFinalInterview =
+            uStatus === 'FINAL INTERVIEW' || uStatus === 'FINAL INTERVIEW SCHEDULED';
+          const isAssessment =
+            uStatus === 'ASSESSMENT' ||
+            uStatus === 'ASSESSMENT ASSIGNED' ||
+            uStatus === 'ASSESSMENT COMPLETED';
+          const isPassedInitial =
             uStatus === 'PASSED INITIAL INTERVIEW' ||
             uStatus === 'PASSED' ||
-            uStatus === 'ACCEPTED' ||
             uStatus.includes('ENDORSED');
           const isWithdrawnHired =
             uStatus.includes('HIRED ELSEWHERE') || uStatus === 'WITHDRAWN_HIRED_ELSEWHERE';
@@ -336,11 +357,13 @@ export const apiSlice = createApi({
             uStatus === 'NOT_SELECTED' ||
             uStatus === 'REJECTED' ||
             uStatus === 'ARCHIVED' ||
-            uStatus === 'PASSED_OVER';
+            uStatus === 'PASSED_OVER' ||
+            uStatus === 'CLOSED';
           const isOnHold = uStatus === 'ON HOLD' || uStatus === 'ON_HOLD';
           const isInterviewed = uStatus === 'INTERVIEWED';
           const isInterviewScheduled =
             uStatus === 'INTERVIEW SCHEDULED' ||
+            uStatus === 'INITIAL INTERVIEW' ||
             uStatus === 'TECHNICAL INTERVIEW' ||
             uStatus === 'INTERVIEW' ||
             uStatus === 'SCHEDULED';
@@ -354,17 +377,55 @@ export const apiSlice = createApi({
           let group: 'active' | 'completed' | 'withdrawn' = 'active';
           let isReadOnly = false;
 
-          if (isPassed) {
-            formattedStatus = 'Passed Initial Interview – Endorsed for next stage';
+          if (isOfferAccepted) {
+            formattedStatus = 'Offer Accepted';
             statusColor = 'text-emerald-700 bg-emerald-50 border-emerald-200';
-            step = 5;
+            step = 8;
             group = 'completed';
             isReadOnly = true;
+          } else if (isOfferDeclined) {
+            formattedStatus = 'Offer Declined';
+            statusColor = 'text-slate-700 bg-slate-100 border-slate-200';
+            step = 8;
+            group = 'completed';
+            isReadOnly = true;
+          } else if (isOfferExpired) {
+            formattedStatus = 'Offer Expired';
+            statusColor = 'text-amber-800 bg-amber-50 border-amber-200';
+            step = 8;
+            group = 'completed';
+            isReadOnly = true;
+          } else if (isOfferSent) {
+            formattedStatus = 'Offer Sent';
+            statusColor = 'text-emerald-700 bg-emerald-50 border-emerald-200';
+            step = 8;
+            group = 'active';
+          } else if (isSelected) {
+            formattedStatus = 'Selected';
+            statusColor = 'text-emerald-700 bg-emerald-50 border-emerald-200';
+            step = 7;
+            group = 'active';
           } else if (isNotSelected) {
             formattedStatus = 'Not selected';
             statusColor = 'text-rose-700 bg-rose-50 border-rose-200';
-            step = 0;
+            step = 7;
             group = 'completed';
+            isReadOnly = true;
+          } else if (isFinalInterview) {
+            formattedStatus = 'Final Interview';
+            statusColor = 'text-violet-700 bg-violet-50 border-violet-200';
+            step = 6;
+            group = 'active';
+          } else if (isAssessment) {
+            formattedStatus = 'Assessment';
+            statusColor = 'text-indigo-700 bg-indigo-50 border-indigo-200';
+            step = 5;
+            group = 'active';
+          } else if (isPassedInitial) {
+            formattedStatus = 'Passed Initial Interview';
+            statusColor = 'text-teal-700 bg-teal-50 border-teal-200';
+            step = 5;
+            group = 'active';
           } else if (isWithdrawnHired) {
             formattedStatus = 'Withdrawn – hired elsewhere in company';
             statusColor = 'text-slate-600 bg-slate-100 border-slate-200';
@@ -383,12 +444,12 @@ export const apiSlice = createApi({
             step = 3;
             group = 'active';
           } else if (isInterviewed) {
-            formattedStatus = 'Initial Interview Result';
+            formattedStatus = 'Interviewed';
             statusColor = 'text-amber-700 bg-amber-50 border-amber-200';
-            step = 5;
+            step = 4;
             group = 'active';
           } else if (isInterviewScheduled) {
-            formattedStatus = 'Interview Scheduled';
+            formattedStatus = 'Initial Interview';
             statusColor = 'text-purple-700 bg-purple-50 border-purple-200';
             step = 4;
             group = 'active';
@@ -413,14 +474,14 @@ export const apiSlice = createApi({
             rawStatus: uStatus,
             group,
             isWithdrawn: isWithdrawn || isWithdrawnHired,
-            isPassed,
+            isPassed: isPassedInitial || isAssessment || isFinalInterview || isSelected || isOfferSent || isOfferAccepted,
             isNotSelected,
             isActive: group === 'active',
             isReadOnly,
             resolvedAt: app.resolved_at || null,
             statusColor,
             step,
-            totalSteps: 5,
+            totalSteps: 8,
             originalData: app
           };
         });

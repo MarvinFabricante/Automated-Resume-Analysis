@@ -36,60 +36,55 @@ const WelcomeHeader: React.FC<WelcomeHeaderProps> = ({ applicationCount = 0, int
     .join('') || 'C';
 
   return (
-    <div className="relative overflow-hidden bg-white border border-slate-200/80 rounded-2xl sm:rounded-3xl p-5 sm:p-7 md:p-8 shadow-xs mb-6 sm:mb-8">
-      {/* Subtle ambient gradient accents */}
-      <div className="absolute top-0 right-0 w-72 h-72 bg-gradient-to-bl from-[#D10043]/5 via-rose-50/40 to-transparent rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-8 left-1/4 w-60 h-24 bg-slate-100/50 rounded-full blur-2xl pointer-events-none" />
-
-      <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+    <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 mb-6">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         
         {/* Left Column: Greeting, Avatar & Summary */}
         <div className="flex items-start sm:items-center gap-4 min-w-0">
           {/* Avatar icon */}
-          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-[#D10043] to-rose-500 text-white font-black text-base sm:text-lg flex items-center justify-center shrink-0 shadow-md shadow-[#D10043]/20">
+          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-900 text-white font-semibold text-sm sm:text-base flex items-center justify-center shrink-0">
             {initials}
           </div>
 
-          <div className="space-y-1.5 min-w-0">
+          <div className="space-y-1 min-w-0">
             {/* Top metadata badges */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#D10043]/10 text-[#D10043] border border-[#D10043]/15">
-                <Sparkles size={11} className="animate-pulse" />
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                <Sparkles size={11} className="text-[#D10043]" />
                 Mariwasa Recruitment
               </span>
 
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-slate-500 bg-slate-50 border border-slate-200/60">
-                <Calendar size={12} className="text-slate-400" />
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium text-slate-500 bg-slate-50 border border-slate-200">
+                <Calendar size={11} className="text-slate-400" />
                 {todayFormatted}
               </span>
             </div>
 
             {/* Greeting Headline */}
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 tracking-tight leading-tight truncate">
-              {getGreeting()},{' '}
-              <span className="text-[#D10043]">{fullname}</span>
+            <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 leading-tight truncate">
+              {getGreeting()}, {fullname}
             </h1>
 
             {/* Subtitle */}
-            <p className="text-slate-500 text-xs sm:text-sm font-medium leading-relaxed max-w-xl">
+            <p className="text-slate-600 text-sm leading-relaxed max-w-xl">
               Track your applications, review interview updates, and explore opportunities at Mariwasa Siam Ceramics.
             </p>
 
             {/* Status Pills */}
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100/90 px-3 py-1 rounded-xl">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-md">
                 <span className={`w-2 h-2 rounded-full ${applicationCount > 0 ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-                <strong className="text-slate-900 font-black">{applicationCount}</strong>{' '}
+                <strong className="text-slate-900 font-semibold">{applicationCount}</strong>{' '}
                 Active {applicationCount === 1 ? 'Application' : 'Applications'}
               </span>
 
               {interviewCount > 0 ? (
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#D10043] bg-pink-50 border border-pink-200/60 px-3 py-1 rounded-xl">
-                  <span className="w-2 h-2 rounded-full bg-[#D10043] animate-ping" />
-                  <strong className="font-black">{interviewCount}</strong> Interview Scheduled
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#D10043] bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-md">
+                  <span className="w-2 h-2 rounded-full bg-[#D10043]" />
+                  <strong className="font-semibold">{interviewCount}</strong> Interview Scheduled
                 </span>
               ) : (
-                <span className="text-xs font-semibold text-slate-400 hidden sm:inline-block">
+                <span className="text-xs text-slate-500 hidden sm:inline-block">
                   • Profile ready for review
                 </span>
               )}
@@ -98,11 +93,11 @@ const WelcomeHeader: React.FC<WelcomeHeaderProps> = ({ applicationCount = 0, int
         </div>
 
         {/* Right Column: Touch-friendly Quick Actions */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0 pt-2 lg:pt-0 border-t sm:border-t-0 border-slate-100">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-200">
           <button
             type="button"
             onClick={() => navigate('/candidate/findjobs')}
-            className="px-5 py-3 rounded-xl bg-[#D10043] hover:bg-slate-900 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-sm shadow-[#D10043]/20 active:scale-[0.98] cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-[#D10043] hover:bg-[#b00038] text-white font-medium text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <Search size={14} />
             <span>Browse Open Roles</span>
@@ -112,9 +107,9 @@ const WelcomeHeader: React.FC<WelcomeHeaderProps> = ({ applicationCount = 0, int
           <button
             type="button"
             onClick={() => navigate('/candidate/applicationtracking')}
-            className="px-4 py-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-medium text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
-            <FileText size={14} className="text-slate-400" />
+            <FileText size={14} className="text-slate-500" />
             <span>Track Applications</span>
           </button>
         </div>

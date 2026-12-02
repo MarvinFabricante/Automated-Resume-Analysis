@@ -44,6 +44,172 @@ def _get_mime_type(filename: str) -> str:
     return mime_map.get(ext, "application/octet-stream")
 
 
+async def sync_physical_resume_to_job_application(
+    db: AsyncSession,
+    physical_resume: PhysicalResume,
+    data: Optional[Dict[str, Any]] = None,
+) -> Optional[Any]:
+    """
+    Ensure a PhysicalResume with a target_job_id has a corresponding JobApplication row
+    so it appears in Applicants Directory and All Candidate Database.
+    """
+    if not physical_resume.target_job_id:
+        return None
+
+    data = data or {}
+    parsed_data = physical_resume.parsed_data if isinstance(physical_resume.parsed_data, dict) else {}
+
+    from app.models.job_application import JobApplication
+    from app.services.job_matching_service import calculate_match_score
+    from app.services.requirement_rules import clean_list_items, normalize_requirement_text
+
+    cand_email = physical_resume.candidate_email or f"imported_{physical_resume.id}@walkin.mariwasa.local"
+    app_stmt = select(JobApplication).where(
+        and_(
+            JobApplication.job_id == physical_resume.target_job_id,
+            JobApplication.candidate_email == cand_email,
+        )
+    )
+    app_res = await db.execute(app_stmt)
+    existing_app = app_res.scalar_one_or_none()
+    if existing_app:
+        return existing_app
+
+    extracted = parsed_data or {}
+    user_skills = data.get("skills")
+    if isinstance(user_skills, str):
+        skills_val = clean_list_items(user_skills)
+    elif isinstance(user_skills, list):
+        skills_val = clean_list_items(user_skills)
+    else:
+        skills_val = clean_list_items(extracted.get("skills_list") or extracted.get("skills") or [])
+
+    clean_degree = (
+        normalize_requirement_text(data.get("degree"))
+        or normalize_requirement_text(extracted.get("degree"))
+        or normalize_requirement_text(extracted.get("highest_degree"))
+    )
+    clean_experience = (
+        normalize_requirement_text(data.get("experience"))
+        or normalize_requirement_text(extracted.get("experience"))
+    )
+    clean_certs_list = clean_list_items(
+        extracted.get("certifications_list") or extracted.get("certifications") or []
+    )
+    clean_certs_str = (
+        ", ".join(clean_certs_list)
+        if clean_certs_list
+        else normalize_requirement_text(extracted.get("certifications"))
+    )
+
+    match_profile = dict(extracted)
+    match_profile["skills_list"] = skills_val
+    match_profile["skills"] = ", ".join(skills_val) if isinstance(skills_val, list) else str(skills_val or "")
+    match_profile["degree"] = clean_degree or ""
+    if not normalize_requirement_text(match_profile.get("highest_degree")):
+        match_profile["highest_degree"] = clean_degree or ""
+    match_profile["experience"] = clean_experience or ""
+    match_profile["certifications"] = clean_certs_str or ""
+
+    match_res = None
+    target_job_title = physical_resume.target_job_title
+    try:
+        job_stmt = select(JobDescription).where(JobDescription.id == physical_resume.target_job_id)
+        job_res = await db.execute(job_stmt)
+        target_job_obj = job_res.scalar_one_or_none()
+        if target_job_obj:
+            target_job_title = target_job_title or target_job_obj.job_title
+            match_res = calculate_match_score(match_profile, target_job_obj)
+    except Exception as m_err:
+        logger.warning(f"Could not calculate match for imported resume: {m_err}")
+
+    match_score = (
+        (
+            match_res.get("match_score")
+            if match_res.get("match_score") is not None
+            else match_res.get("match_percentage")
+        )
+        if match_res
+        else None
+    )
+
+    import_origin = data.get("import_origin") or "Walk-in"
+    imported_by = data.get("imported_by") or "HR"
+
+    job_app = JobApplication(
+        job_id=physical_resume.target_job_id,
+        candidate_name=physical_resume.candidate_name,
+        candidate_email=cand_email,
+        contact_email=cand_email,
+        resume_email=cand_email,
+        phone=physical_resume.candidate_phone,
+        location=data.get("location") or extracted.get("location"),
+        job_title=normalize_requirement_text(extracted.get("job_title")) or target_job_title,
+        company=normalize_requirement_text(extracted.get("company")),
+        relevance=clean_experience or normalize_requirement_text(extracted.get("relevance")),
+        work_experiences=extracted.get("work_experiences") or [],
+        total_experience_months=extracted.get("total_experience_months") or 0,
+        degree=clean_degree,
+        college=normalize_requirement_text(extracted.get("college") or extracted.get("institution")),
+        education_entries=extracted.get("education_entries") or [],
+        highest_educational_attainment=(
+            normalize_requirement_text(extracted.get("highest_educational_attainment")) or clean_degree
+        ),
+        certifications=clean_certs_str,
+        candidate_certifications=(match_res.get("candidate_certifications") if match_res else None) or clean_certs_str,
+        skills=skills_val,
+        relevant_experience=match_res.get("relevant_experience") if match_res else None,
+        experience_gaps=match_res.get("experience_gaps") if match_res else None,
+        match_score=match_score,
+        skills_score=match_res.get("skills_score") if match_res else None,
+        experience_score=match_res.get("experience_score") if match_res else None,
+        education_score=match_res.get("education_score") if match_res else None,
+        certifications_score=match_res.get("certifications_score") if match_res else None,
+        completeness_score=match_res.get("completeness_score") if match_res else None,
+        applied_weights=match_res.get("applied_weights") if match_res else None,
+        skills_reason=match_res.get("skills_reason") if match_res else None,
+        experience_reason=match_res.get("experience_reason") if match_res else None,
+        education_reason=match_res.get("education_reason") if match_res else None,
+        certifications_reason=match_res.get("certifications_reason") if match_res else None,
+        required_degree=match_res.get("required_degree") if match_res else None,
+        candidate_degree=match_res.get("candidate_degree") if match_res else None,
+        required_certifications=match_res.get("required_certifications") if match_res else None,
+        resume_url=physical_resume.file_url,
+        matched_skills=match_res.get("matched_skills") if match_res else [],
+        missing_skills=match_res.get("missing_skills") if match_res else [],
+        strengths=match_res.get("strengths") if match_res else [],
+        weaknesses=match_res.get("weaknesses") if match_res else [],
+        ai_summary=match_res.get("ai_summary") if match_res else None,
+        source="Imported",
+        import_origin=import_origin,
+        imported_by=imported_by,
+        status="SUBMITTED",
+        created_at=physical_resume.created_at or datetime.utcnow(),
+        updated_at=datetime.utcnow(),
+    )
+    db.add(job_app)
+    await db.commit()
+    await db.refresh(job_app)
+    logger.info(f"Auto-created JobApplication #{job_app.id} for imported resume #{physical_resume.id}")
+
+    try:
+        from app.services.status_management_service import record_status_history
+        await record_status_history(
+            db=db,
+            application_id=job_app.id,
+            old_status="None",
+            new_status="Submitted",
+            changed_by=imported_by,
+            change_type="import",
+            reason=f"Resume imported via {import_origin}",
+            can_undo=False,
+        )
+    except Exception as hist_err:
+        logger.warning(f"Could not record status history for imported application: {hist_err}")
+
+    return job_app
+
+
 async def store_physical_resume(
     db: AsyncSession,
     file: UploadFile,
@@ -209,126 +375,7 @@ async def store_physical_resume(
     # Automatically create JobApplication so imported resumes enter the screening flow (Item 3)
     if physical_resume.target_job_id:
         try:
-            from app.models.job_application import JobApplication
-            from app.services.job_matching_service import calculate_match_score
-
-            cand_email = physical_resume.candidate_email or f"imported_{physical_resume.id}@walkin.mariwasa.local"
-            app_stmt = select(JobApplication).where(
-                and_(
-                    JobApplication.job_id == physical_resume.target_job_id,
-                    JobApplication.candidate_email == cand_email
-                )
-            )
-            app_res = await db.execute(app_stmt)
-            existing_app = app_res.scalar_one_or_none()
-
-            if not existing_app:
-                from app.services.requirement_rules import clean_list_items, normalize_requirement_text
-
-                extracted = parsed_data or {}
-                # Merge user-reviewed and edited fields over raw extraction, stripping no-value markers
-                user_skills = data.get("skills")
-                if isinstance(user_skills, str):
-                    skills_val = clean_list_items(user_skills)
-                elif isinstance(user_skills, list):
-                    skills_val = clean_list_items(user_skills)
-                else:
-                    skills_val = clean_list_items(extracted.get("skills_list") or extracted.get("skills") or [])
-
-                clean_degree = normalize_requirement_text(data.get("degree")) or normalize_requirement_text(extracted.get("degree")) or normalize_requirement_text(extracted.get("highest_degree"))
-                clean_experience = normalize_requirement_text(data.get("experience")) or normalize_requirement_text(extracted.get("experience"))
-                clean_certs_list = clean_list_items(extracted.get("certifications_list") or extracted.get("certifications") or [])
-                clean_certs_str = ", ".join(clean_certs_list) if clean_certs_list else normalize_requirement_text(extracted.get("certifications"))
-
-                match_profile = dict(extracted)
-                match_profile["skills_list"] = skills_val
-                match_profile["skills"] = ", ".join(skills_val) if isinstance(skills_val, list) else str(skills_val or "")
-                match_profile["degree"] = clean_degree or ""
-                if not normalize_requirement_text(match_profile.get("highest_degree")):
-                    match_profile["highest_degree"] = clean_degree or ""
-                match_profile["experience"] = clean_experience or ""
-                match_profile["certifications"] = clean_certs_str or ""
-
-                match_res = None
-                try:
-                    job_stmt = select(JobDescription).where(JobDescription.id == physical_resume.target_job_id)
-                    job_res = await db.execute(job_stmt)
-                    target_job_obj = job_res.scalar_one_or_none()
-                    if target_job_obj:
-                        match_res = calculate_match_score(match_profile, target_job_obj)
-                except Exception as m_err:
-                    logger.warning(f"Could not calculate match for imported resume: {m_err}")
-
-                match_score = (match_res.get("match_score") if match_res.get("match_score") is not None else match_res.get("match_percentage")) if match_res else None
-
-                job_app = JobApplication(
-                    job_id=physical_resume.target_job_id,
-                    candidate_name=physical_resume.candidate_name,
-                    candidate_email=cand_email,
-                    phone=physical_resume.candidate_phone,
-                    location=data.get("location") or extracted.get("location"),
-                    job_title=normalize_requirement_text(extracted.get("job_title")) or target_job_title,
-                    company=normalize_requirement_text(extracted.get("company")),
-                    relevance=clean_experience or normalize_requirement_text(extracted.get("relevance")),
-                    work_experiences=extracted.get("work_experiences") or [],
-                    total_experience_months=extracted.get("total_experience_months") or 0,
-                    years_experience=extracted.get("years_experience"),
-                    degree=clean_degree,
-                    college=normalize_requirement_text(extracted.get("college") or extracted.get("institution")),
-                    education_entries=extracted.get("education_entries") or [],
-                    highest_educational_attainment=normalize_requirement_text(extracted.get("highest_educational_attainment")) or clean_degree,
-                    certifications=clean_certs_str,
-                    candidate_certifications=(match_res.get("candidate_certifications") if match_res else None) or clean_certs_str,
-                    skills=skills_val,
-                    relevant_experience=match_res.get("relevant_experience") if match_res else None,
-                    experience_gaps=match_res.get("experience_gaps") if match_res else None,
-                    match_score=match_score,
-                    skills_score=match_res.get("skills_score") if match_res else None,
-                    experience_score=match_res.get("experience_score") if match_res else None,
-                    education_score=match_res.get("education_score") if match_res else None,
-                    certifications_score=match_res.get("certifications_score") if match_res else None,
-                    completeness_score=match_res.get("completeness_score") if match_res else None,
-                    applied_weights=match_res.get("applied_weights") if match_res else None,
-                    skills_reason=match_res.get("skills_reason") if match_res else None,
-                    experience_reason=match_res.get("experience_reason") if match_res else None,
-                    education_reason=match_res.get("education_reason") if match_res else None,
-                    certifications_reason=match_res.get("certifications_reason") if match_res else None,
-                    required_degree=match_res.get("required_degree") if match_res else None,
-                    candidate_degree=match_res.get("candidate_degree") if match_res else None,
-                    required_certifications=match_res.get("required_certifications") if match_res else None,
-                    resume_url=physical_resume.file_url,
-                    matched_skills=match_res.get("matched_skills") if match_res else [],
-                    missing_skills=match_res.get("missing_skills") if match_res else [],
-                    strengths=match_res.get("strengths") if match_res else [],
-                    weaknesses=match_res.get("weaknesses") if match_res else [],
-                    ai_summary=match_res.get("ai_summary") if match_res else None,
-                    source="Imported",
-                    import_origin=data.get("import_origin") or "Walk-in",
-                    imported_by=data.get("imported_by") or "HR",
-                    status="SUBMITTED",
-                    created_at=datetime.utcnow(),
-                    updated_at=datetime.utcnow()
-                )
-                db.add(job_app)
-                await db.commit()
-                await db.refresh(job_app)
-                logger.info(f"Auto-created JobApplication #{job_app.id} for imported resume #{physical_resume.id}")
-
-                # Record status history for the newly imported application
-                try:
-                    from app.services.status_management_service import record_status_history
-                    await record_status_history(
-                        db=db,
-                        application_id=job_app.id,
-                        old_status="None",
-                        new_status="Submitted",
-                        changed_by=data.get("imported_by") or "HR",
-                        change_type="import",
-                        reason=f"Resume imported via {data.get('import_origin') or 'Walk-in'}",
-                        can_undo=False
-                    )
-                except Exception as hist_err:
-                    logger.warning(f"Could not record status history for imported application: {hist_err}")
+            await sync_physical_resume_to_job_application(db, physical_resume, data=data)
         except Exception as app_create_err:
             logger.warning(f"Could not auto-create JobApplication for imported resume: {app_create_err}")
 
@@ -355,6 +402,8 @@ async def store_physical_resume(
     await clear_cache_pattern("physical_resumes*")
     await clear_cache_pattern("job_applications*")
     await clear_cache_pattern("applications*")
+    await clear_cache_pattern("all_apps*")
+    await clear_cache_pattern("job_apps*")
     await clear_cache_pattern("hr_*")
     return physical_resume
 

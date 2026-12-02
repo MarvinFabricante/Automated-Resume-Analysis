@@ -54,6 +54,8 @@ const TakeAssessmentFlow: React.FC = () => {
   const [loadingNativeSchema, setLoadingNativeSchema] = useState(false);
   const [nativeAnswers, setNativeAnswers] = useState<Record<string, string[]>>({});
   const [submittingNative, setSubmittingNative] = useState(false);
+  const [showSubmitConfirmModal, setShowSubmitConfirmModal] = useState(false);
+  const [showClearConfirmModal, setShowClearConfirmModal] = useState(false);
 
   const storageKey = `${REMINDER_STORAGE_PREFIX}${applicationId}`;
 
@@ -172,7 +174,7 @@ const TakeAssessmentFlow: React.FC = () => {
     });
   };
 
-  const handleSubmitNativeAssessment = async (e: React.FormEvent) => {
+  const handleRequestSubmitNativeAssessment = (e: React.FormEvent) => {
     e.preventDefault();
     if (!applicationId || !nativeSchema) return;
 
@@ -188,10 +190,17 @@ const TakeAssessmentFlow: React.FC = () => {
       return;
     }
 
+    setShowSubmitConfirmModal(true);
+  };
+
+  const handleConfirmSubmitNativeAssessment = async () => {
+    if (!applicationId || !nativeSchema) return;
+
     setSubmittingNative(true);
     try {
       const updated = await assessmentService.submitMyNativeAssessment(applicationId, nativeAnswers);
       setAssessment(updated);
+      setShowSubmitConfirmModal(false);
       toast.success('Assessment submitted successfully!');
     } catch (err: any) {
       toast.error(
@@ -443,51 +452,93 @@ const TakeAssessmentFlow: React.FC = () => {
                         <span>Loading assessment questions...</span>
                       </div>
                     ) : nativeSchema?.available ? (
-                      <form
-                        onSubmit={handleSubmitNativeAssessment}
-                        data-testid="native-embedded-assessment-form"
-                        className="space-y-5"
-                      >
-                        {/* Form Header + Auto-linked Candidate Identity */}
-                        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-                          <div className="h-2 bg-[#D10043]" />
-                          <div className="p-5 sm:p-6 space-y-3">
-                            <h2 className="text-lg sm:text-xl font-bold text-slate-900">
-                              {nativeSchema.form_title || assessment.job_title || 'Assessment'}
-                            </h2>
-                            {nativeSchema.form_description && (
-                              <p className="text-sm text-slate-600 whitespace-pre-line">
-                                {nativeSchema.form_description}
-                              </p>
-                            )}
-                            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                Signed in as {nativeSchema.candidate_email || 'your candidate account'}
+                      <div className="rounded-xl border border-[#dadce0] bg-[#F0EBF8] px-3 sm:px-6 py-5 sm:py-7">
+                        <form
+                          onSubmit={handleRequestSubmitNativeAssessment}
+                          data-testid="native-embedded-assessment-form"
+                          className="max-w-[640px] mx-auto space-y-3"
+                        >
+                          {/* Google Forms Title Card */}
+                          <div className="rounded-lg border border-[#dadce0] bg-white overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+                            <div className="h-[10px] bg-[#673AB7]" />
+                            <div className="px-6 pt-5 pb-4 space-y-2.5">
+                              <h2 className="text-[24px] sm:text-[28px] font-normal text-[#202124] leading-tight">
+                                {nativeSchema.form_title || assessment.job_title || 'Assessment'}
+                              </h2>
+                              {nativeSchema.form_description && (
+                                <p className="text-[14px] text-[#202124] whitespace-pre-line leading-relaxed">
+                                  {nativeSchema.form_description}
+                                </p>
+                              )}
+                            </div>
+
+                            {/* Google Account Identity Row (Auto-assigned to candidate's Google account) */}
+                            <div className="px-6 py-3 border-t border-[#dadce0] flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="font-semibold text-[#3c4043] truncate">
+                                  {nativeSchema.candidate_email || 'your candidate account'}
+                                </span>
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E8F5E9] text-[#1E8E3E] text-[11px] font-medium">
+                                  <Check className="w-3 h-3" />
+                                  Automatically linked
+                                </span>
+                              </div>
+                              <span className="text-[12px] text-[#5f6368]">
+                                Google Forms
                               </span>
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 font-mono font-semibold">
-                                Code: {nativeSchema.application_code} (Auto-linked)
+                            </div>
+
+                            <div className="px-6 py-2.5 border-t border-[#dadce0] text-[13px] text-[#d93025]">
+                              * Indicates required question
+                            </div>
+                          </div>
+
+                          {/* Auto-linked Email Card (Google Forms style) */}
+                          <div className="rounded-lg border border-[#dadce0] bg-white px-6 py-5 space-y-3">
+                            <p className="text-[15px] text-[#202124]">
+                              Email <span className="text-[#d93025]">*</span>
+                            </p>
+                            <div className="flex items-center gap-3 text-[14px] text-[#202124]">
+                              <input
+                                type="checkbox"
+                                checked
+                                readOnly
+                                className="w-4 h-4 accent-[#673AB7] rounded"
+                              />
+                              <span>
+                                Record <strong className="font-medium">{nativeSchema.candidate_email}</strong> as the email to be included with my response
                               </span>
                             </div>
                           </div>
-                        </div>
 
-                        {/* Questions */}
-                        <div className="space-y-4">
+                          {/* Auto-linked Application Code Card (Google Forms style) */}
+                          <div className="rounded-lg border border-[#dadce0] bg-white px-6 py-5 space-y-3">
+                            <p className="text-[15px] text-[#202124]">
+                              Application code <span className="text-[#d93025]">*</span>
+                            </p>
+                            <input
+                              type="text"
+                              value={nativeSchema.application_code}
+                              readOnly
+                              className="w-full sm:w-1/2 border-0 border-b border-[#dadce0] bg-transparent pb-1.5 text-[14px] font-mono text-[#202124] focus:outline-none focus:border-b-2 focus:border-[#673AB7]"
+                            />
+                          </div>
+
+                          {/* Questions */}
                           {nativeSchema.questions.map((item, idx) => {
                             if (item.kind === 'section') {
                               return (
                                 <div
                                   key={`sec-${idx}`}
-                                  className="rounded-xl border border-slate-200 bg-slate-50 p-4 sm:p-5"
+                                  className="rounded-lg border border-[#dadce0] bg-white overflow-hidden"
                                 >
-                                  {item.title && (
-                                    <h3 className="text-base font-bold text-slate-900">{item.title}</h3>
-                                  )}
+                                  <div className="bg-[#673AB7] px-6 py-2.5 text-white text-[14px] font-medium">
+                                    {item.title || 'Section'}
+                                  </div>
                                   {item.description && (
-                                    <p className="text-xs sm:text-sm text-slate-600 mt-1 whitespace-pre-line">
+                                    <div className="px-6 py-3.5 text-[14px] text-[#202124] whitespace-pre-line">
                                       {item.description}
-                                    </p>
+                                    </div>
                                   )}
                                 </div>
                               );
@@ -500,30 +551,26 @@ const TakeAssessmentFlow: React.FC = () => {
                             return (
                               <div
                                 key={qid}
-                                className="rounded-xl border border-slate-200 bg-white p-5 space-y-3"
+                                className="rounded-lg border border-[#dadce0] bg-white px-6 py-5 space-y-3.5"
                               >
                                 <div>
-                                  <p className="text-sm sm:text-base font-semibold text-slate-900">
+                                  <p className="text-[15px] text-[#202124] leading-snug">
                                     {item.title}
-                                    {item.required && <span className="text-rose-600 ml-1">*</span>}
+                                    {item.required && <span className="text-[#d93025] ml-1">*</span>}
                                   </p>
                                   {item.description && (
-                                    <p className="text-xs text-slate-500 mt-1 whitespace-pre-line">
+                                    <p className="text-[13px] text-[#5f6368] mt-1 whitespace-pre-line">
                                       {item.description}
                                     </p>
                                   )}
                                 </div>
 
                                 {qType === 'RADIO' && (
-                                  <div className="space-y-2 pt-1">
+                                  <div className="space-y-2.5 pt-0.5">
                                     {(item.options || []).map((opt) => (
                                       <label
                                         key={opt}
-                                        className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                                          selected[0] === opt
-                                            ? 'border-[#D10043] bg-rose-50/40'
-                                            : 'border-slate-200 hover:bg-slate-50'
-                                        }`}
+                                        className="flex items-start gap-3 py-1 cursor-pointer group"
                                       >
                                         <input
                                           type="radio"
@@ -531,32 +578,32 @@ const TakeAssessmentFlow: React.FC = () => {
                                           value={opt}
                                           checked={selected[0] === opt}
                                           onChange={() => setSingleAnswer(qid, opt)}
-                                          className="mt-0.5 accent-[#D10043]"
+                                          className="mt-0.5 w-[18px] h-[18px] accent-[#673AB7] cursor-pointer shrink-0"
                                         />
-                                        <span className="text-sm text-slate-800">{opt}</span>
+                                        <span className="text-[14px] text-[#202124] leading-snug group-hover:text-black">
+                                          {opt}
+                                        </span>
                                       </label>
                                     ))}
                                   </div>
                                 )}
 
                                 {qType === 'CHECKBOX' && (
-                                  <div className="space-y-2 pt-1">
+                                  <div className="space-y-2.5 pt-0.5">
                                     {(item.options || []).map((opt) => (
                                       <label
                                         key={opt}
-                                        className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                                          selected.includes(opt)
-                                            ? 'border-[#D10043] bg-rose-50/40'
-                                            : 'border-slate-200 hover:bg-slate-50'
-                                        }`}
+                                        className="flex items-start gap-3 py-1 cursor-pointer group"
                                       >
                                         <input
                                           type="checkbox"
                                           checked={selected.includes(opt)}
                                           onChange={() => toggleCheckboxAnswer(qid, opt)}
-                                          className="mt-0.5 accent-[#D10043]"
+                                          className="mt-0.5 w-[18px] h-[18px] accent-[#673AB7] cursor-pointer shrink-0"
                                         />
-                                        <span className="text-sm text-slate-800">{opt}</span>
+                                        <span className="text-[14px] text-[#202124] leading-snug group-hover:text-black">
+                                          {opt}
+                                        </span>
                                       </label>
                                     ))}
                                   </div>
@@ -566,9 +613,9 @@ const TakeAssessmentFlow: React.FC = () => {
                                   <select
                                     value={selected[0] || ''}
                                     onChange={(e) => setSingleAnswer(qid, e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#D10043]"
+                                    className="w-full sm:w-2/3 rounded border border-[#dadce0] bg-white px-3 py-2.5 text-[14px] text-[#202124] focus:outline-none focus:border-[#673AB7]"
                                   >
-                                    <option value="">Select an answer...</option>
+                                    <option value="">Choose</option>
                                     {(item.options || []).map((opt) => (
                                       <option key={opt} value={opt}>
                                         {opt}
@@ -578,40 +625,39 @@ const TakeAssessmentFlow: React.FC = () => {
                                 )}
 
                                 {qType === 'SCALE' && (
-                                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                                  <div className="flex flex-wrap items-center gap-3 pt-1">
                                     {item.low_label && (
-                                      <span className="text-xs text-slate-500 mr-1">{item.low_label}</span>
+                                      <span className="text-[13px] text-[#5f6368]">{item.low_label}</span>
                                     )}
                                     {Array.from(
                                       { length: Math.max(1, (item.high || 5) - (item.low || 1) + 1) },
                                       (_, i) => String((item.low || 1) + i)
                                     ).map((val) => (
-                                      <button
-                                        key={val}
-                                        type="button"
-                                        onClick={() => setSingleAnswer(qid, val)}
-                                        className={`w-10 h-10 rounded-xl border text-sm font-bold cursor-pointer transition-colors ${
-                                          selected[0] === val
-                                            ? 'border-[#D10043] bg-[#D10043] text-white'
-                                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                                        }`}
-                                      >
-                                        {val}
-                                      </button>
+                                      <label key={val} className="flex flex-col items-center gap-1.5 cursor-pointer">
+                                        <span className="text-[13px] text-[#202124]">{val}</span>
+                                        <input
+                                          type="radio"
+                                          name={`q_${qid}`}
+                                          value={val}
+                                          checked={selected[0] === val}
+                                          onChange={() => setSingleAnswer(qid, val)}
+                                          className="w-[18px] h-[18px] accent-[#673AB7] cursor-pointer"
+                                        />
+                                      </label>
                                     ))}
                                     {item.high_label && (
-                                      <span className="text-xs text-slate-500 ml-1">{item.high_label}</span>
+                                      <span className="text-[13px] text-[#5f6368]">{item.high_label}</span>
                                     )}
                                   </div>
                                 )}
 
                                 {qType === 'PARAGRAPH' && (
                                   <textarea
-                                    rows={4}
+                                    rows={3}
                                     value={selected[0] || ''}
                                     onChange={(e) => setSingleAnswer(qid, e.target.value)}
-                                    placeholder="Type your answer here..."
-                                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#D10043]"
+                                    placeholder="Your answer"
+                                    className="w-full border-0 border-b border-[#dadce0] bg-transparent pb-1.5 text-[14px] text-[#202124] placeholder:text-[#80868b] focus:outline-none focus:border-b-2 focus:border-[#673AB7] resize-y"
                                   />
                                 )}
 
@@ -620,34 +666,36 @@ const TakeAssessmentFlow: React.FC = () => {
                                     type={qType === 'DATE' ? 'date' : qType === 'TIME' ? 'time' : 'text'}
                                     value={selected[0] || ''}
                                     onChange={(e) => setSingleAnswer(qid, e.target.value)}
-                                    placeholder="Type your answer here..."
-                                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#D10043]"
+                                    placeholder="Your answer"
+                                    className="w-full sm:w-2/3 border-0 border-b border-[#dadce0] bg-transparent pb-1.5 text-[14px] text-[#202124] placeholder:text-[#80868b] focus:outline-none focus:border-b-2 focus:border-[#673AB7]"
                                   />
                                 )}
                               </div>
                             );
                           })}
-                        </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-                          <p className="text-xs text-slate-500">
-                            Your answers will be submitted directly under <strong>{nativeSchema.candidate_email}</strong> with code <strong>{nativeSchema.application_code}</strong>.
-                          </p>
-                          <button
-                            type="submit"
-                            disabled={submittingNative}
-                            data-testid="submit-native-assessment-btn"
-                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D10043] hover:bg-slate-900 text-white text-xs sm:text-sm font-bold transition-colors disabled:opacity-60 cursor-pointer"
-                          >
-                            {submittingNative ? (
-                              <Loader2 className="w-4 h-4 animate-spin" />
-                            ) : (
-                              <CheckCircle2 className="w-4 h-4" />
-                            )}
-                            <span>{submittingNative ? 'Submitting...' : 'Submit Assessment'}</span>
-                          </button>
-                        </div>
-                      </form>
+                          {/* Google Forms Footer Actions */}
+                          <div className="flex items-center justify-between pt-2">
+                            <button
+                              type="submit"
+                              disabled={submittingNative}
+                              data-testid="submit-native-assessment-btn"
+                              className="inline-flex items-center gap-2 px-6 py-2.5 rounded bg-[#673AB7] hover:bg-[#5e35b1] text-white text-[14px] font-medium shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
+                            >
+                              {submittingNative && <Loader2 className="w-4 h-4 animate-spin" />}
+                              <span>{submittingNative ? 'Submitting...' : 'Submit'}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setShowClearConfirmModal(true)}
+                              className="text-[14px] font-medium text-[#673AB7] hover:bg-[#673AB7]/10 px-3 py-1.5 rounded transition-colors cursor-pointer"
+                            >
+                              Clear form
+                            </button>
+                          </div>
+                        </form>
+                      </div>
                     ) : (
                       <>
                         <div className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
@@ -711,6 +759,128 @@ const TakeAssessmentFlow: React.FC = () => {
         allowDontShowAgain={false}
         primaryLabel="Open assessment"
       />
+
+      {/* Styled In-App Confirmation Modal: Submit Assessment */}
+      {showSubmitConfirmModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="assessment-submit-confirm-title"
+          onClick={() => {
+            if (!submittingNative) setShowSubmitConfirmModal(false);
+          }}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-[#673AB7]/10 border border-[#673AB7]/20 text-[#673AB7] flex items-center justify-center shrink-0">
+                <ClipboardCheck className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3
+                  id="assessment-submit-confirm-title"
+                  className="text-base font-semibold text-slate-900"
+                >
+                  Submit Assessment?
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
+                  Your registered account email
+                  {nativeSchema?.candidate_email && (
+                    <>
+                      {' '}
+                      <span className="font-semibold text-slate-900">
+                        ({nativeSchema.candidate_email})
+                      </span>
+                    </>
+                  )}{' '}
+                  and Application Code{' '}
+                  <span className="font-mono font-semibold text-slate-900">
+                    {nativeSchema?.application_code || assessment?.application_code}
+                  </span>{' '}
+                  will be recorded with your response. Once submitted, you cannot edit your answers.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={submittingNative}
+                onClick={() => setShowSubmitConfirmModal(false)}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={submittingNative}
+                onClick={handleConfirmSubmitNativeAssessment}
+                data-testid="confirm-submit-native-assessment-btn"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#673AB7] hover:bg-[#5e35b1] text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {submittingNative && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{submittingNative ? 'Submitting...' : 'Submit Assessment'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Styled In-App Confirmation Modal: Clear Form */}
+      {showClearConfirmModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="assessment-clear-confirm-title"
+          onClick={() => setShowClearConfirmModal(false)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+                <AlertCircle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3
+                  id="assessment-clear-confirm-title"
+                  className="text-base font-semibold text-slate-900"
+                >
+                  Clear Form?
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
+                  This will remove all of your selected answers on this assessment form. Your email and application code will remain linked automatically.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowClearConfirmModal(false)}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNativeAnswers({});
+                  setShowClearConfirmModal(false);
+                }}
+                className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+              >
+                Clear Answers
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
