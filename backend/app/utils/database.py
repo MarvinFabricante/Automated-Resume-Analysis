@@ -171,6 +171,11 @@ async def init_db():
                     sync_conn.execute(text("ALTER TABLE job_applications ADD COLUMN contact_email VARCHAR"))
                 except Exception:
                     pass
+                # job_descriptions.eligibility_threshold must be nullable (optional per-job override)
+                try:
+                    sync_conn.execute(text("ALTER TABLE job_descriptions ALTER COLUMN eligibility_threshold DROP NOT NULL"))
+                except Exception:
+                    pass
 
             await conn.run_sync(_check_and_add_columns)
             

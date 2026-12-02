@@ -2016,6 +2016,10 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                       <div className="flex items-center gap-2 bg-white/80 p-3 rounded-xl border border-slate-200 text-xs text-slate-600 font-semibold">
                         <span>No skills marked as failed. Unconfirmed skills remain neutral until the applicant confirms them.</span>
                       </div>
+                    ) : matchedSkills.length === 0 ? (
+                      <div className="flex items-center gap-2 bg-white/80 p-3 rounded-xl border border-slate-200 text-xs text-slate-600 font-semibold">
+                        <span>No required skills specified for this position.</span>
+                      </div>
                     ) : (
                       <div className="flex items-center gap-2 bg-white/80 p-3 rounded-xl border border-emerald-200 text-xs text-emerald-700 font-semibold">
                         <CheckCircle size={14} className="text-emerald-500" />

@@ -49,8 +49,14 @@ const STAGES = [
   { id: 'Shortlisted', label: 'Shortlisted', color: 'border-purple-200 bg-purple-50/50' },
   { id: 'Interview Scheduled', label: 'Interview Scheduled', color: 'border-blue-200 bg-blue-50/50' },
   { id: 'Interviewed', label: 'Interviewed', color: 'border-amber-200 bg-amber-50/50' },
-  { id: 'Outcome', label: 'Initial Interview Result', color: 'border-emerald-200 bg-emerald-50/50' },
+  { id: 'Passed initial interview', label: 'Passed Initial', color: 'border-teal-200 bg-teal-50/50' },
+  { id: 'Assessment', label: 'Assessment', color: 'border-indigo-200 bg-indigo-50/50' },
+  { id: 'Final Interview', label: 'Final Interview', color: 'border-violet-200 bg-violet-50/50' },
+  { id: 'Decision', label: 'Decision', color: 'border-slate-300 bg-slate-50/80' },
+  { id: 'Job Offer', label: 'Job Offer', color: 'border-emerald-200 bg-emerald-50/50' },
 ];
+
+const OFFER_STAGES = new Set(['offer sent', 'offer accepted', 'offer declined', 'offer expired']);
 
 const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
   rosterId,
@@ -85,6 +91,12 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
     candidateName: string;
     jobTitle: string;
   } | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    type: 'not_selected' | 'remove';
+    applicationId: number | string;
+    candidateName: string;
+  } | null>(null);
+  const [isConfirmingAction, setIsConfirmingAction] = useState<boolean>(false);
 
   if (!isOpen) return null;
 
@@ -135,24 +147,38 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
     }
   };
 
-  const handleRemove = async (applicationId: number | string) => {
-    if (!window.confirm('Remove this applicant from this shortlist roster? Their status will return to Under Review unless they are in another roster.')) {
-      return;
-    }
+  const handleRemove = (applicationId: number | string, candidateName: string) => {
+    setConfirmAction({
+      type: 'remove',
+      applicationId,
+      candidateName,
+    });
+  };
+
+  const handleConfirmActionExecute = async () => {
+    if (!confirmAction) return;
+    setIsConfirmingAction(true);
     try {
-      await removeCandidate({
-        rosterId,
-        applicationId,
-      }).unwrap();
-      refetch();
+      if (confirmAction.type === 'not_selected') {
+        await handleSetStage(confirmAction.applicationId, 'Not selected');
+      } else if (confirmAction.type === 'remove') {
+        await removeCandidate({
+          rosterId,
+          applicationId: confirmAction.applicationId,
+        }).unwrap();
+        refetch();
+      }
+      setConfirmAction(null);
     } catch (err) {
-      console.error('Failed to remove applicant from roster:', err);
+      console.error('Failed to complete roster action:', err);
+    } finally {
+      setIsConfirmingAction(false);
     }
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl shadow-2xl max-w-6xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200">
+      <div className="bg-white rounded-3xl shadow-2xl max-w-[95vw] xl:max-w-[1440px] w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200">
         {/* Modal Header */}
         <div className="px-6 py-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-slate-50 to-white shrink-0">
           <div>
@@ -379,14 +405,17 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
           </div>
         )}
 
-        {/* ─── PIPELINE STAGES BOARD ─── */}
-        <div className="flex-1 overflow-x-auto p-6 bg-slate-50/50">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 min-w-[900px] h-full items-start">
+        {/* ─── PIPELINE STAGES BOARD (Shortlisted -> Job Offer) ─── */}
+        <div className="flex-1 overflow-x-auto p-5 bg-slate-50/50">
+          <div className="flex gap-3.5 min-w-max h-full items-start pb-2">
             {STAGES.map((st) => {
               const stageItems = filteredItems.filter((i: any) => {
                 const stNorm = String(i.stage || '').trim().toLowerCase();
-                if (st.id === 'Outcome') {
-                  return stNorm === 'passed initial interview' || stNorm === 'not selected';
+                if (st.id === 'Decision') {
+                  return stNorm === 'selected' || stNorm === 'not selected';
+                }
+                if (st.id === 'Job Offer') {
+                  return OFFER_STAGES.has(stNorm);
                 }
                 return stNorm === st.id.toLowerCase();
               });
@@ -394,7 +423,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
               return (
                 <div
                   key={st.id}
-                  className={`rounded-2xl border ${st.color} p-4 flex flex-col max-h-[68vh] shadow-2xs`}
+                  className={`w-[265px] shrink-0 rounded-2xl border ${st.color} p-3.5 flex flex-col max-h-[68vh] shadow-2xs`}
                 >
                   {/* Column Stage Header */}
                   <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-200/80">
@@ -479,22 +508,79 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                               </div>
                             )}
 
-                            {/* Outcome Badge if in Outcome stage */}
-                            {(item.stage === 'Passed initial interview' || item.stage === 'Not selected' || item.stage === 'Not Selected') && (
-                              <div className="pt-1">
-                                {item.stage === 'Passed initial interview' ? (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                    <Check size={11} />
-                                    <span>Passed Initial Interview</span>
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 border border-rose-200">
-                                    <XCircle size={11} />
-                                    <span>Not Selected</span>
-                                  </span>
-                                )}
-                              </div>
-                            )}
+                            {/* Stage / Outcome Badge */}
+                            {(() => {
+                              const stNorm = String(item.stage || '').trim().toLowerCase();
+                              if (stNorm === 'passed initial interview') {
+                                return (
+                                  <div className="pt-1">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-teal-100 text-teal-800 border border-teal-200">
+                                      <Check size={11} />
+                                      <span>Passed Initial Interview</span>
+                                    </span>
+                                  </div>
+                                );
+                              }
+                              if (stNorm === 'assessment') {
+                                return (
+                                  <div className="pt-1">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 border border-indigo-200">
+                                      <FileText size={11} />
+                                      <span>Assessment</span>
+                                    </span>
+                                  </div>
+                                );
+                              }
+                              if (stNorm === 'final interview') {
+                                return (
+                                  <div className="pt-1">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-violet-100 text-violet-800 border border-violet-200">
+                                      <Calendar size={11} />
+                                      <span>Final Interview</span>
+                                    </span>
+                                  </div>
+                                );
+                              }
+                              if (stNorm === 'selected') {
+                                return (
+                                  <div className="pt-1">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                      <CheckCircle2 size={11} />
+                                      <span>Selected</span>
+                                    </span>
+                                  </div>
+                                );
+                              }
+                              if (stNorm === 'not selected') {
+                                return (
+                                  <div className="pt-1">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 border border-rose-200">
+                                      <XCircle size={11} />
+                                      <span>Not Selected</span>
+                                    </span>
+                                  </div>
+                                );
+                              }
+                              if (OFFER_STAGES.has(stNorm)) {
+                                const badgeClass =
+                                  stNorm === 'offer accepted'
+                                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                    : stNorm === 'offer declined'
+                                      ? 'bg-rose-100 text-rose-800 border-rose-200'
+                                      : stNorm === 'offer expired'
+                                        ? 'bg-amber-100 text-amber-800 border-amber-200'
+                                        : 'bg-blue-100 text-blue-800 border-blue-200';
+                                return (
+                                  <div className="pt-1">
+                                    <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md border ${badgeClass}`}>
+                                      <CheckCircle2 size={11} />
+                                      <span>{item.stage}</span>
+                                    </span>
+                                  </div>
+                                );
+                              }
+                              return null;
+                            })()}
 
                             {/* Quick Stage Controls */}
                             <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5 justify-between">
@@ -561,11 +647,13 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        if (window.confirm(`Are you sure you want to mark ${candName} as Not Selected? This will update their application status to Not Selected.`)) {
-                                          handleSetStage(item.application_id, 'Not selected');
-                                        }
-                                      }}
+                                      onClick={() =>
+                                        setConfirmAction({
+                                          type: 'not_selected',
+                                          applicationId: item.application_id,
+                                          candidateName: candName,
+                                        })
+                                      }
                                       className="text-[10px] font-bold px-2 py-1 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-lg transition-colors cursor-pointer"
                                     >
                                       Not Selected
@@ -573,7 +661,105 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                   </>
                                 )}
 
-                                {(item.stage === 'Passed initial interview' || item.stage === 'Not selected' || item.stage === 'Not Selected') && (
+                                {item.stage === 'Passed initial interview' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSetStage(item.application_id, 'Assessment')}
+                                      className="text-[10px] font-bold px-2 py-1 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg transition-colors cursor-pointer"
+                                    >
+                                      Assessment
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSetStage(item.application_id, 'Final Interview')}
+                                      className="text-[10px] font-bold px-2 py-1 bg-violet-50 text-violet-700 hover:bg-violet-100 rounded-lg transition-colors cursor-pointer"
+                                    >
+                                      Final Interview
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSetStage(item.application_id, 'Interviewed')}
+                                      className="text-[10px] font-bold px-2 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                                      title="Revert back to Interviewed stage"
+                                    >
+                                      Undo
+                                    </button>
+                                  </>
+                                )}
+
+                                {item.stage === 'Assessment' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSetStage(item.application_id, 'Final Interview')}
+                                      className="text-[10px] font-bold px-2 py-1 bg-violet-50 text-violet-700 hover:bg-violet-100 rounded-lg transition-colors cursor-pointer"
+                                    >
+                                      Final Interview
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setConfirmAction({
+                                          type: 'not_selected',
+                                          applicationId: item.application_id,
+                                          candidateName: candName,
+                                        })
+                                      }
+                                      className="text-[10px] font-bold px-2 py-1 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-lg transition-colors cursor-pointer"
+                                    >
+                                      Not Selected
+                                    </button>
+                                  </>
+                                )}
+
+                                {item.stage === 'Final Interview' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSetStage(item.application_id, 'Selected')}
+                                      className="text-[10px] font-bold px-2 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
+                                    >
+                                      Selected
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setConfirmAction({
+                                          type: 'not_selected',
+                                          applicationId: item.application_id,
+                                          candidateName: candName,
+                                        })
+                                      }
+                                      className="text-[10px] font-bold px-2 py-1 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-lg transition-colors cursor-pointer"
+                                    >
+                                      Not Selected
+                                    </button>
+                                  </>
+                                )}
+
+                                {item.stage === 'Selected' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => onOpenDetails({ id: item.application_id, name: candName, email: candEmail })}
+                                      className="text-[10px] font-bold px-2 py-1 bg-emerald-600 text-white hover:bg-emerald-700 rounded-lg transition-colors cursor-pointer"
+                                      title="Open applicant details to send Job Offer"
+                                    >
+                                      Job Offer
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSetStage(item.application_id, 'Final Interview')}
+                                      className="text-[10px] font-bold px-2 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                                      title="Revert back to Final Interview"
+                                    >
+                                      Undo
+                                    </button>
+                                  </>
+                                )}
+
+                                {(item.stage === 'Not selected' || item.stage === 'Not Selected') && (
                                   <button
                                     type="button"
                                     onClick={() => handleSetStage(item.application_id, 'Interviewed')}
@@ -584,9 +770,19 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                   </button>
                                 )}
 
+                                {OFFER_STAGES.has(String(item.stage || '').trim().toLowerCase()) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenDetails({ id: item.application_id, name: candName, email: candEmail })}
+                                    className="text-[10px] font-bold px-2 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
+                                  >
+                                    View Offer
+                                  </button>
+                                )}
+
                                 <button
                                   type="button"
-                                  onClick={() => handleRemove(item.application_id)}
+                                  onClick={() => handleRemove(item.application_id, candName)}
                                   title="Remove from shortlist"
                                   aria-label="Remove from shortlist"
                                   className="p-1 text-slate-300 hover:text-rose-600 rounded transition-colors cursor-pointer"
@@ -614,6 +810,95 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
         candidateName={messageTarget?.candidateName}
         jobTitle={messageTarget?.jobTitle}
       />
+
+      {/* Styled In-App Confirmation Modal (Not Selected / Remove from Shortlist) */}
+      {confirmAction && (
+        <div
+          className="fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="roster-confirm-modal-title"
+          onClick={() => {
+            if (!isConfirmingAction) setConfirmAction(null);
+          }}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                {confirmAction.type === 'not_selected' ? (
+                  <XCircle size={20} />
+                ) : (
+                  <Trash2 size={18} />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3
+                  id="roster-confirm-modal-title"
+                  className="text-base font-bold text-slate-900"
+                >
+                  {confirmAction.type === 'not_selected'
+                    ? 'Mark Candidate as Not Selected?'
+                    : 'Remove Candidate from Shortlist?'}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
+                  {confirmAction.type === 'not_selected' ? (
+                    <>
+                      Are you sure you want to mark{' '}
+                      <span className="font-semibold text-slate-900">
+                        {confirmAction.candidateName}
+                      </span>{' '}
+                      as <span className="font-semibold text-rose-700">Not Selected</span>? This will update their application status to Not Selected.
+                    </>
+                  ) : (
+                    <>
+                      Remove{' '}
+                      <span className="font-semibold text-slate-900">
+                        {confirmAction.candidateName}
+                      </span>{' '}
+                      from this shortlist roster? Their status will return to Under Review unless they are in another roster.
+                    </>
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isConfirmingAction}
+                onClick={() => setConfirmAction(null)}
+                aria-label="Close confirmation dialog"
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={isConfirmingAction}
+                onClick={() => setConfirmAction(null)}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isConfirmingAction}
+                onClick={handleConfirmActionExecute}
+                className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isConfirmingAction
+                  ? 'Updating...'
+                  : confirmAction.type === 'not_selected'
+                    ? 'Mark as Not Selected'
+                    : 'Remove Candidate'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

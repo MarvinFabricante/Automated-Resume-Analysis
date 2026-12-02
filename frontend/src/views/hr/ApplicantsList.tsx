@@ -132,13 +132,14 @@ const ApplicantsList: React.FC = () => {
           }
         });
 
-        // Update latest status & best match score
-        if (appScore !== null && (existing.bestMatchScore === null || appScore > existing.bestMatchScore)) {
-          existing.bestMatchScore = appScore;
-        }
+        // Keep positions ordered newest-first so positions[0] is always the latest application
+        existing.positions.sort((a, b) => (b.applied_date || '').localeCompare(a.applied_date || ''));
+
+        // Keep latest status & primary match score aligned with the newest application
         if (appDate > existing.latestAppliedDate) {
           existing.latestAppliedDate = appDate;
           existing.latestStatus = app.status || 'Submitted';
+          existing.bestMatchScore = appScore;
           if (contactEmail) {
             existing.email = contactEmail;
           }
@@ -419,7 +420,17 @@ const ApplicantsList: React.FC = () => {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {paginatedApplicants.map((applicant) => {
-                      const isImported = !(applicant.source || '').toLowerCase().includes('online');
+                      const primaryPos =
+                        selectedPosition !== 'ALL'
+                          ? applicant.positions.find((p) => p.job_title === selectedPosition) || applicant.positions[0]
+                          : applicant.positions[0];
+                      const displayJobTitle = primaryPos?.job_title || 'Position';
+                      const displayStatus = primaryPos?.status || applicant.latestStatus;
+                      const displayMatchScore = primaryPos ? primaryPos.match_score : applicant.bestMatchScore;
+                      const displayDate = primaryPos?.applied_date || applicant.latestAppliedDate;
+                      const displaySource = primaryPos?.source || applicant.source || 'Online';
+                      const displayOrigin = primaryPos?.import_origin || applicant.import_origin;
+                      const isImported = !displaySource.toLowerCase().includes('online');
                       const initials = applicant.name
                         .split(' ')
                         .map((n) => n[0])
@@ -452,7 +463,7 @@ const ApplicantsList: React.FC = () => {
                           <td className="py-3.5 px-4">
                             <div className="space-y-1">
                               <span className="font-medium text-slate-800 line-clamp-1">
-                                {applicant.positions[0]?.job_title || 'Position'}
+                                {displayJobTitle}
                               </span>
                               {applicant.positions.length > 1 && (
                                 <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
@@ -466,18 +477,18 @@ const ApplicantsList: React.FC = () => {
                           <td className="py-3.5 px-4">
                             <span
                               className={`inline-block px-2.5 py-1 rounded-full text-[11px] font-bold border ${getStatusBadge(
-                                applicant.latestStatus
+                                displayStatus
                               )}`}
                             >
-                              {applicant.latestStatus}
+                              {displayStatus}
                             </span>
                           </td>
 
                           {/* Match % */}
                           <td className="py-3.5 px-4 font-bold text-slate-800">
-                            {applicant.bestMatchScore !== null && applicant.bestMatchScore !== undefined ? (
+                            {displayMatchScore !== null && displayMatchScore !== undefined ? (
                               <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
-                                {Math.round(applicant.bestMatchScore)}%
+                                {Math.round(displayMatchScore)}%
                               </span>
                             ) : (
                               <span className="text-slate-400">-</span>
@@ -492,19 +503,19 @@ const ApplicantsList: React.FC = () => {
                                   ? 'bg-amber-50 text-amber-800 border-amber-200'
                                   : 'bg-slate-100 text-slate-700 border-slate-200'
                               }`}
-                              title={isImported ? `Imported: ${applicant.import_origin || 'Walk-in'}` : 'Online website application'}
+                              title={isImported ? `Imported: ${displayOrigin || 'Walk-in'}` : 'Online website application'}
                             >
                               <span>{isImported ? 'Imported' : 'Online'}</span>
-                              {isImported && applicant.import_origin && (
-                                <span className="text-[9px] opacity-75">• {applicant.import_origin}</span>
+                              {isImported && displayOrigin && (
+                                <span className="text-[9px] opacity-75">• {displayOrigin}</span>
                               )}
                             </span>
                           </td>
 
                           {/* Date Applied */}
                           <td className="py-3.5 px-4 text-slate-500 whitespace-nowrap">
-                            {applicant.latestAppliedDate
-                              ? new Date(applicant.latestAppliedDate).toLocaleDateString()
+                            {displayDate
+                              ? new Date(displayDate).toLocaleDateString()
                               : '-'}
                           </td>
 

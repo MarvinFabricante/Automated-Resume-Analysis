@@ -305,12 +305,20 @@ def _derive_effective_roster_stage(
 ) -> str:
     """
     Compute the canonical roster stage from the application's authoritative status and active interviews
-    so roster columns and header counts always match what is actually booked/recorded.
+    so roster columns and header counts always match what is actually booked/recorded, all the way up to Job Offer.
     """
     if not app:
         return stored_stage or "Shortlisted"
 
     norm = normalize_status(app.status)
+    if norm in ("Offer Accepted", "Offer Declined", "Offer Expired", "Offer Sent"):
+        return norm
+    if norm == "Selected":
+        return "Selected"
+    if norm == "Final Interview":
+        return "Final Interview"
+    if norm == "Assessment":
+        return "Assessment"
     if norm == "Passed initial interview":
         return "Passed initial interview"
     if norm == "Not Selected":
@@ -426,6 +434,10 @@ async def _sync_and_clean_roster_items(
         "interview_scheduled": sum(1 for _, _, st in kept if st == "Interview Scheduled"),
         "interviewed": sum(1 for _, _, st in kept if st == "Interviewed"),
         "passed": sum(1 for _, _, st in kept if st == "Passed initial interview"),
+        "assessment": sum(1 for _, _, st in kept if st == "Assessment"),
+        "final_interview": sum(1 for _, _, st in kept if st == "Final Interview"),
+        "selected": sum(1 for _, _, st in kept if st == "Selected"),
+        "offer": sum(1 for _, _, st in kept if st in ("Offer Sent", "Offer Accepted", "Offer Declined", "Offer Expired")),
         "not_selected": sum(1 for _, _, st in kept if st in ("Not selected", "Not Selected")),
     }
     return kept, removed_withdrawn, counts
@@ -478,6 +490,10 @@ async def get_shortlist_rosters(
             "interview_scheduled_count": counts["interview_scheduled"],
             "interviewed_count": counts["interviewed"],
             "passed_count": counts["passed"],
+            "assessment_count": counts["assessment"],
+            "final_interview_count": counts["final_interview"],
+            "selected_count": counts["selected"],
+            "offer_count": counts["offer"],
             "not_selected_count": counts["not_selected"],
             "auto_removed_withdrawn": removed_withdrawn,
             "cleanup_notice": cleanup_notice,
@@ -648,6 +664,10 @@ async def get_shortlist_roster_by_id(
         "interview_scheduled_count": counts["interview_scheduled"],
         "interviewed_count": counts["interviewed"],
         "passed_count": counts["passed"],
+        "assessment_count": counts["assessment"],
+        "final_interview_count": counts["final_interview"],
+        "selected_count": counts["selected"],
+        "offer_count": counts["offer"],
         "not_selected_count": counts["not_selected"],
         "auto_removed_withdrawn": removed_withdrawn,
         "cleanup_notice": cleanup_notice,
@@ -906,6 +926,36 @@ async def update_roster_item_stage(
                 changed_by=updated_by,
                 change_type="manual",
                 reason=f"manual: candidate passed initial interview in roster #{roster_id}",
+                send_email=True
+            )
+        elif stage == "Assessment":
+            await apply_application_status_change(
+                db=db,
+                application=app,
+                new_status="Assessment",
+                changed_by=updated_by,
+                change_type="manual",
+                reason=f"manual: candidate moved to Assessment in roster #{roster_id}",
+                send_email=False
+            )
+        elif stage == "Final Interview":
+            await apply_application_status_change(
+                db=db,
+                application=app,
+                new_status="Final Interview",
+                changed_by=updated_by,
+                change_type="manual",
+                reason=f"manual: candidate moved to Final Interview in roster #{roster_id}",
+                send_email=False
+            )
+        elif stage == "Selected":
+            await apply_application_status_change(
+                db=db,
+                application=app,
+                new_status="Selected",
+                changed_by=updated_by,
+                change_type="manual",
+                reason=f"manual: candidate marked as Selected in roster #{roster_id}",
                 send_email=True
             )
         elif stage == "Shortlisted":
