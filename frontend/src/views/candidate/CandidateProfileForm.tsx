@@ -97,8 +97,8 @@ const CandidateProfileForm: React.FC = () => {
                 Application Profile
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                Complete your structured profile once — upload a resume optionally to auto-fill, or
-                enter details manually.
+                Complete your structured profile once — upload your resume to help fill in this form,
+                or enter details manually.
               </p>
             </div>
           </div>

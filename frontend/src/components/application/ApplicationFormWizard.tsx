@@ -28,6 +28,7 @@ import recruitmentFlowService, {
   ApplicantProfileData,
   EMPTY_PROFILE,
   EducationEntry,
+  ExtractedResumeData,
   WorkExperienceEntry,
   CertificationTrainingEntry,
   LanguageEntry,
@@ -36,17 +37,24 @@ import ReminderModal, {
   ReminderContext,
   ReminderTipsButton,
 } from './ReminderModal';
+import AutofillConfirmModal from './AutofillConfirmModal';
 import GuestPrivacyConsentBox from '../guest/GuestPrivacyConsentBox';
 import TurnstileWidget from '../guest/TurnstileWidget';
 import {
   canonicalizeFieldKey,
   clearProfileFieldSource,
+  hasAttachedResume,
   isFieldFilledFromResume,
   isFieldUncertain,
   markProfileFieldTyped,
   shouldAutoShowReminderModal,
   validateApplicationStep,
 } from '../../utils/applicationFormHelpers';
+import {
+  AutofillSectionKey,
+  analyzeExtractedResume,
+  applySelectedAutofill,
+} from '../../utils/autofillHelpers';
 
 const STEPS = [
   { id: 1, title: 'Personal and contact', short: 'Personal', icon: User },
@@ -77,6 +85,10 @@ export interface ApplicationFormWizardProps {
   initialProfile?: ApplicantProfileData | null;
   accountEmail?: string;
   requiredDocuments?: string[];
+  requireResumeUpload?: boolean;
+  initialPendingExtractedData?: ExtractedResumeData | null;
+  onConsumePendingExtractedData?: () => void;
+  onDiscardGuestExtractedData?: () => Promise<void> | void;
   finalButtonLabel: string;
   submittingFinal?: boolean;
   /** Optional external tips handler; when omitted, wizard manages its own `before_upload` modal */
@@ -156,6 +168,10 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
   initialProfile,
   accountEmail = '',
   requiredDocuments = [],
+  requireResumeUpload = false,
+  initialPendingExtractedData = null,
+  onConsumePendingExtractedData,
+  onDiscardGuestExtractedData,
   finalButtonLabel,
   submittingFinal = false,
   onOpenTips,
@@ -191,10 +207,13 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
   const isMountedRef = useRef(true);
   const initializedStepFromServerRef = useRef(Boolean(initialProfile));
 
-  // Optional resume upload & auto-fill state
+  // Resume upload & opt-in auto-fill modal state
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingOpenPickerAfterConsentRef = useRef(false);
+  const consumedInitialExtractedRef = useRef(false);
   const [uploadingResume, setUploadingResume] = useState(false);
+  const [pendingExtracted, setPendingExtracted] = useState<ExtractedResumeData | null>(null);
+  const [autofillModalOpen, setAutofillModalOpen] = useState(false);
   const [autofillFeedback, setAutofillFeedback] = useState<{
     type: 'success' | 'warning' | 'error' | 'info';
     text: string;
@@ -480,55 +499,89 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     }
   };
 
-  const applyGuestExtractedFields = (
-    current: ApplicantProfileData,
-    ext: any,
-    resumeDoc: any
-  ): ApplicantProfileData => {
-    const next = mergeApplicantProfile(current, current.account_email);
-    const sources = { ...next.field_sources };
-    const extPersonal = ext?.personal_info || {};
-    (['full_name', 'contact_email', 'phone', 'location', 'address', 'summary', 'linkedin_url', 'portfolio_url'] as const).forEach(
-      (k) => {
-        const val = String(extPersonal[k] || '').trim();
-        const fk = `personal.${k}`;
-        const curVal = String((next.personal_info as any)[k] || '').trim();
-        if (val && !curVal) {
-          (next.personal_info as any)[k] = val;
-          sources[fk] = 'filled_from_resume';
-        }
-      }
+  useEffect(() => {
+    if (consumedInitialExtractedRef.current || !initialPendingExtractedData) return;
+    const summary = analyzeExtractedResume(profile, initialPendingExtractedData, {
+      allowContactEmail: isGuest,
+    });
+    if (summary.totalWillFill > 0) {
+      consumedInitialExtractedRef.current = true;
+      setPendingExtracted(initialPendingExtractedData);
+      setAutofillModalOpen(true);
+    } else {
+      consumedInitialExtractedRef.current = true;
+      onConsumePendingExtractedData?.();
+    }
+  }, [initialPendingExtractedData, isGuest, onConsumePendingExtractedData, profile]);
+
+  const handleConfirmAutofill = async (selectedSections: AutofillSectionKey[]) => {
+    if (!pendingExtracted) {
+      setAutofillModalOpen(false);
+      return;
+    }
+    const { profile: updated, filledCount, skippedCount } = applySelectedAutofill(
+      profile,
+      pendingExtracted,
+      selectedSections,
+      { allowContactEmail: isGuest }
     );
-    if (Array.isArray(ext?.education_entries) && ext.education_entries.length > 0 && next.education_entries.length === 0) {
-      next.education_entries = ext.education_entries;
-      sources.education_entries = 'filled_from_resume';
+    setProfile(updated);
+    onProfileChange?.(updated);
+    setAutofillModalOpen(false);
+    setPendingExtracted(null);
+    consumedInitialExtractedRef.current = true;
+    onConsumePendingExtractedData?.();
+    await persistProfileNow(updated, step);
+    if (isGuest) {
+      try {
+        await onDiscardGuestExtractedData?.();
+      } catch {
+        // non-fatal
+      }
     }
-    if (Array.isArray(ext?.work_experience_entries) && ext.work_experience_entries.length > 0 && next.work_experience_entries.length === 0) {
-      next.work_experience_entries = ext.work_experience_entries;
-      sources.work_experience_entries = 'filled_from_resume';
+    if (filledCount > 0) {
+      const preservedMsg =
+        skippedCount > 0
+          ? ` ${skippedCount} already-filled ${skippedCount === 1 ? 'field/section was' : 'fields/sections were'} kept as typed.`
+          : '';
+      setAutofillFeedback({
+        type: 'success',
+        text: `Empty fields were filled from your resume and marked "Filled from your resume".${preservedMsg}`,
+      });
+      toast.success('Selected resume details filled into empty fields.');
+    } else {
+      setAutofillFeedback({
+        type: 'info',
+        text: 'All selected fields already had your entries, so nothing was overwritten.',
+      });
     }
-    if (Array.isArray(ext?.skills) && ext.skills.length > 0 && next.skills.length === 0) {
-      next.skills = ext.skills;
-      sources.skills = 'filled_from_resume';
+  };
+
+  const handleDeclineAutofill = async () => {
+    setAutofillModalOpen(false);
+    setPendingExtracted(null);
+    consumedInitialExtractedRef.current = true;
+    onConsumePendingExtractedData?.();
+    if (isGuest) {
+      try {
+        await onDiscardGuestExtractedData?.();
+      } catch {
+        // non-fatal
+      }
     }
-    if (Array.isArray(ext?.certifications_trainings) && ext.certifications_trainings.length > 0 && next.certifications_trainings.length === 0) {
-      next.certifications_trainings = ext.certifications_trainings;
-      sources.certifications_trainings = 'filled_from_resume';
-    }
-    if (Array.isArray(ext?.languages) && ext.languages.length > 0 && next.languages.length === 0) {
-      next.languages = ext.languages;
-      sources.languages = 'filled_from_resume';
-    }
-    if (resumeDoc) {
-      next.documents = [resumeDoc, ...next.documents.filter((d) => d.type !== 'resume')];
-    }
-    next.field_sources = sources;
-    return next;
+    setAutofillFeedback({
+      type: 'info',
+      text: hasAttachedResume(profile)
+        ? 'Your resume file stays attached for your application. Auto-fill was skipped and your form was left unchanged.'
+        : 'Auto-fill skipped. Your form was left unchanged.',
+    });
   };
 
   const runResumeAutofill = async (file: File) => {
     setUploadingResume(true);
     setAutofillFeedback(null);
+    setPendingExtracted(null);
+    setAutofillModalOpen(false);
     try {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       if (isGuest) {
@@ -538,39 +591,49 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
         const data = res?.data ?? res;
         setGuestTurnstileReset((n) => n + 1);
         setGuestTurnstileToken(null);
-        if (data?.ok || data?.autofill_ok) {
-          const updated = applyGuestExtractedFields(profile, data.extracted_data, data.resume_document);
-          setProfile(updated);
-          onProfileChange?.(updated);
-          await persistProfileNow(updated, step);
-          setAutofillFeedback({
-            type: 'success',
-            text:
-              'Your resume has been read. Empty fields were filled and marked "Filled from your resume". Anything you already typed was kept.',
+
+        let updatedProfile = profile;
+        if (data?.resume_document) {
+          updatedProfile = {
+            ...profile,
+            documents: [data.resume_document, ...profile.documents.filter((d) => d.type !== 'resume')],
+          };
+          setProfile(updatedProfile);
+          onProfileChange?.(updatedProfile);
+          setErrors((prev) => {
+            if (!prev.resume_upload) return prev;
+            const nextErrs = { ...prev };
+            delete nextErrs.resume_upload;
+            return nextErrs;
           });
-          toast.success('Resume details loaded into empty fields.');
+          await persistProfileNow(updatedProfile, step);
+        }
+
+        const analysis = analyzeExtractedResume(updatedProfile, data?.extracted_data, {
+          allowContactEmail: true,
+        });
+        if (data?.autofill_ok && data?.extracted_data && analysis.totalFound > 0) {
+          setPendingExtracted(data.extracted_data);
+          setAutofillModalOpen(true);
+          setAutofillFeedback({
+            type: 'info',
+            text: 'Resume uploaded and reviewed. Choose whether to auto-fill empty form fields.',
+          });
         } else {
-          if (data?.resume_document) {
-            const updated = {
-              ...profile,
-              documents: [data.resume_document, ...profile.documents.filter((d) => d.type !== 'resume')],
-            };
-            setProfile(updated);
-            onProfileChange?.(updated);
-            await persistProfileNow(updated, step);
-          }
           setAutofillFeedback({
             type: 'warning',
-            text: data?.message || 'Could not extract details automatically. You can fill in the form manually below.',
+            text:
+              data?.message ||
+              'We kept your uploaded file, but could not extract details automatically. You can fill in the form manually below.',
           });
         }
         return;
       }
 
-      // Flush any typed inputs first so server-side auto-fill never overwrites them
+      // Flush any typed inputs first so server state matches form before attaching resume
       await persistProfileNow(profile, step);
 
-      const res = await recruitmentFlowService.autofillFromResume(file);
+      const res = await recruitmentFlowService.autofillFromResume(file, { extractOnly: true });
       const data = res.data;
       const mergedRaw = mergeApplicantProfile(data.profile, accountEmail);
       const merged = startWithEmptyDocuments
@@ -586,27 +649,32 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
         : mergedRaw;
       setProfile(merged);
       onProfileChange?.(merged);
-
-      if (data.ok || data.autofill_ok) {
-        const skippedNote =
-          data.skipped_typed_fields && data.skipped_typed_fields.length > 0
-            ? ' Anything you already typed was kept unchanged.'
-            : '';
-        setAutofillFeedback({
-          type: 'success',
-          text: `${
-            data.message ||
-            'Auto-filled fields are marked "Filled from your resume" and missing details were left blank.'
-          }${skippedNote}`,
+      if (data.resume_document) {
+        setErrors((prev) => {
+          if (!prev.resume_upload) return prev;
+          const nextErrs = { ...prev };
+          delete nextErrs.resume_upload;
+          return nextErrs;
         });
-        toast.success('Resume auto-fill completed.');
+      }
+
+      const analysis = analyzeExtractedResume(merged, data.extracted_data, {
+        allowContactEmail: false,
+      });
+      if (data.autofill_ok && data.extracted_data && analysis.totalFound > 0) {
+        setPendingExtracted(data.extracted_data);
+        setAutofillModalOpen(true);
+        setAutofillFeedback({
+          type: 'info',
+          text: 'Your resume is attached. Choose in the pop-up whether to fill in empty fields.',
+        });
       } else {
         const isOwnershipWarning =
           data.error_category === 'ownership_ambiguous' ||
           data.error_category === 'ownership_verification_unavailable';
         const msg =
           data.message ||
-          'Automatic auto-fill is unavailable right now. Your file is saved and you can fill in the form manually below.';
+          'We attached your resume file, but could not automatically extract details right now. Please fill in the form manually below.';
         setAutofillFeedback({
           type: 'warning',
           text: msg,
@@ -622,7 +690,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
       const fallbackMsg =
         typeof detail === 'string' && !detail.includes('Traceback')
           ? detail
-          : 'Automatic auto-fill is unavailable right now. You can continue filling in the form manually below.';
+          : 'Automatic reading is unavailable right now. You can continue filling in the form manually below.';
       setAutofillFeedback({
         type: isOwnershipReject ? 'error' : 'warning',
         text: fallbackMsg,
@@ -644,6 +712,14 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
   const goToStep = (nextStep: number) => {
     const clamped = Math.min(8, Math.max(1, nextStep));
+    if (step === 1 && clamped > 1 && requireResumeUpload && !hasAttachedResume(profile)) {
+      setErrors((prev) => ({
+        ...prev,
+        resume_upload: 'Please upload your resume or CV before continuing.',
+      }));
+      toast.error('Please upload your resume or CV before moving past Step 1.');
+      return;
+    }
     setErrors({});
     setStep(clamped);
     scheduleAutosave(profile, clamped);
@@ -653,10 +729,14 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
   };
 
   const handleNext = async () => {
-    const stepErrors = validateApplicationStep(profile, step, confirmedCorrect);
+    const stepErrors = validateApplicationStep(profile, step, confirmedCorrect, {
+      requireResumeUpload,
+    });
     setErrors(stepErrors);
     if (Object.keys(stepErrors).length > 0) {
-      toast.error('Please review the highlighted fields before continuing.');
+      toast.error(
+        stepErrors['resume_upload'] || 'Please review the highlighted fields before continuing.'
+      );
       return;
     }
     if (step < 8) {
@@ -905,6 +985,16 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
         />
       )}
 
+      {/* Part 2B: Opt-In Auto-Fill Confirmation Modal */}
+      <AutofillConfirmModal
+        open={autofillModalOpen}
+        profile={profile}
+        extractedData={pendingExtracted}
+        allowContactEmail={isGuest}
+        onConfirmFill={handleConfirmAutofill}
+        onDecline={handleDeclineAutofill}
+      />
+
       {/* Plain Progress Stepper Header */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -1011,24 +1101,43 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
       {/* Main Step Card */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-6">
-        {/* STEP 1: PERSONAL & CONTACT + OPTIONAL RESUME AUTO-FILL */}
+        {/* STEP 1: PERSONAL & CONTACT + RESUME UPLOAD */}
         {step === 1 && (
           <div className="space-y-6">
-            <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 space-y-3">
+            {requireResumeUpload && (
+              <p className="text-xs text-slate-600">
+                <span className="text-red-600 font-semibold">*</span> Required
+              </p>
+            )}
+
+            <div
+              className={`rounded-lg border border-dashed p-4 space-y-3 ${
+                errors['resume_upload']
+                  ? 'border-red-400 bg-red-50/40'
+                  : 'border-slate-300 bg-slate-50'
+              }`}
+            >
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center rounded bg-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                      Optional
-                    </span>
                     <h3 className="text-sm font-semibold text-slate-900">
-                      Auto-fill from your resume, or enter details manually
+                      {requireResumeUpload ? (
+                        <>
+                          Upload your resume/CV <span className="text-red-600">*</span>
+                        </>
+                      ) : (
+                        'Auto-fill from your resume, or enter details manually'
+                      )}
                     </h3>
                   </div>
                   <p className="text-xs text-slate-600 mt-1">
-                    {isGuest
-                      ? `PDF or DOCX up to 5 MB (${typeof guestAiRemaining === 'number' ? `${guestAiRemaining} analyses remaining` : 'limited per session'}). Filled fields are labelled "Filled from your resume"; missing fields stay blank.`
-                      : 'PDF or DOCX up to 10 MB. Please upload your own resume containing your registered account name and email address. Filled fields are labelled "Filled from your resume"; missing or uncertain fields stay blank for you to complete.'}
+                    {requireResumeUpload
+                      ? isGuest
+                        ? `Required for this position. Upload your resume to continue (PDF or DOCX up to 5 MB${typeof guestAiRemaining === 'number' ? `, ${guestAiRemaining} analyses remaining` : ''}).`
+                        : 'Required for this position. Upload your own resume containing your registered account name and email address (PDF or DOCX up to 10 MB).'
+                      : isGuest
+                        ? `Upload your resume to help fill in this form (PDF or DOCX up to 5 MB${typeof guestAiRemaining === 'number' ? `, ${guestAiRemaining} analyses remaining` : ''}).`
+                        : 'Upload your resume to help fill in this form (PDF or DOCX up to 10 MB with your registered account name and email).'}
                   </p>
                 </div>
 
@@ -1043,7 +1152,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                     }
                     onChange={handleResumeFilePicked}
                     className="hidden"
-                    id="optional-resume-upload"
+                    id="resume-upload"
                   />
                   <button
                     type="button"
@@ -1059,12 +1168,38 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                     ) : (
                       <>
                         <Upload className="w-4 h-4" />
-                        Upload resume (optional)
+                        {hasAttachedResume(profile) ? 'Replace resume' : 'Upload resume'}
                       </>
                     )}
                   </button>
                 </div>
               </div>
+
+              {(() => {
+                const attachedResume = (profile.documents || []).find(
+                  (d) => d && String(d.type || '').toLowerCase() === 'resume' && (d.url || d.filename)
+                );
+                if (!attachedResume) return null;
+                return (
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <FileText className="w-4 h-4 text-slate-600 shrink-0" />
+                      <span className="font-medium truncate">
+                        Attached: {attachedResume.filename || 'Resume file'}
+                      </span>
+                    </span>
+                    <span className="text-[11px] text-emerald-700 font-medium shrink-0">
+                      Ready
+                    </span>
+                  </div>
+                );
+              })()}
+
+              {errors['resume_upload'] && (
+                <p className="text-xs font-medium text-red-600" role="alert">
+                  {errors['resume_upload']}
+                </p>
+              )}
 
               {isGuest && (
                 <div className="space-y-2 pt-1">

@@ -13,14 +13,26 @@ import {
   Loader2,
   Lock,
   Send,
+  Upload,
 } from 'lucide-react';
 import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
+import AutofillConfirmModal from '../../components/application/AutofillConfirmModal';
 import guestFlowService, {
   AttachedDraftResponse,
   ProfileComparisonField,
 } from '../../services/guestFlowService';
-import { SoftEligibilityCheckResponse } from '../../services/recruitmentFlowService';
+import recruitmentFlowService, {
+  ApplicantProfileData,
+  EMPTY_PROFILE,
+  SoftEligibilityCheckResponse,
+} from '../../services/recruitmentFlowService';
+import { hasAttachedResume } from '../../utils/applicationFormHelpers';
+import {
+  AutofillSectionKey,
+  analyzeExtractedResume,
+  applySelectedAutofill,
+} from '../../utils/autofillHelpers';
 import {
   NEUTRAL_BELOW_MINIMUM_MESSAGE,
   SUBMIT_ANYWAY_CONFIRMATION_TEXT,
@@ -76,6 +88,144 @@ const GuestAttachReview: React.FC = () => {
   const [recheckEval, setRecheckEval] = useState<SoftEligibilityCheckResponse | null>(null);
   const [confirmBelowOpen, setConfirmBelowOpen] = useState(false);
   const [acknowledging, setAcknowledging] = useState(false);
+  const [autofillModalOpen, setAutofillModalOpen] = useState(false);
+  const [dismissedDraftAutofill, setDismissedDraftAutofill] = useState(false);
+  const [uploadingRequiredResume, setUploadingRequiredResume] = useState(false);
+
+  const draftToProfile = useCallback((d: AttachedDraftResponse): ApplicantProfileData => {
+    const snap = d.form_snapshot || ({} as any);
+    const docs = Array.isArray(snap.documents) ? [...snap.documents] : [];
+    if (d.resume_file_meta && !docs.some((doc: any) => doc?.type === 'resume')) {
+      docs.unshift(d.resume_file_meta as any);
+    }
+    return {
+      ...EMPTY_PROFILE,
+      account_email: d.account_email || '',
+      personal_info: {
+        ...EMPTY_PROFILE.personal_info,
+        ...(snap.personal_info || {}),
+        contact_email: d.account_email || snap.personal_info?.contact_email || '',
+      },
+      education_entries: Array.isArray(snap.education_entries) ? snap.education_entries : [],
+      work_experience_entries: Array.isArray(snap.work_experience_entries) ? snap.work_experience_entries : [],
+      skills: Array.isArray(snap.skills) ? snap.skills : [],
+      certifications_trainings: Array.isArray(snap.certifications_trainings) ? snap.certifications_trainings : [],
+      languages: Array.isArray(snap.languages) ? snap.languages : [],
+      availability: { ...EMPTY_PROFILE.availability, ...(snap.availability || {}) },
+      documents: docs,
+      field_sources: d.field_sources || {},
+      uncertain_fields: d.uncertain_fields || [],
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!draft || draft.already_applied || !comparisonConfirmed || dismissedDraftAutofill) return;
+    if (!draft.extracted_data) return;
+    const analysis = analyzeExtractedResume(draftToProfile(draft), draft.extracted_data, {
+      allowContactEmail: false,
+    });
+    if (analysis.totalWillFill > 0) {
+      setAutofillModalOpen(true);
+    }
+  }, [draft, comparisonConfirmed, dismissedDraftAutofill, draftToProfile]);
+
+  const handleConfirmDraftAutofill = async (selectedSections: AutofillSectionKey[]) => {
+    if (!draft || !draft.extracted_data) {
+      setAutofillModalOpen(false);
+      return;
+    }
+    const asProfile = draftToProfile(draft);
+    const { profile: applied, filledCount } = applySelectedAutofill(
+      asProfile,
+      draft.extracted_data,
+      selectedSections,
+      { allowContactEmail: false }
+    );
+    const updatedSnap = {
+      ...(draft.form_snapshot || {}),
+      personal_info: applied.personal_info,
+      education_entries: applied.education_entries,
+      work_experience_entries: applied.work_experience_entries,
+      skills: applied.skills,
+      certifications_trainings: applied.certifications_trainings,
+      languages: applied.languages,
+      availability: applied.availability,
+      documents: applied.documents,
+    };
+    setSending(true);
+    try {
+      const updated = await guestFlowService.updateAttachedDraft(draft.id, {
+        form_snapshot: updatedSnap as any,
+        field_sources: applied.field_sources,
+        uncertain_fields: applied.uncertain_fields,
+        discard_extracted_data: true,
+        save_to_profile: saveMergedToProfile,
+      });
+      setDraft(updated.data);
+      setDismissedDraftAutofill(true);
+      setAutofillModalOpen(false);
+      if (filledCount > 0) {
+        toast.success('Selected resume details filled into empty fields.');
+      }
+    } catch (err: any) {
+      const detail = err?.response?.data?.detail;
+      toast.error(typeof detail === 'string' ? detail : 'Could not update your draft.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleDeclineDraftAutofill = async () => {
+    setAutofillModalOpen(false);
+    setDismissedDraftAutofill(true);
+    if (!draft) return;
+    try {
+      const updated = await guestFlowService.updateAttachedDraft(draft.id, {
+        discard_extracted_data: true,
+      });
+      setDraft(updated.data);
+    } catch {
+      setDraft({ ...draft, extracted_data: null });
+    }
+  };
+
+  const handleUploadRequiredDraftResume = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !draft) return;
+    setUploadingRequiredResume(true);
+    try {
+      const res = await recruitmentFlowService.autofillFromResume(file, { extractOnly: true });
+      const data = res.data;
+      if (data.resume_document) {
+        const docs = [
+          data.resume_document,
+          ...((draft.form_snapshot?.documents || []) as any[]).filter((d: any) => d?.type !== 'resume'),
+        ];
+        const nextSnap = { ...(draft.form_snapshot || {}), documents: docs };
+        const updated = await guestFlowService.updateAttachedDraft(draft.id, {
+          form_snapshot: nextSnap as any,
+        });
+        const nextDraft = {
+          ...updated.data,
+          resume_file_meta: data.resume_document,
+          extracted_data: data.extracted_data || null,
+        };
+        setDraft(nextDraft);
+        if (data.autofill_ok && data.extracted_data) {
+          setDismissedDraftAutofill(false);
+          setAutofillModalOpen(true);
+        } else {
+          toast.success('Resume attached to your application.');
+        }
+      }
+    } catch (err: any) {
+      const detail = err?.response?.data?.detail;
+      toast.error(typeof detail === 'string' ? detail : 'Could not upload resume.');
+    } finally {
+      setUploadingRequiredResume(false);
+    }
+  };
 
   const initComparisonChoices = useCallback((d: AttachedDraftResponse) => {
     const comp = d.profile_comparison;
@@ -507,6 +657,41 @@ const GuestAttachReview: React.FC = () => {
                     </div>
                   </div>
 
+                  {(() => {
+                    const needsResume =
+                      Boolean(draft.job?.require_resume_upload) &&
+                      !draft.resume_file_meta?.filename &&
+                      !hasAttachedResume(draftToProfile(draft));
+                    if (!needsResume) return null;
+                    return (
+                      <div className="rounded-lg border border-red-200 bg-red-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-red-900">
+                        <div>
+                          <p className="font-semibold">
+                            Resume/CV upload required <span className="text-red-600">*</span>
+                          </p>
+                          <p className="mt-0.5">
+                            This position requires a resume/CV file before you can send your application.
+                          </p>
+                        </div>
+                        <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-red-300 text-slate-900 font-medium hover:bg-red-100/50 cursor-pointer shrink-0">
+                          {uploadingRequiredResume ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Upload className="w-4 h-4" />
+                          )}
+                          <span>{uploadingRequiredResume ? 'Uploading...' : 'Upload resume'}</span>
+                          <input
+                            type="file"
+                            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                            disabled={uploadingRequiredResume}
+                            onChange={handleUploadRequiredDraftResume}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                    );
+                  })()}
+
                   {!draft.job_id ? (
                     <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 flex items-center justify-between gap-3">
                       <span>No position is selected for this draft yet.</span>
@@ -531,7 +716,13 @@ const GuestAttachReview: React.FC = () => {
 
                       <button
                         type="button"
-                        disabled={sending || draft.at_application_limit}
+                        disabled={
+                          sending ||
+                          draft.at_application_limit ||
+                          (Boolean(draft.job?.require_resume_upload) &&
+                            !draft.resume_file_meta?.filename &&
+                            !hasAttachedResume(draftToProfile(draft)))
+                        }
                         onClick={handleSendApplication}
                         className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#D10043] hover:bg-[#b00038] text-white text-sm font-medium disabled:opacity-50 cursor-pointer"
                       >
@@ -546,6 +737,17 @@ const GuestAttachReview: React.FC = () => {
           )}
         </main>
       </div>
+
+      {draft && (
+        <AutofillConfirmModal
+          open={autofillModalOpen}
+          profile={draftToProfile(draft)}
+          extractedData={draft.extracted_data || null}
+          allowContactEmail={false}
+          onConfirmFill={handleConfirmDraftAutofill}
+          onDecline={handleDeclineDraftAutofill}
+        />
+      )}
 
       {confirmBelowOpen && recheckEval && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">

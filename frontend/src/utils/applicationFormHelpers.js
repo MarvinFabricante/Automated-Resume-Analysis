@@ -76,7 +76,14 @@ export function clearProfileFieldSource(profile, fieldKey) {
   };
 }
 
-export function validateApplicationStep(profile, step, confirmedCorrect = false) {
+export function hasAttachedResume(profile) {
+  const docs = Array.isArray(profile && profile.documents) ? profile.documents : [];
+  return docs.some(
+    (d) => d && String(d.type || '').toLowerCase() === 'resume' && Boolean(d.url || d.filename)
+  );
+}
+
+export function validateApplicationStep(profile, step, confirmedCorrect = false, options = {}) {
   const errors = {};
   const personal = (profile && profile.personal_info) || {};
   const edu = Array.isArray(profile && profile.education_entries) ? profile.education_entries : [];
@@ -84,8 +91,12 @@ export function validateApplicationStep(profile, step, confirmedCorrect = false)
     ? profile.work_experience_entries
     : [];
   const skills = Array.isArray(profile && profile.skills) ? profile.skills : [];
+  const requireResumeUpload = Boolean(options && options.requireResumeUpload);
 
   if (step === 1) {
+    if (requireResumeUpload && !hasAttachedResume(profile)) {
+      errors['resume_upload'] = 'Please upload your resume or CV before continuing.';
+    }
     if (!String(personal.full_name || '').trim()) {
       errors['personal.full_name'] = 'Please enter your full name.';
     }

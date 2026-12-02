@@ -64,6 +64,7 @@ def _populate_candidate_info(interview, app_override=None, interviewer_override=
         setattr(interview, "candidate_name", getattr(app, "candidate_name", None))
         setattr(interview, "candidate_email", getattr(app, "candidate_email", None))
         setattr(interview, "candidate_phone", getattr(app, "phone", None))
+        setattr(interview, "candidate_resume_url", getattr(app, "resume_url", None))
         real_job_title = None
         try:
             app_dict = getattr(app, "__dict__", {})

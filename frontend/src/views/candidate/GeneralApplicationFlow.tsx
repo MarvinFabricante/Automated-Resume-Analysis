@@ -341,6 +341,11 @@ const GeneralApplicationFlow: React.FC = () => {
                                     Closing soon
                                   </span>
                                 )}
+                                {job.require_resume_upload && (
+                                  <span className="text-xs font-medium px-2.5 py-0.5 rounded-md bg-rose-50 text-[#D10043] border border-rose-200">
+                                    Resume/CV required
+                                  </span>
+                                )}
                               </div>
                               <h2 className="text-base sm:text-lg font-semibold text-slate-900">
                                 {job.job_title}

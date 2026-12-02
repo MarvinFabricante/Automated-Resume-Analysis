@@ -18,8 +18,11 @@ import {
   MessageSquare,
   Check,
   MapPin,
-  Video
+  Video,
+  FileText,
+  ExternalLink
 } from 'lucide-react';
+import { getAssetUrl } from '../../../services/api';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../redux/store';
 import {
@@ -448,6 +451,23 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                       <span>{interview.candidate_phone || 'No phone provided'}</span>
                     </div>
                   </div>
+                  {(applicationDetails?.resume_url || interview?.candidate_resume_url) && (
+                    <div className="mt-3 pt-3 border-t border-slate-200/60 flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                        <FileText size={14} className="text-[#D10043]" />
+                        Attached Resume / CV
+                      </span>
+                      <a
+                        href={getAssetUrl(applicationDetails?.resume_url || interview?.candidate_resume_url)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors"
+                      >
+                        <span>View / Download Resume</span>
+                        <ExternalLink size={12} />
+                      </a>
+                    </div>
+                  )}
                 </div>
               )}
 

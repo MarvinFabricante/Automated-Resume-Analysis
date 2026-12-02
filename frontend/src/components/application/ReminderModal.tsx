@@ -61,7 +61,7 @@ export function buildReminderPages(
         title: tips.title || 'Before uploading a resume',
         subtitle:
           tips.intro ||
-          'Uploading a resume is optional — you can always fill in the form manually.',
+          'Upload your resume to help fill in this form accurately.',
         icon: <FileText className="w-5 h-5 text-slate-700" />,
         points:
           tips.bullets && tips.bullets.length > 0
@@ -378,8 +378,8 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 className="mt-0.5 h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
               />
               <span className="text-xs sm:text-sm text-slate-700 leading-snug">
-                I consent to automated processing of my uploaded resume to pre-fill this application
-                form (optional — leave unchecked if you prefer to type your details manually).
+                I consent to automated processing of my uploaded resume to help fill in this
+                application form (leave unchecked if you prefer to type your details manually).
               </span>
             </label>
           )}

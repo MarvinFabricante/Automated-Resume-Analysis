@@ -104,6 +104,29 @@ export interface ApplicantProfileData {
   draft_updated_at?: string | null;
 }
 
+export interface ExtractedResumeSummary {
+  has_personal: boolean;
+  personal_fields_count?: number;
+  education_count: number;
+  experience_count: number;
+  skills_count: number;
+  certifications_count: number;
+  languages_count: number;
+  has_availability?: boolean;
+  total_items?: number;
+}
+
+export interface ExtractedResumeData {
+  personal_info?: Record<string, any>;
+  education_entries?: any[];
+  work_experience_entries?: any[];
+  skills?: any[];
+  certifications_trainings?: any[];
+  languages?: any[];
+  availability?: Record<string, any>;
+  uncertain_fields?: string[];
+}
+
 export interface ResumeAutofillResponse {
   ok: boolean;
   autofill_ok: boolean;
@@ -116,6 +139,8 @@ export interface ResumeAutofillResponse {
   skipped_typed_fields: string[];
   uncertain_fields: string[];
   resume_document?: DocumentEntry | null;
+  extracted_data?: ExtractedResumeData | null;
+  extracted_summary?: ExtractedResumeSummary | null;
   profile: ApplicantProfileData;
 }
 
@@ -189,6 +214,7 @@ export interface ApplicantJobSummary {
   education_requirements?: string | null;
   certifications_requirements?: string | null;
   required_documents?: string[];
+  require_resume_upload?: boolean;
   status: string;
   closing_at?: string | null;
   closing_soon?: boolean;
@@ -278,9 +304,12 @@ const recruitmentFlowService = {
   recordAIConsent: (consent_given: boolean, version = 'v1') =>
     api.post<ApplicantProfileData>('/applicant-profile/consent', { consent_given, version }),
 
-  autofillFromResume: (file: File) => {
+  autofillFromResume: (file: File, options?: { extractOnly?: boolean }) => {
     const fd = new FormData();
     fd.append('file', file);
+    if (options?.extractOnly) {
+      fd.append('extract_only', 'true');
+    }
     return api.post<ResumeAutofillResponse>('/applicant-profile/autofill-from-resume', fd, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 60000,

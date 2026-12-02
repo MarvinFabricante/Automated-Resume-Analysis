@@ -173,6 +173,8 @@ class ResumeAutofillResponse(BaseModel):
     skipped_typed_fields: List[str] = Field(default_factory=list)
     uncertain_fields: List[str] = Field(default_factory=list)
     resume_document: Optional[Dict[str, Any]] = None
+    extracted_data: Optional[Dict[str, Any]] = None
+    extracted_summary: Optional[Dict[str, Any]] = None
     profile: ApplicantProfileResponse
 
 

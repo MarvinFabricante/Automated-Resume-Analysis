@@ -49,6 +49,10 @@ const GuestGeneralApplicationFlow: React.FC = () => {
 
   const syncProfileFromSession = (sess: GuestSessionData): ApplicantProfileData => {
     const snap = sess.form_snapshot || ({} as any);
+    const docs = Array.isArray(snap.documents) ? [...snap.documents] : [];
+    if (sess.resume_file_meta && !docs.some((d: any) => d?.type === 'resume')) {
+      docs.unshift(sess.resume_file_meta as any);
+    }
     return mergeApplicantProfile(
       {
         personal_info: snap.personal_info,
@@ -59,7 +63,7 @@ const GuestGeneralApplicationFlow: React.FC = () => {
         languages: snap.languages,
         availability: snap.availability,
         expected_salary: snap.expected_salary,
-        documents: snap.documents,
+        documents: docs,
         field_sources: sess.field_sources || {},
         uncertain_fields: sess.uncertain_fields || [],
         ai_consent_given: Boolean(sess.ai_consent_given),
@@ -221,6 +225,11 @@ const GuestGeneralApplicationFlow: React.FC = () => {
             turnstileEnabled={Boolean(config?.turnstile_enabled)}
             turnstileSiteKey={config?.turnstile_site_key}
             initialProfile={profile}
+            initialPendingExtractedData={sessionData?.extracted_data || null}
+            onDiscardGuestExtractedData={async () => {
+              const res = await guestFlowService.updateDraft({ discard_extracted_data: true });
+              if (res.data?.session) setSessionData(res.data.session);
+            }}
             finalButtonLabel="Find job suggestions"
             submittingFinal={findingJobs}
             applicationSessionKey="guest_general"
@@ -310,6 +319,11 @@ const GuestGeneralApplicationFlow: React.FC = () => {
                           <span className="inline-block px-2.5 py-0.5 rounded-full bg-rose-50 text-[#D10043] text-[11px] font-semibold">
                             {j.department || 'Open Role'}
                           </span>
+                          {j.require_resume_upload && (
+                            <span className="ml-2 inline-block px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-semibold">
+                              Resume/CV required
+                            </span>
+                          )}
                           <h3 className="text-base font-semibold text-slate-900 mt-1">{j.job_title}</h3>
                           <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
                             <MapPin className="w-3.5 h-3.5" />

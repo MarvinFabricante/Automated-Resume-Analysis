@@ -115,6 +115,12 @@ const JobCard: React.FC<JobCardProps> = ({
                 <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`} />
                 {statusBadge.label}
               </span>
+
+              {job.require_resume_upload && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-[#D10043] border border-rose-200">
+                  Resume/CV required
+                </span>
+              )}
             </div>
 
             {/* Clean Inline Metadata Row */}

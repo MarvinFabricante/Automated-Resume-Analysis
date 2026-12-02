@@ -31,10 +31,13 @@ export function clearProfileFieldSource(
   fieldKey: string
 ): ApplicantProfileData;
 
+export function hasAttachedResume(profile: ApplicantProfileData | null | undefined): boolean;
+
 export function validateApplicationStep(
   profile: ApplicantProfileData,
   step: number,
-  confirmedCorrect?: boolean
+  confirmedCorrect?: boolean,
+  options?: { requireResumeUpload?: boolean }
 ): Record<string, string>;
 
 export function shouldAutoShowReminderModal(params: {

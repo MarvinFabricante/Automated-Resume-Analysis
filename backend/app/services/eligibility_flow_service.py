@@ -193,6 +193,7 @@ def serialize_job_for_applicant(job: JobDescription) -> Dict[str, Any]:
         "education_requirements": getattr(job, "education_requirements", None),
         "certifications_requirements": getattr(job, "certifications_requirements", None),
         "required_documents": list(getattr(job, "required_documents", None) or []),
+        "require_resume_upload": bool(getattr(job, "require_resume_upload", False)),
         "status": (getattr(job, "status", None) or "ACTIVE").upper(),
         "closing_at": closing_iso,
         "closing_soon": closing_soon,
@@ -994,6 +995,58 @@ async def acknowledge_below_threshold_evaluation(
     }
 
 
+def extract_resume_url_from_submission(
+    *,
+    application_in: Any = None,
+    form_snapshot: Optional[Dict[str, Any]] = None,
+    resume_file_meta: Optional[Dict[str, Any]] = None,
+) -> Optional[str]:
+    direct = (getattr(application_in, "resume_url", None) or "").strip() if application_in is not None else ""
+    if direct:
+        return direct
+    if isinstance(resume_file_meta, dict):
+        meta_url = str(resume_file_meta.get("url") or "").strip()
+        if meta_url:
+            return meta_url
+    if isinstance(form_snapshot, dict):
+        for doc in (form_snapshot.get("documents") or []):
+            if not isinstance(doc, dict):
+                continue
+            if str(doc.get("type") or "").strip().lower() == "resume":
+                doc_url = str(doc.get("url") or "").strip()
+                if doc_url:
+                    return doc_url
+    return None
+
+
+def has_valid_attached_resume(
+    *,
+    application_in: Any = None,
+    form_snapshot: Optional[Dict[str, Any]] = None,
+    resume_file_meta: Optional[Dict[str, Any]] = None,
+) -> bool:
+    if extract_resume_url_from_submission(
+        application_in=application_in,
+        form_snapshot=form_snapshot,
+        resume_file_meta=resume_file_meta,
+    ):
+        return True
+    if isinstance(resume_file_meta, dict):
+        if any(
+            str(resume_file_meta.get(k) or "").strip()
+            for k in ("url", "storage_path", "temp_path", "filename")
+        ):
+            return True
+    if isinstance(form_snapshot, dict):
+        for doc in (form_snapshot.get("documents") or []):
+            if not isinstance(doc, dict):
+                continue
+            if str(doc.get("type") or "").strip().lower() == "resume":
+                if any(str(doc.get(k) or "").strip() for k in ("url", "storage_path", "temp_path", "filename")):
+                    return True
+    return False
+
+
 async def verify_server_submit_gate(
     db: AsyncSession,
     user_id: Optional[int],
@@ -1005,10 +1058,11 @@ async def verify_server_submit_gate(
     """
     Enforce the Phase 3 server submit gate on `POST /applications`:
     1. Re-check job is ACTIVE, not past closing_at, and not full.
-    2. Require a stored `EligibilityEvaluation` (`eligibility_evaluation_id`) for this job & applicant.
-    3. Recompute `inputs_hash` from the submitted `form_snapshot` and `followup_answers` and verify
+    2. Require an attached resume when `job.require_resume_upload` is True.
+    3. Require a stored `EligibilityEvaluation` (`eligibility_evaluation_id`) for this job & applicant.
+    4. Recompute `inputs_hash` from the submitted `form_snapshot` and `followup_answers` and verify
        it matches `ev.inputs_hash` AND `eligibility_inputs_hash` (any edit invalidates the check).
-    4. For below-threshold evaluations (`not ev.passed`), require server-recorded
+    5. For below-threshold evaluations (`not ev.passed`), require server-recorded
        `ev.acknowledged_below_minimum is True` and `ev.acknowledged_at is not None`.
     Returns `(ev, derived_application_fields)`.
     """
@@ -1022,6 +1076,15 @@ async def verify_server_submit_gate(
         if getattr(application_in, "followup_answers", None) is not None
         else getattr(application_in, "clarification_responses", None)
     ) or []
+
+    if bool(getattr(job, "require_resume_upload", False)) and not has_valid_attached_resume(
+        application_in=application_in,
+        form_snapshot=submitted_form if isinstance(submitted_form, dict) else None,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This position requires a resume/CV upload. Please upload a valid resume file before submitting your application.",
+        )
 
     if not eval_id or not provided_hash:
         raise HTTPException(
@@ -1162,6 +1225,12 @@ async def verify_server_submit_gate(
         "below_minimum_acknowledged_at": ack_at,
         "eligibility_flag": flag_text,
     }
+    resolved_resume_url = extract_resume_url_from_submission(
+        application_in=application_in,
+        form_snapshot=ev.form_snapshot if isinstance(ev.form_snapshot, dict) else submitted_form,
+    )
+    if resolved_resume_url and not (getattr(application_in, "resume_url", None) or "").strip():
+        derived_fields["resume_url"] = resolved_resume_url
     return ev, derived_fields
 
 

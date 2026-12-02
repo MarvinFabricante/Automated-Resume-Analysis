@@ -14,7 +14,7 @@ export const DEFAULT_RESUME_TIPS: ResumeTipsConfig = {
   tooltip:
     'Clear formatting helps read your resume accurately if you choose to auto-fill the form.',
   intro:
-    'Uploading a resume is optional. If you upload one, clear formatting helps fill in your form accurately.',
+    'If you upload a resume to help fill in this form, clear formatting helps read your details accurately.',
   bullets: [
     'Use a simple one-column layout with clear headings: Education, Skills, Work Experience, Certifications.',
     'Upload a text-based PDF or DOCX, not a blurry photo.',

@@ -4,7 +4,8 @@ Applicant Profile, Optional Resume Auto-Fill, Consent & Supporting Documents End
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from typing import Optional
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.applicant_profile_schema import (
@@ -89,11 +90,16 @@ async def update_my_ai_consent(
 @router.post("/applicant-profile/autofill-from-resume", response_model=ResumeAutofillResponse)
 async def autofill_form_from_resume(
     file: UploadFile = File(...),
+    extract_only: bool = Form(False),
+    extract_only_query: Optional[bool] = Query(None, alias="extract_only"),
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
     uid = _require_user_id(current_user)
-    return await structured_profile_service.autofill_profile_from_resume(db, uid, file)
+    effective_extract_only = extract_only_query if extract_only_query is not None else extract_only
+    return await structured_profile_service.autofill_profile_from_resume(
+        db, uid, file, extract_only=bool(effective_extract_only)
+    )
 
 
 @router.post("/applicant-profile/documents")

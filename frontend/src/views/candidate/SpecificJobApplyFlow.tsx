@@ -25,7 +25,8 @@ import recruitmentFlowService, {
   SoftEligibilityCheckResponse,
   buildFormSnapshot,
 } from '../../services/recruitmentFlowService';
-import { shouldAutoShowReminderModal } from '../../utils/applicationFormHelpers';
+import { hasAttachedResume, shouldAutoShowReminderModal } from '../../utils/applicationFormHelpers';
+import { ExtractedResumeData } from '../../services/recruitmentFlowService';
 import {
   NEUTRAL_BELOW_MINIMUM_MESSAGE,
   SUBMIT_ANYWAY_CONFIRMATION_TEXT,
@@ -126,6 +127,8 @@ const SpecificJobApplyFlow: React.FC = () => {
   const [blockedMessage, setBlockedMessage] = useState('');
   const [job, setJob] = useState<ApplicantJobSummary | null>(null);
   const [profile, setProfile] = useState<ApplicantProfileData | null>(null);
+  const [keepCarriedDocuments, setKeepCarriedDocuments] = useState(false);
+  const [pendingGeneralExtracted, setPendingGeneralExtracted] = useState<ExtractedResumeData | null>(null);
   const [savingForm, setSavingForm] = useState(false);
 
   const [questions, setQuestions] = useState<FollowupQuestionItem[]>([]);
@@ -194,7 +197,16 @@ const SpecificJobApplyFlow: React.FC = () => {
             (loadedProfile?.personal_info?.contact_email?.trim() || loadedProfile?.account_email?.trim())
         );
 
+        if (requestedStage === 'followups') {
+          setKeepCarriedDocuments(hasAttachedResume(loadedProfile));
+        }
+
         if (requestedStage === 'followups' && hasPopulatedForm) {
+          if (Boolean(loadedJob?.require_resume_upload) && !hasAttachedResume(loadedProfile)) {
+            toast('This position requires a resume/CV upload. Please upload your resume first.');
+            setStage('form');
+            return;
+          }
           try {
             const fq = await recruitmentFlowService.getJobFollowupQuestions(
               jobId,
@@ -227,6 +239,16 @@ const SpecificJobApplyFlow: React.FC = () => {
         }
 
         setStage('form');
+        if (typeof sessionStorage !== 'undefined') {
+          try {
+            const rawPending = sessionStorage.getItem('mariwasa_pending_general_extracted');
+            if (rawPending) {
+              setPendingGeneralExtracted(JSON.parse(rawPending));
+            }
+          } catch {
+            // ignore
+          }
+        }
       })
       .catch((err) => {
         if (!active) return;
@@ -441,9 +463,17 @@ const SpecificJobApplyFlow: React.FC = () => {
               initialProfile={profile}
               accountEmail={accountEmail || profile.account_email || ''}
               requiredDocuments={job?.required_documents || []}
+              requireResumeUpload={Boolean(job?.require_resume_upload)}
+              initialPendingExtractedData={pendingGeneralExtracted}
+              onConsumePendingExtractedData={() => {
+                setPendingGeneralExtracted(null);
+                if (typeof sessionStorage !== 'undefined') {
+                  sessionStorage.removeItem('mariwasa_pending_general_extracted');
+                }
+              }}
               finalButtonLabel="Continue"
               submittingFinal={savingForm}
-              startWithEmptyDocuments={true}
+              startWithEmptyDocuments={!keepCarriedDocuments}
               applicationSessionKey={`job_${jobId}`}
               onComplete={handleFormComplete}
               onProfileChange={setProfile}
