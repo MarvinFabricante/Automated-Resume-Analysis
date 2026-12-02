@@ -489,11 +489,10 @@ def _build_mismatch_message(
 
 
 def _build_ambiguous_message(registered_name: str, registered_email: str = "") -> str:
-    acct = f"'{registered_name}' ({registered_email})" if registered_email else f"'{registered_name}'"
+    acct = f"'{registered_name}'" if registered_name else f"'{registered_email}'"
     return (
         f"We could not clearly verify that this resume belongs to {acct}. "
-        "To prevent mismatched identities on HR records, please upload a resume that clearly displays "
-        "your registered full name and account email address, or enter your details manually."
+        "Please upload a readable resume that clearly displays your full name, or enter your details manually."
     )
 
 
@@ -501,8 +500,7 @@ def _build_unavailable_message(registered_name: str) -> str:
     return (
         f"We could not automatically verify resume ownership for '{registered_name}' right now "
         "because the verification service is temporarily unavailable. Please try again in a moment, "
-        "upload a resume that clearly shows your registered full name and account email address, "
-        "or complete the form manually."
+        "upload a resume that clearly shows your registered full name, or complete the form manually."
     )
 
 
@@ -520,11 +518,11 @@ async def validate_resume_ownership(
 ) -> OwnershipValidationResult:
     """
     Validate that an uploaded resume belongs to the registered candidate account.
-    Requires BOTH:
-      1. Candidate's registered account name matches the resume owner's name
-         (allowing minor variations: middle names, initials, accents, suffixes, ordering).
-      2. Candidate's registered account email address is present in the resume.
-    Combines deterministic NLP checks with Gemini semantic verification.
+    Uses Gemini AI as the primary semantic verifier so legitimate resumes belonging to
+    the same candidate (even if they used a different personal email on the resume,
+    e.g. johnpaul@gmail.com vs jp@gmail.com) are accepted, while resumes belonging to
+    a different person are rejected. Falls back to deterministic name matching when
+    Gemini is disabled or unavailable.
     """
     reg_name = (registered_name or "").strip()
     reg_email = _normalize_email(registered_email)
@@ -553,57 +551,14 @@ async def validate_resume_ownership(
         ext_email = ext_email or local_signals["email"]
         ext_phone = ext_phone or local_signals["phone"]
 
-    # Check registered email presence in resume text / extracted email
-    is_image_only_scan = bool(page_images_b64) and len((raw_text or "").strip()) < 20 and not ext_email
     email_matched, found_emails = _check_registered_email_in_resume(
         reg_email, raw_text, extracted_email=ext_email
     )
 
-    # Step 1: Fast deterministic name comparison
+    # Local deterministic name comparison (used for fallback & tie-breaking)
     det_verdict, det_conf, det_reason = compare_names_deterministic(reg_name, ext_name)
 
-    # Strict email gate for text-readable resumes:
-    # If the registered account email is NOT present in the resume, reject immediately as mismatched identity.
-    if reg_email and not email_matched and not is_image_only_scan:
-        return OwnershipValidationResult(
-            status="mismatch",
-            allowed=False,
-            confidence=0.98,
-            source="deterministic",
-            registered_name=reg_name,
-            extracted_name=ext_name,
-            extracted_email=found_emails[0] if found_emails else ext_email,
-            extracted_phone=ext_phone,
-            error_code="RESUME_OWNERSHIP_MISMATCH",
-            user_message=_build_mismatch_message(
-                reg_name,
-                ext_name,
-                registered_email=reg_email,
-                found_emails=found_emails,
-                name_mismatched=(det_verdict != "match"),
-                email_mismatched=True,
-            ),
-            reasoning=(
-                f"Registered account email '{reg_email}' was not found in the uploaded resume "
-                f"(found emails: {found_emails or ['none']})."
-            ),
-        )
-
-    # Fast path: BOTH registered name AND registered email matched deterministically!
-    if det_verdict == "match" and det_conf >= 0.88 and (email_matched or not reg_email):
-        return OwnershipValidationResult(
-            status="verified",
-            allowed=True,
-            confidence=det_conf,
-            source="deterministic",
-            registered_name=reg_name,
-            extracted_name=ext_name,
-            extracted_email=reg_email or ext_email,
-            extracted_phone=ext_phone,
-            reasoning=f"{det_reason} Registered account email matched.",
-        )
-
-    # Step 2: Gemini semantic verification for ambiguous names, image-only scans, & mismatch confirmation
+    # Step 1: Gemini AI semantic ownership verification (primary judge)
     gemini_attempted = False
     if allow_gemini and gemini_service.is_gemini_enabled():
         gemini_attempted = True
@@ -626,37 +581,7 @@ async def validate_resume_ownership(
             g_phone = str(task_res.data.get("extracted_phone") or "").strip() or ext_phone
             g_reason = str(task_res.data.get("reasoning") or "").strip()
 
-            # Re-verify registered email with Gemini's extracted email (critical for scanned PDFs)
-            g_email_matched = email_matched or (
-                bool(reg_email) and _normalize_email(g_email) == reg_email
-            )
-            all_found_emails = list(found_emails)
-            if g_email and _normalize_email(g_email) not in all_found_emails:
-                all_found_emails.insert(0, _normalize_email(g_email))
-
-            if reg_email and not g_email_matched:
-                return OwnershipValidationResult(
-                    status="mismatch",
-                    allowed=False,
-                    confidence=max(g_conf, 0.90),
-                    source="gemini",
-                    registered_name=reg_name,
-                    extracted_name=g_name,
-                    extracted_email=g_email,
-                    extracted_phone=g_phone,
-                    error_code="RESUME_OWNERSHIP_MISMATCH",
-                    user_message=_build_mismatch_message(
-                        reg_name,
-                        g_name,
-                        registered_email=reg_email,
-                        found_emails=all_found_emails,
-                        name_mismatched=(g_verdict != "match"),
-                        email_mismatched=True,
-                    ),
-                    reasoning=g_reason or "Registered account email was not found in the resume.",
-                )
-
-            if g_verdict == "match" and g_conf >= 0.65:
+            if g_verdict == "match" and g_conf >= 0.60:
                 return OwnershipValidationResult(
                     status="verified",
                     allowed=True,
@@ -684,11 +609,25 @@ async def validate_resume_ownership(
                         reg_name,
                         g_name,
                         registered_email=reg_email,
-                        found_emails=all_found_emails,
+                        found_emails=found_emails,
                         name_mismatched=True,
-                        email_mismatched=not g_email_matched,
+                        email_mismatched=False,
                     ),
                     reasoning=g_reason or "Clear identity mismatch detected by Gemini.",
+                )
+
+            # If Gemini was ambiguous but deterministic name matching is a clear match, allow it
+            if det_verdict == "match" and det_conf >= 0.88:
+                return OwnershipValidationResult(
+                    status="verified",
+                    allowed=True,
+                    confidence=det_conf,
+                    source="deterministic_fallback",
+                    registered_name=reg_name,
+                    extracted_name=g_name or ext_name,
+                    extracted_email=g_email or ext_email,
+                    extracted_phone=g_phone or ext_phone,
+                    reasoning=f"{det_reason} (accepted after ambiguous AI check).",
                 )
 
             return OwnershipValidationResult(
@@ -705,7 +644,20 @@ async def validate_resume_ownership(
                 reasoning=g_reason or "Resume ownership could not be conclusively verified.",
             )
 
-    # Step 3: Safe deterministic fallback when Gemini is disabled or unavailable
+    # Step 2: Deterministic name fallback when Gemini is disabled or unavailable
+    if det_verdict == "match" and det_conf >= 0.88:
+        return OwnershipValidationResult(
+            status="verified",
+            allowed=True,
+            confidence=det_conf,
+            source="deterministic_fallback" if gemini_attempted else "deterministic",
+            registered_name=reg_name,
+            extracted_name=ext_name,
+            extracted_email=ext_email or (found_emails[0] if found_emails else ""),
+            extracted_phone=ext_phone,
+            reasoning=det_reason,
+        )
+
     if det_verdict == "mismatch":
         return OwnershipValidationResult(
             status="mismatch",
@@ -723,7 +675,7 @@ async def validate_resume_ownership(
                 registered_email=reg_email,
                 found_emails=found_emails,
                 name_mismatched=True,
-                email_mismatched=bool(reg_email and not email_matched),
+                email_mismatched=False,
             ),
             reasoning=det_reason,
         )
@@ -847,29 +799,8 @@ async def validate_supporting_document_for_user(
             reasoning="No selectable text in non-resume supporting document.",
         )
 
-    # Check if the document contains emails belonging to someone else (without registered email)
-    email_matched, found_emails = _check_registered_email_in_resume(reg_email, raw_text)
-    if found_emails and reg_email and not email_matched:
-        return OwnershipValidationResult(
-            status="mismatch",
-            allowed=False,
-            confidence=0.95,
-            source="deterministic",
-            registered_name=reg_name,
-            extracted_email=found_emails[0],
-            error_code="RESUME_OWNERSHIP_MISMATCH",
-            user_message=_build_mismatch_message(
-                reg_name,
-                "",
-                registered_email=reg_email,
-                found_emails=found_emails,
-                name_mismatched=False,
-                email_mismatched=True,
-            ),
-            reasoning="Supporting document contains an email address that does not match the registered account.",
-        )
-
     # Check if a clear personal name belonging to another individual is present
+    _, found_emails = _check_registered_email_in_resume(reg_email, raw_text)
     signals = extract_identity_signals_from_text(raw_text)
     ext_name = signals.get("name") or ""
     if ext_name and not _is_placeholder_name(reg_name):
