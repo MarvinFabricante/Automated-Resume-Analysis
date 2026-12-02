@@ -189,7 +189,10 @@ async def upsert_profile(
     user = user_res.scalar_one_or_none()
     account_email = (getattr(user, "email", "") or "") if user else ""
 
-    existing_sources = dict(profile.field_sources or {})
+    existing_sources = {
+        (k.replace("personal_info.", "personal.", 1) if str(k).startswith("personal_info.") else str(k)): v
+        for k, v in (profile.field_sources or {}).items()
+    }
     incoming_sources = payload.get("field_sources")
     if isinstance(incoming_sources, dict):
         # Canonicalize legacy `personal_info.*` keys to `personal.*`
@@ -215,7 +218,10 @@ async def upsert_profile(
             if k == "contact_email":
                 continue  # Never overwrite login account email
             str_v = str(v or "")
-            if str_v.strip() and str_v != str(old_personal.get(k) or ""):
+            if not str_v.strip():
+                existing_sources.pop(f"personal.{k}", None)
+                existing_sources.pop(f"personal_info.{k}", None)
+            elif str_v != str(old_personal.get(k) or ""):
                 canon_k = f"personal.{k}"
                 if not incoming_sources or canon_k not in incoming_sources:
                     existing_sources[canon_k] = "typed"
@@ -226,35 +232,45 @@ async def upsert_profile(
 
     if payload.get("education_entries") is not None:
         new_edu = list(payload["education_entries"])
-        if new_edu != list(profile.education_entries or []) and new_edu:
+        if not new_edu:
+            existing_sources.pop("education_entries", None)
+        elif new_edu != list(profile.education_entries or []):
             if not incoming_sources or "education_entries" not in incoming_sources:
                 existing_sources["education_entries"] = "typed"
         profile.education_entries = new_edu
 
     if payload.get("work_experience_entries") is not None:
         new_work = list(payload["work_experience_entries"])
-        if new_work != list(profile.work_experience_entries or []) and new_work:
+        if not new_work:
+            existing_sources.pop("work_experience_entries", None)
+        elif new_work != list(profile.work_experience_entries or []):
             if not incoming_sources or "work_experience_entries" not in incoming_sources:
                 existing_sources["work_experience_entries"] = "typed"
         profile.work_experience_entries = new_work
 
     if payload.get("skills") is not None:
         new_skills = _normalize_skills_input(payload["skills"])
-        if new_skills != _normalize_skills_input(profile.skills) and new_skills:
+        if not new_skills:
+            existing_sources.pop("skills", None)
+        elif new_skills != _normalize_skills_input(profile.skills):
             if not incoming_sources or "skills" not in incoming_sources:
                 existing_sources["skills"] = "typed"
         profile.skills = new_skills
 
     if payload.get("certifications_trainings") is not None:
         new_certs = list(payload["certifications_trainings"])
-        if new_certs != list(profile.certifications_trainings or []) and new_certs:
+        if not new_certs:
+            existing_sources.pop("certifications_trainings", None)
+        elif new_certs != list(profile.certifications_trainings or []):
             if not incoming_sources or "certifications_trainings" not in incoming_sources:
                 existing_sources["certifications_trainings"] = "typed"
         profile.certifications_trainings = new_certs
 
     if payload.get("languages") is not None:
         new_langs = list(payload["languages"])
-        if new_langs != list(profile.languages or []) and new_langs:
+        if not new_langs:
+            existing_sources.pop("languages", None)
+        elif new_langs != list(profile.languages or []):
             if not incoming_sources or "languages" not in incoming_sources:
                 existing_sources["languages"] = "typed"
         profile.languages = new_langs
@@ -263,7 +279,9 @@ async def upsert_profile(
         old_avail = dict(profile.availability or {})
         merged_avail = dict(old_avail)
         merged_avail.update(payload["availability"])
-        if merged_avail != old_avail and any(v not in ("", None) for v in merged_avail.values()):
+        if not any(v not in ("", None, False, []) for v in merged_avail.values()):
+            existing_sources.pop("availability", None)
+        elif merged_avail != old_avail:
             if not incoming_sources or "availability" not in incoming_sources:
                 existing_sources["availability"] = "typed"
         profile.availability = merged_avail
@@ -671,7 +689,10 @@ async def autofill_profile_from_resume(
     norm_data = norm_res.data if isinstance(norm_res.data, dict) else {}
 
     existing_personal = dict(profile.personal_info or {})
-    existing_sources = dict(profile.field_sources or {})
+    existing_sources = {
+        (k.replace("personal_info.", "personal.", 1) if str(k).startswith("personal_info.") else str(k)): v
+        for k, v in (profile.field_sources or {}).items()
+    }
     filled_fields: List[str] = []
     skipped_typed_fields: List[str] = []
 
@@ -688,16 +709,16 @@ async def autofill_profile_from_resume(
 
     def _can_fill(field_key: str, current_val: Any) -> bool:
         """
-        Strict rule: NEVER overwrite typed input!
-        - If field_sources[field_key] == 'typed' -> skip and keep user's typed value.
-        - If current_val is already non-empty and was NOT previously auto-filled from resume
-          -> skip and keep existing value.
+        Strict rule: NEVER overwrite non-empty typed input!
+        - If current_val is empty ("" / [] / None), allow auto-fill even if a stale
+          `typed` flag remained after the user cleared/deleted entries.
+        - If current_val is non-empty and `typed` or not previously auto-filled from resume,
+          skip and keep the existing value.
         """
+        if not _has_non_empty_value(current_val):
+            return True
         src = existing_sources.get(field_key)
-        if src == "typed":
-            skipped_typed_fields.append(field_key)
-            return False
-        if _has_non_empty_value(current_val) and src != "filled_from_resume":
+        if src == "typed" or src != "filled_from_resume":
             skipped_typed_fields.append(field_key)
             return False
         return True

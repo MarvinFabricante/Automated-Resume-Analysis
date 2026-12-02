@@ -26,6 +26,11 @@ export function markProfileFieldTyped(
   fieldKey: string
 ): ApplicantProfileData;
 
+export function clearProfileFieldSource(
+  profile: ApplicantProfileData,
+  fieldKey: string
+): ApplicantProfileData;
+
 export function validateApplicationStep(
   profile: ApplicantProfileData,
   step: number,

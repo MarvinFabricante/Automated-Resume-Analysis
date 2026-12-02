@@ -62,6 +62,20 @@ export function markProfileFieldTyped(profile, fieldKey) {
   };
 }
 
+export function clearProfileFieldSource(profile, fieldKey) {
+  const canon = canonicalizeFieldKey(fieldKey);
+  const legacy = canon.startsWith('personal.') ? canon.replace('personal.', 'personal_info.') : canon;
+  const nextSources = { ...(profile.field_sources || {}) };
+  delete nextSources[canon];
+  if (legacy !== canon) {
+    delete nextSources[legacy];
+  }
+  return {
+    ...profile,
+    field_sources: nextSources,
+  };
+}
+
 export function validateApplicationStep(profile, step, confirmedCorrect = false) {
   const errors = {};
   const personal = (profile && profile.personal_info) || {};

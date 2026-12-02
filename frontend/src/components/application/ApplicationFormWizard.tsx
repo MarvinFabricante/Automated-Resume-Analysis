@@ -40,6 +40,7 @@ import GuestPrivacyConsentBox from '../guest/GuestPrivacyConsentBox';
 import TurnstileWidget from '../guest/TurnstileWidget';
 import {
   canonicalizeFieldKey,
+  clearProfileFieldSource,
   isFieldFilledFromResume,
   isFieldUncertain,
   markProfileFieldTyped,
@@ -492,29 +493,29 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
         const val = String(extPersonal[k] || '').trim();
         const fk = `personal.${k}`;
         const curVal = String((next.personal_info as any)[k] || '').trim();
-        if (val && !curVal && sources[fk] !== 'typed') {
+        if (val && !curVal) {
           (next.personal_info as any)[k] = val;
           sources[fk] = 'filled_from_resume';
         }
       }
     );
-    if (Array.isArray(ext?.education_entries) && ext.education_entries.length > 0 && next.education_entries.length === 0 && sources.education_entries !== 'typed') {
+    if (Array.isArray(ext?.education_entries) && ext.education_entries.length > 0 && next.education_entries.length === 0) {
       next.education_entries = ext.education_entries;
       sources.education_entries = 'filled_from_resume';
     }
-    if (Array.isArray(ext?.work_experience_entries) && ext.work_experience_entries.length > 0 && next.work_experience_entries.length === 0 && sources.work_experience_entries !== 'typed') {
+    if (Array.isArray(ext?.work_experience_entries) && ext.work_experience_entries.length > 0 && next.work_experience_entries.length === 0) {
       next.work_experience_entries = ext.work_experience_entries;
       sources.work_experience_entries = 'filled_from_resume';
     }
-    if (Array.isArray(ext?.skills) && ext.skills.length > 0 && next.skills.length === 0 && sources.skills !== 'typed') {
+    if (Array.isArray(ext?.skills) && ext.skills.length > 0 && next.skills.length === 0) {
       next.skills = ext.skills;
       sources.skills = 'filled_from_resume';
     }
-    if (Array.isArray(ext?.certifications_trainings) && ext.certifications_trainings.length > 0 && next.certifications_trainings.length === 0 && sources.certifications_trainings !== 'typed') {
+    if (Array.isArray(ext?.certifications_trainings) && ext.certifications_trainings.length > 0 && next.certifications_trainings.length === 0) {
       next.certifications_trainings = ext.certifications_trainings;
       sources.certifications_trainings = 'filled_from_resume';
     }
-    if (Array.isArray(ext?.languages) && ext.languages.length > 0 && next.languages.length === 0 && sources.languages !== 'typed') {
+    if (Array.isArray(ext?.languages) && ext.languages.length > 0 && next.languages.length === 0) {
       next.languages = ext.languages;
       sources.languages = 'filled_from_resume';
     }
@@ -701,10 +702,15 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     }));
 
   const removeEducation = (idx: number) =>
-    updateProfile((prev) => ({
-      ...markProfileFieldTyped(prev, 'education_entries'),
-      education_entries: prev.education_entries.filter((_, i) => i !== idx),
-    }));
+    updateProfile((prev) => {
+      const nextList = prev.education_entries.filter((_, i) => i !== idx);
+      return {
+        ...(nextList.length === 0
+          ? clearProfileFieldSource(prev, 'education_entries')
+          : markProfileFieldTyped(prev, 'education_entries')),
+        education_entries: nextList,
+      };
+    });
 
   const addExperience = () =>
     updateProfile((prev) => ({
@@ -734,10 +740,15 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     }));
 
   const removeExperience = (idx: number) =>
-    updateProfile((prev) => ({
-      ...markProfileFieldTyped(prev, 'work_experience_entries'),
-      work_experience_entries: prev.work_experience_entries.filter((_, i) => i !== idx),
-    }));
+    updateProfile((prev) => {
+      const nextList = prev.work_experience_entries.filter((_, i) => i !== idx);
+      return {
+        ...(nextList.length === 0
+          ? clearProfileFieldSource(prev, 'work_experience_entries')
+          : markProfileFieldTyped(prev, 'work_experience_entries')),
+        work_experience_entries: nextList,
+      };
+    });
 
   const addSkill = () => {
     const clean = newSkillName.trim();
@@ -755,10 +766,15 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
   };
 
   const removeSkill = (idx: number) =>
-    updateProfile((prev) => ({
-      ...markProfileFieldTyped(prev, 'skills'),
-      skills: prev.skills.filter((_, i) => i !== idx),
-    }));
+    updateProfile((prev) => {
+      const nextList = prev.skills.filter((_, i) => i !== idx);
+      return {
+        ...(nextList.length === 0
+          ? clearProfileFieldSource(prev, 'skills')
+          : markProfileFieldTyped(prev, 'skills')),
+        skills: nextList,
+      };
+    });
 
   const addCertification = () =>
     updateProfile((prev) => ({
@@ -785,10 +801,15 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     }));
 
   const removeCertification = (idx: number) =>
-    updateProfile((prev) => ({
-      ...markProfileFieldTyped(prev, 'certifications_trainings'),
-      certifications_trainings: prev.certifications_trainings.filter((_, i) => i !== idx),
-    }));
+    updateProfile((prev) => {
+      const nextList = prev.certifications_trainings.filter((_, i) => i !== idx);
+      return {
+        ...(nextList.length === 0
+          ? clearProfileFieldSource(prev, 'certifications_trainings')
+          : markProfileFieldTyped(prev, 'certifications_trainings')),
+        certifications_trainings: nextList,
+      };
+    });
 
   const addLanguage = () =>
     updateProfile((prev) => ({
@@ -803,10 +824,15 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     }));
 
   const removeLanguage = (idx: number) =>
-    updateProfile((prev) => ({
-      ...markProfileFieldTyped(prev, 'languages'),
-      languages: prev.languages.filter((_, i) => i !== idx),
-    }));
+    updateProfile((prev) => {
+      const nextList = prev.languages.filter((_, i) => i !== idx);
+      return {
+        ...(nextList.length === 0
+          ? clearProfileFieldSource(prev, 'languages')
+          : markProfileFieldTyped(prev, 'languages')),
+        languages: nextList,
+      };
+    });
 
   const handleUploadSupportingDoc = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1109,12 +1135,15 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                   id="full-name"
                   type="text"
                   value={profile.personal_info.full_name}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const value = e.target.value;
                     updateProfile((prev) => ({
-                      ...markProfileFieldTyped(prev, 'personal.full_name'),
-                      personal_info: { ...prev.personal_info, full_name: e.target.value },
-                    }))
-                  }
+                      ...(value.trim()
+                        ? markProfileFieldTyped(prev, 'personal.full_name')
+                        : clearProfileFieldSource(prev, 'personal.full_name')),
+                      personal_info: { ...prev.personal_info, full_name: value },
+                    }));
+                  }}
                   placeholder="e.g., Juan Dela Cruz"
                   className={inputClass('personal.full_name', !!errors['personal.full_name'])}
                 />
@@ -1137,12 +1166,15 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                     id="account-email"
                     type="email"
                     value={profile.personal_info.contact_email || ''}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const value = e.target.value;
                       updateProfile((prev) => ({
-                        ...markProfileFieldTyped(prev, 'personal.contact_email'),
-                        personal_info: { ...prev.personal_info, contact_email: e.target.value },
-                      }))
-                    }
+                        ...(value.trim()
+                          ? markProfileFieldTyped(prev, 'personal.contact_email')
+                          : clearProfileFieldSource(prev, 'personal.contact_email')),
+                        personal_info: { ...prev.personal_info, contact_email: value },
+                      }));
+                    }}
                     placeholder="Optional now — your sign-in email is used at submission"
                     className={inputClass('personal.contact_email')}
                   />
@@ -1168,12 +1200,15 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                   id="phone"
                   type="tel"
                   value={profile.personal_info.phone}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const value = e.target.value;
                     updateProfile((prev) => ({
-                      ...markProfileFieldTyped(prev, 'personal.phone'),
-                      personal_info: { ...prev.personal_info, phone: e.target.value },
-                    }))
-                  }
+                      ...(value.trim()
+                        ? markProfileFieldTyped(prev, 'personal.phone')
+                        : clearProfileFieldSource(prev, 'personal.phone')),
+                      personal_info: { ...prev.personal_info, phone: value },
+                    }));
+                  }}
                   placeholder="e.g., 0917 123 4567"
                   className={inputClass('personal.phone', !!errors['personal.phone'])}
                 />
@@ -1193,12 +1228,15 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                   id="location"
                   type="text"
                   value={profile.personal_info.location}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const value = e.target.value;
                     updateProfile((prev) => ({
-                      ...markProfileFieldTyped(prev, 'personal.location'),
-                      personal_info: { ...prev.personal_info, location: e.target.value },
-                    }))
-                  }
+                      ...(value.trim()
+                        ? markProfileFieldTyped(prev, 'personal.location')
+                        : clearProfileFieldSource(prev, 'personal.location')),
+                      personal_info: { ...prev.personal_info, location: value },
+                    }));
+                  }}
                   placeholder="e.g., Santo Tomas, Batangas"
                   className={inputClass('personal.location', !!errors['personal.location'])}
                 />
@@ -1218,12 +1256,15 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                   id="address"
                   type="text"
                   value={profile.personal_info.address}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const value = e.target.value;
                     updateProfile((prev) => ({
-                      ...markProfileFieldTyped(prev, 'personal.address'),
-                      personal_info: { ...prev.personal_info, address: e.target.value },
-                    }))
-                  }
+                      ...(value.trim()
+                        ? markProfileFieldTyped(prev, 'personal.address')
+                        : clearProfileFieldSource(prev, 'personal.address')),
+                      personal_info: { ...prev.personal_info, address: value },
+                    }));
+                  }}
                   placeholder="House/Unit, Street, Barangay"
                   className={inputClass('personal.address')}
                 />
@@ -1240,12 +1281,15 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                   id="summary"
                   rows={3}
                   value={profile.personal_info.summary}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const value = e.target.value;
                     updateProfile((prev) => ({
-                      ...markProfileFieldTyped(prev, 'personal.summary'),
-                      personal_info: { ...prev.personal_info, summary: e.target.value },
-                    }))
-                  }
+                      ...(value.trim()
+                        ? markProfileFieldTyped(prev, 'personal.summary')
+                        : clearProfileFieldSource(prev, 'personal.summary')),
+                      personal_info: { ...prev.personal_info, summary: value },
+                    }));
+                  }}
                   placeholder="Briefly summarize your work background or strengths."
                   className={inputClass('personal.summary')}
                 />
