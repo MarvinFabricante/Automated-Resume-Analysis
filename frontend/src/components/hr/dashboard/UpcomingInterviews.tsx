@@ -52,77 +52,69 @@ const UpcomingInterviews: React.FC<UpcomingInterviewsProps> = ({ onScheduleClick
   return (
     <div
       data-testid="upcoming-interviews-card"
-      className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col justify-between"
+      className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between"
     >
       {/* Header */}
       <div>
-        <div className="flex flex-col justify-between items-start pb-4 mb-4 sm:pb-5 sm:mb-5 border-b border-slate-100 gap-3 sm:gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center font-semibold shrink-0">
-              <Calendar size={18} />
+        <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100 gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0">
+              <Calendar size={17} />
             </div>
-            <div>
-              <h3 className="text-base font-semibold text-slate-900 tracking-tight flex items-center gap-2 flex-wrap">
-                <span>Upcoming Interviews</span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-base font-semibold text-slate-900 tracking-tight truncate">
+                  Upcoming Interviews
+                </h3>
                 {upcomingInterviews.length > 0 && (
-                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-[#D10043] border border-rose-100/90">
-                    {upcomingInterviews.length} Scheduled
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-[#D10043] border border-rose-100 tabular-nums">
+                    {upcomingInterviews.length}
                   </span>
                 )}
-              </h3>
-              <p className="text-xs sm:text-xs text-slate-500 font-medium mt-0.5">
-                Candidate evaluation schedule and upcoming panel sessions
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5 truncate">
+                Scheduled panel sessions
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 self-end sm:self-auto">
-            <button
-              type="button"
-              onClick={() => onScheduleClick ? onScheduleClick() : navigate('/hr/scheduling')}
-              className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-[#D10043] border border-rose-200/90 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer"
-            >
-              <Plus size={14} />
-              <span>Schedule Session</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/hr/scheduling')}
-              className="text-xs font-semibold text-[#D10043] hover:text-[#b00038] flex items-center gap-1 transition-colors cursor-pointer"
-            >
-              <span>Calendar</span>
-              <ChevronRight size={14} />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => onScheduleClick ? onScheduleClick() : navigate('/hr/scheduling')}
+            className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-[#D10043] border border-rose-200/80 rounded-xl text-xs font-semibold transition-all flex items-center gap-1 shrink-0 active:scale-95 cursor-pointer"
+          >
+            <Plus size={14} />
+            <span>Schedule</span>
+          </button>
         </div>
 
         {/* Content */}
         {isLoading ? (
-          <div className="grid grid-cols-1 gap-3.5 py-2 animate-pulse">
+          <div className="grid grid-cols-1 gap-3 py-2 animate-pulse">
             {[1, 2, 3, 4].map(i => (
               <div key={i} className="h-20 bg-slate-50 rounded-xl"></div>
             ))}
           </div>
         ) : upcomingInterviews.length === 0 ? (
-          <div className="py-10 px-4 text-center flex flex-col items-center justify-center bg-slate-50/50 rounded-xl border border-slate-100">
-            <div className="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-500 mb-3 shadow-none">
-              <Clock size={22} />
+          <div className="py-9 px-4 text-center flex flex-col items-center justify-center bg-slate-50/60 rounded-xl border border-slate-100">
+            <div className="w-11 h-11 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center text-slate-400 mb-3">
+              <Clock size={20} />
             </div>
             <h4 className="text-sm font-semibold text-slate-800">No upcoming interviews</h4>
             <p className="text-xs text-slate-500 mt-1 max-w-xs">
-              No upcoming interview sessions found in the queue.
+              Your interview queue is clear. Schedule a new session anytime.
             </p>
             <button
               type="button"
               onClick={() => onScheduleClick ? onScheduleClick() : navigate('/hr/scheduling')}
-              className="mt-4 px-4 py-2 bg-slate-900 hover:bg-[#D10043] text-white text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
+              className="mt-4 px-4 py-2 bg-slate-900 hover:bg-[#D10043] text-white text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 shadow-xs active:scale-95 cursor-pointer"
             >
               <Plus size={14} />
               <span>Schedule Session</span>
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3.5 sm:gap-4">
+          <div className="grid grid-cols-1 gap-3">
             {upcomingInterviews.map((item) => {
               const { dateStr, timeStr, isToday } = formatInterviewTime(item.start_time);
               return (
@@ -130,43 +122,43 @@ const UpcomingInterviews: React.FC<UpcomingInterviewsProps> = ({ onScheduleClick
                   key={item.id}
                   data-testid="upcoming-interview-item"
                   onClick={() => navigate('/hr/scheduling')}
-                  className="p-3 rounded-xl border border-slate-200/90 hover:border-rose-200/90 bg-white hover:shadow-sm transition-all duration-200 group flex flex-wrap items-center justify-between gap-3.5 cursor-pointer"
+                  className="p-3 rounded-xl border border-slate-200/80 hover:border-slate-300 bg-white hover:shadow-[0_4px_12px_-4px_rgba(15,23,42,0.07)] transition-all duration-200 group flex items-center justify-between gap-3 cursor-pointer"
                 >
-                  <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
                     {/* Time Badge */}
                     <div className={`w-14 shrink-0 text-center py-2 px-1.5 rounded-xl flex flex-col justify-center ${
                       isToday
                         ? 'bg-[#D10043] text-white shadow-xs'
-                        : 'bg-slate-50 border border-slate-200/90 text-slate-700'
+                        : 'bg-slate-50 border border-slate-200/80 text-slate-700'
                     }`}>
-                      <span className={`text-xs font-semibold uppercase tracking-wider ${isToday ? 'text-rose-100' : 'text-slate-500'}`}>
+                      <span className={`text-[10px] font-semibold uppercase tracking-wider ${isToday ? 'text-rose-100' : 'text-slate-500'}`}>
                         {dateStr}
                       </span>
-                      <span className="text-xs sm:text-sm font-semibold leading-tight mt-0.5">
+                      <span className="text-xs sm:text-sm font-bold leading-tight mt-0.5 tabular-nums">
                         {timeStr.split(' ')[0]}
                       </span>
-                      <span className={`text-xs font-semibold ${isToday ? 'text-rose-100' : 'text-slate-500'}`}>
+                      <span className={`text-[10px] font-semibold ${isToday ? 'text-rose-100' : 'text-slate-400'}`}>
                         {timeStr.split(' ')[1] || ''}
                       </span>
                     </div>
 
                     {/* Candidate & Role Info */}
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <h4 className="text-sm font-semibold text-slate-900 group-hover:text-[#D10043] transition-colors truncate">
                           {item.candidate_name || item.title || 'Applicant'}
                         </h4>
                         {isToday && (
-                          <span className="text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-rose-50 text-[#D10043] border border-rose-200/80">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-rose-50 text-[#D10043] border border-rose-200/80">
                             Today
                           </span>
                         )}
                       </div>
-                      <p className="text-xs font-semibold text-slate-600 truncate mt-0.5">
+                      <p className="text-xs font-medium text-slate-600 truncate mt-0.5">
                         {item.job_title || 'Position Interview'}
                       </p>
                       {item.interviewer_name && (
-                        <p className="text-xs text-slate-500 font-medium truncate flex items-center gap-1 mt-1">
+                        <p className="text-[11px] text-slate-500 truncate flex items-center gap-1 mt-1">
                           <User size={11} className="text-slate-400 shrink-0" />
                           <span className="truncate">Panel: {item.interviewer_name}</span>
                         </p>
@@ -182,10 +174,10 @@ const UpcomingInterviews: React.FC<UpcomingInterviewsProps> = ({ onScheduleClick
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+                        className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
                         title={getJoinButtonLabel(item.meeting_link, item.platform)}
                       >
-                        <Video size={14} />
+                        <Video size={13} />
                         <span>{getJoinButtonLabel(item.meeting_link, item.platform, { compact: true })}</span>
                       </a>
                     ) : (
@@ -195,7 +187,7 @@ const UpcomingInterviews: React.FC<UpcomingInterviewsProps> = ({ onScheduleClick
                           e.stopPropagation();
                           navigate('/hr/scheduling');
                         }}
-                        className="p-2 text-slate-500 hover:text-[#D10043] bg-slate-50 hover:bg-rose-50 border border-slate-200/80 hover:border-rose-200 rounded-xl transition-colors cursor-pointer"
+                        className="p-2 text-slate-400 hover:text-[#D10043] bg-slate-50 hover:bg-rose-50 border border-slate-200/80 hover:border-rose-200 rounded-xl transition-colors cursor-pointer"
                         title="View Interview in Calendar"
                       >
                         <ArrowUpRight size={15} />
@@ -211,13 +203,14 @@ const UpcomingInterviews: React.FC<UpcomingInterviewsProps> = ({ onScheduleClick
 
       {/* Footer link */}
       <div className="pt-4 mt-5 border-t border-slate-100 flex items-center justify-between text-xs">
-        <span className="text-slate-500 font-medium text-xs">Syncs with Google Calendar</span>
+        <span className="text-slate-500 font-medium">Syncs with Google Calendar</span>
         <button
+          type="button"
           onClick={() => navigate('/hr/scheduling')}
-          className="font-semibold text-[#D10043] hover:underline flex items-center gap-1 text-xs cursor-pointer"
+          className="font-semibold text-[#D10043] hover:text-[#b00038] flex items-center gap-1 cursor-pointer group"
         >
           <span>Open Calendar</span>
-          <ChevronRight size={14} />
+          <ChevronRight size={14} className="transition-transform group-hover:translate-x-0.5" />
         </button>
       </div>
     </div>

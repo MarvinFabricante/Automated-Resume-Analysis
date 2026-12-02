@@ -1,10 +1,9 @@
 import { portalPageClassName } from '@/styles/portal';
-import DashboardWelcome from '../../components/common/dashboard/DashboardWelcome';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@/utils/navigation';
 import {
   Download, FileText, AlertCircle, Briefcase, BarChart3, Calendar,
-  Sparkles, CheckCircle2, FolderArchive, Plus, ChevronRight
+  Users, CheckCircle2, FolderArchive, Plus, ChevronRight, TrendingUp
 } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import KeyMetrics, { ApplicationFlowCard } from '../../components/hr/dashboard/KeyMetrics';
@@ -159,6 +158,13 @@ const HRDashboard: React.FC = () => {
   };
 
   const userName = localStorage.getItem('fullname') || 'Recruitment Team';
+  const pendingCount = appStats.pending ?? 0;
+  const formattedToday = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
 
   return (
     <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col selection:bg-rose-100 selection:text-[#D10043]">
@@ -181,100 +187,139 @@ const HRDashboard: React.FC = () => {
           )}
 
           <main className={portalPageClassName}>
-            <DashboardWelcome
-              name={userName}
-              description="Review applications, manage interviews, and find the right people for Mariwasa Siam Ceramics."
-              status={<>
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-md">
-                  <span className={`w-2 h-2 rounded-full ${activeJobsCount > 0 ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-                  <strong className="font-semibold">{activeJobsCount}</strong> Open Positions
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#D10043] bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-md">
-                  <strong className="font-semibold">{appStats.pending ?? 0}</strong> Awaiting Review
-                </span>
-              </>}
-              actions={<>
-                <button type="button" onClick={() => navigate('/hr/screeningportal')}
-                  className="px-4 py-2 rounded-lg bg-[#D10043] hover:bg-[#b00038] text-white font-medium text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer">
-                  <Sparkles size={14} /> Screen Applicants
-                </button>
-                <button type="button" onClick={() => setIsScheduleModalOpen(true)}
-                  className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-medium text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer">
-                  <Plus size={14} /> Schedule Interview
-                </button>
-              </>}
-            />
+            <header className="mb-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-6 text-xs font-medium text-slate-500">
+                <span className="flex items-center gap-2"><Briefcase size={14} /> Recruitment <ChevronRight size={12} /> <span className="text-slate-800">Overview</span></span>
+                <span className="flex items-center gap-2"><Calendar size={14} />{formattedToday}</span>
+              </div>
+              <div className="flex flex-col 2xl:flex-row 2xl:items-end 2xl:justify-between gap-5">
+                <div className="min-w-0">
+                  <p className="text-sm text-slate-500 mb-1.5">Welcome back, {userName}</p>
+                  <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-slate-950">Recruitment overview</h1>
+                  <p className="text-sm text-slate-500 mt-2">Your hiring pipeline, priorities, and next conversations in one place.</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <button type="button" onClick={() => setIsScheduleModalOpen(true)}
+                    className="px-4 py-2.5 min-h-11 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                    <Plus size={16} /><span>Schedule interview</span>
+                  </button>
+                  <button type="button" onClick={() => navigate('/hr/screeningportal')}
+                    className="px-4 py-2.5 min-h-11 rounded-lg bg-[#D10043] hover:bg-[#b5003a] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer">
+                    <Users size={16} /><span>Screen applicants</span><ChevronRight size={15} />
+                  </button>
+                </div>
+              </div>
+            </header>
 
             <KeyMetrics activeJobsCount={activeJobsCount} totalCandidates={totalCandidates}
               totalResumes={totalResumes} appStats={appStats} applications={applications} />
 
-            <section className="bg-white border border-rose-200 rounded-xl p-5 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5 min-w-0">
-                <div className="w-10 h-10 rounded-lg bg-rose-50 text-[#D10043] flex items-center justify-center shrink-0 border border-rose-200">
-                  <AlertCircle size={20} />
+            {pendingCount > 0 && (
+              <section className="bg-white border border-slate-200 border-l-[3px] border-l-[#D10043] rounded-xl px-5 py-4 mb-6 shadow-[0_1px_3px_rgba(209,0,67,0.05)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#D10043]/10 text-[#D10043] flex items-center justify-center shrink-0 border border-rose-200/80">
+                    <AlertCircle size={19} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#D10043]">
+                        Needs your attention
+                      </span>
+                      <h2 className="text-sm sm:text-base font-semibold text-slate-900">
+                        {pendingCount.toLocaleString()} {pendingCount === 1 ? 'application' : 'applications'} awaiting initial review
+                      </h2>
+                    </div>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Review incoming candidate qualifications and ATS match breakdowns in the screening queue.
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <span className="text-xs font-medium text-[#D10043] bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">Next Action</span>
-                  <h2 className="text-base font-semibold text-slate-900 mt-1">Review new applications</h2>
-                  <p className="text-xs sm:text-sm text-slate-600 mt-0.5">{(appStats.pending ?? 0).toLocaleString()} applications awaiting review. Open the queue to review candidate qualifications.</p>
-                </div>
-              </div>
-              <button type="button" onClick={() => navigate('/hr/screeningportal?status=SUBMITTED')}
-                className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 self-end sm:self-auto">
-                Open Review Queue <ChevronRight size={14} />
-              </button>
-            </section>
+                <button
+                  type="button"
+                  onClick={() => navigate('/hr/screeningportal?status=SUBMITTED')}
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-[#D10043] text-white font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 self-end sm:self-auto shadow-xs"
+                >
+                  <span>Review applications</span>
+                  <ChevronRight size={14} />
+                </button>
+              </section>
+            )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6 items-start">
-              <div className="lg:col-span-2 min-w-0 space-y-6">
+            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_360px] gap-6 mb-6 items-start">
+              <div className="min-w-0 space-y-6">
                 <RecentSubmissions candidates={applications} />
-            <section aria-label="Recruitment analytics">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                <div>
-                  <h2 className="text-base font-semibold text-slate-900">Recruitment Analytics</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">Application trends and hiring performance</p>
-                </div>
-                <div className="flex flex-wrap gap-2" aria-label="Export reports">
-                  <button type="button" data-testid="btn-export-csv" onClick={handleExportFullReport}
-                    className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-medium text-xs flex items-center gap-2 cursor-pointer">
-                    <Download size={14} /> Export CSV
-                  </button>
-                  <button type="button" data-testid="btn-export-pdf" onClick={handleExportPdfReport} disabled={isExportingPdf}
-                    className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-medium text-xs flex items-center gap-2 cursor-pointer disabled:opacity-50">
-                    <FileText size={14} /> {isExportingPdf ? 'Exporting…' : 'Export PDF'}
-                  </button>
-                </div>
-              </div>
-              <ApplicationTrends applications={applications} appStats={appStats} />
-            </section>
-
+                <section
+                  aria-label="Recruitment analytics"
+                  className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0">
+                        <TrendingUp size={18} />
+                      </div>
+                      <div>
+                        <h2 className="text-base font-semibold text-slate-900 tracking-tight">Recruitment Analytics</h2>
+                        <p className="text-xs text-slate-500 mt-0.5">Application velocity, pipeline conversion, and match distribution</p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2" aria-label="Export reports">
+                      <button
+                        type="button"
+                        data-testid="btn-export-csv"
+                        onClick={handleExportFullReport}
+                        className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Download size={14} className="text-slate-500" />
+                        <span>Export CSV</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="btn-export-pdf"
+                        onClick={handleExportPdfReport}
+                        disabled={isExportingPdf}
+                        className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <FileText size={14} className="text-slate-500" />
+                        <span>{isExportingPdf ? 'Exporting…' : 'Export PDF'}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <ApplicationTrends applications={applications} appStats={appStats} />
+                </section>
               </div>
               <div className="min-w-0 space-y-6">
                 <UpcomingInterviews onScheduleClick={() => setIsScheduleModalOpen(true)} />
                 <ApplicationFlowCard appStats={appStats} applications={applications}
                   totalApps={applications.length || ((appStats.pending || 0) + (appStats.reviewed || 0) + (appStats.accepted || 0) + (appStats.rejected || 0))}
                   onFilterClick={(status) => navigate(`/hr/screeningportal?status=${status}`)} />
-                <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4">
-                  <div className="pb-3 border-b border-slate-200">
-                    <h2 className="text-base font-semibold text-slate-900">Quick Actions</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">Direct access to recruitment tools</p>
+                <section className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-4">
+                  <div className="pb-3 border-b border-slate-100">
+                    <h2 className="text-base font-semibold text-slate-900 tracking-tight">Quick Actions</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">Direct shortcuts to core recruitment tools</p>
                   </div>
-                  <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                  <div className="grid grid-cols-1 divide-y divide-slate-100">
                     {[
-                      { icon: Briefcase, title: 'Open Positions', description: 'Manage job openings', path: '/admin/jobmanagement', color: 'bg-blue-50 text-blue-600 border-blue-100' },
-                      { icon: FolderArchive, title: 'Import Resumes', description: 'Add walk-in applicants', path: '/hr/physical-resumes', color: 'bg-rose-50 text-[#D10043] border-rose-100' },
-                      { icon: BarChart3, title: 'Compare Candidates', description: 'Review matches side by side', path: '/hr/comparecandidates', color: 'bg-emerald-50 text-emerald-600 border-emerald-100' },
-                      { icon: Calendar, title: 'Interview Calendar', description: 'Manage your schedule', path: '/hr/scheduling', color: 'bg-purple-50 text-purple-600 border-purple-100' },
+                      { icon: Briefcase, title: 'Open Positions', description: 'Manage requisitions', path: '/admin/jobmanagement', color: 'bg-slate-50 text-slate-500 border-slate-200' },
+                      { icon: FolderArchive, title: 'Import Resumes', description: 'Add walk-in files', path: '/hr/physical-resumes', color: 'bg-slate-50 text-slate-500 border-slate-200' },
+                      { icon: BarChart3, title: 'Compare', description: 'Side-by-side review', path: '/hr/comparecandidates', color: 'bg-slate-50 text-slate-500 border-slate-200' },
+                      { icon: Calendar, title: 'Calendar', description: 'Interview schedule', path: '/hr/scheduling', color: 'bg-slate-50 text-slate-500 border-slate-200' },
                     ].map(({ icon: Icon, title, description, path, color }) => (
-                      <button key={title} type="button" onClick={() => navigate(path)}
-                        className="flex flex-col justify-between p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-rose-200 transition-colors group text-left cursor-pointer min-w-0">
-                        <div className="flex items-center justify-between w-full mb-2">
-                          <span className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${color}`}><Icon size={16} /></span>
-                          <ChevronRight size={14} className="text-slate-400" />
+                      <button
+                        key={title}
+                        type="button"
+                        onClick={() => navigate(path)}
+                        className="flex items-center gap-3 py-3 px-2 -mx-2 rounded-lg hover:bg-slate-50 transition-colors group text-left cursor-pointer min-w-0"
+                      >
+                        <div className="flex items-center shrink-0">
+                          <span className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${color}`}>
+                            <Icon size={16} />
+                          </span>
                         </div>
                         <div>
-                          <h3 className="text-xs sm:text-sm font-semibold text-slate-900 group-hover:text-[#D10043] leading-tight">{title}</h3>
-                          <p className="text-xs text-slate-500 mt-0.5">{description}</p>
+                          <h3 className="text-xs sm:text-[13px] font-semibold text-slate-900 group-hover:text-[#D10043] transition-colors leading-tight">
+                            {title}
+                          </h3>
+                          <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{description}</p>
                         </div>
                       </button>
                     ))}

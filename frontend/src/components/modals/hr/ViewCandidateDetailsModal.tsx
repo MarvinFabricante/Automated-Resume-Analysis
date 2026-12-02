@@ -1412,7 +1412,9 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                     <div key={oa.id} className="p-2 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
                       <div className="min-w-0 pr-2">
                         <p className="font-semibold text-slate-800 truncate text-xs">{oa.job_title}</p>
-                        <span className="text-xs text-slate-400">Match: {oa.match_score ?? 'N/A'}%</span>
+                        <span className="text-xs text-slate-400">
+                          Match: {oa.match_score !== null && oa.match_score !== undefined ? `${Math.round(Number(oa.match_score))}%` : 'N/A'}
+                        </span>
                       </div>
                       <span className={`px-1.5 py-0.5 rounded text-xs font-semibold uppercase shrink-0 ${oa.is_active ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-slate-100 text-slate-500'
                         }`}>

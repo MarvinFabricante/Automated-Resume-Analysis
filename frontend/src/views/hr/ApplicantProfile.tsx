@@ -47,7 +47,11 @@ import {
 import MessageApplicantModal from '../../components/modals/hr/MessageApplicantModal';
 import RequirementEvidence from '../../components/common/RequirementEvidence';
 import ApplicationStageTracker from '../../components/common/ApplicationStageTracker';
-import { computeApplicationTracker, isWithdrawnStatus } from '../../utils/applicationTracker';
+import {
+  computeApplicationTracker,
+  isWithdrawnStatus,
+  getStatusBadgeMeta,
+} from '../../utils/applicationTracker';
 
 interface ApplicantProfileProps {
   emailProp?: string;
@@ -330,7 +334,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                       >
                         <span>{a.job_title}</span>
                         <span className="text-indigo-400">•</span>
-                        <span>{a.status}</span>
+                        <span>{getStatusBadgeMeta(a.raw_status || a.status).label}</span>
                       </span>
                     ))}
                   </div>
@@ -420,9 +424,15 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                         </span>
                       );
                     })()}
-                    <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${appIsWithdrawn ? 'bg-slate-200 text-slate-700 border-slate-300' : 'bg-slate-100 text-slate-700 border-slate-200'}`}>
-                      {appIsWithdrawn ? 'Withdrawn' : app.status}
-                    </span>
+                    {(() => {
+                      const stMeta = getStatusBadgeMeta(app.raw_status || app.status);
+                      return (
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full border whitespace-nowrap ${stMeta.badgeClass}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${stMeta.dotClass}`} />
+                          <span>{stMeta.label}</span>
+                        </span>
+                      );
+                    })()}
                     {!appIsWithdrawn && (
                       <button
                         type="button"
@@ -641,15 +651,15 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                           })()}
                         </td>
                         <td className="py-3">
-                          {isWithdrawnStatus(app.raw_status || app.status) ? (
-                            <span className="font-semibold text-slate-700 bg-slate-200 border border-slate-300 px-2 py-0.5 rounded-full">
-                              Withdrawn
-                            </span>
-                          ) : (
-                            <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full">
-                              {app.status}
-                            </span>
-                          )}
+                          {(() => {
+                            const stMeta = getStatusBadgeMeta(app.raw_status || app.status);
+                            return (
+                              <span className={`inline-flex items-center gap-1.5 font-semibold border px-2.5 py-0.5 rounded-full text-xs whitespace-nowrap ${stMeta.badgeClass}`}>
+                                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${stMeta.dotClass}`} />
+                                <span>{stMeta.label}</span>
+                              </span>
+                            );
+                          })()}
                         </td>
                         <td className="py-3 text-slate-500">
                           {Array.isArray(app.shortlist_rosters) && app.shortlist_rosters.length > 0 ? (

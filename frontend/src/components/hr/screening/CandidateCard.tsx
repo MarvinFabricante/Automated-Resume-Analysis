@@ -93,18 +93,40 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
   };
 
   const getStatusInfo = (st?: string) => {
+    const rawUpper = String(st || '').trim().toUpperCase();
+    if (rawUpper === 'ARCHIVED') {
+      return { icon: <Archive className="w-3.5 h-3.5" />, color: 'text-slate-600', bg: 'bg-slate-100', border: 'border-slate-200', label: 'Archived' };
+    }
     const n = normalizeAppStatus(st);
     switch (n) {
       case 'Submitted':
-        return { icon: <FileText className="w-3.5 h-3.5" />, color: 'text-sky-700', bg: 'bg-sky-50', border: 'border-sky-200', label: 'Submitted' };
+        return { icon: <FileText className="w-3.5 h-3.5" />, color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', label: 'Submitted' };
       case 'Under Review':
-        return { icon: <Search className="w-3.5 h-3.5" />, color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', label: 'Under Review' };
+        return { icon: <Search className="w-3.5 h-3.5" />, color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200', label: 'Under Review' };
       case 'Shortlisted':
         return { icon: <Sparkles className="w-3.5 h-3.5" />, color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200', label: 'Shortlisted' };
       case 'Interview Scheduled':
-        return { icon: <Calendar className="w-3.5 h-3.5" />, color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200', label: 'Interview Scheduled' };
+        return { icon: <Calendar className="w-3.5 h-3.5" />, color: 'text-indigo-700', bg: 'bg-indigo-50', border: 'border-indigo-200', label: 'Interview Scheduled' };
       case 'Interviewed':
         return { icon: <Clock className="w-3.5 h-3.5" />, color: 'text-teal-700', bg: 'bg-teal-50', border: 'border-teal-200', label: 'Interviewed' };
+      case 'Passed initial interview':
+        return { icon: <Award className="w-3.5 h-3.5" />, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200', label: 'Passed Initial' };
+      case 'Assessment':
+        return { icon: <FileText className="w-3.5 h-3.5" />, color: 'text-cyan-700', bg: 'bg-cyan-50', border: 'border-cyan-200', label: 'Assessment' };
+      case 'Final Interview':
+        return { icon: <Calendar className="w-3.5 h-3.5" />, color: 'text-violet-700', bg: 'bg-violet-50', border: 'border-violet-200', label: 'Final Interview' };
+      case 'Selected':
+        return { icon: <CheckCircle2 className="w-3.5 h-3.5" />, color: 'text-emerald-800', bg: 'bg-emerald-50', border: 'border-emerald-300', label: 'Selected' };
+      case 'Offer Sent':
+        return { icon: <Mail className="w-3.5 h-3.5" />, color: 'text-sky-700', bg: 'bg-sky-50', border: 'border-sky-200', label: 'Offer Sent' };
+      case 'Offer Signed':
+        return { icon: <CheckCircle2 className="w-3.5 h-3.5" />, color: 'text-emerald-800', bg: 'bg-emerald-50', border: 'border-emerald-300', label: 'Offer Signed' };
+      case 'Offer Accepted':
+        return { icon: <CheckCircle2 className="w-3.5 h-3.5" />, color: 'text-emerald-800', bg: 'bg-emerald-50', border: 'border-emerald-300', label: 'Offer Accepted' };
+      case 'Offer Declined':
+        return { icon: <XCircle className="w-3.5 h-3.5" />, color: 'text-rose-700', bg: 'bg-rose-50', border: 'border-rose-200', label: 'Offer Declined' };
+      case 'Offer Expired':
+        return { icon: <Clock className="w-3.5 h-3.5" />, color: 'text-slate-600', bg: 'bg-slate-100', border: 'border-slate-200', label: 'Offer Expired' };
       case 'On Hold':
         return { icon: <PauseCircle className="w-3.5 h-3.5" />, color: 'text-amber-800', bg: 'bg-amber-50', border: 'border-amber-300', label: 'On Hold' };
       case 'Withdrawn by applicant':
@@ -112,10 +134,8 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
         return { icon: <Ban className="w-3.5 h-3.5" />, color: 'text-slate-600', bg: 'bg-slate-100', border: 'border-slate-300', label: 'Withdrawn' };
       case 'Not Selected':
         return { icon: <XCircle className="w-3.5 h-3.5" />, color: 'text-rose-700', bg: 'bg-rose-50', border: 'border-rose-200', label: 'Not Selected' };
-      case 'Passed initial interview':
-        return { icon: <Award className="w-3.5 h-3.5" />, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200', label: 'Passed initial interview' };
       default:
-        return { icon: <FileText className="w-3.5 h-3.5" />, color: 'text-sky-700', bg: 'bg-sky-50', border: 'border-sky-200', label: n || 'Submitted' };
+        return { icon: <FileText className="w-3.5 h-3.5" />, color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', label: n || 'Submitted' };
     }
   };
 
@@ -140,12 +160,12 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
 
     return {
       id: s,
-      label: s,
+      label: info.label,
       active: isCurrent,
       disabled: isCurrent || isBackwardMove,
       leadingIcon: <span className={info.color}>{info.icon}</span>,
       trailingIcon: isCurrent ? <Check className="w-3.5 h-3.5 text-[#D10043]" /> : undefined,
-      className: 'text-xs uppercase tracking-wider',
+      className: 'text-xs font-medium',
       onSelect: async () => {
         setIsUpdating(true);
         try {
@@ -459,7 +479,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
             {/* Status Badge (Withdrawn) OR Portal Status Dropdown */}
             {isWithdrawn ? (
               <span
-                className="flex-1 sm:flex-none sm:min-w-[130px] h-9 sm:h-10 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border text-xs font-semibold uppercase tracking-wider bg-slate-100 text-slate-600 border-slate-300"
+                className="flex-1 sm:flex-none sm:min-w-[130px] h-9 sm:h-10 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border text-xs font-semibold bg-slate-100 text-slate-600 border-slate-300 whitespace-nowrap"
                 title={normStatus}
               >
                 <Ban className="w-3.5 h-3.5 shrink-0" />
@@ -474,8 +494,8 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
                   aria-expanded={isDropdownOpen}
                   onClick={() => setIsDropdownOpen((prev) => !prev)}
                   disabled={isUpdating || isPassed}
-                  title={isPassed ? 'Passed initial interview (read-only end state)' : 'Update application status'}
-                  className={`w-full h-9 sm:h-10 flex items-center justify-between gap-1.5 px-2.5 rounded-xl border text-xs font-semibold uppercase tracking-wider transition-all ${statusInfo.bg} ${statusInfo.color} ${statusInfo.border} ${
+                  title={isPassed ? `${statusInfo.label} (read-only stage)` : 'Update application status'}
+                  className={`w-full h-9 sm:h-10 flex items-center justify-between gap-1.5 px-2.5 rounded-xl border text-xs font-semibold transition-all ${statusInfo.bg} ${statusInfo.color} ${statusInfo.border} ${
                     isPassed ? 'cursor-default opacity-90' : 'cursor-pointer hover:brightness-95 hover:shadow-xs'
                   } ${isUpdating ? 'opacity-50 animate-pulse' : ''}`}
                 >

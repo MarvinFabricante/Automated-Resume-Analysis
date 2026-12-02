@@ -355,7 +355,9 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
             <div className="space-y-4 mb-8">
               <div className="p-4 rounded-xl bg-white border border-slate-100 shadow-sm">
                 <p className="text-xs font-semibold text-slate-400 uppercase mb-1">Match Rating</p>
-                <p className="text-2xl font-semibold text-emerald-500">{candidate.matchScore}% Match</p>
+                <p className="text-2xl font-semibold text-emerald-500">
+                  {Math.round(Number(candidate.matchScore ?? candidate.match_score ?? 0))}% Match
+                </p>
               </div>
 
               <div className={`p-4 rounded-xl border transition-all ${isFetchingSlots ? 'bg-white border-slate-100' : (hasAttemptedFetch ? (availableSlots.length > 0 ? 'bg-white border-green-500/10' : 'bg-white border-red-500/10') : 'bg-white border-slate-100')}`}>
