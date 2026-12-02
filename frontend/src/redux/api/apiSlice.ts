@@ -107,6 +107,7 @@ export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: fetchBaseQuery({
     baseUrl: API_BASE_URL,
+    credentials: 'include',
     prepareHeaders: (headers) => {
       const token = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
       if (token) {

@@ -772,6 +772,15 @@ async def request_account_otp(
         return response
     if purpose == "delete_account" and (not row or row.is_deactivated):
         raise ValueError("No active account found for this email.")
+    if purpose == "signup_verify":
+        if row and not getattr(row, "is_anonymized", False):
+            if getattr(row, "is_deactivated", False):
+                raise DeactivatedAccountExistsError(
+                    "An account with this email was previously deactivated and has not yet been purged. "
+                    "You can reactivate your account with email verification or choose a fresh start."
+                )
+            raise DuplicateEmailError("An account with this email is already registered. Please sign in instead.")
+        response["message"] = "A 6-digit verification code has been sent to your email. It expires in 10 minutes."
     latest = (await db.execute(select(AccountOTP).where(
         AccountOTP.email == clean_email, AccountOTP.purpose == purpose
     ).order_by(AccountOTP.created_at.desc()).limit(1))).scalar_one_or_none()
@@ -886,6 +895,27 @@ async def verify_fresh_start_otp(db: AsyncSession, email: str, otp_code: str):
                       expires_at=datetime.utcnow() + timedelta(minutes=10)))
     await db.commit()
     return {"verification_token": proof, "expires_in_minutes": 10}
+
+
+async def verify_and_register_with_otp(
+    db: AsyncSession,
+    *,
+    fullname: str,
+    email: str,
+    password: str,
+    otp_code: str,
+) -> Dict[str, Any]:
+    clean_email = (email or "").strip().lower()
+    clean_name = (fullname or "").strip()
+    if not clean_name:
+        raise ValueError("Full name is required.")
+    if not password or len(password) < 8:
+        raise ValueError("Password must be at least 8 characters long.")
+
+    await lock_account_email(db, clean_email)
+    await verify_account_otp(db, clean_email, "signup_verify", otp_code, commit=True)
+    await register_user(db, clean_email, password, "CANDIDATE", clean_name)
+    return await login_user(db, clean_email, password)
 
 
 async def _cancel_interviews_for_application(

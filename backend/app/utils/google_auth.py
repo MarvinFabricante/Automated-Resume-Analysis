@@ -141,6 +141,7 @@ def get_candidate_google_auth_url(
     redirect_uri: str = None,
     user_id: int = None,
     return_to: str = None,
+    guest_sid: str = None,
 ):
     """
     Generate Google OAuth URL specifically for candidate login or registration.
@@ -165,6 +166,7 @@ def get_candidate_google_auth_url(
         "redirect_uri": chosen_redirect_uri,
         "user_id": user_id,
         "return_to": return_to,
+        "guest_sid": guest_sid,
     })
     return auth_url, state
 
@@ -239,6 +241,7 @@ def get_google_auth_url(
     frontend_origin: str = None,
     user_id: int = None,
     return_to: str = None,
+    guest_sid: str = None,
 ):
     """
     Generate Google OAuth URL based on the requested role and flow.
@@ -253,13 +256,13 @@ def get_google_auth_url(
     norm_flow = (flow_type or "login").strip().lower()
 
     if norm_flow in ["candidate_register", "register"]:
-        return get_candidate_google_auth_url(flow_type="candidate_register", redirect_uri=redirect_uri, user_id=user_id, return_to=return_to)
+        return get_candidate_google_auth_url(flow_type="candidate_register", redirect_uri=redirect_uri, user_id=user_id, return_to=return_to, guest_sid=guest_sid)
     elif norm_role == "hr" or norm_flow == "hr_login":
         return get_hr_google_auth_url(flow_type="hr_login", redirect_uri=redirect_uri, user_id=user_id, return_to=return_to)
     elif norm_role == "admin" or norm_flow == "admin_login":
         return get_admin_google_auth_url(flow_type="admin_login", redirect_uri=redirect_uri, user_id=user_id, return_to=return_to)
     elif norm_role == "candidate":
-        return get_candidate_google_auth_url(flow_type="candidate_login", redirect_uri=redirect_uri, user_id=user_id, return_to=return_to)
+        return get_candidate_google_auth_url(flow_type="candidate_login", redirect_uri=redirect_uri, user_id=user_id, return_to=return_to, guest_sid=guest_sid)
     else:
         # Universal login with automatic role detection
         chosen_redirect_uri = redirect_uri or _get_redirect_uri()
@@ -279,6 +282,7 @@ def get_google_auth_url(
             "redirect_uri": chosen_redirect_uri,
             "user_id": user_id,
             "return_to": return_to,
+            "guest_sid": guest_sid,
         })
         return auth_url, state
 
@@ -306,7 +310,8 @@ def exchange_code_for_credentials(code: str, state: str):
         "scopes": scopes,
         "redirect_uri": redirect_uri,
         "user_id": user_id,
-        "return_to": flow_info.get("return_to")
+        "return_to": flow_info.get("return_to"),
+        "guest_sid": flow_info.get("guest_sid"),
     }
 
 

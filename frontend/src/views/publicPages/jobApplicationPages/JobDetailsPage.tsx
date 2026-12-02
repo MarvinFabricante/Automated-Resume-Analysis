@@ -459,13 +459,12 @@ const JobDetailsPage: React.FC = () => {
                     disabled={job.is_active === false}
                     onClick={() => {
                       const token = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
-                      const role = typeof localStorage !== 'undefined' ? localStorage.getItem('role') : null;
+                      const role = typeof localStorage !== 'undefined' ? (localStorage.getItem('role') || '').toUpperCase() : '';
                       const targetId = job.job_id || job.id;
-                      const targetPath = `/candidate/apply/${targetId}`;
                       if (token && role === 'CANDIDATE') {
-                        navigate(targetPath);
+                        navigate(`/candidate/apply/${targetId}`);
                       } else {
-                        navigate(`/login?redirect=${encodeURIComponent(targetPath)}`);
+                        navigate(`/guest/apply/${targetId}`);
                       }
                     }}
                     className={`w-full py-4 sm:py-5 rounded-xl sm:rounded-[24px] font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 sm:gap-3 relative z-10 ${

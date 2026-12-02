@@ -48,6 +48,7 @@ export interface ReminderModalProps {
   initialPageIndex?: number;
   allowDontShowAgain?: boolean;
   primaryLabel?: string;
+  guestNotice?: string;
 }
 
 export function buildReminderPages(
@@ -176,6 +177,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
   initialPageIndex = 0,
   allowDontShowAgain = false,
   primaryLabel,
+  guestNotice,
 }) => {
   const [tipsConfig, setTipsConfig] = useState<ResumeTipsConfig>(DEFAULT_RESUME_TIPS);
   const pages = useMemo(() => buildReminderPages(context, tipsConfig), [context, tipsConfig]);
@@ -339,6 +341,11 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
 
         {/* Body */}
         <div className="px-5 py-4 space-y-3.5">
+          {guestNotice && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50/70 px-3 py-2 text-xs font-medium text-slate-900">
+              {guestNotice}
+            </div>
+          )}
           <p id="reminder-modal-desc" className="text-sm text-slate-600">
             {currentPage.subtitle}
           </p>

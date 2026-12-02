@@ -12,7 +12,7 @@ export default function PublicSmartUploadRedirect() {
     if (token && !isTokenExpired(token) && role === 'CANDIDATE') {
       navigate('/candidate/apply', { replace: true });
     } else {
-      navigate(`/login?redirect=${encodeURIComponent('/candidate/apply')}`, { replace: true });
+      navigate('/guest/apply', { replace: true });
     }
   }, [navigate]);
   return null;

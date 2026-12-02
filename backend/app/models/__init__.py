@@ -21,6 +21,7 @@ from app.models.applicant_profile import ApplicantProfile
 from app.models.eligibility_evaluation import EligibilityEvaluation
 from app.models.assessment import AssessmentAssignment, AssessmentReviewItem
 from app.models.phase7_evaluation import InterviewScorecard, FinalPerformanceSnapshot, JobOffer
+from app.models.application_draft import ApplicationDraft
 
 __all__ = [
     "User",
@@ -57,5 +58,6 @@ __all__ = [
     "InterviewScorecard",
     "FinalPerformanceSnapshot",
     "JobOffer",
+    "ApplicationDraft",
 ]
 
