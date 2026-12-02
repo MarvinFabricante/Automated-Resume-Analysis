@@ -9,7 +9,6 @@ import Sidebar from '@/components/layout/Sidebar';
 import RosterPipelineModal from '@/components/hr/screening/RosterPipelineModal';
 import ScheduleInterviewModal from '@/components/modals/hr/ScheduleInterviewModal';
 import ViewCandidateDetailsModal from '@/components/modals/hr/ViewCandidateDetailsModal';
-import { portalPageClassName } from '@/styles/portal';
 import { useGetApplicationsQuery, useUpdateApplicationStatusMutation } from '@/redux/api/apiSlice';
 
 export default function ShortlistRosterFullPage() {
@@ -25,7 +24,7 @@ export default function ShortlistRosterFullPage() {
   const [detailsModalOpen, setDetailsModalOpen] = useState<boolean>(false);
 
   return (
-    <div className={portalPageClassName}>
+    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen flex flex-col font-sans">
       <Helmet>
         <title>Shortlist Roster Pipeline - Mariwasa HR</title>
       </Helmet>
@@ -35,7 +34,7 @@ export default function ShortlistRosterFullPage() {
       <div className="flex flex-1">
         <Sidebar />
 
-        <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 max-w-[1680px] mx-auto w-full flex flex-col">
+        <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 w-full flex flex-col">
           <RosterPipelineModal
             rosterId={rosterId}
             isOpen={Boolean(rosterId)}
