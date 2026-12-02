@@ -23,7 +23,7 @@ const GuestPrivacyConsentBox: React.FC<GuestPrivacyConsentBoxProps> = ({
         <div className="text-xs text-slate-700 space-y-1 leading-relaxed">
           <p className="font-semibold text-slate-900">Privacy Notice for Guest Resume Processing</p>
           <p>
-            When you upload a resume, our system and AI service (Google Gemini) extract your education,
+            When you upload a resume, our system and AI service extract your education,
             work experience, skills, and contact details so we can help fill your form and match open roles.
             Your file and answers are kept temporarily for <strong>{ttlHours} hours</strong> if you don&apos;t
             submit, then automatically deleted. <strong>Nothing is shared with HR until you sign in and submit your application.</strong>
