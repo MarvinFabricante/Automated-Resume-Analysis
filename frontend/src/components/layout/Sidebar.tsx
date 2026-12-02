@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from '@/utils/navigation';
 import {
   LayoutDashboard, Users, User, Settings, Search, Briefcase,
   BookOpen, MessageSquare, Scale, Sliders, Calendar,
-  PanelLeftClose, PanelLeftOpen, X, LogOut, FolderArchive, FileText, FileUp,
+  ChevronsLeft, X, LogOut, FolderArchive, FileText, FileUp,
   Bell, ChevronDown, ChevronUp, Check
 } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
@@ -239,8 +239,8 @@ const Sidebar: React.FC = () => {
         data-hr-theme="true"
         data-role-theme={isAdminRole ? 'admin' : isHR ? 'hr' : isCandidateRole ? 'candidate' : 'guest'}
         className={`
-          desktop-sidebar flex flex-col ${styles.sidebarRoot}
-          transition-all duration-200 ease-in-out
+          desktop-sidebar flex flex-col relative ${styles.sidebarRoot}
+          transition-[width,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
           /* Mobile Drawer */
           fixed top-0 bottom-0 left-0 z-[60]
           w-72 max-w-[85vw] h-full ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
@@ -250,54 +250,42 @@ const Sidebar: React.FC = () => {
           ${isSidebarOpen ? 'md:w-64' : 'md:w-20'}
         `}
       >
-        {/* SIDEBAR COLLAPSE CONTROL */}
-        <div data-slot="workspace-header" className={`px-3 py-2.5 border-b border-slate-100 flex items-center shrink-0 ${isSidebarOpen ? 'justify-end' : 'justify-center'}`}>
-          {isSidebarOpen ? (
-            <div className="flex items-center">
-              {/* Mobile: Close Drawer Button */}
-              <button
-                type="button"
-                onClick={() => dispatch(closeSidebar())}
-                data-slot="sidebar-control"
-                className="md:hidden w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer"
-                title="Close sidebar"
-                aria-label="Close sidebar"
-              >
-                <X size={17} />
-              </button>
+        {/* FLOATING ANIMATED DESKTOP COLLAPSE / EXPAND BUTTON */}
+        <div className="hidden md:block absolute -right-3.5 top-5 z-50 group">
+          <button
+            type="button"
+            onClick={() => dispatch(toggleSidebar())}
+            className={`${styles.collapseToggle} w-7 h-7 rounded-full flex items-center justify-center cursor-pointer`}
+            title={isSidebarOpen ? 'Collapse sidebar (Ctrl+B)' : 'Expand sidebar (Ctrl+B)'}
+            aria-label={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+            aria-expanded={isSidebarOpen}
+          >
+            <ChevronsLeft
+              size={15}
+              data-collapsed={isSidebarOpen ? 'false' : 'true'}
+              className={styles.collapseIcon}
+            />
+          </button>
 
-              {/* Tablet and Desktop: Collapse Sidebar Button */}
-              <button
-                type="button"
-                onClick={() => dispatch(toggleSidebar())}
-                data-slot="sidebar-control"
-                className="hidden md:flex w-8 h-8 rounded-xl items-center justify-center transition-all cursor-pointer"
-                title="Collapse sidebar (Ctrl+B)"
-                aria-label="Collapse sidebar"
-              >
-                <PanelLeftClose size={17} />
-              </button>
-            </div>
-          ) : (
-            /* Collapsed Mode: Single Expand Sidebar Button */
-            <div className="relative group flex justify-center py-0.5">
-              <button
-                type="button"
-                onClick={() => dispatch(toggleSidebar())}
-                data-slot="sidebar-control"
-                className="w-10 h-10 rounded-xl flex items-center justify-center transition-all cursor-pointer group"
-                title="Expand sidebar (Ctrl+B)"
-                aria-label="Expand sidebar"
-              >
-                <PanelLeftOpen size={18} className="group-hover:scale-105 transition-transform" />
-              </button>
+          <div className="absolute left-[calc(100%+10px)] top-1/2 -translate-y-1/2 px-2.5 py-1.5 bg-slate-900 text-white text-[11px] font-semibold rounded-lg shadow-lg whitespace-nowrap opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200 pointer-events-none z-50 flex items-center gap-1.5">
+            <span>{isSidebarOpen ? 'Collapse' : 'Expand'}</span>
+            <kbd className="px-1 py-0.5 text-[9px] font-mono bg-white/15 rounded text-slate-200">Ctrl+B</kbd>
+            <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
+          </div>
+        </div>
 
-              <div className="absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 px-2.5 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-lg shadow-xl whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none z-50 flex items-center gap-1.5 border border-slate-800">
-                <span>Expand sidebar (Ctrl+B)</span>
-                <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
-              </div>
-            </div>
-          )}
+        {/* MOBILE CLOSE HEADER */}
+        <div data-slot="workspace-header" className="md:hidden px-3 py-2.5 flex items-center justify-end shrink-0">
+          <button
+            type="button"
+            onClick={() => dispatch(closeSidebar())}
+            data-slot="sidebar-control"
+            className="w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer"
+            title="Close sidebar"
+            aria-label="Close sidebar"
+          >
+            <X size={17} />
+          </button>
         </div>
 
         {/* NAVIGATION ITEMS */}
@@ -322,7 +310,7 @@ const Sidebar: React.FC = () => {
                 </div>
               ) : (
                 <div className="w-full flex justify-center py-1">
-                  <div data-slot="section-divider" className="w-6 border-t border-slate-200" />
+                  <div data-slot="section-divider" className="w-6 border-t border-slate-800" />
                 </div>
               )}
 
@@ -385,6 +373,7 @@ const Sidebar: React.FC = () => {
                           if (window.innerWidth < 768) dispatch(closeSidebar());
                         }}
                         data-slot="nav-item"
+                        data-collapsed-item="true"
                         data-active={isActive ? 'true' : undefined}
                         aria-current={isActive ? 'page' : undefined}
                         className="w-11 h-11 flex items-center justify-center rounded-xl transition-all duration-150 relative cursor-pointer"
@@ -398,7 +387,7 @@ const Sidebar: React.FC = () => {
                           {item.icon}
                         </span>
                         {item.badge && (
-                          <span data-slot="unread-dot" className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#D60041] rounded-full border-2 border-[#162134] animate-pulse" />
+                          <span data-slot="unread-dot" className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#D10043] rounded-full border-2 border-[#0f172a] animate-pulse" />
                         )}
                       </button>
 
@@ -456,13 +445,13 @@ const Sidebar: React.FC = () => {
               </button>
 
               {isMobileNotifsOpen && (
-                <div className="mt-1 rounded-xl bg-white/5 border border-white/10 p-2 space-y-1.5">
+                <div className="mt-1 rounded-xl bg-slate-900/90 border border-slate-800 p-2 space-y-1.5">
                   {unreadCount > 0 && (
-                    <div className="flex justify-end px-1 pb-1 border-b border-white/10">
+                    <div className="flex justify-end px-1 pb-1 border-b border-slate-800">
                       <button
                         type="button"
                         onClick={handleMarkAllRead}
-                        className="text-[11px] font-semibold text-rose-300 hover:text-white flex items-center gap-1 cursor-pointer"
+                        className="text-[11px] font-semibold text-rose-400 hover:text-rose-300 flex items-center gap-1 cursor-pointer"
                       >
                         <Check size={12} />
                         <span>Mark all read</span>
@@ -480,16 +469,16 @@ const Sidebar: React.FC = () => {
                           onClick={() => handleNotificationClick(notif)}
                           className={`w-full text-left p-2 rounded-lg transition-colors cursor-pointer border ${
                             notif.read
-                              ? 'bg-transparent border-transparent text-slate-300 hover:bg-white/5'
-                              : 'bg-rose-500/10 border-rose-400/25 text-white hover:bg-rose-500/20'
+                              ? 'bg-transparent border-transparent text-slate-300 hover:bg-slate-800/80'
+                              : 'bg-rose-500/15 border-rose-500/30 text-white hover:bg-rose-500/20'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-bold truncate">{notif.title || 'Notification'}</span>
-                            {!notif.read && <span className="w-1.5 h-1.5 rounded-full bg-[#D60041] shrink-0" />}
+                            {!notif.read && <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" />}
                           </div>
                           {(notif.desc || notif.message) && (
-                            <p className="text-[11px] text-slate-300 line-clamp-2 mt-0.5">
+                            <p className="text-[11px] text-slate-400 line-clamp-2 mt-0.5">
                               {notif.desc || notif.message}
                             </p>
                           )}
@@ -504,7 +493,7 @@ const Sidebar: React.FC = () => {
         </div>
 
         {/* FOOTER SECTION */}
-        <div data-slot="sidebar-footer" className="p-3 border-t border-slate-100 shrink-0">
+        <div data-slot="sidebar-footer" className="p-3 border-t border-slate-800/80 shrink-0">
           {isSidebarOpen ? (
             <div data-slot="footer-card" className="rounded-2xl p-3 space-y-2.5">
               <div className="flex items-center justify-between px-1">

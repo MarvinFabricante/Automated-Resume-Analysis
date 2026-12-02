@@ -8,11 +8,17 @@ import {
 } from 'lucide-react';
 import { getAssetUrl } from '../../../services/api';
 import {
+  categorizeApplicationStatus,
   getCandidatePosition,
   matchesPositionFilter,
   sortCandidatesByOption,
+  DashboardStatusBucket,
 } from '../../../utils/hrAnalytics';
-import { isWithdrawnStatus, isResolvedStatus, isPassedStatus, isNotSelectedStatus } from '../../../utils/applicationTracker';
+import {
+  isWithdrawnStatus,
+  isResolvedStatus,
+  getStatusBadgeMeta,
+} from '../../../utils/applicationTracker';
 import { parseNotificationDate } from '../../../utils/notificationUtils';
 import ViewCandidateDetailsModal from '../../modals/hr/ViewCandidateDetailsModal';
 import NewScheduleModal from '../../modals/hr/NewScheduleModal';
@@ -69,71 +75,6 @@ const getRelativeTime = (dStr?: string) => {
   }
 };
 
-const getStatusInfo = (rawStatus?: string) => {
-  if (isWithdrawnStatus(rawStatus)) {
-    return {
-      label: 'Withdrawn',
-      badgeClass: 'bg-slate-200 text-slate-700 border-slate-300',
-      dotClass: 'bg-slate-500'
-    };
-  }
-  if (isPassedStatus(rawStatus)) {
-    return {
-      label: 'Passed Initial',
-      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/90',
-      dotClass: 'bg-emerald-500'
-    };
-  }
-  if (isNotSelectedStatus(rawStatus)) {
-    return {
-      label: 'Not Selected',
-      badgeClass: 'bg-rose-50 text-rose-700 border-rose-200/90',
-      dotClass: 'bg-rose-500'
-    };
-  }
-  const s = (rawStatus || '').toUpperCase().trim();
-  if (s === 'PENDING' || s === 'SUBMITTED') {
-    return {
-      label: 'Submitted',
-      badgeClass: 'bg-amber-50 text-amber-700 border-amber-200/90',
-      dotClass: 'bg-amber-500'
-    };
-  }
-  if (s === 'REVIEWED' || s === 'UNDER REVIEW') {
-    return {
-      label: 'Under Review',
-      badgeClass: 'bg-blue-50 text-blue-700 border-blue-200/90',
-      dotClass: 'bg-blue-500'
-    };
-  }
-  if (s === 'SHORTLISTED') {
-    return {
-      label: 'Shortlisted',
-      badgeClass: 'bg-purple-50 text-purple-700 border-purple-200/90',
-      dotClass: 'bg-purple-500'
-    };
-  }
-  if (s.includes('TECHNICAL') || s.includes('INTERVIEW')) {
-    return {
-      label: s === 'FINAL INTERVIEW' ? 'Final Interview' : 'Interview Scheduled',
-      badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200/90',
-      dotClass: 'bg-indigo-500'
-    };
-  }
-  if (s === 'ARCHIVED') {
-    return {
-      label: 'Archived',
-      badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
-      dotClass: 'bg-slate-400'
-    };
-  }
-  return {
-    label: rawStatus || 'Pending',
-    badgeClass: 'bg-slate-50 text-slate-700 border-slate-200',
-    dotClass: 'bg-slate-400'
-  };
-};
-
 const CandidateCard: React.FC<CandidateCardProps> = ({
   candidate,
   onQuickView,
@@ -150,7 +91,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
   const profileImage = candidate.profileImage || candidate.profile_image_url;
   const dateStr = candidate.date || candidate.created_at;
 
-  const statusInfo = getStatusInfo(status);
+  const statusInfo = getStatusBadgeMeta(status);
 
   const skillsList = Array.isArray(skills)
     ? skills
@@ -169,9 +110,9 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
       : 'Basic Fit';
 
   return (
-    <div className="flex flex-col p-4 sm:p-5 bg-white border border-slate-200/90 rounded-xl hover:border-rose-200/90 hover:shadow-sm transition-all duration-200 group gap-3.5">
+    <div className="flex flex-col p-4 sm:p-5 bg-white hover:bg-slate-50/60 transition-colors group gap-3.5">
       {/* Top: Avatar & Candidate Identity + Status Badge */}
-      <div className="flex items-start justify-between gap-3 min-w-0">
+      <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-3 min-w-0">
         <div className="flex items-start gap-3.5 min-w-0 flex-1">
           <div className="relative shrink-0 mt-0.5">
             <div className="w-12 h-12 rounded-xl bg-rose-50/80 border border-rose-100 flex items-center justify-center overflow-hidden group-hover:scale-105 transition-transform duration-200 shadow-none">
@@ -245,7 +186,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
         </div>
 
         {/* Status Badge */}
-        <span className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-xl text-[10.5px] font-semibold uppercase tracking-wider border shrink-0 ${statusInfo.badgeClass}`}>
+        <span className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 ${statusInfo.badgeClass}`}>
           <span className={`w-1.5 h-1.5 rounded-full ${statusInfo.dotClass}`} />
           <span>{statusInfo.label}</span>
         </span>
@@ -272,7 +213,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
         </div>
 
         {/* Quick Action Buttons */}
-        <div className="flex items-center gap-2 shrink-0 ml-auto">
+        <div className="flex flex-wrap items-center gap-2 ml-auto">
           {/* Inspect Button */}
           <button
             type="button"
@@ -338,38 +279,41 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
     setVisibleLimit(20);
   }, [positionFilter, selectedFilter, searchTerm, sortBy]);
 
-  // Single-pass index + category counts so 500+ applicants never trigger repeated full scans
+  // Single-pass index + category counts matching Application Pipeline buckets
   const {
     indexedCandidates,
     positionOptions,
     highMatchCount,
-    pendingCount,
-    reviewedCount,
-    acceptedCount,
+    submittedCount,
+    inReviewCount,
+    advancedCount,
+    closedCount,
   } = useMemo(() => {
     const posCounts = new Map<string, number>();
     let highMatch = 0;
-    let pending = 0;
-    let reviewed = 0;
-    let accepted = 0;
+    let submitted = 0;
+    let inReview = 0;
+    let advanced = 0;
+    let closed = 0;
 
     const indexed = candidates.map((can) => {
       const pos = getCandidatePosition(can);
       if (pos) posCounts.set(pos, (posCounts.get(pos) || 0) + 1);
 
       const score = Number(can.match_score ?? can.matchScore ?? 0) || 0;
-      const status = String(can.status || '').toUpperCase();
+      const bucket: DashboardStatusBucket = categorizeApplicationStatus(can.status);
       if (score >= 80) highMatch += 1;
-      if (status === 'PENDING') pending += 1;
-      else if (status === 'REVIEWED') reviewed += 1;
-      else if (status === 'ACCEPTED') accepted += 1;
+      if (bucket === 'pending') submitted += 1;
+      else if (bucket === 'reviewed') inReview += 1;
+      else if (bucket === 'accepted') advanced += 1;
+      else if (bucket === 'rejected' || bucket === 'withdrawn') closed += 1;
 
       const skillsText = Array.isArray(can.skills)
         ? can.skills.join(' ')
         : String(can.skills || '');
       const haystack = `${can.candidate_name || can.name || ''} ${can.job_title || can.preferredJob || ''} ${can.jobDepartment || can.job?.department || ''} ${skillsText}`.toLowerCase();
 
-      return { can, score, status, haystack };
+      return { can, score, bucket, haystack };
     });
 
     const opts = Array.from(posCounts.entries())
@@ -380,9 +324,10 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
       indexedCandidates: indexed,
       positionOptions: opts,
       highMatchCount: highMatch,
-      pendingCount: pending,
-      reviewedCount: reviewed,
-      acceptedCount: accepted,
+      submittedCount: submitted,
+      inReviewCount: inReview,
+      advancedCount: advanced,
+      closedCount: closed,
     };
   }, [candidates]);
 
@@ -395,9 +340,10 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
       if (!matchesPositionFilter(entry.can, positionFilter)) continue;
       if (search && !entry.haystack.includes(search)) continue;
       if (selectedFilter === 'HIGH_MATCH' && entry.score < 80) continue;
-      if (selectedFilter === 'PENDING' && entry.status !== 'PENDING') continue;
-      if (selectedFilter === 'REVIEWED' && entry.status !== 'REVIEWED') continue;
-      if (selectedFilter === 'ACCEPTED' && entry.status !== 'ACCEPTED') continue;
+      if (selectedFilter === 'PENDING' && entry.bucket !== 'pending') continue;
+      if (selectedFilter === 'REVIEWED' && entry.bucket !== 'reviewed') continue;
+      if (selectedFilter === 'ACCEPTED' && entry.bucket !== 'accepted') continue;
+      if (selectedFilter === 'CLOSED' && entry.bucket !== 'rejected' && entry.bucket !== 'withdrawn') continue;
       filtered.push(entry.can);
     }
 
@@ -416,7 +362,7 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
       : filteredCandidates.slice(0, 6);
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 relative">
+    <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] relative">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-8 right-8 bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-lg flex items-center gap-3 text-xs font-semibold z-50 border border-slate-800 animate-in fade-in slide-in-from-bottom-4 duration-300">
@@ -426,7 +372,7 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
       )}
 
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-4 mb-4 sm:pb-5 sm:mb-5 border-b border-slate-100 gap-3 sm:gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-4 mb-4 border-b border-slate-100 gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0">
             <Users size={18} />
@@ -436,42 +382,46 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
               <h3 className="text-base font-semibold text-slate-900 tracking-tight">
                 Recent Submissions
               </h3>
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-[#D10043] border border-rose-100/90">
+              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-[#D10043] border border-rose-100 tabular-nums">
                 {candidates.length} Total
               </span>
             </div>
-            <p className="text-xs sm:text-xs text-slate-500 font-medium mt-0.5">
-              Incoming candidate applications evaluated by Mariwasa automated ATS matching
+            <p className="text-xs text-slate-500 mt-0.5">
+              Review the latest applicants and their role match.
             </p>
           </div>
         </div>
 
         <button
+          type="button"
           onClick={() => navigate('/hr/screeningportal')}
-          className="group inline-flex items-center gap-1.5 text-xs font-semibold text-[#D10043] hover:text-[#b00038] transition-colors cursor-pointer"
+          className="group inline-flex items-center gap-1.5 text-xs font-semibold text-[#D10043] hover:text-[#b00038] bg-rose-50/70 hover:bg-rose-50 border border-rose-100 px-3 py-1.5 rounded-xl transition-colors cursor-pointer shrink-0"
         >
-          <span>Open Full Screening Queue</span>
-          <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
+          <span>View all applicants</span>
+          <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
         </button>
       </div>
 
       {/* Filter, Position, Sort, and Search Controls */}
       <div className="flex flex-col gap-3 mb-5">
-        <div className="flex flex-col items-stretch justify-between gap-2.5">
+        <div className="flex flex-col 2xl:flex-row 2xl:items-center gap-2">
           {/* Search Input */}
-          <div className="relative w-full">
-            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+          <div className="relative flex-1 min-w-0">
+            <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search candidate, role, skill..."
-              className="w-full pl-9 pr-8 py-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs text-slate-800 placeholder-slate-400 font-medium focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043] transition-all"
+              aria-label="Search applicants"
+              placeholder="Search candidate, role, or skill…"
+              className="w-full pl-9 pr-8 py-2 bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200/80 rounded-xl text-xs text-slate-800 placeholder-slate-400 font-medium focus:outline-none focus:ring-2 focus:ring-[#D10043]/15 focus:border-[#D10043] transition-all"
             />
             {searchTerm && (
               <button
+                type="button"
                 onClick={() => setSearchTerm('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 p-1"
+                aria-label="Clear applicant search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
               >
                 <X size={13} />
               </button>
@@ -479,17 +429,17 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
           </div>
 
           {/* Position Filter & Score/Date Sort Dropdowns */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative flex-1 sm:flex-none min-w-[175px]">
-              <Filter size={13} className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${positionFilter !== 'ALL' ? 'text-[#D10043]' : 'text-slate-500'}`} />
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+            <div className="relative flex-1 sm:flex-none sm:w-[175px]">
+              <Filter size={13} className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${positionFilter !== 'ALL' ? 'text-[#D10043]' : 'text-slate-400'}`} />
               <select
                 data-testid="dashboard-position-filter"
                 aria-label="Filter by position"
                 value={positionFilter}
                 onChange={(e) => setPositionFilter(e.target.value)}
-                className={`w-full pl-8 pr-7 py-2.5 border rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 cursor-pointer transition-all ${positionFilter !== 'ALL'
+                className={`w-full pl-8 pr-6 py-2 border rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#D10043]/15 cursor-pointer transition-all truncate ${positionFilter !== 'ALL'
                     ? 'bg-rose-50/70 border-rose-200 text-[#D10043]'
-                    : 'bg-slate-50 border-slate-200/80 text-slate-700'
+                    : 'bg-slate-50/80 border-slate-200/80 text-slate-700 hover:border-slate-300'
                   }`}
               >
                 <option value="ALL">All Positions ({candidates.length})</option>
@@ -501,22 +451,22 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
               </select>
             </div>
 
-            <div className="relative flex-1 sm:flex-none min-w-[180px]">
-              <ArrowUpDown size={13} className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${sortBy !== 'date_desc' ? 'text-purple-600' : 'text-slate-500'}`} />
+            <div className="relative flex-1 sm:flex-none sm:w-[170px]">
+              <ArrowUpDown size={13} className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${sortBy !== 'date_desc' ? 'text-purple-600' : 'text-slate-400'}`} />
               <select
                 data-testid="dashboard-sort-select"
                 aria-label="Sort submissions"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className={`w-full pl-8 pr-7 py-2.5 border rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 cursor-pointer transition-all ${sortBy !== 'date_desc'
+                className={`w-full pl-8 pr-6 py-2 border rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#D10043]/15 cursor-pointer transition-all truncate ${sortBy !== 'date_desc'
                     ? 'bg-purple-50/70 border-purple-200 text-purple-800'
-                    : 'bg-slate-50 border-slate-200/80 text-slate-700'
+                    : 'bg-slate-50/80 border-slate-200/80 text-slate-700 hover:border-slate-300'
                   }`}
               >
-                <option value="date_desc">Sort: Date (Newest)</option>
-                <option value="date_asc">Sort: Date (Oldest)</option>
-                <option value="match_desc">Sort: Score (High to Low)</option>
-                <option value="match_asc">Sort: Score (Low to High)</option>
+                <option value="date_desc">Sort: Newest</option>
+                <option value="date_asc">Sort: Oldest</option>
+                <option value="match_desc">Sort: Score High–Low</option>
+                <option value="match_asc">Sort: Score Low–High</option>
               </select>
             </div>
 
@@ -529,7 +479,7 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
                   setSearchTerm('');
                   setSortBy('date_desc');
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold text-[#D10043] hover:bg-rose-50 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold text-[#D10043] hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
                 title="Reset filters and sorting"
               >
                 <RotateCcw size={12} />
@@ -539,27 +489,30 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
           </div>
         </div>
 
-        {/* Filter Pills with real-time counts */}
-        <div className="flex items-center gap-1.5 overflow-x-auto w-full scrollbar-hide py-1">
+        {/* Segmented Filter Pills with real-time counts */}
+        <div className="inline-flex items-center gap-1 overflow-x-auto w-full scrollbar-hide p-1 bg-slate-100/75 border border-slate-200/60 rounded-xl">
           {[
             { id: 'ALL', label: 'All', count: candidates.length },
             { id: 'HIGH_MATCH', label: '≥80% Match', count: highMatchCount },
-            { id: 'PENDING', label: 'Pending', count: pendingCount },
-            { id: 'REVIEWED', label: 'Screened', count: reviewedCount },
-            { id: 'ACCEPTED', label: 'Accepted', count: acceptedCount },
+            { id: 'PENDING', label: 'Submitted', count: submittedCount },
+            { id: 'REVIEWED', label: 'In Review', count: inReviewCount },
+            { id: 'ACCEPTED', label: 'Passed & Selected', count: advancedCount },
+            { id: 'CLOSED', label: 'Closed', count: closedCount },
           ].map(tab => {
             const isActive = selectedFilter === tab.id;
             return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setSelectedFilter(tab.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${isActive
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                aria-pressed={isActive}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${isActive
+                    ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/80'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                   }`}
               >
                 <span>{tab.label}</span>
-                <span className={`text-xs font-semibold px-1.5 py-0.2 rounded-md ${isActive ? 'bg-slate-800 text-rose-300' : 'bg-slate-200/80 text-slate-600'
+                <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-md tabular-nums ${isActive ? 'bg-rose-50 text-[#D10043]' : 'bg-slate-200/70 text-slate-600'
                   }`}>
                   {tab.count}
                 </span>
@@ -589,7 +542,7 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3.5">
+        <div className="grid grid-cols-1 divide-y divide-slate-100 border border-slate-200/80 rounded-xl overflow-hidden">
           {displayedList.map((can) => (
             <CandidateCard
               key={can.id}

@@ -6,7 +6,11 @@ import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
 import { useGetApplicationsQuery, useGetJobsQuery } from '../../redux/api/apiSlice';
 import { getCandidateSearchRank } from '../../utils/jobSearch';
-import { isWithdrawnStatus, isPassedStatus, isNotSelectedStatus } from '../../utils/applicationTracker';
+import {
+  isPassedStatus,
+  isActiveApplicationStatus,
+  getStatusBadgeMeta,
+} from '../../utils/applicationTracker';
 import HelpTooltip from '../../components/common/HelpTooltip';
 import {
   Users,
@@ -28,31 +32,73 @@ import {
   CheckCircle2
 } from 'lucide-react';
 
+interface ApplicantPosition {
+  id: number;
+  job_id: number;
+  job_title: string;
+  department?: string;
+  status: string;
+  match_score?: number | null;
+  applied_date: string;
+  source: string;
+  import_origin?: string;
+}
+
 interface GroupedApplicant {
   userId?: number;
   email: string;
   allEmails: string[];
   name: string;
   phone?: string;
-  positions: {
-    id: number;
-    job_id: number;
-    job_title: string;
-    department?: string;
-    status: string;
-    match_score?: number | null;
-    applied_date: string;
-    source: string;
-    import_origin?: string;
-  }[];
+  positions: ApplicantPosition[];
   latestStatus: string;
-  bestMatchScore: number | null;
+  primaryMatchScore: number | null;
   latestAppliedDate: string;
   source: string;
   import_origin?: string;
 }
 
 const ITEMS_PER_PAGE = 12;
+
+/**
+ * Select the primary application row to display/sort for an applicant
+ * given the active position and status filters.
+ */
+function selectPrimaryPosition(
+  positions: ApplicantPosition[],
+  selectedPosition: string,
+  selectedStatus: string
+): ApplicantPosition | undefined {
+  if (!positions || positions.length === 0) return undefined;
+
+  let candidates = positions;
+  if (selectedPosition !== 'ALL') {
+    const target = selectedPosition.toLowerCase();
+    const matchedPos = candidates.filter((p) => (p.job_title || '').toLowerCase() === target);
+    if (matchedPos.length > 0) {
+      candidates = matchedPos;
+    }
+  }
+
+  if (selectedStatus !== 'ALL') {
+    const matchedStatus = candidates.filter((p) => getStatusBadgeMeta(p.status).label === selectedStatus);
+    if (matchedStatus.length > 0) {
+      candidates = matchedStatus;
+    }
+    return candidates[0];
+  }
+
+  const active = candidates.find((p) => isActiveApplicationStatus(p.status));
+  if (active) return active;
+
+  const nonArchived = candidates.find((p) => {
+    const label = getStatusBadgeMeta(p.status).label;
+    return label !== 'Archived' && label !== 'Withdrawn';
+  });
+  if (nonArchived) return nonArchived;
+
+  return candidates[0];
+}
 
 const ApplicantsList: React.FC = () => {
   const navigate = useNavigate();
@@ -84,7 +130,13 @@ const ApplicantsList: React.FC = () => {
       );
 
       const appDate = app.created_at || '';
-      const appScore = typeof app.match_score === 'number' ? app.match_score : null;
+      const rawScore = app.match_score ?? app.matchScore;
+      const appScore =
+        rawScore !== null && rawScore !== undefined && rawScore !== '' && !Number.isNaN(Number(rawScore))
+          ? Number(rawScore)
+          : null;
+      const resolvedJobTitle =
+        app.applied_job_title || app.job?.job_title || app.job_title || 'General Position';
       const appSource = app.source || 'Online';
       const appOrigin = app.import_origin;
 
@@ -99,7 +151,7 @@ const ApplicantsList: React.FC = () => {
             {
               id: app.id,
               job_id: app.job_id,
-              job_title: app.job_title || app.job?.job_title || 'General Position',
+              job_title: resolvedJobTitle,
               department: app.job?.department,
               status: app.status || 'Submitted',
               match_score: appScore,
@@ -109,7 +161,7 @@ const ApplicantsList: React.FC = () => {
             },
           ],
           latestStatus: app.status || 'Submitted',
-          bestMatchScore: appScore,
+          primaryMatchScore: appScore,
           latestAppliedDate: appDate,
           source: appSource,
           import_origin: appOrigin,
@@ -119,7 +171,7 @@ const ApplicantsList: React.FC = () => {
         existing.positions.push({
           id: app.id,
           job_id: app.job_id,
-          job_title: app.job_title || app.job?.job_title || 'General Position',
+          job_title: resolvedJobTitle,
           department: app.job?.department,
           status: app.status || 'Submitted',
           match_score: appScore,
@@ -134,15 +186,18 @@ const ApplicantsList: React.FC = () => {
         });
 
         // Keep positions ordered newest-first so positions[0] is always the latest application
-        existing.positions.sort((a, b) => (b.applied_date || '').localeCompare(a.applied_date || ''));
+        existing.positions.sort(
+          (a, b) => (b.applied_date || '').localeCompare(a.applied_date || '') || b.id - a.id
+        );
 
-        // Keep latest status & primary match score aligned with the newest application
+        // Keep contact identity aligned with the newest application
         if (appDate > existing.latestAppliedDate) {
           existing.latestAppliedDate = appDate;
-          existing.latestStatus = app.status || 'Submitted';
-          existing.bestMatchScore = appScore;
           if (contactEmail) {
             existing.email = contactEmail;
+          }
+          if (app.candidate_name) {
+            existing.name = app.candidate_name;
           }
         }
         if (!existing.name || existing.name === existing.email) {
@@ -151,7 +206,17 @@ const ApplicantsList: React.FC = () => {
       }
     });
 
-    return Array.from(map.values());
+    const grouped = Array.from(map.values());
+    grouped.forEach((applicant) => {
+      const defaultPrimary = selectPrimaryPosition(applicant.positions, 'ALL', 'ALL');
+      if (defaultPrimary) {
+        applicant.latestStatus = defaultPrimary.status || applicant.latestStatus;
+        applicant.primaryMatchScore = defaultPrimary.match_score ?? null;
+        applicant.latestAppliedDate = defaultPrimary.applied_date || applicant.latestAppliedDate;
+      }
+    });
+
+    return grouped;
   }, [rawApps]);
 
   // Unique positions for filter dropdown
@@ -195,12 +260,7 @@ const ApplicantsList: React.FC = () => {
         // Status filter
         const matchStatus =
           selectedStatus === 'ALL' ||
-          applicant.positions.some((p) => {
-            if (selectedStatus === 'WITHDRAWN') return isWithdrawnStatus(p.status);
-            if (selectedStatus === 'PASSED INITIAL INTERVIEW') return isPassedStatus(p.status);
-            if (selectedStatus === 'NOT SELECTED') return isNotSelectedStatus(p.status);
-            return (p.status || '').toUpperCase() === selectedStatus.toUpperCase();
-          });
+          applicant.positions.some((p) => getStatusBadgeMeta(p.status).label === selectedStatus);
 
         // Source filter
         const matchSource =
@@ -211,17 +271,29 @@ const ApplicantsList: React.FC = () => {
         return matchSearch && matchPosition && matchStatus && matchSource;
       })
       .sort((a, b) => {
+        const posA = selectPrimaryPosition(a.positions, selectedPosition, selectedStatus);
+        const posB = selectPrimaryPosition(b.positions, selectedPosition, selectedStatus);
         if (sortBy === 'score_desc') {
-          return (b.bestMatchScore || 0) - (a.bestMatchScore || 0);
+          const scoreA =
+            posA?.match_score !== null && posA?.match_score !== undefined
+              ? Math.round(posA.match_score)
+              : -1;
+          const scoreB =
+            posB?.match_score !== null && posB?.match_score !== undefined
+              ? Math.round(posB.match_score)
+              : -1;
+          return scoreB - scoreA;
         }
         if (sortBy === 'name_asc') {
           return a.name.localeCompare(b.name);
         }
+        const dateA = posA?.applied_date || a.latestAppliedDate || '';
+        const dateB = posB?.applied_date || b.latestAppliedDate || '';
         if (sortBy === 'date_asc') {
-          return (a.latestAppliedDate || '').localeCompare(b.latestAppliedDate || '');
+          return dateA.localeCompare(dateB);
         }
         // default: date_desc
-        return (b.latestAppliedDate || '').localeCompare(a.latestAppliedDate || '');
+        return dateB.localeCompare(dateA);
       });
   }, [applicants, search, selectedPosition, selectedStatus, selectedSource, sortBy]);
 
@@ -234,32 +306,6 @@ const ApplicantsList: React.FC = () => {
 
   const handleRowClick = (email: string) => {
     navigate(`/hr/applicant/${encodeURIComponent(email)}`);
-  };
-
-  const getStatusBadge = (statusStr: string) => {
-    if (isWithdrawnStatus(statusStr)) {
-      return 'bg-slate-200 text-slate-700 border-slate-300';
-    }
-    const s = (statusStr || '').toUpperCase();
-    if (s.includes('SHORTLIST')) {
-      return 'bg-purple-50 text-purple-700 border-purple-200';
-    }
-    if (s.includes('INTERVIEW SCHEDULED') || s.includes('TECHNICAL INTERVIEW')) {
-      return 'bg-blue-50 text-blue-700 border-blue-200';
-    }
-    if (isPassedStatus(statusStr)) {
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-    }
-    if (s.includes('INTERVIEWED')) {
-      return 'bg-amber-50 text-amber-800 border-amber-200';
-    }
-    if (s.includes('UNDER REVIEW') || s.includes('REVIEWED') || s.includes('SCREENED')) {
-      return 'bg-indigo-50 text-indigo-700 border-indigo-200';
-    }
-    if (isNotSelectedStatus(statusStr)) {
-      return 'bg-rose-50 text-rose-700 border-rose-200';
-    }
-    return 'bg-slate-100 text-slate-700 border-slate-200';
   };
 
   return (
@@ -290,22 +336,28 @@ const ApplicantsList: React.FC = () => {
             </div>
 
             {/* Quick Metrics */}
-            <div className="flex items-center gap-3">
-              <div className="bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs text-center">
-                <span className="text-xs uppercase font-semibold text-slate-400 block tracking-wider">Total</span>
-                <span className="text-sm font-semibold text-slate-900">{applicants.length}</span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="bg-white px-4 py-2 rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] text-center min-w-[80px]">
+                <span className="text-[11px] font-semibold text-slate-500 block">Total</span>
+                <span className="text-base font-bold text-slate-900 tabular-nums">{applicants.length}</span>
               </div>
-              <div className="bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs text-center">
-                <span className="text-xs uppercase font-semibold text-purple-500 block tracking-wider">Shortlisted</span>
-                <span className="text-sm font-semibold text-purple-700">
-                  {applicants.filter((a) => a.positions.some((p) => (p.status || '').toUpperCase().includes('SHORTLIST'))).length}
+              <div className="bg-white px-4 py-2 rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] text-center min-w-[100px]">
+                <span className="text-[11px] font-semibold text-blue-600 block">Active Pipeline</span>
+                <span className="text-base font-bold text-blue-700 tabular-nums">
+                  {applicants.filter((a) => a.positions.some((p) => isActiveApplicationStatus(p.status))).length}
+                </span>
+              </div>
+              <div className="bg-white px-4 py-2 rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] text-center min-w-[110px]">
+                <span className="text-[11px] font-semibold text-emerald-600 block">Passed &amp; Selected</span>
+                <span className="text-base font-bold text-emerald-700 tabular-nums">
+                  {applicants.filter((a) => a.positions.some((p) => isPassedStatus(p.status))).length}
                 </span>
               </div>
             </div>
           </div>
 
           {/* Search & Filter Toolbar */}
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               {/* Search Box */}
               <div className="relative md:col-span-1">
@@ -352,14 +404,21 @@ const ApplicantsList: React.FC = () => {
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D10043] transition-all cursor-pointer text-slate-700"
                 >
                   <option value="ALL">All Statuses</option>
-                  <option value="SUBMITTED">Submitted</option>
-                  <option value="UNDER REVIEW">Under Review</option>
-                  <option value="SHORTLISTED">Shortlisted</option>
-                  <option value="INTERVIEW SCHEDULED">Interview Scheduled</option>
-                  <option value="INTERVIEWED">Interviewed</option>
-                  <option value="PASSED INITIAL INTERVIEW">Passed Initial Interview</option>
-                  <option value="NOT SELECTED">Not Selected</option>
-                  <option value="WITHDRAWN">Withdrawn</option>
+                  <option value="Submitted">Submitted</option>
+                  <option value="Under Review">Under Review</option>
+                  <option value="Shortlisted">Shortlisted</option>
+                  <option value="Interview Scheduled">Interview Scheduled</option>
+                  <option value="Interviewed">Interviewed</option>
+                  <option value="Passed Initial">Passed Initial</option>
+                  <option value="Assessment">Assessment</option>
+                  <option value="Final Interview">Final Interview</option>
+                  <option value="Selected">Selected</option>
+                  <option value="Offer Sent">Offer Sent</option>
+                  <option value="Offer Signed">Offer Signed</option>
+                  <option value="Offer Accepted">Offer Accepted</option>
+                  <option value="Not Selected">Not Selected</option>
+                  <option value="Archived">Archived</option>
+                  <option value="Withdrawn">Withdrawn</option>
                 </select>
               </div>
 
@@ -393,7 +452,7 @@ const ApplicantsList: React.FC = () => {
           </div>
 
           {/* Applicants Table */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
             {isLoadingApps ? (
               <div className="p-12 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
                 <div className="w-4 h-4 border-2 border-slate-300 border-t-[#D10043] rounded-full animate-spin" />
@@ -421,17 +480,44 @@ const ApplicantsList: React.FC = () => {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {paginatedApplicants.map((applicant) => {
-                      const primaryPos =
-                        selectedPosition !== 'ALL'
-                          ? applicant.positions.find((p) => p.job_title === selectedPosition) || applicant.positions[0]
-                          : applicant.positions[0];
+                      const primaryPos = selectPrimaryPosition(
+                        applicant.positions,
+                        selectedPosition,
+                        selectedStatus
+                      );
                       const displayJobTitle = primaryPos?.job_title || 'Position';
                       const displayStatus = primaryPos?.status || applicant.latestStatus;
-                      const displayMatchScore = primaryPos ? primaryPos.match_score : applicant.bestMatchScore;
+                      const displayMatchScore = primaryPos
+                        ? primaryPos.match_score
+                        : applicant.primaryMatchScore;
                       const displayDate = primaryPos?.applied_date || applicant.latestAppliedDate;
                       const displaySource = primaryPos?.source || applicant.source || 'Online';
                       const displayOrigin = primaryPos?.import_origin || applicant.import_origin;
                       const isImported = !displaySource.toLowerCase().includes('online');
+                      const otherPositions = applicant.positions.filter((p) => p.id !== primaryPos?.id);
+                      const otherPositionsTooltip = otherPositions
+                        .map((p) => {
+                          const scoreLabel =
+                            p.match_score !== null && p.match_score !== undefined
+                              ? `${Math.round(p.match_score)}%`
+                              : 'N/A';
+                          const statusLabel = getStatusBadgeMeta(p.status).label;
+                          return `${p.job_title} — ${scoreLabel} (${statusLabel})`;
+                        })
+                        .join('\n');
+                      const statusMeta = getStatusBadgeMeta(displayStatus);
+                      const roundedScore =
+                        displayMatchScore !== null && displayMatchScore !== undefined
+                          ? Math.round(displayMatchScore)
+                          : null;
+                      const scoreBadgeClass =
+                        roundedScore === null
+                          ? ''
+                          : roundedScore >= 80
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : roundedScore >= 60
+                              ? 'bg-amber-50 text-amber-700 border-amber-200'
+                              : 'bg-slate-100 text-slate-600 border-slate-200';
                       const initials = applicant.name
                         .split(' ')
                         .map((n) => n[0])
@@ -466,9 +552,12 @@ const ApplicantsList: React.FC = () => {
                               <span className="font-medium text-slate-800 line-clamp-1">
                                 {displayJobTitle}
                               </span>
-                              {applicant.positions.length > 1 && (
-                                <span className="inline-block text-xs font-semibold px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
-                                  +{applicant.positions.length - 1} other {applicant.positions.length === 2 ? 'position' : 'positions'}
+                              {otherPositions.length > 0 && (
+                                <span
+                                  title={otherPositionsTooltip}
+                                  className="inline-block text-xs font-semibold px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200"
+                                >
+                                  +{otherPositions.length} other {otherPositions.length === 1 ? 'position' : 'positions'}
                                 </span>
                               )}
                             </div>
@@ -477,19 +566,18 @@ const ApplicantsList: React.FC = () => {
                           {/* Status */}
                           <td className="py-3.5 px-4">
                             <span
-                              className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusBadge(
-                                displayStatus
-                              )}`}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap ${statusMeta.badgeClass}`}
                             >
-                              {displayStatus}
+                              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusMeta.dotClass}`} />
+                              <span>{statusMeta.label}</span>
                             </span>
                           </td>
 
                           {/* Match % */}
                           <td className="py-3.5 px-4 font-semibold text-slate-800">
-                            {displayMatchScore !== null && displayMatchScore !== undefined ? (
-                              <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
-                                {Math.round(displayMatchScore)}%
+                            {roundedScore !== null ? (
+                              <span className={`inline-block px-2 py-0.5 rounded-md border font-semibold tabular-nums whitespace-nowrap ${scoreBadgeClass}`}>
+                                {roundedScore}%
                               </span>
                             ) : (
                               <span className="text-slate-400">-</span>
@@ -499,7 +587,7 @@ const ApplicantsList: React.FC = () => {
                           {/* Source Badge */}
                           <td className="py-3.5 px-4">
                             <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${
+                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${
                                 isImported
                                   ? 'bg-amber-50 text-amber-800 border-amber-200'
                                   : 'bg-slate-100 text-slate-700 border-slate-200'
@@ -508,15 +596,19 @@ const ApplicantsList: React.FC = () => {
                             >
                               <span>{isImported ? 'Imported' : 'Online'}</span>
                               {isImported && displayOrigin && (
-                                <span className="text-xs opacity-75">• {displayOrigin}</span>
+                                <span className="opacity-80">· {displayOrigin}</span>
                               )}
                             </span>
                           </td>
 
                           {/* Date Applied */}
-                          <td className="py-3.5 px-4 text-slate-500 whitespace-nowrap">
+                          <td className="py-3.5 px-4 text-slate-500 whitespace-nowrap tabular-nums">
                             {displayDate
-                              ? new Date(displayDate).toLocaleDateString()
+                              ? new Date(displayDate).toLocaleDateString('en-US', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  year: 'numeric',
+                                })
                               : '-'}
                           </td>
 

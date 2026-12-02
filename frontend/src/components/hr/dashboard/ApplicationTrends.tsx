@@ -312,10 +312,10 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
     const total = counts.total || 1;
 
     return [
-      { label: 'Under Review', value: counts.reviewed, color: '#3B82F6', percentage: `${Math.round((counts.reviewed / total) * 100)}%`, statusKey: 'ACTIVE_REVIEW' },
-      { label: 'Pending Action', value: counts.pending, color: '#F59E0B', percentage: `${Math.round((counts.pending / total) * 100)}%`, statusKey: 'PENDING' },
-      { label: 'Accepted Candidates', value: counts.accepted, color: '#10B981', percentage: `${Math.round((counts.accepted / total) * 100)}%`, statusKey: 'ACCEPTED' },
-      { label: 'Archived / Rejected', value: counts.rejected, color: '#94A3B8', percentage: `${Math.round((counts.rejected / total) * 100)}%`, statusKey: 'REJECTED' },
+      { label: 'In Review', value: counts.reviewed, color: '#3B82F6', percentage: `${Math.round((counts.reviewed / total) * 100)}%`, statusKey: 'ACTIVE_REVIEW' },
+      { label: 'Submitted', value: counts.pending, color: '#F59E0B', percentage: `${Math.round((counts.pending / total) * 100)}%`, statusKey: 'PENDING' },
+      { label: 'Passed & Selected', value: counts.accepted, color: '#10B981', percentage: `${Math.round((counts.accepted / total) * 100)}%`, statusKey: 'ACCEPTED' },
+      { label: 'Not Selected / Archived', value: counts.rejected, color: '#94A3B8', percentage: `${Math.round((counts.rejected / total) * 100)}%`, statusKey: 'REJECTED' },
       ...(counts.withdrawn > 0
         ? [{ label: 'Withdrawn', value: counts.withdrawn, color: '#64748B', percentage: `${Math.round((counts.withdrawn / total) * 100)}%`, statusKey: 'WITHDRAWN' }]
         : []),

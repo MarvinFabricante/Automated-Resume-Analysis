@@ -257,10 +257,166 @@ export function isShortlistEligibleStatus(status?: string | null): boolean {
 }
 
 export function getDisplayStatusLabel(status?: string | null): string {
+  const rawUpper = String(status || '').trim().toUpperCase();
+  if (rawUpper === 'ARCHIVED') return 'Archived';
   const norm = normalizeAppStatus(status);
-  if (norm === 'Passed initial interview') return 'Passed Initial Interview';
-  if (norm === 'Not Selected') return 'Not selected';
+  if (norm === 'Passed initial interview') return 'Passed Initial';
+  if (norm === 'Withdrawn by applicant' || norm === 'Withdrawn – hired elsewhere in company') {
+    return 'Withdrawn';
+  }
   return norm;
+}
+
+export interface StatusBadgeMeta {
+  label: string;
+  badgeClass: string;
+  dotClass: string;
+  normalized: string;
+  isArchived: boolean;
+}
+
+export function getStatusBadgeMeta(status?: string | null): StatusBadgeMeta {
+  const rawUpper = String(status || '').trim().toUpperCase();
+  const isArchived = rawUpper === 'ARCHIVED';
+  const normalized = normalizeAppStatus(status);
+  const label = getDisplayStatusLabel(status);
+
+  if (isArchived) {
+    return {
+      label: 'Archived',
+      badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+      dotClass: 'bg-slate-400',
+      normalized,
+      isArchived: true,
+    };
+  }
+
+  switch (normalized) {
+    case 'Submitted':
+      return {
+        label,
+        badgeClass: 'bg-amber-50 text-amber-700 border-amber-200/90',
+        dotClass: 'bg-amber-500',
+        normalized,
+        isArchived: false,
+      };
+    case 'Under Review':
+      return {
+        label,
+        badgeClass: 'bg-blue-50 text-blue-700 border-blue-200/90',
+        dotClass: 'bg-blue-500',
+        normalized,
+        isArchived: false,
+      };
+    case 'Shortlisted':
+      return {
+        label,
+        badgeClass: 'bg-purple-50 text-purple-700 border-purple-200/90',
+        dotClass: 'bg-purple-500',
+        normalized,
+        isArchived: false,
+      };
+    case 'Interview Scheduled':
+      return {
+        label,
+        badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200/90',
+        dotClass: 'bg-indigo-500',
+        normalized,
+        isArchived: false,
+      };
+    case 'Interviewed':
+      return {
+        label,
+        badgeClass: 'bg-teal-50 text-teal-700 border-teal-200/90',
+        dotClass: 'bg-teal-500',
+        normalized,
+        isArchived: false,
+      };
+    case 'Passed initial interview':
+      return {
+        label,
+        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/90',
+        dotClass: 'bg-emerald-500',
+        normalized,
+        isArchived: false,
+      };
+    case 'Assessment':
+      return {
+        label,
+        badgeClass: 'bg-cyan-50 text-cyan-700 border-cyan-200/90',
+        dotClass: 'bg-cyan-500',
+        normalized,
+        isArchived: false,
+      };
+    case 'Final Interview':
+      return {
+        label,
+        badgeClass: 'bg-violet-50 text-violet-700 border-violet-200/90',
+        dotClass: 'bg-violet-500',
+        normalized,
+        isArchived: false,
+      };
+    case 'Selected':
+    case 'Offer Signed':
+    case 'Offer Accepted':
+      return {
+        label,
+        badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-300',
+        dotClass: 'bg-emerald-600',
+        normalized,
+        isArchived: false,
+      };
+    case 'Offer Sent':
+      return {
+        label,
+        badgeClass: 'bg-sky-50 text-sky-700 border-sky-200/90',
+        dotClass: 'bg-sky-500',
+        normalized,
+        isArchived: false,
+      };
+    case 'Not Selected':
+    case 'Offer Declined':
+      return {
+        label,
+        badgeClass: 'bg-rose-50 text-rose-700 border-rose-200/90',
+        dotClass: 'bg-rose-500',
+        normalized,
+        isArchived: false,
+      };
+    case 'Offer Expired':
+      return {
+        label,
+        badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+        dotClass: 'bg-slate-400',
+        normalized,
+        isArchived: false,
+      };
+    case 'On Hold':
+      return {
+        label,
+        badgeClass: 'bg-amber-50 text-amber-800 border-amber-300',
+        dotClass: 'bg-amber-500',
+        normalized,
+        isArchived: false,
+      };
+    case 'Withdrawn by applicant':
+    case 'Withdrawn – hired elsewhere in company':
+      return {
+        label: 'Withdrawn',
+        badgeClass: 'bg-slate-100 text-slate-600 border-slate-300',
+        dotClass: 'bg-slate-500',
+        normalized,
+        isArchived: false,
+      };
+    default:
+      return {
+        label: label || 'Submitted',
+        badgeClass: 'bg-slate-50 text-slate-700 border-slate-200',
+        dotClass: 'bg-slate-400',
+        normalized,
+        isArchived: false,
+      };
+  }
 }
 
 export function getStageIndexForNormalizedStatus(normStatus: string): number {
