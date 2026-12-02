@@ -47,6 +47,8 @@ DEFAULT_RECRUITMENT_CONFIG = {
     "messaging_closure_days": 30,
     "allow_hired_elsewhere_withdrawal": False,
     "eligibility_threshold": 80.0,
+    "guest_session_ttl_hours": 24,
+    "guest_max_ai_calls": 3,
 }
 
 RESUME_TIPS_CONFIG_KEY = "ats_resume_tips"
@@ -208,6 +210,16 @@ async def get_eligibility_threshold(db: AsyncSession) -> float:
     return 80.0
 
 
+async def get_guest_session_ttl_hours(db: AsyncSession) -> int:
+    """Inactivity TTL in hours for temporary guest sessions and files (default 24)."""
+    return await _get_int_config(db, "guest_session_ttl_hours", 24, 1, 168)
+
+
+async def get_guest_max_ai_calls(db: AsyncSession) -> int:
+    """Maximum AI resume analyses per guest session (default 3)."""
+    return await _get_int_config(db, "guest_max_ai_calls", 3, 1, 20)
+
+
 async def get_recruitment_config(db: AsyncSession) -> Dict[str, Any]:
     return {
         "max_active_applications": await get_max_active_applications(db),
@@ -216,6 +228,8 @@ async def get_recruitment_config(db: AsyncSession) -> Dict[str, Any]:
         "messaging_closure_days": await get_messaging_closure_days(db),
         "allow_hired_elsewhere_withdrawal": await get_allow_hired_elsewhere_withdrawal(db),
         "eligibility_threshold": await get_eligibility_threshold(db),
+        "guest_session_ttl_hours": await get_guest_session_ttl_hours(db),
+        "guest_max_ai_calls": await get_guest_max_ai_calls(db),
     }
 
 
@@ -242,6 +256,12 @@ async def update_recruitment_config(
         val = max(0.0, min(100.0, float(updates["eligibility_threshold"])))
         await update_config(db, "eligibility_threshold", str(val), "recruitment", "Default minimum eligibility check threshold (default 80%)", user_id)
         await update_matching_parameters(db, thresholds={"eligibility_threshold": val}, user_id=user_id)
+    if updates.get("guest_session_ttl_hours") is not None:
+        val = max(1, min(168, int(updates["guest_session_ttl_hours"])))
+        await update_config(db, "guest_session_ttl_hours", str(val), "recruitment", "Guest session and temporary file inactivity TTL in hours", user_id)
+    if updates.get("guest_max_ai_calls") is not None:
+        val = max(1, min(20, int(updates["guest_max_ai_calls"])))
+        await update_config(db, "guest_max_ai_calls", str(val), "recruitment", "Maximum AI resume analyses allowed per guest session", user_id)
     return await get_recruitment_config(db)
 
 async def get_matching_parameters(db: AsyncSession) -> dict:

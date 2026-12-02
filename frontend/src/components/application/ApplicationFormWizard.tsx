@@ -36,6 +36,8 @@ import ReminderModal, {
   ReminderContext,
   ReminderTipsButton,
 } from './ReminderModal';
+import GuestPrivacyConsentBox from '../guest/GuestPrivacyConsentBox';
+import TurnstileWidget from '../guest/TurnstileWidget';
 import {
   canonicalizeFieldKey,
   isFieldFilledFromResume,
@@ -85,6 +87,15 @@ export interface ApplicationFormWizardProps {
   applicationSessionKey?: string;
   onComplete: (profile: ApplicantProfileData) => void;
   onProfileChange?: (profile: ApplicantProfileData) => void;
+  mode?: 'authenticated' | 'guest';
+  guestNotice?: string;
+  guestTtlHours?: number;
+  guestAiRemaining?: number;
+  turnstileSiteKey?: string;
+  turnstileEnabled?: boolean;
+  onSaveGuestDraft?: (profile: ApplicantProfileData, step: number) => Promise<void>;
+  onUploadGuestResume?: (file: File, turnstileToken?: string | null) => Promise<any>;
+  onRecordGuestConsent?: (consentGiven: boolean) => Promise<void>;
 }
 
 export const mergeApplicantProfile = (
@@ -152,7 +163,17 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
   applicationSessionKey = 'default',
   onComplete,
   onProfileChange,
+  mode = 'authenticated',
+  guestNotice,
+  guestTtlHours = 24,
+  guestAiRemaining,
+  turnstileSiteKey,
+  turnstileEnabled = false,
+  onSaveGuestDraft,
+  onUploadGuestResume,
+  onRecordGuestConsent,
 }) => {
+  const isGuest = mode === 'guest';
   const [profile, setProfile] = useState<ApplicantProfileData>(() => {
     const base = mergeApplicantProfile(initialProfile, accountEmail);
     return startWithEmptyDocuments ? { ...base, documents: [] } : base;
@@ -178,6 +199,8 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     text: string;
   } | null>(null);
   const [docUploadError, setDocUploadError] = useState<string | null>(null);
+  const [guestTurnstileToken, setGuestTurnstileToken] = useState<string | null>(null);
+  const [guestTurnstileReset, setGuestTurnstileReset] = useState(0);
 
   // Separate accessible reminder modal state (shown once per application, reopenable via tips icon)
   const sessionShownKey = `mariwasa_reminder_shown_${applicationSessionKey}`;
@@ -257,7 +280,36 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     }
   }, [autoShowUploadReminder, initialProfile, markReminderShown, onOpenTips, shownInApp]);
 
-  const draftStorageKey = `mariwasa_app_draft_${profile.account_email || accountEmail || 'current'}`;
+  const draftStorageKey = isGuest
+    ? `mariwasa_guest_app_draft_${applicationSessionKey}`
+    : `mariwasa_app_draft_${profile.account_email || accountEmail || 'current'}`;
+
+  const persistProfileNow = useCallback(
+    async (targetProfile: ApplicantProfileData, targetStep: number, confirmed = false) => {
+      if (isGuest) {
+        if (onSaveGuestDraft) {
+          await onSaveGuestDraft(targetProfile, targetStep);
+        }
+        return;
+      }
+      await recruitmentFlowService.saveMyProfile({
+        personal_info: targetProfile.personal_info,
+        education_entries: targetProfile.education_entries,
+        work_experience_entries: targetProfile.work_experience_entries,
+        skills: targetProfile.skills,
+        certifications_trainings: targetProfile.certifications_trainings,
+        languages: targetProfile.languages,
+        availability: targetProfile.availability,
+        expected_salary: targetProfile.expected_salary,
+        documents: targetProfile.documents,
+        field_sources: targetProfile.field_sources,
+        uncertain_fields: targetProfile.uncertain_fields,
+        draft_step: targetStep,
+        ...(confirmed ? { confirmed_details_correct: true } : {}),
+      });
+    },
+    [isGuest, onSaveGuestDraft]
+  );
 
   const scheduleAutosave = useCallback(
     (nextProfile: ApplicantProfileData, nextStep: number) => {
@@ -276,20 +328,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
       setSaveState('saving');
       saveTimerRef.current = setTimeout(async () => {
         try {
-          await recruitmentFlowService.saveMyProfile({
-            personal_info: nextProfile.personal_info,
-            education_entries: nextProfile.education_entries,
-            work_experience_entries: nextProfile.work_experience_entries,
-            skills: nextProfile.skills,
-            certifications_trainings: nextProfile.certifications_trainings,
-            languages: nextProfile.languages,
-            availability: nextProfile.availability,
-            expected_salary: nextProfile.expected_salary,
-            documents: nextProfile.documents,
-            field_sources: nextProfile.field_sources,
-            uncertain_fields: nextProfile.uncertain_fields,
-            draft_step: nextStep,
-          });
+          await persistProfileNow(nextProfile, nextStep);
           if (isMountedRef.current) setSaveState('saved');
         } catch (err: any) {
           if (isMountedRef.current) {
@@ -304,7 +343,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
         }
       }, 750);
     },
-    [draftStorageKey, onProfileChange]
+    [draftStorageKey, onProfileChange, persistProfileNow]
   );
 
   const updateProfile = (updater: (prev: ApplicantProfileData) => ApplicantProfileData) => {
@@ -356,6 +395,18 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
   const handleClickUploadResumeButton = () => {
     if (uploadingResume) return;
+    if (isGuest) {
+      if (!profile.ai_consent_given) {
+        toast.error('Please accept the privacy notice and consent checkbox before uploading.');
+        return;
+      }
+      if (turnstileEnabled && !guestTurnstileToken) {
+        toast.error('Please complete the security verification check before uploading.');
+        return;
+      }
+      fileInputRef.current?.click();
+      return;
+    }
     if (!profile.ai_consent_given) {
       pendingOpenPickerAfterConsentRef.current = true;
       setModalContext('before_upload');
@@ -373,6 +424,20 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     consentGiven?: boolean;
   }) => {
     setModalOpen(false);
+    if (isGuest) {
+      if (modalContext === 'before_upload' && opts?.consentGiven !== undefined) {
+        const wantConsent = Boolean(opts.consentGiven);
+        if (wantConsent !== profile.ai_consent_given) {
+          try {
+            await onRecordGuestConsent?.(wantConsent);
+            setProfile((prev) => ({ ...prev, ai_consent_given: wantConsent }));
+          } catch {
+            // ignore
+          }
+        }
+      }
+      return;
+    }
     const nextDismissed = opts?.dontShowAgain
       ? { ...profile.dismissed_tip_modals, [modalContext]: true }
       : profile.dismissed_tip_modals;
@@ -414,25 +479,95 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     }
   };
 
+  const applyGuestExtractedFields = (
+    current: ApplicantProfileData,
+    ext: any,
+    resumeDoc: any
+  ): ApplicantProfileData => {
+    const next = mergeApplicantProfile(current, current.account_email);
+    const sources = { ...next.field_sources };
+    const extPersonal = ext?.personal_info || {};
+    (['full_name', 'contact_email', 'phone', 'location', 'address', 'summary', 'linkedin_url', 'portfolio_url'] as const).forEach(
+      (k) => {
+        const val = String(extPersonal[k] || '').trim();
+        const fk = `personal.${k}`;
+        const curVal = String((next.personal_info as any)[k] || '').trim();
+        if (val && !curVal && sources[fk] !== 'typed') {
+          (next.personal_info as any)[k] = val;
+          sources[fk] = 'filled_from_resume';
+        }
+      }
+    );
+    if (Array.isArray(ext?.education_entries) && ext.education_entries.length > 0 && next.education_entries.length === 0 && sources.education_entries !== 'typed') {
+      next.education_entries = ext.education_entries;
+      sources.education_entries = 'filled_from_resume';
+    }
+    if (Array.isArray(ext?.work_experience_entries) && ext.work_experience_entries.length > 0 && next.work_experience_entries.length === 0 && sources.work_experience_entries !== 'typed') {
+      next.work_experience_entries = ext.work_experience_entries;
+      sources.work_experience_entries = 'filled_from_resume';
+    }
+    if (Array.isArray(ext?.skills) && ext.skills.length > 0 && next.skills.length === 0 && sources.skills !== 'typed') {
+      next.skills = ext.skills;
+      sources.skills = 'filled_from_resume';
+    }
+    if (Array.isArray(ext?.certifications_trainings) && ext.certifications_trainings.length > 0 && next.certifications_trainings.length === 0 && sources.certifications_trainings !== 'typed') {
+      next.certifications_trainings = ext.certifications_trainings;
+      sources.certifications_trainings = 'filled_from_resume';
+    }
+    if (Array.isArray(ext?.languages) && ext.languages.length > 0 && next.languages.length === 0 && sources.languages !== 'typed') {
+      next.languages = ext.languages;
+      sources.languages = 'filled_from_resume';
+    }
+    if (resumeDoc) {
+      next.documents = [resumeDoc, ...next.documents.filter((d) => d.type !== 'resume')];
+    }
+    next.field_sources = sources;
+    return next;
+  };
+
   const runResumeAutofill = async (file: File) => {
     setUploadingResume(true);
     setAutofillFeedback(null);
     try {
-      // Flush any typed inputs first so server-side auto-fill never overwrites them
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-      await recruitmentFlowService.saveMyProfile({
-        personal_info: profile.personal_info,
-        education_entries: profile.education_entries,
-        work_experience_entries: profile.work_experience_entries,
-        skills: profile.skills,
-        certifications_trainings: profile.certifications_trainings,
-        languages: profile.languages,
-        availability: profile.availability,
-        expected_salary: profile.expected_salary,
-        field_sources: profile.field_sources,
-        uncertain_fields: profile.uncertain_fields,
-        draft_step: step,
-      });
+      if (isGuest) {
+        if (!onUploadGuestResume) return;
+        await persistProfileNow(profile, step);
+        const res = await onUploadGuestResume(file, guestTurnstileToken);
+        const data = res?.data ?? res;
+        setGuestTurnstileReset((n) => n + 1);
+        setGuestTurnstileToken(null);
+        if (data?.ok || data?.autofill_ok) {
+          const updated = applyGuestExtractedFields(profile, data.extracted_data, data.resume_document);
+          setProfile(updated);
+          onProfileChange?.(updated);
+          await persistProfileNow(updated, step);
+          setAutofillFeedback({
+            type: 'success',
+            text:
+              'Your resume has been read. Empty fields were filled and marked "Filled from your resume". Anything you already typed was kept.',
+          });
+          toast.success('Resume details loaded into empty fields.');
+        } else {
+          if (data?.resume_document) {
+            const updated = {
+              ...profile,
+              documents: [data.resume_document, ...profile.documents.filter((d) => d.type !== 'resume')],
+            };
+            setProfile(updated);
+            onProfileChange?.(updated);
+            await persistProfileNow(updated, step);
+          }
+          setAutofillFeedback({
+            type: 'warning',
+            text: data?.message || 'Could not extract details automatically. You can fill in the form manually below.',
+          });
+        }
+        return;
+      }
+
+      // Flush any typed inputs first so server-side auto-fill never overwrites them
+      await persistProfileNow(profile, step);
 
       const res = await recruitmentFlowService.autofillFromResume(file);
       const data = res.data;
@@ -530,21 +665,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     try {
-      await recruitmentFlowService.saveMyProfile({
-        personal_info: profile.personal_info,
-        education_entries: profile.education_entries,
-        work_experience_entries: profile.work_experience_entries,
-        skills: profile.skills,
-        certifications_trainings: profile.certifications_trainings,
-        languages: profile.languages,
-        availability: profile.availability,
-        expected_salary: profile.expected_salary,
-        documents: profile.documents,
-        field_sources: profile.field_sources,
-        uncertain_fields: profile.uncertain_fields,
-        draft_step: 8,
-        confirmed_details_correct: true,
-      });
+      await persistProfileNow(profile, 8, true);
       if (isMountedRef.current) setSaveState('saved');
     } catch {
       // keep local state intact
@@ -748,7 +869,8 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
           context={modalContext}
           initialConsentGiven={profile.ai_consent_given}
           initialPageIndex={modalInitialPage}
-          allowDontShowAgain={true}
+          allowDontShowAgain={!isGuest}
+          guestNotice={guestNotice}
           onClose={() => {
             pendingOpenPickerAfterConsentRef.current = false;
             setModalOpen(false);
@@ -878,10 +1000,9 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                     </h3>
                   </div>
                   <p className="text-xs text-slate-600 mt-1">
-                    PDF or DOCX up to 10 MB. Please upload your own resume containing your
-                    registered account name and email address. Filled fields are labelled
-                    &quot;Filled from your resume&quot;; missing or uncertain fields stay blank for
-                    you to complete.
+                    {isGuest
+                      ? `PDF or DOCX up to 5 MB (${typeof guestAiRemaining === 'number' ? `${guestAiRemaining} analyses remaining` : 'limited per session'}). Filled fields are labelled "Filled from your resume"; missing fields stay blank.`
+                      : 'PDF or DOCX up to 10 MB. Please upload your own resume containing your registered account name and email address. Filled fields are labelled "Filled from your resume"; missing or uncertain fields stay blank for you to complete.'}
                   </p>
                 </div>
 
@@ -889,16 +1010,20 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".pdf,.doc,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    accept={
+                      isGuest
+                        ? '.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                        : '.pdf,.doc,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                    }
                     onChange={handleResumeFilePicked}
                     className="hidden"
                     id="optional-resume-upload"
                   />
                   <button
                     type="button"
-                    disabled={uploadingResume}
+                    disabled={uploadingResume || (isGuest && typeof guestAiRemaining === 'number' && guestAiRemaining <= 0)}
                     onClick={handleClickUploadResumeButton}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50 transition-colors w-full sm:w-auto"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50 transition-colors w-full sm:w-auto cursor-pointer"
                   >
                     {uploadingResume ? (
                       <>
@@ -914,6 +1039,30 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                   </button>
                 </div>
               </div>
+
+              {isGuest && (
+                <div className="space-y-2 pt-1">
+                  <GuestPrivacyConsentBox
+                    checked={Boolean(profile.ai_consent_given)}
+                    ttlHours={guestTtlHours}
+                    disabled={uploadingResume}
+                    onChange={async (checked) => {
+                      try {
+                        await onRecordGuestConsent?.(checked);
+                        setProfile((prev) => ({ ...prev, ai_consent_given: checked }));
+                      } catch {
+                        toast.error('Could not save your consent preference.');
+                      }
+                    }}
+                  />
+                  <TurnstileWidget
+                    enabled={turnstileEnabled}
+                    siteKey={turnstileSiteKey}
+                    onToken={setGuestTurnstileToken}
+                    resetSignal={guestTurnstileReset}
+                  />
+                </div>
+              )}
 
               {uploadingResume && (
                 <div className="rounded-lg bg-white border border-slate-200 p-3.5 space-y-2 animate-pulse">
@@ -980,16 +1129,32 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                     Email Address
                   </label>
                   <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-                    <Lock className="w-3 h-3" /> Account email
+                    {isGuest ? 'Account email set on sign-in' : <><Lock className="w-3 h-3" /> Account email</>}
                   </span>
                 </div>
-                <input
-                  id="account-email"
-                  type="email"
-                  readOnly
-                  value={profile.account_email || accountEmail}
-                  className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-600 cursor-not-allowed"
-                />
+                {isGuest ? (
+                  <input
+                    id="account-email"
+                    type="email"
+                    value={profile.personal_info.contact_email || ''}
+                    onChange={(e) =>
+                      updateProfile((prev) => ({
+                        ...markProfileFieldTyped(prev, 'personal.contact_email'),
+                        personal_info: { ...prev.personal_info, contact_email: e.target.value },
+                      }))
+                    }
+                    placeholder="Optional now — your sign-in email is used at submission"
+                    className={inputClass('personal.contact_email')}
+                  />
+                ) : (
+                  <input
+                    id="account-email"
+                    type="email"
+                    readOnly
+                    value={profile.account_email || accountEmail}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-600 cursor-not-allowed"
+                  />
+                )}
               </div>
 
               <div>
@@ -1826,6 +1991,11 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
               )}
             </div>
 
+            {isGuest ? (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
+                Your uploaded resume (if any) is attached temporarily. Additional supporting documents can be uploaded after you sign in at submission.
+              </div>
+            ) : (
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
               <select
                 value={selectedDocType}
@@ -1865,6 +2035,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                 />
               </label>
             </div>
+            )}
 
             {docUploadError && (
               <div

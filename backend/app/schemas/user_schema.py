@@ -90,3 +90,14 @@ class FreshStartRegisterRequest(BaseModel):
     fullname: str
     verification_token: Optional[str] = None
     confirm_fresh_start: bool = False
+
+
+class SignupOTPRequest(BaseModel):
+    email: EmailStr
+
+
+class SignupOTPVerifyRegisterRequest(BaseModel):
+    email: EmailStr
+    password: str
+    fullname: str
+    otp_code: str

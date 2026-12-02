@@ -37,6 +37,8 @@ from app.controllers.applicant_flow_controller import router as applicant_flow_r
 from app.controllers.job_controller import router as job_router
 from app.controllers.assessment_controller import router as assessment_router
 from app.controllers.phase7_evaluation_controller import router as phase7_evaluation_router
+from app.controllers.guest_controller import router as guest_router
+from app.utils.guest_middleware import GuestPermissionMiddleware
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -539,6 +541,7 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore
 
 # Middleware
+app.add_middleware(GuestPermissionMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     CORSMiddleware,
@@ -575,6 +578,7 @@ app.include_router(job_router, prefix="/jobs")
 app.include_router(job_router, prefix="/hr/jobs")
 app.include_router(assessment_router)
 app.include_router(phase7_evaluation_router)
+app.include_router(guest_router)
 
 
 @app.get("/", tags=["Testing"])

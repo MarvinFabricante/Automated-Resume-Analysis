@@ -263,7 +263,7 @@ const CareersPage: React.FC = () => {
                 if (token && !isTokenExpired(token) && role === 'CANDIDATE') {
                   navigate('/candidate/apply');
                 } else {
-                  navigate(`/login?redirect=${encodeURIComponent('/candidate/apply')}`);
+                  navigate('/guest/apply');
                 }
               }}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-300 bg-white text-xs sm:text-sm font-medium text-gray-800 hover:border-[#D60041] hover:text-[#D60041] transition-colors shadow-2xs"
@@ -354,12 +354,11 @@ const CareersPage: React.FC = () => {
                 key={job.id} 
                 onClick={() => {
                   const token = localStorage.getItem('token');
-                  const role = localStorage.getItem('role');
-                  const targetPath = `/candidate/apply/${job.job_id}`;
-                  if (token && role === 'CANDIDATE') {
-                    navigate(targetPath);
+                  const role = (localStorage.getItem('role') || '').toUpperCase();
+                  if (token && !isTokenExpired(token) && role === 'CANDIDATE') {
+                    navigate(`/candidate/apply/${job.job_id}`);
                   } else {
-                    navigate(`/login?redirect=${encodeURIComponent(targetPath)}`);
+                    navigate(`/guest/apply/${job.job_id}`);
                   }
                 }}
                 className="job-card bg-white p-5 sm:p-6 md:p-8 rounded-2xl sm:rounded-[32px] border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 group flex flex-col relative overflow-hidden cursor-pointer will-change-transform"
@@ -438,12 +437,11 @@ const CareersPage: React.FC = () => {
                     onClick={(e) => {
                       e.stopPropagation();
                       const token = localStorage.getItem('token');
-                      const role = localStorage.getItem('role');
-                      const targetPath = `/candidate/apply/${job.job_id}`;
-                      if (token && role === 'CANDIDATE') {
-                        navigate(targetPath);
+                      const role = (localStorage.getItem('role') || '').toUpperCase();
+                      if (token && !isTokenExpired(token) && role === 'CANDIDATE') {
+                        navigate(`/candidate/apply/${job.job_id}`);
                       } else {
-                        navigate(`/login?redirect=${encodeURIComponent(targetPath)}`);
+                        navigate(`/guest/apply/${job.job_id}`);
                       }
                     }}
                     disabled={!job.is_active}

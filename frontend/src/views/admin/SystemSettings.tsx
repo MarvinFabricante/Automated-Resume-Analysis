@@ -99,6 +99,8 @@ const SystemSettings: React.FC = () => {
   const [messagingClosureDays, setMessagingClosureDays] = useState<number>(30);
   const [allowHiredElsewhere, setAllowHiredElsewhere] = useState<boolean>(false);
   const [eligibilityThreshold, setEligibilityThreshold] = useState<number>(80);
+  const [guestTtlHours, setGuestTtlHours] = useState<number>(24);
+  const [guestMaxAiCalls, setGuestMaxAiCalls] = useState<number>(3);
   const [retentionLogs, setRetentionLogs] = useState<any[]>([]);
   const [isRunningRetention, setIsRunningRetention] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -131,6 +133,8 @@ const SystemSettings: React.FC = () => {
           if (res.data.messaging_closure_days !== undefined) setMessagingClosureDays(Number(res.data.messaging_closure_days) || 30);
           if (res.data.allow_hired_elsewhere_withdrawal !== undefined) setAllowHiredElsewhere(Boolean(res.data.allow_hired_elsewhere_withdrawal));
           if (res.data.eligibility_threshold !== undefined) setEligibilityThreshold(Number(res.data.eligibility_threshold) ?? 80);
+          if (res.data.guest_session_ttl_hours !== undefined) setGuestTtlHours(Number(res.data.guest_session_ttl_hours) || 24);
+          if (res.data.guest_max_ai_calls !== undefined) setGuestMaxAiCalls(Number(res.data.guest_max_ai_calls) || 3);
         }
       } catch (err) {
         console.error("Failed to load recruitment config:", err);
@@ -265,6 +269,8 @@ const SystemSettings: React.FC = () => {
         messaging_closure_days: messagingClosureDays,
         allow_hired_elsewhere_withdrawal: allowHiredElsewhere,
         eligibility_threshold: eligibilityThreshold,
+        guest_session_ttl_hours: guestTtlHours,
+        guest_max_ai_calls: guestMaxAiCalls,
       });
       setSavedMaxActiveApps(check.num);
       setMaxActiveApps(check.num);
@@ -940,6 +946,42 @@ const SystemSettings: React.FC = () => {
                       />
                       <span>{allowHiredElsewhere ? 'Enabled for HR' : 'Disabled (Default)'}</span>
                     </label>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-gray-50/70 border border-gray-100 space-y-2">
+                    <label htmlFor="guest-ttl-hours" className="text-xs font-bold text-gray-900 block">
+                      Guest Session Inactivity Expiry (Hours)
+                    </label>
+                    <p className="text-[11px] text-gray-500">
+                      Default: 24 hours. Temporary guest forms and uploaded resume files are deleted after this period of inactivity.
+                    </p>
+                    <input
+                      id="guest-ttl-hours"
+                      type="number"
+                      min={1}
+                      max={168}
+                      value={guestTtlHours}
+                      onChange={(e) => setGuestTtlHours(Math.max(1, Math.min(168, Number(e.target.value) || 24)))}
+                      className="h-9 w-28 px-3 bg-white rounded-xl border border-gray-200 text-sm font-bold text-gray-900"
+                    />
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-gray-50/70 border border-gray-100 space-y-2">
+                    <label htmlFor="guest-max-ai-calls" className="text-xs font-bold text-gray-900 block">
+                      Guest Max Resume AI Analyses per Session
+                    </label>
+                    <p className="text-[11px] text-gray-500">
+                      Default: 3 analyses. Caps temporary guest AI calls to prevent abuse before sign-up or login.
+                    </p>
+                    <input
+                      id="guest-max-ai-calls"
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={guestMaxAiCalls}
+                      onChange={(e) => setGuestMaxAiCalls(Math.max(1, Math.min(20, Number(e.target.value) || 3)))}
+                      className="h-9 w-28 px-3 bg-white rounded-xl border border-gray-200 text-sm font-bold text-gray-900"
+                    />
                   </div>
                 </div>
 

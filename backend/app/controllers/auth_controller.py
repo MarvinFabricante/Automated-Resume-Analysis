@@ -13,7 +13,7 @@ from app.schemas.user_schema import (
     Token, UserCreate, UserLogin, ForgotPasswordRequest, 
     ResetPasswordRequest, ChangePasswordRequest, SetPasswordRequest,
     AccountDeleteRequest, ReactivateRequestOTP, ReactivateVerifyRequest,
-    FreshStartRegisterRequest,
+    FreshStartRegisterRequest, SignupOTPRequest, SignupOTPVerifyRegisterRequest,
 )
 from app.utils.auth import get_current_user, get_optional_current_user, verify_password
 from app.services import auth_service
@@ -34,6 +34,81 @@ _SAFE_LOGIN_ERROR_MESSAGES = {
 async def check_email_status(request: Request, email: str, db: AsyncSession = Depends(get_db)):
     """Check whether an email is available, active, or belongs to a deactivated (reactivable) account."""
     return await auth_service.check_email_registration_status(db, email)
+
+
+@router.post("/signup/request-otp")
+@limiter.limit("5/minute")
+async def request_signup_otp(
+    request: Request,
+    payload: SignupOTPRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Send a 6-digit email verification OTP to complete candidate sign-up."""
+    try:
+        return await auth_service.request_account_otp(db, payload.email, purpose="signup_verify")
+    except DuplicateEmailError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except DeactivatedAccountExistsError as e:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "DEACTIVATED_ACCOUNT_EXISTS",
+                "message": str(e),
+                "can_reactivate": True,
+                "can_fresh_start": True,
+                "allowed_actions": ["reactivate", "fresh_start"],
+            },
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/signup/verify-and-register", response_model=Token)
+@limiter.limit("10/minute")
+async def verify_signup_otp_and_register(
+    request: Request,
+    payload: SignupOTPVerifyRegisterRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Verify the 6-digit signup OTP, register the CANDIDATE account, and issue a Bearer token."""
+    try:
+        data = await auth_service.verify_and_register_with_otp(
+            db,
+            fullname=payload.fullname,
+            email=payload.email,
+            password=payload.password,
+            otp_code=payload.otp_code,
+        )
+        return {
+            "access_token": data["token"],
+            "token_type": "bearer",
+            "role": data["role"],
+            "fullname": data["fullname"],
+            "user_id": data["user_id"],
+            "profile_image_url": data.get("profile_image_url"),
+            "has_calendar_sync": bool(data.get("has_calendar_sync")),
+            "has_forms_sync": bool(data.get("has_forms_sync")),
+            "google_connect_required": bool(data.get("google_connect_required")),
+        }
+    except DuplicateEmailError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except DeactivatedAccountExistsError as e:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "DEACTIVATED_ACCOUNT_EXISTS",
+                "message": str(e),
+                "can_reactivate": True,
+                "can_fresh_start": True,
+                "allowed_actions": ["reactivate", "fresh_start"],
+            },
+        )
+    except ValueError as e:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="An account with this email is already registered. Please sign in instead.")
 
 
 @router.post("/register")
@@ -589,12 +664,15 @@ async def google_candidate_register(request: Request, origin: str = None, return
     Handles ONLY user authentication and account creation.
     Does NOT request Google Calendar permissions or touch Google Calendar Console services.
     """
+    from app.services.guest_session_service import GUEST_COOKIE_NAME
     base_origin = _public_origin_from_request(request, origin)
     redirect_uri = _redirect_uri_for_origin(base_origin)
+    guest_sid = request.cookies.get(GUEST_COOKIE_NAME)
     url, state = get_candidate_google_auth_url(
         flow_type="candidate_register",
         redirect_uri=redirect_uri,
         return_to=return_to,
+        guest_sid=guest_sid,
     )
     return RedirectResponse(url)
 
@@ -624,6 +702,8 @@ async def google_login(
     - HR: requests Calendar scopes for authorized HR accounts configured in Google Console.
     - Admin: requests basic profile scopes.
     """
+    from app.services.guest_session_service import GUEST_COOKIE_NAME
+    guest_sid = request.cookies.get(GUEST_COOKIE_NAME)
     base_origin = _public_origin_from_request(request, origin)
     redirect_uri = _redirect_uri_for_origin(base_origin)
     norm_role = (role or "auto").strip().lower()
@@ -671,6 +751,7 @@ async def google_login(
             redirect_uri=redirect_uri,
             user_id=user_id,
             return_to=return_to,
+            guest_sid=guest_sid,
         )
     elif norm_role == "hr" or flow == "hr_login":
         url, state = get_hr_google_auth_url(
@@ -693,6 +774,7 @@ async def google_login(
             redirect_uri=redirect_uri,
             user_id=user_id,
             return_to=return_to,
+            guest_sid=guest_sid,
         )
     else:
         url, state = get_google_auth_url(
@@ -701,6 +783,7 @@ async def google_login(
             redirect_uri=redirect_uri,
             user_id=user_id,
             return_to=return_to,
+            guest_sid=guest_sid,
         )
 
     return RedirectResponse(url)
@@ -899,10 +982,27 @@ async def google_callback(
             "email": email,
             "picture": data.get("profile_image_url", "")
         }
+        flow_guest_sid = flow_info.get("guest_sid") if isinstance(flow_info, dict) else None
+        if flow_guest_sid and (data.get("role") or "").upper() == "CANDIDATE":
+            params["guest_attach"] = "1"
+            if not return_to:
+                return_to = "/candidate/guest-attach"
         if return_to:
             params["return_to"] = return_to
         frontend_url = f"{base_url}/auth/callback?{urlencode(params)}"
-        return RedirectResponse(frontend_url)
+        resp = RedirectResponse(frontend_url)
+        if flow_guest_sid:
+            from app.services.guest_session_service import GUEST_COOKIE_NAME
+            resp.set_cookie(
+                key=GUEST_COOKIE_NAME,
+                value=str(flow_guest_sid),
+                max_age=86400,
+                httponly=True,
+                samesite="lax",
+                secure=base_url.startswith("https://"),
+                path="/",
+            )
+        return resp
     except Exception as e:
         import traceback
         traceback.print_exc()

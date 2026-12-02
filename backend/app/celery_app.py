@@ -61,6 +61,10 @@ celery_app.conf.update(
             "task": "poll_google_forms_assessments_task",
             "schedule": 120.0,
         },
+        "periodic_guest_session_cleanup": {
+            "task": "cleanup_expired_guest_sessions_task",
+            "schedule": 1800.0,
+        },
     },
 )
 

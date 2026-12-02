@@ -57,7 +57,14 @@ const GoogleCallback: React.FC = () => {
         sessionStorage.removeItem('post_auth_redirect');
       }
 
-      const rawReturnTo = searchParams.get('return_to') || (normRole === 'CANDIDATE' ? storedRedirect : null);
+      const guestAttachParam = searchParams.get('guest_attach');
+      const rawReturnTo =
+        searchParams.get('return_to') ||
+        (normRole === 'CANDIDATE'
+          ? guestAttachParam === '1'
+            ? '/candidate/guest-attach'
+            : storedRedirect
+          : null);
       if (rawReturnTo && rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//')) {
         if (normRole !== 'CANDIDATE' || rawReturnTo.startsWith('/candidate/')) {
           window.location.href = rawReturnTo;

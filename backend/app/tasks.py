@@ -625,5 +625,36 @@ def get_task_session_maker():
     return sessionmaker(task_engine, class_=AsyncSession, expire_on_commit=False), task_engine
 
 
+@celery_app.task(name="cleanup_expired_guest_sessions_task")
+def cleanup_expired_guest_sessions_task() -> dict:
+    """
+    Periodic Celery task to remove expired temporary guest upload files and expired
+    guest keys. Logs counts only (never personal data).
+    """
+    async def _run():
+        from app.services.guest_session_service import cleanup_expired_guest_artifacts
+        from app.services.system_config_service import system_config_service
+
+        ttl_hours = 24
+        try:
+            async with async_session() as db:
+                ttl_hours = await system_config_service.get_guest_session_ttl_hours(db)
+        except Exception:
+            pass
+        counts = cleanup_expired_guest_artifacts(ttl_hours=ttl_hours)
+        logger.info(
+            "[Celery] Guest session cleanup: expired_keys=%s expired_files_deleted=%s",
+            counts.get("expired_keys", 0),
+            counts.get("expired_files_deleted", 0),
+        )
+        return counts
+
+    try:
+        return _run_async_task(_run())
+    except Exception as e:
+        logger.error("[Celery] cleanup_expired_guest_sessions_task failed: %s", e)
+        return {"status": "error", "error": str(e)}
+
+
 
 

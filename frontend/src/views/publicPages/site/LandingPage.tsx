@@ -53,7 +53,7 @@ const LandingPage: React.FC = () => {
         ? '/hr/physical-resumes'
         : activeRole === 'ADMIN'
           ? '/admin/dashboard'
-          : `/login?redirect=${encodeURIComponent('/candidate/apply')}`;
+          : '/guest/apply';
 
   useGSAP(
     () => {

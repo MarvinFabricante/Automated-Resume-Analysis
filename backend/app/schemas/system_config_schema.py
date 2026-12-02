@@ -49,6 +49,8 @@ class RecruitmentConfigResponse(BaseModel):
     messaging_closure_days: int = 30
     allow_hired_elsewhere_withdrawal: bool = False
     eligibility_threshold: float = 80.0
+    guest_session_ttl_hours: int = 24
+    guest_max_ai_calls: int = 3
 
 
 class RecruitmentConfigUpdate(BaseModel):
@@ -58,6 +60,8 @@ class RecruitmentConfigUpdate(BaseModel):
     messaging_closure_days: Optional[int] = None
     allow_hired_elsewhere_withdrawal: Optional[bool] = None
     eligibility_threshold: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+    guest_session_ttl_hours: Optional[int] = Field(default=None, ge=1, le=168)
+    guest_max_ai_calls: Optional[int] = Field(default=None, ge=1, le=20)
 
 
 class RetentionRunRequest(BaseModel):

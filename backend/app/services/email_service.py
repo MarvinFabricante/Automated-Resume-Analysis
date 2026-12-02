@@ -1346,6 +1346,11 @@ async def send_otp_email(to_email: str, otp_code: str, purpose: str = "reactivat
         subtitle = "Verify Your Email"
         intro = "You requested a new, empty Mariwasa Recruitment account. Enter this code to verify your email. You will be asked to confirm before your old profile and history are permanently removed."
         subject = "Verification Code: Start Fresh | Mariwasa Siam Ceramics"
+    elif purpose == "signup_verify":
+        title = "Verify Your Email"
+        subtitle = "Create Candidate Account"
+        intro = "Welcome to Mariwasa Recruitment! Enter the 6-digit verification code below to verify your email address and finish creating your account."
+        subject = "Verification Code: Verify Your Email | Mariwasa Siam Ceramics"
     else:
         title = "Reactivate Your Account"
         subtitle = "Account Reactivation Verification Code"

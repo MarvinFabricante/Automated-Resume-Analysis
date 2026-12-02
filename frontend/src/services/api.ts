@@ -64,6 +64,7 @@ import { isTokenExpired, handleSessionExpired, handleSessionSwitched } from '../
 
 const api: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
+  withCredentials: true,
 });
 
 // Automatically attach Authorization Bearer token for all outgoing axios requests
@@ -93,8 +94,13 @@ api.interceptors.response.use(
   (error) => {
     if (error.response && (error.response.status === 401 || error.response.status === 403)) {
       const url = error.config?.url || '';
-      // Don't auto-logout on password change, set-password, or login validation
-      if (!url.includes('/auth/login') && !url.includes('/auth/change-password') && !url.includes('/auth/set-password')) {
+      // Don't auto-logout on password change, set-password, login validation, or guest flow routes
+      if (
+        !url.includes('/auth/login') &&
+        !url.includes('/auth/change-password') &&
+        !url.includes('/auth/set-password') &&
+        !url.includes('/guest/')
+      ) {
         if (typeof localStorage !== 'undefined') {
           const currentToken = localStorage.getItem('token');
           if (currentToken && isTokenExpired(currentToken)) {
