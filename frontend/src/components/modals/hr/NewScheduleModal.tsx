@@ -19,7 +19,7 @@ import {
   useScheduleInterviewMutation
 } from '../../../redux/api/apiSlice';
 import { getAssetUrl } from '../../../services/api';
-import { isInactiveInterviewStatus, isUpcomingInterview } from '../../../utils/interviewUtils';
+import { isInactiveInterviewStatus, isUpcomingInterview, isPastInterviewSlot, filterFutureInterviewSlots } from '../../../utils/interviewUtils';
 import { isWithdrawnStatus, isResolvedStatus } from '../../../utils/applicationTracker';
 import CustomMessagePreviewSection, { CustomMessageValues } from '../../notifications/CustomMessagePreviewSection';
 
@@ -33,14 +33,14 @@ interface NewScheduleModalProps {
   onScheduled?: (data: { candidateId?: string | number; candidateName: string; title: string; date: string; startTime: string }) => void;
 }
 
-const NewScheduleModal: React.FC<NewScheduleModalProps> = ({ 
-  isOpen, 
-  onClose, 
+const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
+  isOpen,
+  onClose,
   initialCandidate,
-  initialDate, 
-  initialTime, 
-  initialInterviewerId, 
-  onScheduled 
+  initialDate,
+  initialTime,
+  initialInterviewerId,
+  onScheduled
 }) => {
   const { data: candidates = [], isLoading: isCandidatesLoading } = useGetApplicationsQuery();
   const { data: allInterviews = [] } = useGetAllInterviewsQuery();
@@ -184,11 +184,11 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
           hr_id: selectedInterviewerId || undefined
         }).unwrap();
         if (Array.isArray(res)) {
-          setAvailableSlots(res || []);
+          setAvailableSlots(filterFutureInterviewSlots(res || []));
           setAlternativeMessage('');
           setAlternativeDates([]);
         } else {
-          setAvailableSlots(res?.slots || []);
+          setAvailableSlots(filterFutureInterviewSlots(res?.slots || []));
           setAlternativeMessage(res?.message || '');
           setAlternativeDates(res?.alternative_dates || []);
         }
@@ -307,6 +307,11 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
       finalEnd = selectedSlot.end_time;
     }
 
+    if (isPastInterviewSlot(finalStart)) {
+      setErrorMsg('This time slot has already passed. Please select a future time.');
+      return;
+    }
+
     const candidateAppId = selectedCandidate.id || selectedCandidate.job_application_id || selectedCandidate.application_id;
     if (!candidateAppId) {
       setErrorMsg('Invalid candidate application ID.');
@@ -362,19 +367,19 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white w-full max-w-4xl max-h-[90vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white w-full max-w-4xl max-h-[90vh] rounded-xl shadow-lg overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="px-6 sm:px-8 py-5 border-b border-gray-100 flex justify-between items-center bg-white sticky top-0 z-10">
+        <div className="px-6 sm:px-8 py-5 border-b border-slate-100 flex justify-between items-center bg-white sticky top-0 z-10">
           <div className="flex items-center gap-3">
-            <div className="h-2.5 w-2.5 rounded-full bg-[#D60041] animate-pulse" />
-            <span className="text-xs font-black text-gray-500 uppercase tracking-wider">
+            <div className="h-2.5 w-2.5 rounded-full bg-[#D10043] animate-pulse" />
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
               Schedule New Interview Session
             </span>
           </div>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-400 hover:text-gray-700"
+            className="p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-400 hover:text-slate-700"
           >
             <X size={20} />
           </button>
@@ -383,7 +388,7 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
         {/* Modal Form */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6">
           {errorMsg && (
-            <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-2xl flex items-center gap-3 text-xs font-semibold">
+            <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl flex items-center gap-3 text-xs font-semibold">
               <AlertCircle size={18} className="shrink-0" />
               <span>{errorMsg}</span>
             </div>
@@ -391,28 +396,28 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
 
           {/* Candidate Selection Section */}
           <div>
-            <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">
+            <label className="block text-xs font-semibold text-slate-700 normal-case tracking-normal mb-2">
               1. Select Candidate Application
             </label>
 
             {!selectedCandidate ? (
-              <div className="border border-gray-200 rounded-2xl p-4 bg-gray-50/50 space-y-3">
+              <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-3">
                 <div className="relative">
-                  <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
                     placeholder="Search candidate by name, job role, or email..."
                     value={searchCandidate}
                     onChange={(e) => setSearchCandidate(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+                    className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
                   />
                 </div>
 
                 <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
                   {isCandidatesLoading ? (
-                    <p className="text-xs text-gray-400 p-2 text-center">Loading candidate applications...</p>
+                    <p className="text-xs text-slate-400 p-2 text-center">Loading candidate applications...</p>
                   ) : filteredCandidates.length === 0 ? (
-                    <p className="text-xs text-gray-400 p-4 text-center">No matching candidates found.</p>
+                    <p className="text-xs text-slate-400 p-4 text-center">No matching candidates found.</p>
                   ) : (
                     filteredCandidates.map((c: any) => {
                       const activeIv = getCandidateActiveInterview(c);
@@ -424,29 +429,29 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                           <div
                             key={c.id}
                             title={`Candidate already has an active interview scheduled with ${interviewerName}. Duplicate scheduling is locked.`}
-                            className="p-3 bg-gray-50/80 border border-gray-200/90 rounded-xl cursor-not-allowed transition-all flex items-center justify-between shadow-sm opacity-80"
+                            className="p-3 bg-slate-50/80 border border-slate-200/90 rounded-xl cursor-not-allowed transition-all flex items-center justify-between shadow-sm opacity-80"
                           >
                             <div className="flex items-center gap-3 min-w-0">
-                              <div className="w-9 h-9 rounded-lg bg-gray-100 text-gray-400 flex items-center justify-center font-bold text-sm shrink-0">
+                              <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center font-semibold text-sm shrink-0">
                                 {(c.candidate_name || c.name || 'C').charAt(0)}
                               </div>
                               <div className="truncate">
                                 <div className="flex items-center gap-2">
-                                  <h5 className="text-xs font-bold text-gray-600 truncate">
+                                  <h5 className="text-xs font-semibold text-slate-600 truncate">
                                     {c.candidate_name || c.name}
                                   </h5>
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md shrink-0">
+                                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md shrink-0">
                                     <Lock size={10} /> Scheduled with {interviewerName}
                                   </span>
                                 </div>
-                                <p className="text-[11px] text-gray-400 font-medium truncate mt-0.5">
+                                <p className="text-xs text-slate-400 font-medium truncate mt-0.5">
                                   {c.job_title || c.preferredJob || 'Applicant'} • {c.candidate_email || c.email}
                                 </p>
                               </div>
                             </div>
 
                             <div className="flex items-center gap-2 shrink-0">
-                              <span className="text-[11px] text-gray-400 font-bold px-2 py-0.5 bg-gray-100 rounded-md">Locked</span>
+                              <span className="text-xs text-slate-400 font-semibold px-2 py-0.5 bg-slate-100 rounded-md">Locked</span>
                             </div>
                           </div>
                         );
@@ -456,17 +461,17 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                         <div
                           key={c.id}
                           onClick={() => setSelectedCandidate(c)}
-                          className="p-3 bg-white hover:bg-pink-50/60 border border-gray-200/80 hover:border-[#D60041]/40 rounded-xl cursor-pointer transition-all flex items-center justify-between group shadow-sm"
+                          className="p-3 bg-white hover:bg-rose-50/60 border border-slate-200/80 hover:border-[#D10043]/40 rounded-xl cursor-pointer transition-all flex items-center justify-between group shadow-sm"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-9 h-9 rounded-lg bg-pink-100 text-[#D60041] flex items-center justify-center font-bold text-sm shrink-0">
+                            <div className="w-9 h-9 rounded-lg bg-rose-100 text-[#D10043] flex items-center justify-center font-semibold text-sm shrink-0">
                               {(c.candidate_name || c.name || 'C').charAt(0)}
                             </div>
                             <div className="truncate">
-                              <h5 className="text-xs font-bold text-gray-900 group-hover:text-[#D60041] transition-colors truncate">
+                              <h5 className="text-xs font-semibold text-slate-900 group-hover:text-[#D10043] transition-colors truncate">
                                 {c.candidate_name || c.name}
                               </h5>
-                              <p className="text-[11px] text-gray-500 font-medium truncate">
+                              <p className="text-xs text-slate-500 font-medium truncate">
                                 {c.job_title || c.preferredJob || 'Applicant'} • {c.candidate_email || c.email}
                               </p>
                             </div>
@@ -474,11 +479,11 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
 
                           <div className="flex items-center gap-2 shrink-0">
                             {c.match_score && (
-                              <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
+                              <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
                                 {Math.round(c.match_score)}% Match
                               </span>
                             )}
-                            <span className="text-xs text-[#D60041] font-bold group-hover:underline">Select</span>
+                            <span className="text-xs text-[#D10043] font-semibold group-hover:underline">Select</span>
                           </div>
                         </div>
                       );
@@ -487,14 +492,14 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="p-4 bg-pink-50/50 border border-pink-200 rounded-2xl flex items-center justify-between shadow-sm">
+              <div className="p-4 bg-rose-50/50 border border-rose-200 rounded-xl flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-pink-100 text-[#D60041] border border-pink-200/80 flex items-center justify-center font-black text-lg shadow-sm overflow-hidden shrink-0">
+                  <div className="w-12 h-12 rounded-xl bg-rose-100 text-[#D10043] border border-rose-200/80 flex items-center justify-center font-semibold text-lg shadow-sm overflow-hidden shrink-0">
                     {(selectedCandidate.profileImage || selectedCandidate.profile_image_url) ? (
-                      <img 
-                        src={getAssetUrl(selectedCandidate.profileImage || selectedCandidate.profile_image_url)} 
-                        alt={selectedCandidate.candidate_name || selectedCandidate.name} 
-                        className="w-full h-full object-cover" 
+                      <img
+                        src={getAssetUrl(selectedCandidate.profileImage || selectedCandidate.profile_image_url)}
+                        alt={selectedCandidate.candidate_name || selectedCandidate.name}
+                        className="w-full h-full object-cover"
                       />
                     ) : (
                       (selectedCandidate.candidate_name || selectedCandidate.name || 'C').charAt(0)
@@ -502,14 +507,14 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h4 className="text-sm font-bold text-gray-900">
+                      <h4 className="text-sm font-semibold text-slate-900">
                         {selectedCandidate.candidate_name || selectedCandidate.name}
                       </h4>
-                      <span className="text-[10px] font-black text-[#D60041] bg-white border border-pink-200 px-2 py-0.5 rounded-full uppercase">
+                      <span className="text-xs font-semibold text-[#D10043] bg-white border border-rose-200 px-2 py-0.5 rounded-full uppercase">
                         Selected
                       </span>
                     </div>
-                    <p className="text-xs text-gray-500 font-medium mt-0.5">
+                    <p className="text-xs text-slate-500 font-medium mt-0.5">
                       {selectedCandidate.job_title || selectedCandidate.preferredJob} • {selectedCandidate.candidate_email || selectedCandidate.email}
                     </p>
                   </div>
@@ -518,7 +523,7 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedCandidate(null)}
-                  className="text-xs font-bold text-gray-500 hover:text-rose-600 px-3 py-1.5 bg-white hover:bg-rose-50 border border-gray-200 rounded-xl transition-colors"
+                  className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-3 py-1.5 bg-white hover:bg-rose-50 border border-slate-200 rounded-xl transition-colors"
                 >
                   Change
                 </button>
@@ -528,9 +533,9 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
 
           {/* HR Interviewer / Panelist Selection */}
           <div>
-            <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2 flex items-center justify-between">
+            <label className="block text-xs font-semibold text-slate-700 normal-case tracking-normal mb-2 flex items-center justify-between">
               <span>2. Select HR Interviewer / Panelist</span>
-              <span className="text-[10px] text-gray-500 font-medium normal-case">
+              <span className="text-xs text-slate-500 font-medium normal-case">
                 Syncs with selected HR's Google Calendar
               </span>
             </label>
@@ -543,10 +548,10 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                     key={hr.id}
                     type="button"
                     onClick={() => setSelectedInterviewerId(hr.id)}
-                    className={`p-3 rounded-2xl border text-left transition-all flex items-start gap-3 relative ${
+                    className={`p-3 rounded-xl border text-left transition-all flex items-start gap-3 relative ${
                       isSelected
-                        ? 'bg-rose-50/70 border-[#D60041] ring-1 ring-[#D60041] shadow-sm'
-                        : 'bg-gray-50/50 hover:bg-white border-gray-200 hover:border-gray-300'
+                        ? 'bg-rose-50/70 border-[#D10043] ring-1 ring-[#D10043] shadow-sm'
+                        : 'bg-slate-50/50 hover:bg-white border-slate-200 hover:border-slate-300'
                     }`}
                   >
                     <div className="relative shrink-0">
@@ -554,14 +559,14 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                         <img
                           src={hr.profile_image_url}
                           alt={hr.fullname}
-                          className="w-10 h-10 rounded-xl object-cover border border-gray-200 shadow-sm"
+                          className="w-10 h-10 rounded-xl object-cover border border-slate-200 shadow-sm"
                         />
                       ) : (
                         <div
-                          className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shadow-sm ${
+                          className={`w-10 h-10 rounded-xl flex items-center justify-center font-semibold text-sm shadow-sm ${
                             isSelected
-                              ? 'bg-[#D60041] text-white'
-                              : 'bg-white text-gray-700 border border-gray-200'
+                              ? 'bg-[#D10043] text-white'
+                              : 'bg-white text-slate-700 border border-slate-200'
                           }`}
                         >
                           {(hr.fullname || hr.email || 'H').charAt(0).toUpperCase()}
@@ -579,19 +584,19 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <p className={`text-xs font-bold truncate ${isSelected ? 'text-[#D60041]' : 'text-gray-900'}`}>
+                        <p className={`text-xs font-semibold truncate ${isSelected ? 'text-[#D10043]' : 'text-slate-900'}`}>
                           {hr.fullname}
                         </p>
                       </div>
-                      <p className="text-[11px] text-gray-500 font-medium truncate">
+                      <p className="text-xs text-slate-500 font-medium truncate">
                         {hr.position || 'HR Specialist'}
                       </p>
                       <div className="flex items-center gap-1.5 mt-1">
                         <span
-                          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                          className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold ${
                             hr.has_google_calendar
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-gray-100 text-gray-600'
+                              : 'bg-slate-100 text-slate-600'
                           }`}
                         >
                           {hr.has_google_calendar ? 'G-Calendar Linked' : 'System Calendar'}
@@ -607,7 +612,7 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
           {/* Date & Title */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">
+              <label className="block text-xs font-semibold text-slate-700 normal-case tracking-normal mb-2">
                 3. Interview Date (Mon – Fri)
               </label>
               <input
@@ -615,23 +620,23 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                 min={toLocalDateString(new Date())}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
                 required
               />
               {date && date < toLocalDateString(new Date()) && (
-                <p className="text-[11px] text-rose-600 font-semibold mt-1 flex items-center gap-1">
+                <p className="text-xs text-rose-600 font-semibold mt-1 flex items-center gap-1">
                   <AlertCircle size={12} /> This date is unavailable because it is in the past.
                 </p>
               )}
               {date && date >= toLocalDateString(new Date()) && !isWeekday(date) && (
-                <p className="text-[11px] text-amber-600 font-medium mt-1">
+                <p className="text-xs text-amber-600 font-medium mt-1">
                   Selected date falls on a weekend. Please choose a weekday.
                 </p>
               )}
             </div>
 
             <div>
-              <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">
+              <label className="block text-xs font-semibold text-slate-700 normal-case tracking-normal mb-2">
                 Session Title
               </label>
               <input
@@ -639,7 +644,7 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g., Initial Screening Interview"
-                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
                 required
               />
             </div>
@@ -648,18 +653,18 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
           {/* Available Slots & Time Picker */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="block text-xs font-black text-gray-700 uppercase tracking-wider">
+              <label className="block text-xs font-semibold text-slate-700 normal-case tracking-normal">
                 4. Select Interview Time Window (9:00 AM – 5:00 PM)
               </label>
 
-              <div className="flex items-center gap-1 bg-gray-100 p-0.5 rounded-xl text-[11px] font-bold">
+              <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl text-xs font-semibold">
                 <button
                   type="button"
                   onClick={() => setUseCustomTime(false)}
                   className={`px-2.5 py-1 rounded-lg transition-all ${
                     !useCustomTime
-                      ? 'bg-white text-[#D60041] shadow-sm font-black'
-                      : 'text-gray-500 hover:text-gray-900'
+                      ? 'bg-white text-[#D10043] shadow-sm font-semibold'
+                      : 'text-slate-500 hover:text-slate-900'
                   }`}
                 >
                   Recommended ({availableSlots.length})
@@ -672,8 +677,8 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                   }}
                   className={`px-2.5 py-1 rounded-lg transition-all ${
                     useCustomTime
-                      ? 'bg-white text-[#D60041] shadow-sm font-black'
-                      : 'text-gray-500 hover:text-gray-900'
+                      ? 'bg-white text-[#D10043] shadow-sm font-semibold'
+                      : 'text-slate-500 hover:text-slate-900'
                   }`}
                 >
                   Custom Hours
@@ -682,15 +687,15 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
             </div>
 
             {!useCustomTime ? (
-              <div className="p-4 bg-gray-50/60 border border-gray-200 rounded-2xl min-h-[100px] flex items-center">
+              <div className="p-4 bg-slate-50/60 border border-slate-200 rounded-xl min-h-[100px] flex items-center">
                 {isFetchingSlots ? (
                   <div className="w-full text-center py-4">
-                    <div className="w-6 h-6 border-2 border-[#D60041] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-                    <p className="text-xs text-gray-500 font-semibold">Scanning conflict-free hours for {selectedInterviewer?.fullname || 'HR'}...</p>
+                    <div className="w-6 h-6 border-2 border-[#D10043] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                    <p className="text-xs text-slate-500 font-semibold">Scanning conflict-free hours for {selectedInterviewer?.fullname || 'HR'}...</p>
                   </div>
                 ) : availableSlots.length === 0 ? (
-                  <div className="w-full text-center py-3 text-gray-400 space-y-2">
-                    <Clock size={24} className="mx-auto text-gray-300" />
+                  <div className="w-full text-center py-3 text-slate-400 space-y-2">
+                    <Clock size={24} className="mx-auto text-slate-300" />
                     <p className="text-xs font-semibold">
                       {date && isWeekday(date)
                         ? 'No 1-hour standard slots free on this date.'
@@ -699,14 +704,14 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
 
                     {alternativeMessage && (
                       <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs text-left space-y-2 max-w-lg mx-auto">
-                        <div className="flex items-center gap-1.5 font-bold text-amber-800">
+                        <div className="flex items-center gap-1.5 font-semibold text-amber-800">
                           <AlertCircle size={14} className="text-amber-600 shrink-0" />
                           <span>Fully Booked Schedule</span>
                         </div>
-                        <p className="text-[11px] leading-relaxed text-amber-700">{alternativeMessage}</p>
+                        <p className="text-xs leading-relaxed text-amber-700">{alternativeMessage}</p>
                         {alternativeDates.length > 0 && (
                           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                            <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 mr-1">
+                            <span className="text-xs font-semibold uppercase tracking-wider text-amber-800 mr-1">
                               Switch Date:
                             </span>
                             {alternativeDates.map((altD) => (
@@ -714,7 +719,7 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                                 key={altD}
                                 type="button"
                                 onClick={() => setDate(altD)}
-                                className="px-2.5 py-1 bg-white hover:bg-amber-100 text-amber-900 font-bold border border-amber-300 rounded-lg text-[11px] transition-colors shadow-sm"
+                                className="px-2.5 py-1 bg-white hover:bg-amber-100 text-amber-900 font-semibold border border-amber-300 rounded-lg text-xs transition-colors shadow-sm"
                               >
                                 {new Date(altD + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
                               </button>
@@ -728,7 +733,7 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setUseCustomTime(true)}
-                        className="text-xs text-[#D60041] font-bold underline hover:text-rose-700"
+                        className="text-xs text-[#D10043] font-semibold underline hover:text-rose-700"
                       >
                         Set custom start & end hours
                       </button>
@@ -737,26 +742,31 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full">
                     {availableSlots.map((slot, idx) => {
-                      const isSelected = selectedSlot && selectedSlot.start_time === slot.start_time;
+                      const slotIsPast = isPastInterviewSlot(slot.start_time);
+                      const isSelected = !slotIsPast && selectedSlot && selectedSlot.start_time === slot.start_time;
                       return (
                         <button
                           type="button"
                           key={idx}
+                          disabled={slotIsPast}
                           onClick={() => {
+                            if (slotIsPast) return;
                             setErrorMsg('');
                             setSelectedSlot(slot);
                             setCustomStartTime(new Date(slot.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }));
                             setCustomEndTime(new Date(slot.end_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }));
                           }}
-                          className={`p-3 rounded-xl border text-xs font-bold transition-all text-center flex flex-col items-center justify-center gap-1 ${
-                            isSelected
-                              ? 'bg-[#D60041] text-white border-[#D60041] shadow-md shadow-[#D60041]/20 scale-102'
-                              : 'bg-white hover:bg-pink-50/60 border-gray-200 text-gray-800 hover:border-[#D60041]/50'
+                          className={`p-3 rounded-xl border text-xs font-semibold transition-all text-center flex flex-col items-center justify-center gap-1 ${
+                            slotIsPast
+                              ? 'bg-slate-100 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed line-through'
+                              : isSelected
+                              ? 'bg-[#D10043] text-white border-[#D10043] shadow-sm shadow-[#D10043]/20 scale-102'
+                              : 'bg-white hover:bg-rose-50/60 border-slate-200 text-slate-800 hover:border-[#D10043]/50'
                           }`}
                         >
-                          <Clock size={14} className={isSelected ? 'text-white' : 'text-[#D60041]'} />
+                          <Clock size={14} className={slotIsPast ? 'text-slate-400' : isSelected ? 'text-white' : 'text-[#D10043]'} />
                           <span>{formatTimeSlot(slot.start_time)}</span>
-                          <span className={`text-[9px] ${isSelected ? 'text-pink-100' : 'text-gray-400'}`}>1 Hour</span>
+                          <span className={`text-xs ${slotIsPast ? 'text-slate-400' : isSelected ? 'text-rose-100' : 'text-slate-400'}`}>{slotIsPast ? 'Past' : '1 Hour'}</span>
                         </button>
                       );
                     })}
@@ -764,29 +774,29 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                 )}
               </div>
             ) : (
-              <div className="p-4 bg-white border border-gray-200 rounded-2xl space-y-3">
+              <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold text-gray-600 mb-1">Start Time (From 9:00 AM)</label>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Start Time (From 9:00 AM)</label>
                     <input
                       type="time"
                       min="09:00"
                       max="16:30"
                       value={customStartTime}
                       onChange={(e) => setCustomStartTime(e.target.value)}
-                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
                       required
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-gray-600 mb-1">End Time (Until 5:00 PM)</label>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">End Time (Until 5:00 PM)</label>
                     <input
                       type="time"
                       min="09:30"
                       max="17:00"
                       value={customEndTime}
                       onChange={(e) => setCustomEndTime(e.target.value)}
-                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
                       required
                     />
                   </div>
@@ -794,7 +804,7 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
 
                 {/* Quick Presets */}
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  <span className="text-[10px] text-gray-400 font-bold uppercase mr-1">Presets:</span>
+                  <span className="text-xs text-slate-400 font-semibold uppercase mr-1">Presets:</span>
                   {[
                     ['09:00', '10:00'],
                     ['10:00', '11:00'],
@@ -811,10 +821,10 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                         setCustomStartTime(st);
                         setCustomEndTime(et);
                       }}
-                      className={`px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
+                      className={`px-2 py-1 rounded-lg border text-xs font-semibold transition-colors ${
                         customStartTime === st && customEndTime === et
-                          ? 'bg-[#D60041] text-white border-[#D60041]'
-                          : 'bg-gray-50 hover:bg-gray-100 border-gray-200 text-gray-700'
+                          ? 'bg-[#D10043] text-white border-[#D10043]'
+                          : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
                       }`}
                     >
                       {st} - {et}
@@ -828,7 +838,7 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
           {/* Interview Stage Selector + Agenda & Notes */}
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">
+              <label className="block text-xs font-semibold text-slate-700 normal-case tracking-normal mb-2">
                 Interview Stage
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -845,10 +855,10 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                       setInterviewStage(stageKey);
                       setTitle(stageLabel);
                     }}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                    className={`py-2.5 px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                       interviewStage === stageKey
                         ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-white text-slate-700 border-gray-200 hover:bg-gray-50'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                     }`}
                   >
                     {stageLabel}
@@ -857,7 +867,7 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
               </div>
             </div>
             <div>
-              <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">
+              <label className="block text-xs font-semibold text-slate-700 normal-case tracking-normal mb-2">
                 Agenda & Notes (Optional)
               </label>
               <textarea
@@ -865,7 +875,7 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Add key evaluation criteria or panel discussion topics..."
-                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041] resize-none"
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043] resize-none"
               />
             </div>
           </div>
@@ -900,31 +910,31 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
           })()}
 
           {/* Auto Sync Banner */}
-          <div className="p-4 bg-gradient-to-r from-pink-50/70 to-red-50/70 border border-pink-200 rounded-2xl flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white border border-pink-200 text-[#D60041] flex items-center justify-center shrink-0 shadow-sm">
+          <div className="p-4 bg-gradient-to-r from-rose-50/70 to-red-50/70 border border-rose-200 rounded-xl flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-white border border-rose-200 text-[#D10043] flex items-center justify-center shrink-0 shadow-sm">
               <Sparkles size={18} />
             </div>
-            <div className="text-xs text-gray-700">
-              <p className="font-bold text-gray-900">Seamless Automatic Synchronization</p>
-              <p className="text-[11px] text-gray-500 font-medium mt-0.5">
+            <div className="text-xs text-slate-700">
+              <p className="font-semibold text-slate-900">Seamless Automatic Synchronization</p>
+              <p className="text-xs text-slate-500 font-medium mt-0.5">
                 Creating this schedule records the interview in the recruitment system, adds the event to your Google Calendar, and sends an email notice to the candidate's Gmail account.
               </p>
             </div>
           </div>
 
           {/* Footer Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100 sticky bottom-0 bg-white">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 sticky bottom-0 bg-white">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-colors"
+              className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!validInterviewVenue(venue) || isScheduling || !selectedCandidate || (!useCustomTime && !selectedSlot) || (useCustomTime && (!customStartTime || !customEndTime))}
-              className="px-6 py-2.5 bg-[#D60041] hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-[#D60041]/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+              className="px-6 py-2.5 bg-[#D10043] hover:bg-rose-700 text-white rounded-lg text-xs font-semibold transition-all shadow-sm shadow-[#D10043]/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
             >
               {isScheduling ? (
                 <>

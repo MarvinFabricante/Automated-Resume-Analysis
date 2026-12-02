@@ -50,12 +50,17 @@ STATUS_RANK = {
     "OFFER_ACCEPTED": 11,
     "ACCEPTED": 11,
     "HIRED": 11,
-    "OFFER DECLINED": 11,
-    "OFFER_DECLINED": 11,
-    "DECLINED": 11,
-    "OFFER EXPIRED": 11,
-    "OFFER_EXPIRED": 11,
-    "EXPIRED": 11,
+    "OFFER SIGNED": 12,
+    "OFFER_SIGNED": 12,
+    "SIGNED": 12,
+    "SIGNED BY APPLICANT": 12,
+    "CONTRACT SIGNED": 12,
+    "OFFER DECLINED": 12,
+    "OFFER_DECLINED": 12,
+    "DECLINED": 12,
+    "OFFER EXPIRED": 12,
+    "OFFER_EXPIRED": 12,
+    "EXPIRED": 12,
     "NOT SELECTED": 0,
     "NOT_SELECTED": 0,
     "REJECTED": 0,
@@ -72,6 +77,7 @@ RESOLVED_CANONICAL_STATUSES = {
     "Withdrawn by applicant",
     "Withdrawn – hired elsewhere in company",
     "Offer Accepted",
+    "Offer Signed",
     "Offer Declined",
     "Offer Expired",
 }
@@ -132,6 +138,8 @@ def normalize_status(status: Optional[str]) -> str:
         return "Selected"
     if s in ("OFFER SENT", "OFFER_SENT"):
         return "Offer Sent"
+    if s in ("OFFER SIGNED", "OFFER_SIGNED", "SIGNED", "SIGNED BY APPLICANT", "CONTRACT SIGNED"):
+        return "Offer Signed"
     if s in ("OFFER ACCEPTED", "OFFER_ACCEPTED", "ACCEPTED", "HIRED"):
         return "Offer Accepted"
     if s in ("OFFER DECLINED", "OFFER_DECLINED", "DECLINED"):
@@ -166,6 +174,7 @@ def is_passed_status(status: Optional[str]) -> bool:
         "Selected",
         "Offer Sent",
         "Offer Accepted",
+        "Offer Signed",
     }
 
 
@@ -267,6 +276,7 @@ async def sync_roster_items_for_application_status(
         "Selected": "Selected",
         "Offer Sent": "Offer Sent",
         "Offer Accepted": "Offer Accepted",
+        "Offer Signed": "Offer Signed",
         "Offer Declined": "Offer Declined",
         "Offer Expired": "Offer Expired",
         "Not Selected": "Not selected",
@@ -391,12 +401,12 @@ async def apply_application_status_change(
     except Exception as sync_err:
         logger.warning(f"Could not sync roster items for app {application.id}: {sync_err}")
 
-    # Phase 6: Auto-assign Google Form assessment when initial interview result is Passed & job auto_send is enabled
+    # Phase 6: Auto-assign Google Form assessment & advance to Assessment stage whenever job has a form attached
     if new_norm == "Passed initial interview" and getattr(application, "job_id", None):
         try:
             j_res = await db.execute(select(JobDescription).where(JobDescription.id == application.job_id))
             j_obj = j_res.scalar_one_or_none()
-            if j_obj and getattr(j_obj, "assessment_form_url", None) and bool(getattr(j_obj, "assessment_auto_send", False)):
+            if j_obj and getattr(j_obj, "assessment_form_url", None):
                 from app.services.assessment_service import assign_assessment_to_application
                 await assign_assessment_to_application(
                     db,

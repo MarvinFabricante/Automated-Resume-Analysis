@@ -235,12 +235,12 @@ const GeneralApplicationFlow: React.FC = () => {
                 {stage === 'recommendations' ? 'Back to profile review' : 'Back to open positions'}
               </button>
               <h1 className="text-xl sm:text-2xl font-semibold text-slate-900">
-                {stage === 'recommendations' ? 'Recommended Open Positions' : 'General Application'}
+                {stage === 'recommendations' ? 'AI-Suggested Open Positions' : 'Find Job Suggestions'}
               </h1>
               <p className="text-sm text-slate-600 mt-0.5">
                 {stage === 'recommendations'
-                  ? 'Select an open position below to continue directly to its follow-up questions using your saved profile.'
-                  : 'Complete your profile (or upload a resume to auto-fill it), review your details, and let the system find open positions that fit your background.'}
+                  ? 'Select an AI-suggested open position below to continue directly to its follow-up questions using your saved profile.'
+                  : 'Complete your profile (or upload a resume to auto-fill it), review your details, and let the system suggest open positions related to your background.'}
               </p>
             </div>
 
@@ -264,7 +264,7 @@ const GeneralApplicationFlow: React.FC = () => {
               <div>
                 You currently have <strong>{activeAppsCount}</strong> of{' '}
                 <strong>{maxActiveApps}</strong> active applications. You can still update your
-                reusable profile and review matching openings, and apply once an active application
+                reusable profile and review suggested openings, and apply once an active application
                 is resolved or withdrawn.
               </div>
             </div>
@@ -288,7 +288,7 @@ const GeneralApplicationFlow: React.FC = () => {
             <div className="mb-4 rounded-xl border border-slate-200 bg-white p-5 space-y-3 animate-pulse">
               <div className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
                 <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
-                <span>Finding open positions that fit your profile...</span>
+                <span>Finding AI-suggested open positions related to your profile...</span>
               </div>
               <div className="h-16 rounded-lg bg-slate-100" />
               <div className="h-16 rounded-lg bg-slate-100" />
@@ -299,7 +299,7 @@ const GeneralApplicationFlow: React.FC = () => {
             <ApplicationFormWizard
               initialProfile={profile}
               accountEmail={resolvedEmail}
-              finalButtonLabel="Find matching positions"
+              finalButtonLabel="Find job suggestions"
               submittingFinal={findingJobs}
               startWithEmptyDocuments={true}
               applicationSessionKey="general_application"
@@ -434,7 +434,7 @@ const GeneralApplicationFlow: React.FC = () => {
                     </div>
                     <div className="space-y-1">
                       <h2 className="text-base font-semibold text-slate-900">
-                        No matching open positions right now
+                        No suggested open positions right now
                       </h2>
                       <p className="text-sm text-slate-700 leading-relaxed">{emptyMessage}</p>
                     </div>

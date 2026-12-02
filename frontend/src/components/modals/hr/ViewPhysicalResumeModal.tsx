@@ -130,35 +130,35 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-1.5 sm:p-4 animate-in fade-in duration-200">
       <div
-        className={`bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 border border-slate-200 ${
+        className={`bg-white rounded-xl shadow-lg flex flex-col overflow-hidden transition-all duration-200 border border-slate-200 ${
           isFullscreen ? 'w-full h-full rounded-none' : 'w-full max-w-7xl h-[95vh] sm:h-[94vh]'
         }`}
       >
         {/* TOP TOOLBAR */}
         <header className="px-3 sm:px-6 py-2.5 sm:py-3.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-[#D60041] to-[#B50037] text-white flex items-center justify-center shadow-xs shrink-0">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-[#D10043] to-[#b00038] text-white flex items-center justify-center shadow-xs shrink-0">
               <FolderArchive size={18} className="sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center space-x-1.5 sm:space-x-2">
-                <h2 className="text-xs sm:text-base font-black text-slate-900 truncate">
+                <h2 className="text-xs sm:text-base font-semibold text-slate-900 truncate">
                   {resume.candidate_name || 'Imported Resume'}
                 </h2>
                 <span
-                  className={`text-[9px] sm:text-[10px] font-black uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full border shrink-0 ${statusBadgeColor(
+                  className={`text-xs sm:text-xs font-semibold uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full border shrink-0 ${statusBadgeColor(
                     resume.status
                   )}`}
                 >
                   {resume.status || 'RECEIVED'}
                 </span>
               </div>
-              <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium truncate flex items-center gap-1 sm:gap-1.5 mt-0.5">
+              <p className="text-xs sm:text-xs text-slate-500 font-medium truncate flex items-center gap-1 sm:gap-1.5 mt-0.5">
                 <span className="font-semibold text-slate-700 truncate max-w-[120px] sm:max-w-none">{resume.filename}</span>
                 <span>•</span>
                 <span className="shrink-0">{resume.formatted_file_size || 'Doc'}</span>
                 <span className="hidden sm:inline">•</span>
-                <span className="hidden sm:inline text-[#D60041] font-semibold truncate">{resume.target_job_title || 'General Applicant'}</span>
+                <span className="hidden sm:inline text-[#D10043] font-semibold truncate">{resume.target_job_title || 'General Applicant'}</span>
               </p>
             </div>
           </div>
@@ -171,7 +171,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveTab('document')}
-                  className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
                     activeTab === 'document' || activeTab === 'info' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -180,8 +180,8 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveTab('parsed')}
-                  className={`px-3 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                    activeTab === 'parsed' ? 'bg-white text-[#D60041] shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer ${
+                    activeTab === 'parsed' ? 'bg-white text-[#D10043] shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   <Sparkles size={12} />
@@ -201,7 +201,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                 >
                   <ZoomOut size={15} />
                 </button>
-                <span className="text-[11px] font-bold text-slate-700 px-1.5 select-none">{zoom}%</span>
+                <span className="text-xs font-semibold text-slate-700 px-1.5 select-none">{zoom}%</span>
                 <button
                   type="button"
                   onClick={handleZoomIn}
@@ -222,7 +222,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                   type="button"
                   onClick={handleResetZoom}
                   title="Reset"
-                  className="text-[10px] font-black text-slate-500 hover:text-slate-800 px-1.5 hover:bg-white rounded transition-colors cursor-pointer"
+                  className="text-xs font-semibold text-slate-500 hover:text-slate-800 px-1.5 hover:bg-white rounded transition-colors cursor-pointer"
                 >
                   Reset
                 </button>
@@ -234,7 +234,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
               type="button"
               onClick={() => setShowDetails(!showDetails)}
               title={showDetails ? 'Hide filing details panel' : 'Show filing details panel'}
-              className={`hidden lg:flex p-2 rounded-xl text-xs font-bold border transition-colors items-center gap-1.5 cursor-pointer ${
+              className={`hidden lg:flex p-2 rounded-xl text-xs font-semibold border transition-colors items-center gap-1.5 cursor-pointer ${
                 showDetails
                   ? 'bg-slate-100 border-slate-300 text-slate-800'
                   : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -249,7 +249,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
               type="button"
               onClick={handlePrint}
               title="Print document"
-              className="p-1.5 sm:p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors cursor-pointer"
+              className="p-1.5 sm:p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors cursor-pointer"
             >
               <Printer size={16} />
             </button>
@@ -269,7 +269,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
               type="button"
               onClick={handleDownload}
               title="Download file"
-              className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 bg-[#D60041] hover:bg-[#B50037] text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-md hover:shadow-pink-500/25 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 bg-[#D10043] hover:bg-[#b00038] text-white rounded-lg text-xs font-semibold shadow-xs hover:shadow-sm hover:shadow-rose-500/25 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <Download size={14} className="sm:w-[15px] sm:h-[15px]" />
               <span className="hidden sm:inline">Download</span>
@@ -281,7 +281,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
               onClick={onClose}
               title="Close viewer"
               aria-label="Close viewer"
-              className="p-1.5 sm:p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+              className="p-1.5 sm:p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -294,7 +294,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('document')}
-              className={`flex-1 py-1 px-2 rounded-md font-bold text-center transition-all cursor-pointer text-[11px] ${
+              className={`flex-1 py-1 px-2 rounded-md font-semibold text-center transition-all cursor-pointer text-xs ${
                 activeTab === 'document' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -303,7 +303,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('info')}
-              className={`flex-1 py-1 px-2 rounded-md font-bold text-center transition-all cursor-pointer text-[11px] ${
+              className={`flex-1 py-1 px-2 rounded-md font-semibold text-center transition-all cursor-pointer text-xs ${
                 activeTab === 'info' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -313,8 +313,8 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('parsed')}
-                className={`flex-1 py-1 px-2 rounded-md font-bold text-center transition-all cursor-pointer text-[11px] flex items-center justify-center gap-1 ${
-                  activeTab === 'parsed' ? 'bg-white text-[#D60041] shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                className={`flex-1 py-1 px-2 rounded-md font-semibold text-center transition-all cursor-pointer text-xs flex items-center justify-center gap-1 ${
+                  activeTab === 'parsed' ? 'bg-white text-[#D10043] shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <Sparkles size={11} />
@@ -331,7 +331,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
               >
                 <ZoomOut size={13} />
               </button>
-              <span className="text-[10px] font-bold text-slate-600 px-1">{zoom}%</span>
+              <span className="text-xs font-semibold text-slate-600 px-1">{zoom}%</span>
               <button
                 type="button"
                 onClick={handleZoomIn}
@@ -362,12 +362,12 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
               /* AI PARSED DATA TAB */
               <div className="w-full h-full overflow-y-auto p-4 sm:p-6 custom-scrollbar bg-white">
                 <div className="max-w-3xl mx-auto space-y-5 sm:space-y-6">
-                  <div className="p-3.5 sm:p-4 bg-gradient-to-r from-pink-50 to-rose-50 border border-pink-100 rounded-2xl flex items-start gap-3">
-                    <div className="p-2 rounded-xl bg-[#D60041] text-white shrink-0 mt-0.5">
+                  <div className="p-3.5 sm:p-4 bg-gradient-to-r from-rose-50 to-rose-50 border border-rose-100 rounded-xl flex items-start gap-3">
+                    <div className="p-2 rounded-xl bg-[#D10043] text-white shrink-0 mt-0.5">
                       <Sparkles size={18} />
                     </div>
                     <div>
-                      <h4 className="text-sm font-black text-slate-900">Extracted Resume Intelligence</h4>
+                      <h4 className="text-sm font-semibold text-slate-900">Extracted Resume Intelligence</h4>
                       <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
                         Data automatically scanned and indexed from the resume document.
                       </p>
@@ -376,8 +376,8 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
 
                   {/* Skills Grid */}
                   {resume.parsed_data?.skills && (
-                    <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                      <h5 className="text-xs font-black uppercase tracking-wider text-slate-500 mb-2.5">
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                      <h5 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2.5">
                         Identified Skills & Competencies
                       </h5>
                       <div className="flex flex-wrap gap-1.5">
@@ -398,8 +398,8 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                   )}
 
                   {/* Full Parsed Text Dump */}
-                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                    <h5 className="text-xs font-black uppercase tracking-wider text-slate-500 mb-2">
+                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <h5 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
                       Extracted Text Snippet
                     </h5>
                     <pre className="text-xs font-mono text-slate-700 whitespace-pre-wrap break-words leading-relaxed max-h-96 overflow-y-auto custom-scrollbar p-3 bg-white rounded-xl border border-slate-200">
@@ -431,7 +431,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                   <img
                     src={inlineViewUrl}
                     alt={`Imported Resume of ${resume.candidate_name}`}
-                    className="max-w-none rounded-lg shadow-xl border border-slate-200 bg-white"
+                    className="max-w-none rounded-lg shadow-sm border border-slate-200 bg-white"
                     style={{ maxHeight: isFullscreen ? '90vh' : '80vh' }}
                   />
                 </div>
@@ -439,10 +439,10 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
             ) : (
               /* FALLBACK VIEWER FOR DOCX OR OTHER FORMATS */
               <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center">
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white border border-slate-200 shadow-xs flex items-center justify-center text-[#D60041] mb-4">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-center text-[#D10043] mb-4">
                   <FileText size={32} className="sm:w-9 sm:h-9" />
                 </div>
-                <h3 className="text-base sm:text-lg font-black text-slate-900 mb-1">{resume.filename}</h3>
+                <h3 className="text-base sm:text-lg font-semibold text-slate-900 mb-1">{resume.filename}</h3>
                 <p className="text-xs text-slate-500 max-w-md mb-6 leading-relaxed">
                   This document format ({ext.toUpperCase()}) is stored in the resume repository. You can download the file to inspect full formatting, or read the extracted contents below.
                 </p>
@@ -450,7 +450,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                   <button
                     type="button"
                     onClick={handleDownload}
-                    className="px-4 py-2.5 bg-[#D60041] hover:bg-[#B50037] text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-md transition-all flex items-center gap-2 cursor-pointer"
+                    className="px-4 py-2.5 bg-[#D10043] hover:bg-[#b00038] text-white rounded-lg text-xs font-semibold shadow-xs hover:shadow-sm transition-all flex items-center gap-2 cursor-pointer"
                   >
                     <Download size={16} />
                     <span>Download {ext.toUpperCase()} File</span>
@@ -459,9 +459,9 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setActiveTab('parsed')}
-                      className="px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer"
+                      className="px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer"
                     >
-                      <Sparkles size={16} className="text-[#D60041]" />
+                      <Sparkles size={16} className="text-[#D10043]" />
                       <span>View AI Extracted Data</span>
                     </button>
                   )}
@@ -482,24 +482,24 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
           >
             <div className="p-4 sm:p-6 space-y-5 sm:space-y-6">
               {/* Physical Filing Vault Reference Card */}
-              <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 text-white shadow-md relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-[#D60041]/15 rounded-full blur-2xl -mr-16 -mt-16 pointer-events-none" />
+              <div className="p-4 rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 text-white shadow-sm relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-[#D10043]/15 rounded-full blur-2xl -mr-16 -mt-16 pointer-events-none" />
                 <div className="relative z-10">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-pink-400 flex items-center gap-1">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-rose-400 flex items-center gap-1">
                       <FolderArchive size={12} />
                       Physical Storage Location
                     </span>
                     <button
                       type="button"
                       onClick={handleCopyLocation}
-                      className="text-[10px] font-bold text-white/70 hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
+                      className="text-xs font-semibold text-white/70 hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
                       title="Copy filing location to clipboard"
                     >
                       {copiedLocation ? (
                         <>
                           <Check size={12} className="text-emerald-400" />
-                          <span className="text-emerald-400 font-bold">Copied!</span>
+                          <span className="text-emerald-400 font-semibold">Copied!</span>
                         </>
                       ) : (
                         <>
@@ -510,11 +510,11 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                     </button>
                   </div>
 
-                  <p className="text-base font-black tracking-tight text-white mt-1 break-words">
+                  <p className="text-base font-semibold tracking-tight text-white mt-1 break-words">
                     {resume.physical_location || 'General HR Archive'}
                   </p>
 
-                  <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-white/70">
+                  <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-white/70">
                     <span>Submitted:</span>
                     <span className="font-semibold text-white">
                       {formatDate(resume.submission_date)}
@@ -522,7 +522,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                   </div>
 
                   {resume.hr_name && (
-                    <div className="mt-1 flex items-center justify-between text-[11px] text-white/70">
+                    <div className="mt-1 flex items-center justify-between text-xs text-white/70">
                       <span>Stored by:</span>
                       <span className="font-semibold text-white">{resume.hr_name}</span>
                     </div>
@@ -532,20 +532,20 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
 
               {/* Candidate Info */}
               <div>
-                <h4 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-2.5 sm:mb-3 flex items-center gap-1.5">
-                  <User size={14} className="text-[#D60041]" />
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5 sm:mb-3 flex items-center gap-1.5">
+                  <User size={14} className="text-[#D10043]" />
                   Candidate Credentials
                 </h4>
                 <div className="space-y-2 sm:space-y-2.5">
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Full Name</span>
-                    <span className="text-xs font-black text-slate-900">{resume.candidate_name}</span>
+                    <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Full Name</span>
+                    <span className="text-xs font-semibold text-slate-900">{resume.candidate_name}</span>
                   </div>
 
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Target Requisition</span>
-                      <span className="text-xs font-black text-slate-900">{resume.target_job_title || 'Unassigned / Open'}</span>
+                      <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Target Requisition</span>
+                      <span className="text-xs font-semibold text-slate-900">{resume.target_job_title || 'Unassigned / Open'}</span>
                     </div>
                     <Briefcase size={16} className="text-slate-400 shrink-0" />
                   </div>
@@ -553,10 +553,10 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                   {resume.candidate_email && (
                     <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
                       <div className="min-w-0 pr-2">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Email Address</span>
+                        <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Email Address</span>
                         <a
                           href={`mailto:${resume.candidate_email}`}
-                          className="text-xs font-bold text-[#D60041] hover:underline truncate block"
+                          className="text-xs font-semibold text-[#D10043] hover:underline truncate block"
                         >
                           {resume.candidate_email}
                         </a>
@@ -568,8 +568,8 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                   {resume.candidate_phone && (
                     <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
                       <div>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Contact Number</span>
-                        <a href={`tel:${resume.candidate_phone}`} className="text-xs font-bold text-slate-800 hover:text-[#D60041]">
+                        <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Contact Number</span>
+                        <a href={`tel:${resume.candidate_phone}`} className="text-xs font-semibold text-slate-800 hover:text-[#D10043]">
                           {resume.candidate_phone}
                         </a>
                       </div>
@@ -581,8 +581,8 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
 
               {/* HR Notes / Submission Context */}
               <div>
-                <h4 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
-                  <Info size={14} className="text-[#D60041]" />
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
+                  <Info size={14} className="text-[#D10043]" />
                   HR Notes & Context
                 </h4>
                 <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-700 leading-relaxed font-medium">
@@ -597,7 +597,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                 <button
                   type="button"
                   onClick={handleDownload}
-                  className="w-full py-2.5 px-4 bg-[#D60041] hover:bg-[#B50037] text-white rounded-xl text-xs font-bold transition-all shadow-xs hover:shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-2.5 px-4 bg-[#D10043] hover:bg-[#b00038] text-white rounded-lg text-xs font-semibold transition-all shadow-xs hover:shadow-sm flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Download size={14} />
                   <span>Download Resume File</span>
@@ -609,7 +609,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                     onClick={() => {
                       onEdit(resume);
                     }}
-                    className="w-full py-2 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-2 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <span>Edit Filing Details & Notes</span>
                   </button>

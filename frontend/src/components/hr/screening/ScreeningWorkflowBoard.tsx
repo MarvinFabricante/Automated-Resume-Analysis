@@ -198,13 +198,13 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
   return (
     <div className="space-y-6">
       {/* Active Screening Session Bar */}
-      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-[#D60041] border border-rose-100">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-[#D10043] border border-rose-100">
               Active Screening
             </span>
-            <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+            <h2 className="text-lg sm:text-xl font-semibold text-slate-900 tracking-tight">
               {jobTitle}
             </h2>
           </div>
@@ -218,7 +218,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
           <button
             type="button"
             onClick={onChangeParams}
-            className="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <Sliders size={14} />
             <span>Adjust Parameters</span>
@@ -228,7 +228,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
             type="button"
             onClick={() => onOpenFinalize(recommended.map((c) => c.id))}
             disabled={recommended.length === 0}
-            className="px-5 py-2.5 bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-purple-200 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            className="px-5 py-2.5 bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm shadow-purple-200 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
           >
             <Layers size={15} />
             <span>Finalize Shortlist ({recommended.length})</span>
@@ -246,14 +246,14 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
               placeholder="Filter candidates by name or skill..."
-              className="w-full pl-9 pr-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-[#D60041]"
+              className="w-full pl-9 pr-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-[#D10043]"
             />
           </div>
           <select
             aria-label="Filter by eligibility proceed flag"
             value={belowMinFilter}
             onChange={(e) => setBelowMinFilter(e.target.value as any)}
-            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#D60041]"
+            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#D10043]"
           >
             <option value="all">All eligibility flags</option>
             <option value="below_proceeded">Below minimum – applicant chose to proceed</option>
@@ -262,7 +262,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
         </div>
 
         {selectedIds.length > 0 && (
-          <div className="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700">
+          <div className="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700">
             <span>{selectedIds.length} selected</span>
             <button
               onClick={() => handleBulkMove('recommended')}
@@ -292,7 +292,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
         <div
           onDragOver={handleDragOver}
           onDrop={(e) => handleDrop(e, 'recommended')}
-          className="bg-emerald-50/40 rounded-3xl p-5 border-2 border-dashed border-emerald-200/90 flex flex-col min-h-[500px]"
+          className="bg-emerald-50/40 rounded-xl p-5 border-2 border-dashed border-emerald-200/90 flex flex-col min-h-[500px]"
         >
           {/* Column Header */}
           <div className="flex items-center justify-between pb-4 mb-4 border-b border-emerald-100">
@@ -309,9 +309,9 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                   <Square size={16} />
                 )}
               </button>
-              <h3 className="text-sm font-black text-emerald-950 uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-emerald-950 uppercase tracking-wider flex items-center gap-2">
                 <span>Recommended for Shortlist</span>
-                <span className="text-xs bg-emerald-200/80 text-emerald-900 px-2 py-0.5 rounded-full font-bold">
+                <span className="text-xs bg-emerald-200/80 text-emerald-900 px-2 py-0.5 rounded-full font-semibold">
                   {displayedRecommended.length}
                 </span>
               </h3>
@@ -323,8 +323,8 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
           {displayedRecommended.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400">
               <Users size={32} className="mb-2 text-emerald-300" />
-              <p className="text-xs font-bold text-slate-600">No candidates in Recommended</p>
-              <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
+              <p className="text-xs font-semibold text-slate-600">No candidates in Recommended</p>
+              <p className="text-xs text-slate-400 mt-1 max-w-xs">
                 Drag candidates here or click "Move to Shortlist" to add them to this roster.
               </p>
             </div>
@@ -343,7 +343,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                     key={id}
                     draggable
                     onDragStart={(e) => handleDragStart(e, id)}
-                    className={`bg-white rounded-2xl p-4 border transition-all cursor-grab active:cursor-grabbing shadow-xs ${
+                    className={`bg-white rounded-xl p-4 border transition-all cursor-grab active:cursor-grabbing shadow-xs ${
                       isSelected
                         ? 'border-emerald-500 ring-2 ring-emerald-500/20'
                         : 'border-emerald-100 hover:border-emerald-300'
@@ -363,11 +363,11 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                           )}
                         </button>
                         <div className="min-w-0">
-                          <h4 className="text-sm font-bold text-slate-900 truncate">{name}</h4>
+                          <h4 className="text-sm font-semibold text-slate-900 truncate">{name}</h4>
                           <p className="text-xs text-slate-500 truncate">{email}</p>
                           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                             <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                              className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
                                 !source.toLowerCase().includes('online')
                                   ? 'bg-amber-50 text-amber-800 border-amber-200'
                                   : 'bg-slate-100 text-slate-600 border-slate-200'
@@ -376,11 +376,11 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                             >
                               {!source.toLowerCase().includes('online') ? (candidate.import_origin ? `Imported: ${candidate.import_origin}` : 'Imported') : 'Online'}
                             </span>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                               {candidate.status || 'Submitted'}
                             </span>
                             {(candidate.below_minimum_proceeded || candidate.eligibility_flag) && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
                                 {candidate.eligibility_flag || 'Below minimum – applicant chose to proceed'}
                               </span>
                             )}
@@ -395,7 +395,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                               if (eduSt !== 'Needs manual review' && eduSt !== 'Exceeds requirement') return null;
                               return (
                                 <span
-                                  className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}
+                                  className={`text-xs font-semibold px-1.5 py-0.5 rounded-full border ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}
                                   title={candidate.education_reason || eduSt}
                                 >
                                   {eduSt === 'Needs manual review' ? 'HR Edu Review' : 'Edu: Exceeds'}
@@ -407,7 +407,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                       </div>
 
                       <div className="flex flex-col items-end gap-2 shrink-0">
-                        <span className="text-xs font-black px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                           {score}% Match
                         </span>
                       </div>
@@ -418,7 +418,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenDetails(candidate)}
-                        className="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
+                        className="text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
                       >
                         <Eye size={13} />
                         <span>View Details</span>
@@ -427,7 +427,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                       <button
                         type="button"
                         onClick={() => moveCandidate(id, 'below')}
-                        className="text-xs font-bold text-slate-500 hover:text-slate-800 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                        className="text-xs font-semibold text-slate-500 hover:text-slate-800 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
                         title="Move back to talent pool"
                       >
                         <span>Move to Pool</span>
@@ -445,7 +445,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
         <div
           onDragOver={handleDragOver}
           onDrop={(e) => handleDrop(e, 'below')}
-          className="bg-slate-50/80 rounded-3xl p-5 border-2 border-dashed border-slate-200 flex flex-col min-h-[500px]"
+          className="bg-slate-50/80 rounded-xl p-5 border-2 border-dashed border-slate-200 flex flex-col min-h-[500px]"
         >
           {/* Column Header */}
           <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-200/80">
@@ -462,22 +462,22 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                   <Square size={16} />
                 )}
               </button>
-              <h3 className="text-sm font-black text-slate-700 uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wider flex items-center gap-2">
                 <span>Below Threshold / Talent Pool</span>
-                <span className="text-xs bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full font-bold">
+                <span className="text-xs bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full font-semibold">
                   {displayedBelow.length}
                 </span>
               </h3>
             </div>
-            <span className="text-[11px] font-medium text-slate-500">Never auto-rejected</span>
+            <span className="text-xs font-medium text-slate-500">Never auto-rejected</span>
           </div>
 
           {/* Cards List */}
           {displayedBelow.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400">
               <CheckCircle2 size={32} className="mb-2 text-slate-300" />
-              <p className="text-xs font-bold text-slate-600">No candidates below threshold</p>
-              <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
+              <p className="text-xs font-semibold text-slate-600">No candidates below threshold</p>
+              <p className="text-xs text-slate-400 mt-1 max-w-xs">
                 All evaluated candidates meet or exceed the {minThreshold}% match criteria.
               </p>
             </div>
@@ -496,7 +496,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                     key={id}
                     draggable
                     onDragStart={(e) => handleDragStart(e, id)}
-                    className={`bg-white rounded-2xl p-4 border transition-all cursor-grab active:cursor-grabbing shadow-xs ${
+                    className={`bg-white rounded-xl p-4 border transition-all cursor-grab active:cursor-grabbing shadow-xs ${
                       isSelected
                         ? 'border-purple-500 ring-2 ring-purple-500/20'
                         : 'border-slate-200 hover:border-slate-300'
@@ -516,11 +516,11 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                           )}
                         </button>
                         <div className="min-w-0">
-                          <h4 className="text-sm font-bold text-slate-900 truncate">{name}</h4>
+                          <h4 className="text-sm font-semibold text-slate-900 truncate">{name}</h4>
                           <p className="text-xs text-slate-500 truncate">{email}</p>
                           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                             <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                              className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
                                 !source.toLowerCase().includes('online')
                                   ? 'bg-amber-50 text-amber-800 border-amber-200'
                                   : 'bg-slate-100 text-slate-600 border-slate-200'
@@ -529,11 +529,11 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                             >
                               {!source.toLowerCase().includes('online') ? (candidate.import_origin ? `Imported: ${candidate.import_origin}` : 'Imported') : 'Online'}
                             </span>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                               {candidate.status || 'Submitted'}
                             </span>
                             {(candidate.below_minimum_proceeded || candidate.eligibility_flag) && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
                                 {candidate.eligibility_flag || 'Below minimum – applicant chose to proceed'}
                               </span>
                             )}
@@ -548,7 +548,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                               if (eduSt !== 'Needs manual review' && eduSt !== 'Exceeds requirement') return null;
                               return (
                                 <span
-                                  className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}
+                                  className={`text-xs font-semibold px-1.5 py-0.5 rounded-full border ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}
                                   title={candidate.education_reason || eduSt}
                                 >
                                   {eduSt === 'Needs manual review' ? 'HR Edu Review' : 'Edu: Exceeds'}
@@ -560,7 +560,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                       </div>
 
                       <div className="flex flex-col items-end gap-2 shrink-0">
-                        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
                           {score}% Match
                         </span>
                       </div>
@@ -571,7 +571,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenDetails(candidate)}
-                        className="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
+                        className="text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
                       >
                         <Eye size={13} />
                         <span>View Details</span>
@@ -580,7 +580,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                       <button
                         type="button"
                         onClick={() => moveCandidate(id, 'recommended')}
-                        className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 transition-colors cursor-pointer"
+                        className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 transition-colors cursor-pointer"
                         title="Move to recommended shortlist"
                       >
                         <ArrowLeft size={13} />

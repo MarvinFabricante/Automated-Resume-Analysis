@@ -475,3 +475,32 @@ export const PHYSICAL_ARCHIVE_LOCATIONS: string[] = [
   'Ceramics Division • HR Archive',
   'General HR Archive',
 ];
+
+export const MARIWASA_INTERVIEW_LOCATIONS: OptionGroup[] = [
+  {
+    group: 'Mariwasa Plants & Distribution Centers',
+    options: [
+      'Mariwasa Main Plant - Brgy. San Antonio, Sto. Tomas, Batangas',
+      'Mariwasa Distribution Center - Sto. Tomas, Batangas',
+    ],
+  },
+  {
+    group: 'Mariwasa Head & Corporate Offices',
+    options: [
+      'Mariwasa Head Office - Metro Manila',
+      'Mariwasa Corporate Office - Makati City, Metro Manila',
+      'Mariwasa Office - BGC, Taguig City, Metro Manila',
+      'Mariwasa Office - Ortigas, Pasig City, Metro Manila',
+    ],
+  },
+  {
+    group: 'Mariwasa Branches & Regional Offices',
+    options: [
+      'CTM Branch - Metro Manila',
+      'CTM Branch - Calabarzon',
+      'Mariwasa Site - Calamba, Laguna',
+      'Mariwasa Regional Office - Cebu City',
+      'Mariwasa Regional Office - Davao City',
+    ],
+  },
+];

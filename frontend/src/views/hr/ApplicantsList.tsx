@@ -1,3 +1,4 @@
+import { portalPageClassName } from '@/styles/portal';
 import React, { useState, useMemo } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useNavigate } from '@/utils/navigation';
@@ -262,7 +263,7 @@ const ApplicantsList: React.FC = () => {
   };
 
   return (
-    <div className="bg-[#FCFCFC] text-gray-800 antialiased min-h-screen font-sans flex flex-col">
+    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col">
       <Helmet>
         <title>Applicants | Mariwasa Recruitment HR Portal</title>
       </Helmet>
@@ -273,12 +274,12 @@ const ApplicantsList: React.FC = () => {
         <Sidebar />
 
         <div className="flex-1 min-w-0 flex flex-col">
-          <main className="w-full max-w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+          <main className={`${portalPageClassName} space-y-6`}>
           {/* Top Title Banner */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+                <h1 className="text-2xl font-semibold text-slate-900 tracking-tight">
                   Applicants Directory
                 </h1>
                 <HelpTooltip text="Every person who has applied for a role at Mariwasa, online or imported, with consolidated history across all their applications." />
@@ -290,13 +291,13 @@ const ApplicantsList: React.FC = () => {
 
             {/* Quick Metrics */}
             <div className="flex items-center gap-3">
-              <div className="bg-white px-3.5 py-2 rounded-2xl border border-slate-200 shadow-2xs text-center">
-                <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Total</span>
-                <span className="text-sm font-black text-slate-900">{applicants.length}</span>
+              <div className="bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs text-center">
+                <span className="text-xs uppercase font-semibold text-slate-400 block tracking-wider">Total</span>
+                <span className="text-sm font-semibold text-slate-900">{applicants.length}</span>
               </div>
-              <div className="bg-white px-3.5 py-2 rounded-2xl border border-slate-200 shadow-2xs text-center">
-                <span className="text-[10px] uppercase font-bold text-purple-500 block tracking-wider">Shortlisted</span>
-                <span className="text-sm font-black text-purple-700">
+              <div className="bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs text-center">
+                <span className="text-xs uppercase font-semibold text-purple-500 block tracking-wider">Shortlisted</span>
+                <span className="text-sm font-semibold text-purple-700">
                   {applicants.filter((a) => a.positions.some((p) => (p.status || '').toUpperCase().includes('SHORTLIST'))).length}
                 </span>
               </div>
@@ -304,7 +305,7 @@ const ApplicantsList: React.FC = () => {
           </div>
 
           {/* Search & Filter Toolbar */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               {/* Search Box */}
               <div className="relative md:col-span-1">
@@ -317,7 +318,7 @@ const ApplicantsList: React.FC = () => {
                     setCurrentPage(1);
                   }}
                   placeholder="Search by name, email or job..."
-                  className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D60041] transition-all"
+                  className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D10043] transition-all"
                 />
               </div>
 
@@ -329,7 +330,7 @@ const ApplicantsList: React.FC = () => {
                     setSelectedPosition(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D60041] transition-all cursor-pointer text-slate-700"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D10043] transition-all cursor-pointer text-slate-700"
                 >
                   <option value="ALL">All Positions ({uniquePositions.length})</option>
                   {uniquePositions.map((p) => (
@@ -348,7 +349,7 @@ const ApplicantsList: React.FC = () => {
                     setSelectedStatus(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D60041] transition-all cursor-pointer text-slate-700"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D10043] transition-all cursor-pointer text-slate-700"
                 >
                   <option value="ALL">All Statuses</option>
                   <option value="SUBMITTED">Submitted</option>
@@ -370,7 +371,7 @@ const ApplicantsList: React.FC = () => {
                     setSelectedSource(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D60041] transition-all cursor-pointer text-slate-700"
+                  className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D10043] transition-all cursor-pointer text-slate-700"
                 >
                   <option value="ALL">All Sources</option>
                   <option value="Online">Online Website</option>
@@ -380,7 +381,7 @@ const ApplicantsList: React.FC = () => {
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as any)}
-                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D60041] transition-all cursor-pointer text-slate-700"
+                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D10043] transition-all cursor-pointer text-slate-700"
                 >
                   <option value="date_desc">Newest First</option>
                   <option value="date_asc">Oldest First</option>
@@ -392,23 +393,23 @@ const ApplicantsList: React.FC = () => {
           </div>
 
           {/* Applicants Table */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
             {isLoadingApps ? (
               <div className="p-12 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
-                <div className="w-4 h-4 border-2 border-slate-300 border-t-[#D60041] rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-slate-300 border-t-[#D10043] rounded-full animate-spin" />
                 <span>Loading applicants...</span>
               </div>
             ) : paginatedApplicants.length === 0 ? (
               <div className="p-12 text-center space-y-2">
                 <Users size={32} className="mx-auto text-slate-300" />
-                <p className="text-sm font-bold text-slate-700">No applicants match your filters</p>
+                <p className="text-sm font-semibold text-slate-700">No applicants match your filters</p>
                 <p className="text-xs text-slate-400">Try clearing your search query or changing the filter options.</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="bg-slate-50/80 border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
+                    <tr className="bg-slate-50/80 border-b border-slate-100 text-slate-400 font-semibold uppercase tracking-wider text-xs">
                       <th className="py-3 px-4">Applicant</th>
                       <th className="py-3 px-4">Position(s) Applied</th>
                       <th className="py-3 px-4">Status</th>
@@ -447,14 +448,14 @@ const ApplicantsList: React.FC = () => {
                           {/* Name & Email */}
                           <td className="py-3.5 px-4">
                             <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-100 to-slate-200 text-slate-700 font-black text-xs flex items-center justify-center shrink-0 border border-slate-200 group-hover:border-rose-200">
+                              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-100 to-slate-200 text-slate-700 font-semibold text-xs flex items-center justify-center shrink-0 border border-slate-200 group-hover:border-rose-200">
                                 {initials || 'AP'}
                               </div>
                               <div className="min-w-0">
-                                <p className="font-bold text-slate-900 group-hover:text-[#D60041] transition-colors truncate">
+                                <p className="font-semibold text-slate-900 group-hover:text-[#D10043] transition-colors truncate">
                                   {applicant.name}
                                 </p>
-                                <p className="text-[11px] text-slate-400 truncate">{applicant.email}</p>
+                                <p className="text-xs text-slate-400 truncate">{applicant.email}</p>
                               </div>
                             </div>
                           </td>
@@ -466,7 +467,7 @@ const ApplicantsList: React.FC = () => {
                                 {displayJobTitle}
                               </span>
                               {applicant.positions.length > 1 && (
-                                <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
+                                <span className="inline-block text-xs font-semibold px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
                                   +{applicant.positions.length - 1} other {applicant.positions.length === 2 ? 'position' : 'positions'}
                                 </span>
                               )}
@@ -476,7 +477,7 @@ const ApplicantsList: React.FC = () => {
                           {/* Status */}
                           <td className="py-3.5 px-4">
                             <span
-                              className={`inline-block px-2.5 py-1 rounded-full text-[11px] font-bold border ${getStatusBadge(
+                              className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusBadge(
                                 displayStatus
                               )}`}
                             >
@@ -485,9 +486,9 @@ const ApplicantsList: React.FC = () => {
                           </td>
 
                           {/* Match % */}
-                          <td className="py-3.5 px-4 font-bold text-slate-800">
+                          <td className="py-3.5 px-4 font-semibold text-slate-800">
                             {displayMatchScore !== null && displayMatchScore !== undefined ? (
-                              <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+                              <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
                                 {Math.round(displayMatchScore)}%
                               </span>
                             ) : (
@@ -498,7 +499,7 @@ const ApplicantsList: React.FC = () => {
                           {/* Source Badge */}
                           <td className="py-3.5 px-4">
                             <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${
                                 isImported
                                   ? 'bg-amber-50 text-amber-800 border-amber-200'
                                   : 'bg-slate-100 text-slate-700 border-slate-200'
@@ -507,7 +508,7 @@ const ApplicantsList: React.FC = () => {
                             >
                               <span>{isImported ? 'Imported' : 'Online'}</span>
                               {isImported && displayOrigin && (
-                                <span className="text-[9px] opacity-75">• {displayOrigin}</span>
+                                <span className="text-xs opacity-75">• {displayOrigin}</span>
                               )}
                             </span>
                           </td>
@@ -527,7 +528,7 @@ const ApplicantsList: React.FC = () => {
                                 e.stopPropagation();
                                 handleRowClick(applicant.email);
                               }}
-                              className="px-3 py-1.5 bg-slate-100 hover:bg-[#D60041] text-slate-700 hover:text-white rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1 cursor-pointer"
+                              className="px-3 py-1.5 bg-slate-100 hover:bg-[#D10043] text-slate-700 hover:text-white rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1 cursor-pointer"
                             >
                               <span>Profile</span>
                               <ExternalLink size={12} />

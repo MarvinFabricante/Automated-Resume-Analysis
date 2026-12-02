@@ -208,14 +208,14 @@ const HelpTooltip: React.FC<HelpTooltipProps> = ({ text, label }) => {
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         aria-label={label}
-        className="w-4 h-4 rounded-full bg-gray-200 hover:bg-gray-300 text-gray-600 inline-flex items-center justify-center text-[10px] font-bold focus:outline-none focus:ring-2 focus:ring-[#d81159] cursor-pointer"
+        className="w-4 h-4 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 inline-flex items-center justify-center text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#D10043] cursor-pointer"
       >
         <HelpCircle size={12} aria-hidden="true" />
       </button>
       {open && (
         <span
           role="tooltip"
-          className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-60 p-2.5 rounded-xl bg-gray-900 text-white text-[11px] font-medium leading-snug shadow-lg z-30 pointer-events-none"
+          className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-60 p-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium leading-snug shadow-lg z-30 pointer-events-none"
         >
           {text}
         </span>
@@ -274,10 +274,10 @@ const JobScoringWeightsEditor: React.FC<JobScoringWeightsEditorProps> = ({
   return (
     <section
       aria-label="Matching priorities"
-      className={`rounded-2xl border transition-all ${
+      className={`rounded-xl border transition-all ${
         error || !balanced || !allInRange
           ? 'border-amber-300 bg-amber-50/30'
-          : 'border-gray-200 bg-gray-50/50'
+          : 'border-slate-200 bg-slate-50/50'
       }`}
     >
       {/* Header / Toggle */}
@@ -286,28 +286,28 @@ const JobScoringWeightsEditor: React.FC<JobScoringWeightsEditorProps> = ({
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
           aria-expanded={expanded}
-          className="flex-1 flex items-center gap-2.5 min-w-0 text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d81159] rounded-xl"
+          className="flex-1 flex items-center gap-2.5 min-w-0 text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043] rounded-xl"
         >
-          <div className="w-8 h-8 rounded-xl bg-pink-50 text-[#d81159] flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-rose-50 text-[#D10043] flex items-center justify-center shrink-0">
             <Sliders size={15} aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-700">
                 Matching priorities
               </span>
               <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
                   isCustom
-                    ? 'bg-pink-50 text-[#d81159] border-pink-200'
-                    : 'bg-gray-100 text-gray-600 border-gray-200'
+                    ? 'bg-rose-50 text-[#D10043] border-rose-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
                 }`}
               >
                 {isCustom ? 'Custom' : 'Default (40/30/15/10/5)'}
               </span>
               <span
                 aria-live="polite"
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
                   balanced
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                     : 'bg-amber-50 text-amber-800 border-amber-300'
@@ -316,7 +316,7 @@ const JobScoringWeightsEditor: React.FC<JobScoringWeightsEditorProps> = ({
                 Total: {totalPct}%
               </span>
             </div>
-            <p className="text-[11px] text-gray-500 mt-0.5 truncate">
+            <p className="text-xs text-slate-500 mt-0.5 truncate">
               {WEIGHT_FIELDS.map((f) => `${f.shortLabel} ${Math.round(weights[f.key] * 100)}%`).join(' • ')}
             </p>
           </div>
@@ -331,7 +331,7 @@ const JobScoringWeightsEditor: React.FC<JobScoringWeightsEditorProps> = ({
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
             aria-label={expanded ? 'Collapse matching priorities' : 'Expand matching priorities'}
-            className="text-gray-400 hover:text-gray-600 p-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d81159] cursor-pointer"
+            className="text-slate-400 hover:text-slate-600 p-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043] cursor-pointer"
           >
             {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
           </button>
@@ -340,11 +340,11 @@ const JobScoringWeightsEditor: React.FC<JobScoringWeightsEditorProps> = ({
 
       {/* Expandable Body */}
       {expanded && (
-        <div className="px-4 pb-4 pt-2 border-t border-gray-200/70 space-y-4">
+        <div className="px-4 pb-4 pt-2 border-t border-slate-200/70 space-y-4">
           {/* Quick Presets */}
           {!readOnly && (
             <div>
-              <span className="block text-[11px] font-bold text-slate-600 mb-2">
+              <span className="block text-xs font-semibold text-slate-600 mb-2">
                 Quick presets
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -355,10 +355,10 @@ const JobScoringWeightsEditor: React.FC<JobScoringWeightsEditorProps> = ({
                       key={preset.label}
                       type="button"
                       onClick={() => onChange({ ...preset.weights })}
-                      className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d81159] ${
+                      className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043] ${
                         active
-                          ? 'bg-[#d81159] text-white border-[#d81159] shadow-xs'
-                          : 'bg-white text-gray-700 border-gray-200 hover:border-pink-200 hover:bg-pink-50/40'
+                          ? 'bg-[#D10043] text-white border-[#D10043] shadow-xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-rose-200 hover:bg-rose-50/40'
                       }`}
                     >
                       {preset.label}
@@ -370,7 +370,7 @@ const JobScoringWeightsEditor: React.FC<JobScoringWeightsEditorProps> = ({
           )}
 
           {/* Visual Stacked Bar */}
-          <div className="bg-gray-200/80 h-2 rounded-full overflow-hidden flex" aria-hidden="true">
+          <div className="bg-slate-200/80 h-2 rounded-full overflow-hidden flex" aria-hidden="true">
             {WEIGHT_FIELDS.map((field) => {
               const pct = Math.round((weights[field.key] ?? 0) * 100);
               const share = totalPct > 0 ? (pct / totalPct) * 100 : 0;
@@ -400,7 +400,7 @@ const JobScoringWeightsEditor: React.FC<JobScoringWeightsEditorProps> = ({
                 <button
                   type="button"
                   onClick={handleAutoBalance}
-                  className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1"
+                  className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-all cursor-pointer flex items-center gap-1"
                 >
                   <Scale size={12} aria-hidden="true" /> Auto-Balance to 100%
                 </button>
@@ -409,7 +409,7 @@ const JobScoringWeightsEditor: React.FC<JobScoringWeightsEditorProps> = ({
           )}
 
           {error && (
-            <p role="alert" className="text-xs font-bold text-red-600">{error}</p>
+            <p role="alert" className="text-xs font-semibold text-red-600">{error}</p>
           )}
 
           {/* Sliders */}
@@ -419,11 +419,11 @@ const JobScoringWeightsEditor: React.FC<JobScoringWeightsEditorProps> = ({
               const sliderId = `weight-slider-${field.key}`;
               const inputId = `weight-input-${field.key}`;
               return (
-                <div key={field.key} className="bg-white p-3 rounded-xl border border-gray-100">
+                <div key={field.key} className="bg-white p-3 rounded-xl border border-slate-100">
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <label
                       htmlFor={sliderId}
-                      className="text-xs font-bold text-gray-800 flex items-center gap-2"
+                      className="text-xs font-semibold text-slate-800 flex items-center gap-2"
                     >
                       <span className={`w-2.5 h-2.5 rounded-full ${field.color}`} aria-hidden="true" />
                       <span>{field.label}</span>
@@ -440,9 +440,9 @@ const JobScoringWeightsEditor: React.FC<JobScoringWeightsEditorProps> = ({
                         value={pct}
                         onChange={(e) => handlePercentChange(field.key, e.target.value)}
                         aria-label={`${field.label} percentage`}
-                        className="w-16 px-2 py-1 text-right text-xs font-extrabold text-[#d81159] bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#d81159] disabled:opacity-60"
+                        className="w-16 px-2 py-1 text-right text-xs font-semibold text-[#D10043] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#D10043] disabled:opacity-60"
                       />
-                      <span className="text-xs font-bold text-gray-400" aria-hidden="true">%</span>
+                      <span className="text-xs font-semibold text-slate-400" aria-hidden="true">%</span>
                     </div>
                   </div>
                   <input
@@ -455,9 +455,9 @@ const JobScoringWeightsEditor: React.FC<JobScoringWeightsEditorProps> = ({
                     value={pct}
                     onChange={(e) => handlePercentChange(field.key, e.target.value)}
                     aria-label={`${field.label} slider (${pct}%)`}
-                    className="w-full accent-[#d81159] cursor-pointer disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d81159]"
+                    className="w-full accent-[#D10043] cursor-pointer disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]"
                   />
-                  <div className="flex justify-between text-[10px] text-gray-400 mt-0.5">
+                  <div className="flex justify-between text-xs text-slate-400 mt-0.5">
                     <span>{MIN_WEIGHT_PCT}% min</span>
                     <span>Default {field.defaultPct}%</span>
                     <span>{MAX_WEIGHT_PCT}% max</span>
@@ -469,7 +469,7 @@ const JobScoringWeightsEditor: React.FC<JobScoringWeightsEditorProps> = ({
 
           {!readOnly && (
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <span className="text-[11px] text-gray-500">
+              <span className="text-xs text-slate-500">
                 Allowed range: {MIN_WEIGHT_PCT}%–{MAX_WEIGHT_PCT}% per criterion in {WEIGHT_STEP_PCT}% steps.
               </span>
               <div className="flex items-center gap-2">
@@ -477,7 +477,7 @@ const JobScoringWeightsEditor: React.FC<JobScoringWeightsEditorProps> = ({
                   <button
                     type="button"
                     onClick={handleAutoBalance}
-                    className="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 font-semibold text-xs hover:bg-amber-100 transition-all cursor-pointer flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d81159]"
+                    className="px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 font-semibold text-xs hover:bg-amber-100 transition-all cursor-pointer flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]"
                   >
                     <Scale size={13} aria-hidden="true" /> Auto-Balance
                   </button>
@@ -485,9 +485,9 @@ const JobScoringWeightsEditor: React.FC<JobScoringWeightsEditorProps> = ({
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-gray-700 font-semibold text-xs hover:bg-gray-50 transition-all cursor-pointer flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d81159]"
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold text-xs hover:bg-slate-50 transition-all cursor-pointer flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]"
                 >
-                  <RefreshCw size={13} className="text-gray-500" aria-hidden="true" /> Reset to default
+                  <RefreshCw size={13} className="text-slate-500" aria-hidden="true" /> Reset to default
                 </button>
               </div>
             </div>

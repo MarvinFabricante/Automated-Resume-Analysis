@@ -49,23 +49,23 @@ const BulkActionBar: React.FC<BulkActionBarProps> = ({
   }));
 
   return (
-    <div className="sticky top-20 z-30 mb-5 bg-gray-900/95 backdrop-blur-md text-white px-3.5 sm:px-5 py-3 rounded-2xl shadow-xl flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 animate-in slide-in-from-top-3 duration-250 border border-gray-800">
+    <div className="sticky top-20 z-30 mb-5 bg-slate-900/95 backdrop-blur-md text-white px-3.5 sm:px-5 py-3 rounded-xl shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 animate-in slide-in-from-top-3 duration-250 border border-slate-800">
 
       {/* Left: Selected count & Select all toggle */}
       <div className="flex items-center justify-between sm:justify-start gap-3">
         <button
           type="button"
           onClick={onToggleSelectAll}
-          className="flex items-center gap-2 text-xs font-bold text-gray-300 hover:text-white transition-colors cursor-pointer"
+          className="flex items-center gap-2 text-xs font-semibold text-slate-300 hover:text-white transition-colors cursor-pointer"
         >
-          {allSelected ? <CheckSquare size={16} className="text-[#D60041]" /> : <Square size={16} />}
+          {allSelected ? <CheckSquare size={16} className="text-[#D10043]" /> : <Square size={16} />}
           <span>{allSelected ? 'Deselect All' : `Select All (${totalFilteredCount})`}</span>
         </button>
 
-        <span className="h-4 w-[1px] bg-gray-700 hidden sm:block"></span>
+        <span className="h-4 w-[1px] bg-slate-700 hidden sm:block"></span>
 
-        <span className="text-xs font-bold text-white bg-gray-800/80 px-2.5 py-1 rounded-lg border border-gray-700">
-          <span className="text-[#D60041] font-black">{selectedCount}</span> Selected
+        <span className="text-xs font-semibold text-white bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-700">
+          <span className="text-[#D10043] font-semibold">{selectedCount}</span> Selected
         </span>
 
         {/* Mobile close button */}
@@ -73,7 +73,7 @@ const BulkActionBar: React.FC<BulkActionBarProps> = ({
           type="button"
           onClick={onClearSelection}
           title="Clear Selection"
-          className="sm:hidden p-1.5 text-gray-400 hover:text-white rounded-lg hover:bg-gray-800 transition-colors ml-auto cursor-pointer"
+          className="sm:hidden p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors ml-auto cursor-pointer"
         >
           <X size={15} />
         </button>
@@ -87,9 +87,9 @@ const BulkActionBar: React.FC<BulkActionBarProps> = ({
           onClick={onCompare}
           disabled={selectedCount < 2}
           title={selectedCount < 2 ? "Select at least 2 candidates to compare" : "Compare selected candidates"}
-          className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold transition-all h-8.5 sm:h-9 ${selectedCount >= 2
-              ? 'bg-[#D60041] text-white hover:bg-[#B50037] shadow-sm cursor-pointer'
-              : 'bg-gray-800/60 text-gray-500 cursor-not-allowed border border-gray-700/60'
+          className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-1.5 sm:py-2 rounded-xl text-xs font-semibold transition-all h-8.5 sm:h-9 ${selectedCount >= 2
+              ? 'bg-[#D10043] text-white hover:bg-[#b00038] shadow-sm cursor-pointer'
+              : 'bg-slate-800/60 text-slate-500 cursor-not-allowed border border-slate-700/60'
             }`}
         >
           <Scale size={13} />
@@ -104,7 +104,7 @@ const BulkActionBar: React.FC<BulkActionBarProps> = ({
             aria-haspopup="menu"
             aria-expanded={statusMenuOpen}
             onClick={() => setStatusMenuOpen((prev) => !prev)}
-            className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 sm:py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 rounded-xl text-xs font-bold transition-all cursor-pointer h-8.5 sm:h-9"
+            className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 sm:py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs font-semibold transition-all cursor-pointer h-8.5 sm:h-9"
           >
             <span>Status</span>
             <ChevronDown size={12} className={`transition-transform duration-200 ${statusMenuOpen ? 'rotate-180' : ''}`} />
@@ -126,7 +126,7 @@ const BulkActionBar: React.FC<BulkActionBarProps> = ({
           type="button"
           onClick={onBatchExport}
           title="Export selected candidates to CSV"
-          className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 rounded-xl text-xs font-bold transition-all cursor-pointer h-8.5 sm:h-9"
+          className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-semibold transition-all cursor-pointer h-8.5 sm:h-9"
         >
           <Download size={13} />
           <span>Export</span>
@@ -137,7 +137,7 @@ const BulkActionBar: React.FC<BulkActionBarProps> = ({
           type="button"
           onClick={onBatchArchive}
           title="Archive selected candidates"
-          className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 bg-gray-800 hover:bg-amber-950/40 text-amber-300 border border-gray-700 hover:border-amber-700/50 rounded-xl text-xs font-bold transition-all cursor-pointer h-8.5 sm:h-9"
+          className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 bg-slate-800 hover:bg-amber-950/40 text-amber-300 border border-slate-700 hover:border-amber-700/50 rounded-lg text-xs font-semibold transition-all cursor-pointer h-8.5 sm:h-9"
         >
           <Archive size={13} />
           <span className="hidden sm:inline">Archive</span>
@@ -148,7 +148,7 @@ const BulkActionBar: React.FC<BulkActionBarProps> = ({
           type="button"
           onClick={onClearSelection}
           title="Clear Selection"
-          className="hidden sm:block p-2 text-gray-400 hover:text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+          className="hidden sm:block p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
         >
           <X size={15} />
         </button>

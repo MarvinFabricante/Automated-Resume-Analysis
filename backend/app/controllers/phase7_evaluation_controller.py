@@ -11,9 +11,9 @@ from __future__ import annotations
 
 import os
 import secrets
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Body, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -132,6 +132,24 @@ async def create_or_update_offer(
         expiry_at=body.expiry_at,
         notes=body.notes,
         offer_file_url=body.offer_file_url,
+        actor_email=actor.get("sub") or actor.get("email") or "HR",
+        actor_id=actor.get("id"),
+    )
+
+
+@router.post("/applications/{application_id}/offer/mark-signed", response_model=HRJobOfferResponse)
+async def mark_offer_as_signed(
+    application_id: int,
+    body: Optional[dict] = Body(default=None),
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    actor = _require_hr(current_user)
+    note = (body or {}).get("note") if isinstance(body, dict) else None
+    return await phase7_evaluation_service.mark_job_offer_signed(
+        db,
+        application_id=application_id,
+        note=note,
         actor_email=actor.get("sub") or actor.get("email") or "HR",
         actor_id=actor.get("id"),
     )

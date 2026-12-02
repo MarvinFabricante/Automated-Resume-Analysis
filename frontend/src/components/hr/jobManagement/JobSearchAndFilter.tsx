@@ -86,7 +86,7 @@ const JobSearchAndFilter: React.FC<JobSearchAndFilterProps> = ({
     customWeightsOnly;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-visible">
+    <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-visible">
       {/* Top Bar: Status Segmented Tabs + Custom Weights + View Switcher */}
       <div className="px-4 sm:px-5 py-3 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         {/* Status Tabs */}
@@ -114,7 +114,7 @@ const JobSearchAndFilter: React.FC<JobSearchAndFilterProps> = ({
                 <span>{tab.label}</span>
                 {count !== undefined && (
                   <span
-                    className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
+                    className={`px-1.5 py-0.5 rounded-md text-xs font-semibold tabular-nums ${
                       isActive
                         ? 'bg-[#D10043]/10 text-[#D10043]'
                         : 'bg-slate-200/70 text-slate-600'
@@ -156,7 +156,7 @@ const JobSearchAndFilter: React.FC<JobSearchAndFilterProps> = ({
               <span>Custom Weights</span>
               {statusCounts && statusCounts.customWeights > 0 && (
                 <span
-                  className={`px-1.5 py-0.2 rounded text-[10px] font-bold tabular-nums ${
+                  className={`px-1.5 py-0.2 rounded text-xs font-semibold tabular-nums ${
                     customWeightsOnly
                       ? 'bg-[#D10043] text-white'
                       : 'bg-slate-100 text-slate-600'

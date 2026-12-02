@@ -19,7 +19,8 @@ import {
   XCircle,
   FileText,
   GraduationCap,
-  MessageSquare
+  MessageSquare,
+  ArrowLeft
 } from 'lucide-react';
 import {
   useGetShortlistRosterByIdQuery,
@@ -40,6 +41,7 @@ import MessageApplicantModal from '../../modals/hr/MessageApplicantModal';
 interface RosterPipelineModalProps {
   rosterId: number | string;
   isOpen: boolean;
+  fullPage?: boolean;
   onClose: () => void;
   onScheduleInterview: (candidate: any) => void;
   onOpenDetails: (candidate: any) => void;
@@ -56,11 +58,12 @@ const STAGES = [
   { id: 'Job Offer', label: 'Job Offer', color: 'border-emerald-200 bg-emerald-50/50' },
 ];
 
-const OFFER_STAGES = new Set(['offer sent', 'offer accepted', 'offer declined', 'offer expired']);
+const OFFER_STAGES = new Set(['offer sent', 'offer accepted', 'offer signed', 'offer declined', 'offer expired']);
 
 const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
   rosterId,
   isOpen,
+  fullPage = false,
   onClose,
   onScheduleInterview,
   onOpenDetails,
@@ -176,17 +179,35 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
     }
   };
 
+  const wrapperClass = fullPage
+    ? 'w-full flex-1 flex flex-col'
+    : 'fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200';
+
+  const cardClass = fullPage
+    ? 'bg-white rounded-xl shadow-xs flex-1 w-full flex flex-col overflow-hidden border border-slate-200 min-h-[calc(100vh-140px)]'
+    : 'bg-white rounded-xl shadow-lg max-w-[95vw] xl:max-w-[1440px] w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200';
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl shadow-2xl max-w-[95vw] xl:max-w-[1440px] w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200">
-        {/* Modal Header */}
+    <div className={wrapperClass}>
+      <div className={cardClass}>
+        {/* Header */}
         <div className="px-6 py-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-slate-50 to-white shrink-0">
           <div>
-            <div className="flex items-center gap-2.5">
-              <span className="text-xs font-bold uppercase tracking-wider text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full border border-purple-200">
+            {fullPage && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 mb-2 cursor-pointer"
+              >
+                <ArrowLeft size={14} />
+                <span>Back to Shortlist Rosters</span>
+              </button>
+            )}
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="text-xs font-semibold uppercase tracking-wider text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full border border-purple-200">
                 {roster?.job_title || 'Shortlist'}
               </span>
-              <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              <h2 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">
                 {roster?.name || 'Roster Pipeline'}
               </h2>
             </div>
@@ -207,12 +228,14 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
               />
             </div>
 
-            <button
-              onClick={onClose}
-              className="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors"
-            >
-              <X size={18} />
-            </button>
+            {!fullPage && (
+              <button
+                onClick={onClose}
+                className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+              >
+                <X size={18} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -221,7 +244,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
           <div className="px-6 py-3 bg-amber-50 border-b border-amber-200 flex items-start gap-2.5 text-xs text-amber-900">
             <AlertCircle size={16} className="text-amber-600 shrink-0 mt-0.5" />
             <div>
-              <p className="font-bold">Withdrawn applicant(s) removed automatically</p>
+              <p className="font-semibold">Withdrawn applicant(s) removed automatically</p>
               <p className="mt-0.5">
                 {roster.cleanup_notice ||
                   roster.auto_removed_withdrawn.map((n: any) => n.message).join(' ')}
@@ -234,11 +257,11 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
         {roster && (
           <div className="px-6 py-2.5 bg-slate-50 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-slate-600 uppercase tracking-wider text-[11px]">
+              <span className="font-semibold text-slate-600 uppercase tracking-wider text-xs">
                 Non-Shortlisted Policy:
               </span>
               {roster.is_finalized ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
                   Finalized ({roster.non_shortlisted_action || 'keep_under_review'})
                 </span>
               ) : (
@@ -264,7 +287,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                   setFinalizePreview(prev);
                   setFinalizeConfirmChecked(false);
                 }}
-                className="px-3 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-xs font-semibold cursor-pointer"
               >
                 Preview &amp; Finalize Shortlist
               </button>
@@ -275,12 +298,12 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
         {/* Finalize Preview Confirmation Banner */}
         {finalizePreview && !roster?.is_finalized && (
           <div className="px-6 py-3 bg-purple-50 border-b border-purple-200 space-y-2 text-xs">
-            <p className="font-bold text-purple-900">
+            <p className="font-semibold text-purple-900">
               Finalize Shortlist — {finalizePreview.affected_count} non-shortlisted applicant(s) would be affected if set to Notify on Finalize.
             </p>
             {roster?.non_shortlisted_action === 'notify_on_finalize' && finalizePreview.message_preview && (
               <div className="bg-white rounded-xl p-2.5 border border-purple-200">
-                <p className="font-bold text-slate-900">Preview Subject: {finalizePreview.message_preview.subject}</p>
+                <p className="font-semibold text-slate-900">Preview Subject: {finalizePreview.message_preview.subject}</p>
                 <p className="text-slate-600 mt-1">{finalizePreview.message_preview.message}</p>
               </div>
             )}
@@ -307,7 +330,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                   setFinalizePreview(null);
                   refetch();
                 }}
-                className="px-3 py-1.5 rounded-lg bg-purple-700 text-white font-bold disabled:opacity-50 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-purple-700 text-white font-semibold disabled:opacity-50 cursor-pointer"
               >
                 Confirm Finalize
               </button>
@@ -326,7 +349,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
         {postPassPrompt && (
           <div className="px-6 py-3.5 bg-emerald-50 border-b border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div>
-              <p className="font-bold text-emerald-900">
+              <p className="font-semibold text-emerald-900">
                 {postPassPrompt.candidateName} passed initial interview and has {postPassPrompt.otherActiveApps.length} other active application(s):
               </p>
               <p className="text-emerald-800 mt-0.5">
@@ -346,7 +369,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                   setPostPassPrompt(null);
                   refetch();
                 }}
-                className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer"
               >
                 Place Remaining On Hold
               </button>
@@ -361,7 +384,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                   }).unwrap();
                   setPostPassPrompt(null);
                 }}
-                className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer"
               >
                 Continue Remaining
               </button>
@@ -391,7 +414,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                   handleSetStage(reminderPrompt.application_id, 'Interviewed');
                   setReminderPrompt(null);
                 }}
-                className="px-3 py-1 bg-amber-600 text-white rounded-lg text-xs font-bold hover:bg-amber-700 transition-colors cursor-pointer"
+                className="px-3 py-1 bg-amber-600 text-white rounded-lg text-xs font-semibold hover:bg-amber-700 transition-colors cursor-pointer"
               >
                 Mark as Interviewed
               </button>
@@ -423,14 +446,16 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
               return (
                 <div
                   key={st.id}
-                  className={`w-[265px] shrink-0 rounded-2xl border ${st.color} p-3.5 flex flex-col max-h-[68vh] shadow-2xs`}
+                  className={`w-[285px] shrink-0 rounded-xl border ${st.color} p-3.5 flex flex-col ${
+                    fullPage ? 'min-h-[520px] max-h-[calc(100vh-300px)]' : 'max-h-[68vh]'
+                  } shadow-2xs`}
                 >
                   {/* Column Stage Header */}
                   <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-200/80">
-                    <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                    <h3 className="text-xs font-semibold text-slate-800 uppercase tracking-wider">
                       {st.label}
                     </h3>
-                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white text-slate-700 border border-slate-200">
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white text-slate-700 border border-slate-200">
                       {stageItems.length}
                     </span>
                   </div>
@@ -476,18 +501,18 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <h4 className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                                  <h4 className="text-xs sm:text-sm font-semibold text-slate-900 truncate">
                                     {candName}
                                   </h4>
                                   {isImported && (
-                                    <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                                    <span className="text-xs font-semibold px-1.5 py-0.2 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
                                       Imported
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-[11px] text-slate-500 truncate">{candEmail}</p>
+                                <p className="text-xs text-slate-500 truncate">{candEmail}</p>
                               </div>
-                              <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                              <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
                                 {candScore !== null && candScore !== undefined ? `${Math.round(candScore)}%` : '-'}
                               </span>
                             </div>
@@ -495,13 +520,13 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                             {(eduDegree || eduStatus) && (
                               <div className="flex items-center justify-between gap-1.5 flex-wrap pt-0.5" title={eduReason || undefined}>
                                 {eduDegree && (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600 truncate max-w-[140px]">
+                                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 truncate max-w-[140px]">
                                     <GraduationCap size={11} className="text-amber-500 shrink-0" />
                                     <span className="truncate">{eduDegree}</span>
                                   </span>
                                 )}
                                 {eduStatus && (
-                                  <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border shrink-0 ${getCriterionStatusBadgeStyle(eduStatus).badgeClass}`}>
+                                  <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-full border shrink-0 ${getCriterionStatusBadgeStyle(eduStatus).badgeClass}`}>
                                     {eduStatus === 'Needs manual review' ? 'Edu: Manual Review' : `Edu: ${eduStatus}`}
                                   </span>
                                 )}
@@ -514,7 +539,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                               if (stNorm === 'passed initial interview') {
                                 return (
                                   <div className="pt-1">
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-teal-100 text-teal-800 border border-teal-200">
+                                    <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-teal-100 text-teal-800 border border-teal-200">
                                       <Check size={11} />
                                       <span>Passed Initial Interview</span>
                                     </span>
@@ -522,11 +547,16 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                 );
                               }
                               if (stNorm === 'assessment') {
+                                const asgStatus = item.assessment_status || 'Assigned';
+                                const asgScore = item.assessment_score;
                                 return (
-                                  <div className="pt-1">
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 border border-indigo-200">
+                                  <div className="pt-1 flex items-center gap-1.5 flex-wrap">
+                                    <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 border border-indigo-200">
                                       <FileText size={11} />
-                                      <span>Assessment</span>
+                                      <span>
+                                        Assessment: {asgStatus}
+                                        {asgScore !== null && asgScore !== undefined ? ` (${Math.round(asgScore)}%)` : ''}
+                                      </span>
                                     </span>
                                   </div>
                                 );
@@ -534,7 +564,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                               if (stNorm === 'final interview') {
                                 return (
                                   <div className="pt-1">
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-violet-100 text-violet-800 border border-violet-200">
+                                    <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-violet-100 text-violet-800 border border-violet-200">
                                       <Calendar size={11} />
                                       <span>Final Interview</span>
                                     </span>
@@ -544,7 +574,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                               if (stNorm === 'selected') {
                                 return (
                                   <div className="pt-1">
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                    <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">
                                       <CheckCircle2 size={11} />
                                       <span>Selected</span>
                                     </span>
@@ -554,7 +584,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                               if (stNorm === 'not selected') {
                                 return (
                                   <div className="pt-1">
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 border border-rose-200">
+                                    <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 border border-rose-200">
                                       <XCircle size={11} />
                                       <span>Not Selected</span>
                                     </span>
@@ -563,18 +593,28 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                               }
                               if (OFFER_STAGES.has(stNorm)) {
                                 const badgeClass =
-                                  stNorm === 'offer accepted'
-                                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                                    : stNorm === 'offer declined'
-                                      ? 'bg-rose-100 text-rose-800 border-rose-200'
-                                      : stNorm === 'offer expired'
-                                        ? 'bg-amber-100 text-amber-800 border-amber-200'
-                                        : 'bg-blue-100 text-blue-800 border-blue-200';
+                                  stNorm === 'offer signed'
+                                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                    : stNorm === 'offer accepted'
+                                      ? 'bg-teal-100 text-teal-800 border-teal-200'
+                                      : stNorm === 'offer declined'
+                                        ? 'bg-rose-100 text-rose-800 border-rose-200'
+                                        : stNorm === 'offer expired'
+                                          ? 'bg-amber-100 text-amber-800 border-amber-200'
+                                          : 'bg-blue-100 text-blue-800 border-blue-200';
+                                const offerLabel =
+                                  stNorm === 'offer signed'
+                                    ? 'Signed by Applicant'
+                                    : stNorm === 'offer accepted'
+                                      ? 'Accepted Online'
+                                      : stNorm === 'offer sent'
+                                        ? 'Offer Sent (Online)'
+                                        : item.stage;
                                 return (
                                   <div className="pt-1">
-                                    <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md border ${badgeClass}`}>
+                                    <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md border ${badgeClass}`}>
                                       <CheckCircle2 size={11} />
-                                      <span>{item.stage}</span>
+                                      <span>{offerLabel}</span>
                                     </span>
                                   </div>
                                 );
@@ -588,7 +628,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onOpenDetails({ id: item.application_id, name: candName, email: candEmail })}
-                                  className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+                                  className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
                                 >
                                   Details
                                 </button>
@@ -601,7 +641,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                       jobTitle: roster?.job_title || 'Shortlist Position',
                                     })
                                   }
-                                  className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-rose-50 text-[#D60041] hover:bg-[#D60041] hover:text-white border border-rose-200 transition-colors cursor-pointer"
+                                  className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-lg bg-rose-50 text-[#D10043] hover:bg-[#D10043] hover:text-white border border-rose-200 transition-colors cursor-pointer"
                                 >
                                   <MessageSquare size={10} />
                                   <span>Message applicant</span>
@@ -619,7 +659,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                       job_id: roster?.job_id,
                                       job_title: roster?.job_title
                                     })}
-                                    className="text-[10px] font-bold px-2 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg transition-colors cursor-pointer"
+                                    className="text-xs font-semibold px-2 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg transition-colors cursor-pointer"
                                   >
                                     Schedule
                                   </button>
@@ -629,7 +669,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => handleSetStage(item.application_id, 'Interviewed')}
-                                    className="text-[10px] font-bold px-2 py-1 bg-amber-50 text-amber-800 hover:bg-amber-100 rounded-lg transition-colors cursor-pointer"
+                                    className="text-xs font-semibold px-2 py-1 bg-amber-50 text-amber-800 hover:bg-amber-100 rounded-lg transition-colors cursor-pointer"
                                     title="Mark interview completed"
                                   >
                                     Interviewed
@@ -641,7 +681,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => handleSetStage(item.application_id, 'Passed initial interview')}
-                                      className="text-[10px] font-bold px-2 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
+                                      className="text-xs font-semibold px-2 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
                                     >
                                       Passed
                                     </button>
@@ -654,7 +694,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                           candidateName: candName,
                                         })
                                       }
-                                      className="text-[10px] font-bold px-2 py-1 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-lg transition-colors cursor-pointer"
+                                      className="text-xs font-semibold px-2 py-1 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-lg transition-colors cursor-pointer"
                                     >
                                       Not Selected
                                     </button>
@@ -666,21 +706,21 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => handleSetStage(item.application_id, 'Assessment')}
-                                      className="text-[10px] font-bold px-2 py-1 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg transition-colors cursor-pointer"
+                                      className="text-xs font-semibold px-2 py-1 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg transition-colors cursor-pointer"
                                     >
                                       Assessment
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleSetStage(item.application_id, 'Final Interview')}
-                                      className="text-[10px] font-bold px-2 py-1 bg-violet-50 text-violet-700 hover:bg-violet-100 rounded-lg transition-colors cursor-pointer"
+                                      className="text-xs font-semibold px-2 py-1 bg-violet-50 text-violet-700 hover:bg-violet-100 rounded-lg transition-colors cursor-pointer"
                                     >
                                       Final Interview
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleSetStage(item.application_id, 'Interviewed')}
-                                      className="text-[10px] font-bold px-2 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                                      className="text-xs font-semibold px-2 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
                                       title="Revert back to Interviewed stage"
                                     >
                                       Undo
@@ -693,7 +733,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => handleSetStage(item.application_id, 'Final Interview')}
-                                      className="text-[10px] font-bold px-2 py-1 bg-violet-50 text-violet-700 hover:bg-violet-100 rounded-lg transition-colors cursor-pointer"
+                                      className="text-xs font-semibold px-2 py-1 bg-violet-50 text-violet-700 hover:bg-violet-100 rounded-lg transition-colors cursor-pointer"
                                     >
                                       Final Interview
                                     </button>
@@ -706,7 +746,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                           candidateName: candName,
                                         })
                                       }
-                                      className="text-[10px] font-bold px-2 py-1 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-lg transition-colors cursor-pointer"
+                                      className="text-xs font-semibold px-2 py-1 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-lg transition-colors cursor-pointer"
                                     >
                                       Not Selected
                                     </button>
@@ -718,7 +758,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => handleSetStage(item.application_id, 'Selected')}
-                                      className="text-[10px] font-bold px-2 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
+                                      className="text-xs font-semibold px-2 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
                                     >
                                       Selected
                                     </button>
@@ -731,7 +771,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                           candidateName: candName,
                                         })
                                       }
-                                      className="text-[10px] font-bold px-2 py-1 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-lg transition-colors cursor-pointer"
+                                      className="text-xs font-semibold px-2 py-1 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-lg transition-colors cursor-pointer"
                                     >
                                       Not Selected
                                     </button>
@@ -743,15 +783,23 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => onOpenDetails({ id: item.application_id, name: candName, email: candEmail })}
-                                      className="text-[10px] font-bold px-2 py-1 bg-emerald-600 text-white hover:bg-emerald-700 rounded-lg transition-colors cursor-pointer"
+                                      className="text-xs font-semibold px-2 py-1 bg-emerald-600 text-white hover:bg-emerald-700 rounded-lg transition-colors cursor-pointer"
                                       title="Open applicant details to send Job Offer"
                                     >
-                                      Job Offer
+                                      Send Offer
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSetStage(item.application_id, 'Offer Signed')}
+                                      className="text-xs font-semibold px-2 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
+                                      title="Mark contract/offer signed by applicant"
+                                    >
+                                      Mark Signed
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleSetStage(item.application_id, 'Final Interview')}
-                                      className="text-[10px] font-bold px-2 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                                      className="text-xs font-semibold px-2 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
                                       title="Revert back to Final Interview"
                                     >
                                       Undo
@@ -763,7 +811,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => handleSetStage(item.application_id, 'Interviewed')}
-                                    className="text-[10px] font-bold px-2 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                                    className="text-xs font-semibold px-2 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
                                     title="Revert outcome back to Interviewed stage"
                                   >
                                     Undo
@@ -771,13 +819,25 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
                                 )}
 
                                 {OFFER_STAGES.has(String(item.stage || '').trim().toLowerCase()) && (
-                                  <button
-                                    type="button"
-                                    onClick={() => onOpenDetails({ id: item.application_id, name: candName, email: candEmail })}
-                                    className="text-[10px] font-bold px-2 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
-                                  >
-                                    View Offer
-                                  </button>
+                                  <>
+                                    {['offer sent', 'offer accepted'].includes(String(item.stage || '').trim().toLowerCase()) && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSetStage(item.application_id, 'Offer Signed')}
+                                        className="text-xs font-semibold px-2 py-1 bg-emerald-600 text-white hover:bg-emerald-700 rounded-lg transition-colors cursor-pointer"
+                                        title="Mark job offer as Signed by Applicant"
+                                      >
+                                        Mark Signed
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => onOpenDetails({ id: item.application_id, name: candName, email: candEmail })}
+                                      className="text-xs font-semibold px-2 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
+                                    >
+                                      View Offer
+                                    </button>
+                                  </>
                                 )}
 
                                 <button
@@ -823,7 +883,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
           }}
         >
           <div
-            className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 animate-in zoom-in-95 duration-150"
+            className="bg-white rounded-xl shadow-lg border border-slate-200 max-w-md w-full p-6 space-y-4 animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3.5">
@@ -837,7 +897,7 @@ const RosterPipelineModal: React.FC<RosterPipelineModalProps> = ({
               <div className="min-w-0 flex-1">
                 <h3
                   id="roster-confirm-modal-title"
-                  className="text-base font-bold text-slate-900"
+                  className="text-base font-semibold text-slate-900"
                 >
                   {confirmAction.type === 'not_selected'
                     ? 'Mark Candidate as Not Selected?'

@@ -17,8 +17,8 @@ const QuickActions: React.FC = () => {
     },
     {
       icon: FileUp,
-      label: 'General Application',
-      desc: 'Find jobs that fit you best',
+      label: 'Find Job Suggestions',
+      desc: 'Explore AI-suggested roles',
       path: '/candidate/apply',
       iconColor: 'text-[#D10043]',
       iconBg: 'bg-rose-50 border-rose-100',

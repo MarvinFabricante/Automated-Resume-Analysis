@@ -547,7 +547,7 @@ async def test_csv_fallback_manual_score_deadline_no_autoreject_and_retention_an
     assert sweep2["expired_hr_alerts"] == 1
 
     await db_session.refresh(app2)
-    assert app2.status == "Passed initial interview"  # NOT auto-rejected!
+    assert app2.status in ("Assessment", "ASSESSMENT")  # Advanced to Assessment on assign and NOT auto-rejected!
 
     hr_notifs = (
         await db_session.execute(

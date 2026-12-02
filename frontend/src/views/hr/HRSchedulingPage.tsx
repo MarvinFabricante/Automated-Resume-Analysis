@@ -1,3 +1,4 @@
+import { portalPageClassName } from '@/styles/portal';
 import React, { useState, useMemo } from 'react';
 import { Helmet } from 'react-helmet-async';
 import {
@@ -646,7 +647,7 @@ const HRSchedulingPage: React.FC = () => {
   }, [agendaEvents]);
 
   return (
-    <div className="bg-[#FCFCFC] text-gray-800 antialiased min-h-screen font-['Inter'] flex flex-col">
+    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-['Inter'] flex flex-col">
       <Helmet>
         <title>Interview Scheduling | Mariwasa Recruitment HR Portal</title>
       </Helmet>
@@ -656,43 +657,43 @@ const HRSchedulingPage: React.FC = () => {
         <Sidebar />
 
         <div className="flex-1 min-w-0">
-          <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 md:px-10 py-6 md:py-8 space-y-6">
+          <main className={`${portalPageClassName} space-y-6`}>
             {/* Top Bar Header */}
             <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-2">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <div className="w-2.5 h-2.5 rounded-full bg-[#D60041] animate-pulse" />
-                  <span className="text-[11px] font-black uppercase text-gray-400 tracking-widest">
+                  <div className="w-2.5 h-2.5 rounded-full bg-[#D10043] animate-pulse" />
+                  <span className="text-xs font-semibold uppercase text-slate-400 tracking-widest">
                     HR Scheduling Module
                   </span>
                 </div>
-                <h2 className="text-2xl md:text-3xl font-black tracking-tight text-gray-900 leading-tight">
+                <h2 className="text-2xl md:text-2xl font-semibold tracking-tight text-slate-900 leading-tight">
                   Interview Scheduling Calendar
                 </h2>
-                <p className="text-sm text-gray-500 font-medium mt-0.5">
+                <p className="text-sm text-slate-500 font-medium mt-0.5">
                   Schedule interviews, prevent double-bookings, and synchronize directly with Google Calendar
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full lg:w-auto">
                 {/* Google Calendar Connection Status Badge */}
-                <div className="flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white border border-gray-200 text-xs font-semibold shadow-sm">
+                <div className="flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold shadow-sm">
                   <div className={`w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full ${isGoogleConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`} />
-                  <span className="text-gray-700">
+                  <span className="text-slate-700">
                     {isGoogleConnected ? (
                       <span className="flex items-center gap-1.5">
-                        Google: <strong className="text-emerald-600 font-bold truncate max-w-[130px] sm:max-w-[180px]">{googleAccount || 'Connected'}</strong>
+                        Google: <strong className="text-emerald-600 font-semibold truncate max-w-[130px] sm:max-w-[180px]">{googleAccount || 'Connected'}</strong>
                         <button
                           type="button"
                           onClick={handleConnectGoogleCalendar}
-                          className="ml-1 text-[10px] font-bold text-gray-400 hover:text-[#D60041] underline cursor-pointer"
+                          className="ml-1 text-xs font-semibold text-slate-400 hover:text-[#D10043] underline cursor-pointer"
                           title="Reconnect or switch linked Google Calendar account"
                         >
                           Switch
                         </button>
                       </span>
                     ) : (
-                      <span className="text-gray-500">Google: Offline</span>
+                      <span className="text-slate-500">Google: Offline</span>
                     )}
                   </span>
                 </div>
@@ -701,7 +702,7 @@ const HRSchedulingPage: React.FC = () => {
                 {!isGoogleConnected && (
                   <button
                     onClick={handleConnectGoogleCalendar}
-                    className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 sm:gap-2 cursor-pointer"
+                    className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-lg text-xs font-semibold transition-all shadow-sm flex items-center gap-1.5 sm:gap-2 cursor-pointer"
                     title="Connect Google Calendar for real-time interview synchronization"
                   >
                     <CalendarIcon size={14} className="text-emerald-600" />
@@ -713,10 +714,10 @@ const HRSchedulingPage: React.FC = () => {
                 <button
                   onClick={handleManualSync}
                   disabled={isSyncing}
-                  className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-white hover:bg-pink-50 border border-gray-200 hover:border-pink-200 text-gray-700 hover:text-[#D60041] rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 sm:gap-2"
+                  className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-700 hover:text-[#D10043] rounded-lg text-xs font-semibold transition-all shadow-sm flex items-center gap-1.5 sm:gap-2"
                   title="Synchronize events with Google Calendar"
                 >
-                  <RefreshCw size={14} className={isSyncing ? 'animate-spin text-[#D60041]' : 'text-gray-400'} />
+                  <RefreshCw size={14} className={isSyncing ? 'animate-spin text-[#D10043]' : 'text-slate-400'} />
                   <span>{isSyncing ? 'Syncing...' : 'Sync Calendar'}</span>
                 </button>
 
@@ -724,10 +725,10 @@ const HRSchedulingPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setTemplatesModalOpen(true)}
-                  className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-white hover:bg-pink-50 border border-gray-200 hover:border-pink-200 text-gray-700 hover:text-[#D60041] rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 sm:gap-2 cursor-pointer"
+                  className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-700 hover:text-[#D10043] rounded-xl text-xs font-semibold transition-all shadow-sm flex items-center gap-1.5 sm:gap-2 cursor-pointer"
                   title="Edit default Email & SMS notification templates"
                 >
-                  <MessageSquare size={14} className="text-[#D60041]" />
+                  <MessageSquare size={14} className="text-[#D10043]" />
                   <span>Message Templates</span>
                 </button>
 
@@ -737,7 +738,7 @@ const HRSchedulingPage: React.FC = () => {
                     const target = viewMode === 'day' ? selectedDayForDayView : new Date();
                     handleOpenNewSchedule(isPastDate(target) ? new Date() : target);
                   }}
-                  className="px-3.5 py-1.5 sm:px-4 sm:py-2 bg-[#D60041] hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-[#D60041]/20 flex items-center gap-1.5 sm:gap-2 ml-auto lg:ml-0"
+                  className="px-3.5 py-1.5 sm:px-4 sm:py-2 bg-[#D10043] hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition-all shadow-sm shadow-[#D10043]/20 flex items-center gap-1.5 sm:gap-2 ml-auto lg:ml-0"
                 >
                   <Plus size={16} />
                   <span>New Schedule</span>
@@ -747,7 +748,7 @@ const HRSchedulingPage: React.FC = () => {
 
             {/* Sync Toast Notification */}
             {syncToast && (
-              <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2.5 text-xs text-emerald-800 font-bold animate-in fade-in slide-in-from-top-2 duration-300 shadow-sm">
+              <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-2.5 text-xs text-emerald-800 font-semibold animate-in fade-in slide-in-from-top-2 duration-300 shadow-sm">
                 <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
                 <span>{syncToast}</span>
               </div>
@@ -755,16 +756,16 @@ const HRSchedulingPage: React.FC = () => {
 
             {/* Google Calendar Connection Prompt Banner when current HR account is not yet linked */}
             {!isLoading && !isGoogleConnected && (
-              <div className="p-4 bg-amber-50/90 border border-amber-200 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+              <div className="p-4 bg-amber-50/90 border border-amber-200 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
                 <div className="flex items-start sm:items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                     <CalendarIcon size={18} />
                   </div>
                   <div>
-                    <p className="text-xs font-black text-amber-950">
+                    <p className="text-xs font-semibold text-amber-950">
                       Connect Your HR Google Calendar for Real-Time Synchronization
                     </p>
-                    <p className="text-[11px] font-medium text-amber-800 mt-0.5">
+                    <p className="text-xs font-medium text-amber-800 mt-0.5">
                       Link your Google account ({loggedInEmail || 'HR session'}) so your personal Google Calendar events, holidays, and interview bookings sync automatically in real time.
                     </p>
                   </div>
@@ -772,7 +773,7 @@ const HRSchedulingPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleConnectGoogleCalendar}
-                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold transition-all shadow-sm flex items-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   <CalendarIcon size={14} />
                   <span>Connect Google Calendar Now</span>
@@ -782,83 +783,83 @@ const HRSchedulingPage: React.FC = () => {
 
             {/* KPI Summary Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-sm">
+              <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl p-3.5 sm:p-5 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] sm:text-[10px] font-black uppercase text-gray-400 tracking-wider">Today's Sessions</span>
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-pink-50 text-[#D60041] flex items-center justify-center shrink-0">
+                  <span className="text-xs sm:text-xs font-semibold uppercase text-slate-400 tracking-wider">Today's Sessions</span>
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-rose-50 text-[#D10043] flex items-center justify-center shrink-0">
                     <Clock size={14} className="sm:w-4 sm:h-4" />
                   </div>
                 </div>
-                <p className="text-xl sm:text-2xl font-black text-gray-900 mt-1.5 sm:mt-2">{metrics.todayCount}</p>
-                <p className="text-[10px] sm:text-[11px] text-gray-400 font-semibold mt-0.5 truncate">
+                <p className="text-xl sm:text-2xl font-semibold text-slate-900 mt-1.5 sm:mt-2">{metrics.todayCount}</p>
+                <p className="text-xs sm:text-xs text-slate-400 font-semibold mt-0.5 truncate">
                   {hasActiveFilters ? 'Filtered sessions today' : 'Interviews scheduled today'}
                 </p>
               </div>
 
-              <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-sm">
+              <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl p-3.5 sm:p-5 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] sm:text-[10px] font-black uppercase text-gray-400 tracking-wider">This Week</span>
+                  <span className="text-xs sm:text-xs font-semibold uppercase text-slate-400 tracking-wider">This Week</span>
                   <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
                     <CalendarDays size={14} className="sm:w-4 sm:h-4" />
                   </div>
                 </div>
-                <p className="text-xl sm:text-2xl font-black text-gray-900 mt-1.5 sm:mt-2">{metrics.weekCount}</p>
-                <p className="text-[10px] sm:text-[11px] text-gray-400 font-semibold mt-0.5 truncate">
+                <p className="text-xl sm:text-2xl font-semibold text-slate-900 mt-1.5 sm:mt-2">{metrics.weekCount}</p>
+                <p className="text-xs sm:text-xs text-slate-400 font-semibold mt-0.5 truncate">
                   {hasActiveFilters ? 'Filtered sessions this week' : 'Total sessions this week'}
                 </p>
               </div>
 
-              <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-sm">
+              <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl p-3.5 sm:p-5 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] sm:text-[10px] font-black uppercase text-gray-400 tracking-wider">Active Scheduled</span>
+                  <span className="text-xs sm:text-xs font-semibold uppercase text-slate-400 tracking-wider">Active Scheduled</span>
                   <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                     <User size={14} className="sm:w-4 sm:h-4" />
                   </div>
                 </div>
-                <p className="text-xl sm:text-2xl font-black text-gray-900 mt-1.5 sm:mt-2">{metrics.totalScheduled}</p>
-                <p className="text-[10px] sm:text-[11px] text-gray-400 font-semibold mt-0.5 truncate">Upcoming interviews</p>
+                <p className="text-xl sm:text-2xl font-semibold text-slate-900 mt-1.5 sm:mt-2">{metrics.totalScheduled}</p>
+                <p className="text-xs sm:text-xs text-slate-400 font-semibold mt-0.5 truncate">Upcoming interviews</p>
               </div>
 
-              <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-sm">
+              <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl p-3.5 sm:p-5 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] sm:text-[10px] font-black uppercase text-gray-400 tracking-wider">Completed</span>
+                  <span className="text-xs sm:text-xs font-semibold uppercase text-slate-400 tracking-wider">Completed</span>
                   <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                     <CheckCircle2 size={14} className="sm:w-4 sm:h-4" />
                   </div>
                 </div>
-                <p className="text-xl sm:text-2xl font-black text-emerald-600 mt-1.5 sm:mt-2">{metrics.completedCount}</p>
-                <p className="text-[10px] sm:text-[11px] text-gray-400 font-semibold mt-0.5 truncate">Completed sessions</p>
+                <p className="text-xl sm:text-2xl font-semibold text-emerald-600 mt-1.5 sm:mt-2">{metrics.completedCount}</p>
+                <p className="text-xs sm:text-xs text-slate-400 font-semibold mt-0.5 truncate">Completed sessions</p>
               </div>
             </div>
 
             {/* Calendar Control Toolbar */}
-            <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-sm flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3 sm:gap-4">
+            <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl p-3.5 sm:p-5 shadow-sm flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3 sm:gap-4">
               {/* Date Navigation */}
               <div className="flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-start gap-2 sm:gap-3">
-                <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden bg-gray-50/50">
+                <div className="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-slate-50/50">
                   <button
                     onClick={handlePrev}
-                    className="p-1.5 sm:p-2 hover:bg-white text-gray-600 hover:text-gray-900 transition-colors"
+                    className="p-1.5 sm:p-2 hover:bg-white text-slate-600 hover:text-slate-900 transition-colors"
                     title="Previous"
                   >
                     <ChevronLeft size={18} />
                   </button>
                   <button
                     onClick={handleToday}
-                    className="px-2.5 sm:px-3 py-1 text-xs font-bold text-gray-700 hover:bg-white border-x border-gray-200 transition-colors"
+                    className="px-2.5 sm:px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-white border-x border-slate-200 transition-colors"
                   >
                     Today
                   </button>
                   <button
                     onClick={handleNext}
-                    className="p-1.5 sm:p-2 hover:bg-white text-gray-600 hover:text-gray-900 transition-colors"
+                    className="p-1.5 sm:p-2 hover:bg-white text-slate-600 hover:text-slate-900 transition-colors"
                     title="Next"
                   >
                     <ChevronRight size={18} />
                   </button>
                 </div>
 
-                <h3 className="text-base sm:text-lg md:text-xl font-black text-gray-900 tracking-tight">
+                <h3 className="text-base sm:text-lg md:text-xl font-semibold text-slate-900 tracking-tight">
                   {viewMode === 'day'
                     ? selectedDayForDayView.toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })
                     : viewMode === 'week'
@@ -871,31 +872,31 @@ const HRSchedulingPage: React.FC = () => {
 
               {/* View Mode Switcher */}
               <div className="flex items-center gap-1 sm:gap-2 w-full md:w-auto">
-                <div className="grid grid-cols-4 sm:flex bg-gray-100 p-1 rounded-xl border border-gray-200/60 text-xs font-bold text-gray-600 w-full md:w-auto">
+                <div className="grid grid-cols-4 sm:flex bg-slate-100 p-1 rounded-xl border border-slate-200/60 text-xs font-semibold text-slate-600 w-full md:w-auto">
                   <button
                     onClick={() => setViewMode('month')}
-                    className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all text-[11px] sm:text-xs text-center ${viewMode === 'month' ? 'bg-white text-[#D60041] shadow-sm font-black' : 'hover:text-gray-900'
+                    className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all text-xs sm:text-xs text-center ${viewMode === 'month' ? 'bg-white text-[#D10043] shadow-sm font-semibold' : 'hover:text-slate-900'
                       }`}
                   >
                     Month
                   </button>
                   <button
                     onClick={() => setViewMode('week')}
-                    className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all text-[11px] sm:text-xs text-center ${viewMode === 'week' ? 'bg-white text-[#D60041] shadow-sm font-black' : 'hover:text-gray-900'
+                    className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all text-xs sm:text-xs text-center ${viewMode === 'week' ? 'bg-white text-[#D10043] shadow-sm font-semibold' : 'hover:text-slate-900'
                       }`}
                   >
                     Week
                   </button>
                   <button
                     onClick={() => setViewMode('day')}
-                    className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all text-[11px] sm:text-xs text-center ${viewMode === 'day' ? 'bg-white text-[#D60041] shadow-sm font-black' : 'hover:text-gray-900'
+                    className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all text-xs sm:text-xs text-center ${viewMode === 'day' ? 'bg-white text-[#D10043] shadow-sm font-semibold' : 'hover:text-slate-900'
                       }`}
                   >
                     Day
                   </button>
                   <button
                     onClick={() => setViewMode('agenda')}
-                    className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all text-[11px] sm:text-xs text-center ${viewMode === 'agenda' ? 'bg-white text-[#D60041] shadow-sm font-black' : 'hover:text-gray-900'
+                    className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all text-xs sm:text-xs text-center ${viewMode === 'agenda' ? 'bg-white text-[#D10043] shadow-sm font-semibold' : 'hover:text-slate-900'
                       }`}
                   >
                     Agenda
@@ -908,18 +909,18 @@ const HRSchedulingPage: React.FC = () => {
             <div className="space-y-2">
               <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
                 <div className="relative flex-1 max-w-md">
-                  <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
                     placeholder="Search candidate, title, role, or interviewer..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-10 pr-9 py-2 bg-white border border-gray-200 rounded-xl text-xs font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041] shadow-sm"
+                    className="w-full pl-10 pr-9 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043] shadow-sm"
                   />
                   {searchQuery && (
                     <button
                       onClick={() => setSearchQuery('')}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
                     >
                       <X size={14} />
                     </button>
@@ -931,7 +932,7 @@ const HRSchedulingPage: React.FC = () => {
                   <select
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className={`px-3 py-2 bg-white border rounded-xl text-xs font-bold transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 cursor-pointer ${statusFilter !== 'ALL' ? 'border-[#D60041] text-[#D60041] bg-pink-50/20' : 'border-gray-200 text-gray-700'
+                    className={`px-3 py-2 bg-white border rounded-xl text-xs font-semibold transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 cursor-pointer ${statusFilter !== 'ALL' ? 'border-[#D10043] text-[#D10043] bg-rose-50/20' : 'border-slate-200 text-slate-700'
                       }`}
                   >
                     <option value="ALL">All Status</option>
@@ -948,7 +949,7 @@ const HRSchedulingPage: React.FC = () => {
                   <select
                     value={sourceFilter}
                     onChange={(e) => setSourceFilter(e.target.value)}
-                    className={`px-3 py-2 bg-white border rounded-xl text-xs font-bold transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 cursor-pointer ${sourceFilter !== 'ALL' ? 'border-blue-500 text-blue-700 bg-blue-50/20' : 'border-gray-200 text-gray-700'
+                    className={`px-3 py-2 bg-white border rounded-xl text-xs font-semibold transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 cursor-pointer ${sourceFilter !== 'ALL' ? 'border-blue-500 text-blue-700 bg-blue-50/20' : 'border-slate-200 text-slate-700'
                       }`}
                   >
                     <option value="ALL">All Sources</option>
@@ -957,13 +958,13 @@ const HRSchedulingPage: React.FC = () => {
                   </select>
 
                   {/* HR Panelist Filter */}
-                  <div className={`flex items-center gap-1.5 bg-white border rounded-xl px-3 py-2 shadow-sm transition-colors ${hrFilter !== 'ALL' ? 'border-emerald-500 bg-emerald-50/20' : 'border-gray-200'
+                  <div className={`flex items-center gap-1.5 bg-white border rounded-xl px-3 py-2 shadow-sm transition-colors ${hrFilter !== 'ALL' ? 'border-emerald-500 bg-emerald-50/20' : 'border-slate-200'
                     }`}>
-                    <Users size={14} className={hrFilter !== 'ALL' ? 'text-emerald-600 shrink-0' : 'text-[#D60041] shrink-0'} />
+                    <Users size={14} className={hrFilter !== 'ALL' ? 'text-emerald-600 shrink-0' : 'text-[#D10043] shrink-0'} />
                     <select
                       value={hrFilter}
                       onChange={(e) => setHrFilter(e.target.value)}
-                      className={`bg-transparent text-xs font-bold focus:outline-none cursor-pointer ${hrFilter !== 'ALL' ? 'text-emerald-700' : 'text-gray-700'
+                      className={`bg-transparent text-xs font-semibold focus:outline-none cursor-pointer ${hrFilter !== 'ALL' ? 'text-emerald-700' : 'text-slate-700'
                         }`}
                     >
                       <option value="ALL">All HR Panelists</option>
@@ -980,12 +981,12 @@ const HRSchedulingPage: React.FC = () => {
               {/* Active Filters Pill Strip */}
               {hasActiveFilters && (
                 <div className="flex flex-wrap items-center gap-2 pt-1 pb-1">
-                  <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                  <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1">
                     <Filter size={12} /> Active Filters:
                   </span>
 
                   {searchQuery.trim() && (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-700 border border-gray-200">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
                       Search: "{searchQuery}"
                       <button onClick={() => setSearchQuery('')} className="hover:text-rose-600">
                         <X size={12} />
@@ -994,7 +995,7 @@ const HRSchedulingPage: React.FC = () => {
                   )}
 
                   {statusFilter !== 'ALL' && (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-pink-50 text-[#D60041] border border-pink-200">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-[#D10043] border border-rose-200">
                       Status: {statusFilter.replace('_', ' ')}
                       <button onClick={() => setStatusFilter('ALL')} className="hover:text-rose-700">
                         <X size={12} />
@@ -1003,7 +1004,7 @@ const HRSchedulingPage: React.FC = () => {
                   )}
 
                   {sourceFilter !== 'ALL' && (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                       Source: {sourceFilter === 'INTERVIEWS' ? 'Mariwasa Interviews' : 'Google Calendar'}
                       <button onClick={() => setSourceFilter('ALL')} className="hover:text-blue-900">
                         <X size={12} />
@@ -1012,7 +1013,7 @@ const HRSchedulingPage: React.FC = () => {
                   )}
 
                   {hrFilter !== 'ALL' && (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                       Panelist: {interviewers.find((h: any) => String(h.id) === String(hrFilter))?.fullname || 'Selected HR'}
                       <button onClick={() => setHrFilter('ALL')} className="hover:text-emerald-900">
                         <X size={12} />
@@ -1022,12 +1023,12 @@ const HRSchedulingPage: React.FC = () => {
 
                   <button
                     onClick={handleResetFilters}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold text-gray-500 hover:text-rose-600 hover:bg-rose-50 border border-dashed border-gray-300 transition-colors"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-dashed border-slate-300 transition-colors"
                   >
                     <RotateCcw size={11} /> Reset All
                   </button>
 
-                  <span className="text-[11px] font-semibold text-gray-400 ml-auto">
+                  <span className="text-xs font-semibold text-slate-400 ml-auto">
                     Showing {filteredEvents.length} of {allEvents.length} sessions
                   </span>
                 </div>
@@ -1036,9 +1037,9 @@ const HRSchedulingPage: React.FC = () => {
 
             {/* Loading Overlay */}
             {isLoading && (
-              <div className="p-8 text-center bg-white rounded-3xl border border-gray-100 shadow-sm">
-                <div className="w-8 h-8 border-3 border-[#D60041] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-                <p className="text-xs font-bold text-gray-500">Loading schedules and syncing Google Calendar...</p>
+              <div className="p-8 text-center bg-white rounded-xl border border-slate-100 shadow-sm">
+                <div className="w-8 h-8 border-3 border-[#D10043] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                <p className="text-xs font-semibold text-slate-500">Loading schedules and syncing Google Calendar...</p>
               </div>
             )}
 
@@ -1048,25 +1049,25 @@ const HRSchedulingPage: React.FC = () => {
               const availInfo = getDaySlotAvailability(activeDay);
               const dayAllDayEvents = getEventsForDay(activeDay).filter((e) => e.isAllDay);
               return (
-                <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
+                <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl p-4 sm:p-5 shadow-sm space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
                         <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                         Real-Time Available Schedule
                       </span>
-                      <span className="text-xs sm:text-sm font-black text-gray-900">
+                      <span className="text-xs sm:text-sm font-semibold text-slate-900">
                         {activeDay.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}
                       </span>
                       {!availInfo.isWeekend && !availInfo.isPast && (
-                        <span className="text-xs font-bold text-emerald-600">
+                        <span className="text-xs font-semibold text-emerald-600">
                           • {availInfo.freeSlots.length} of {availInfo.totalStandardSlots} standard slots available
                         </span>
                       )}
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <label className="text-[11px] font-bold text-gray-500">Check Date:</label>
+                      <label className="text-xs font-semibold text-slate-500">Check Date:</label>
                       <input
                         type="date"
                         value={toLocalDateString(activeDay)}
@@ -1080,14 +1081,14 @@ const HRSchedulingPage: React.FC = () => {
                             }
                           }
                         }}
-                        className="px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 cursor-pointer"
+                        className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 cursor-pointer"
                       />
                     </div>
                   </div>
 
                   {dayAllDayEvents.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-gray-400">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                         Google Calendar All-Day / Holidays:
                       </span>
                       {dayAllDayEvents.map((ev) => (
@@ -1095,7 +1096,7 @@ const HRSchedulingPage: React.FC = () => {
                           key={ev.id}
                           type="button"
                           onClick={() => handleEventClick(ev)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                             ev.isHoliday
                               ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:border-emerald-400'
                               : 'bg-blue-50 text-blue-700 border-blue-200 hover:border-blue-400'
@@ -1104,7 +1105,7 @@ const HRSchedulingPage: React.FC = () => {
                           <span className={`w-1.5 h-1.5 rounded-full ${ev.isHoliday ? 'bg-emerald-600' : 'bg-blue-600'}`} />
                           <span>{ev.title}</span>
                           {ev.calendarName && (
-                            <span className="text-[9px] opacity-75">({ev.calendarName})</span>
+                            <span className="text-xs opacity-75">({ev.calendarName})</span>
                           )}
                         </button>
                       ))}
@@ -1112,7 +1113,7 @@ const HRSchedulingPage: React.FC = () => {
                   )}
 
                   {availInfo.isPast ? (
-                    <p className="text-xs font-semibold text-gray-400">
+                    <p className="text-xs font-semibold text-slate-400">
                       This date has already passed. Select today or an upcoming weekday to view real-time available interview slots.
                     </p>
                   ) : availInfo.isWeekend ? (
@@ -1132,12 +1133,12 @@ const HRSchedulingPage: React.FC = () => {
                               title={`Click to schedule an interview at ${slot.rangeLabel}`}
                             >
                               <div className="flex items-center justify-between">
-                                <span className="text-[11px] font-black text-emerald-900">{slot.label}</span>
-                                <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-200/70 text-emerald-800 group-hover:bg-[#D60041] group-hover:text-white transition-colors">
+                                <span className="text-xs font-semibold text-emerald-900">{slot.label}</span>
+                                <span className="text-xs font-semibold uppercase px-1.5 py-0.5 rounded bg-emerald-200/70 text-emerald-800 group-hover:bg-[#D10043] group-hover:text-white transition-colors">
                                   Available
                                 </span>
                               </div>
-                              <p className="text-[10px] font-semibold text-emerald-700 mt-1 truncate">
+                              <p className="text-xs font-semibold text-emerald-700 mt-1 truncate">
                                 Click to book slot
                               </p>
                             </button>
@@ -1153,19 +1154,19 @@ const HRSchedulingPage: React.FC = () => {
                             className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                               isGoogleBlk
                                 ? 'bg-blue-50/70 border-blue-200 text-blue-900 hover:border-blue-400'
-                                : 'bg-rose-50/70 border-rose-200 text-rose-900 hover:border-[#D60041]'
+                                : 'bg-rose-50/70 border-rose-200 text-rose-900 hover:border-[#D10043]'
                             }`}
                             title={blk ? `Busy: ${blk.title}` : 'Busy'}
                           >
                             <div className="flex items-center justify-between">
-                              <span className="text-[11px] font-black">{slot.label}</span>
-                              <span className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${
-                                isGoogleBlk ? 'bg-blue-200/70 text-blue-800' : 'bg-rose-200/70 text-[#D60041]'
+                              <span className="text-xs font-semibold">{slot.label}</span>
+                              <span className={`text-xs font-semibold uppercase px-1.5 py-0.5 rounded ${
+                                isGoogleBlk ? 'bg-blue-200/70 text-blue-800' : 'bg-rose-200/70 text-[#D10043]'
                               }`}>
                                 {isGoogleBlk ? 'G-Cal' : 'Booked'}
                               </span>
                             </div>
-                            <p className="text-[10px] font-bold mt-1 truncate">
+                            <p className="text-xs font-semibold mt-1 truncate">
                               {blk ? (blk.candidate_name && !blk.isGoogleEvent ? blk.candidate_name : blk.title) : 'Occupied'}
                             </p>
                           </button>
@@ -1179,23 +1180,23 @@ const HRSchedulingPage: React.FC = () => {
 
             {/* VIEW 1: MONTH VIEW */}
             {!isLoading && viewMode === 'month' && (
-              <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl shadow-sm overflow-hidden">
-                <div className="md:hidden text-center py-1.5 text-[10px] text-gray-400 font-bold bg-gray-50 border-b border-gray-100 uppercase tracking-wider">
+              <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl shadow-sm overflow-hidden">
+                <div className="md:hidden text-center py-1.5 text-xs text-slate-400 font-semibold bg-slate-50 border-b border-slate-100 uppercase tracking-wider">
                   ↔ Swipe horizontally to explore full week
                 </div>
                 <div className="overflow-x-auto scrollbar-hide">
                   <div className="min-w-[700px] md:min-w-0">
                     {/* Days of Week Header */}
-                    <div className="grid grid-cols-7 border-b border-gray-100 bg-gray-50/70 text-center">
+                    <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/70 text-center">
                       {DAYS_OF_WEEK.map((d, i) => (
-                        <div key={i} className="py-3 text-xs font-black uppercase tracking-wider text-gray-500">
+                        <div key={i} className="py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
                           {d}
                         </div>
                       ))}
                     </div>
 
                     {/* 7-column Calendar Grid */}
-                    <div className="grid grid-cols-7 auto-rows-fr divide-x divide-y divide-gray-100">
+                    <div className="grid grid-cols-7 auto-rows-fr divide-x divide-y divide-slate-100">
                       {monthGridDays.map((dayObj, index) => {
                         const dayEvents = getEventsForDay(dayObj.date);
                         const dayIsToday = isToday(dayObj.date);
@@ -1213,12 +1214,12 @@ const HRSchedulingPage: React.FC = () => {
                               }
                             }}
                             className={`min-h-[135px] p-2 flex flex-col justify-between transition-colors ${isPast
-                              ? 'bg-gray-100/50 text-gray-400 cursor-pointer select-none'
+                              ? 'bg-slate-100/50 text-slate-400 cursor-pointer select-none'
                               : isSelectedDay
-                                ? 'bg-pink-50/20 ring-1 ring-inset ring-[#D60041]/30 cursor-pointer group'
+                                ? 'bg-rose-50/20 ring-1 ring-inset ring-[#D10043]/30 cursor-pointer group'
                                 : dayObj.isCurrentMonth
-                                  ? 'bg-white hover:bg-gray-50/50 cursor-pointer group'
-                                  : 'bg-gray-50/30 text-gray-300 cursor-pointer group'
+                                  ? 'bg-white hover:bg-slate-50/50 cursor-pointer group'
+                                  : 'bg-slate-50/30 text-slate-300 cursor-pointer group'
                               }`}
                             title={isPast ? 'Past date — click to inspect schedule' : dayAvail.isWeekend ? 'Weekend' : `Click to schedule (${dayAvail.freeSlots.length} slots open)`}
                           >
@@ -1226,7 +1227,7 @@ const HRSchedulingPage: React.FC = () => {
                             <div className="flex items-center justify-between mb-1.5">
                               {isPast ? (
                                 <span
-                                  className="text-xs font-black w-6 h-6 rounded-full flex items-center justify-center text-gray-400 select-none"
+                                  className="text-xs font-semibold w-6 h-6 rounded-full flex items-center justify-center text-slate-400 select-none"
                                   title="Date has passed"
                                 >
                                   {dayObj.date.getDate()}
@@ -1239,11 +1240,11 @@ const HRSchedulingPage: React.FC = () => {
                                     setSelectedDayForDayView(dayObj.date);
                                     setViewMode('day');
                                   }}
-                                  className={`text-xs font-black w-6 h-6 rounded-full flex items-center justify-center transition-all hover:scale-110 ${dayIsToday
-                                    ? 'bg-[#D60041] text-white shadow-sm shadow-[#D60041]/30'
+                                  className={`text-xs font-semibold w-6 h-6 rounded-full flex items-center justify-center transition-all hover:scale-110 ${dayIsToday
+                                    ? 'bg-[#D10043] text-white shadow-sm shadow-[#D10043]/30'
                                     : dayObj.isCurrentMonth
-                                      ? 'text-gray-800 hover:bg-pink-50 hover:text-[#D60041]'
-                                      : 'text-gray-300'
+                                      ? 'text-slate-800 hover:bg-rose-50 hover:text-[#D10043]'
+                                      : 'text-slate-300'
                                     }`}
                                   title="Open Day View"
                                 >
@@ -1253,13 +1254,13 @@ const HRSchedulingPage: React.FC = () => {
 
                               {isPast ? (
                                 <span
-                                  className="text-[9px] font-bold tracking-tight text-gray-400 bg-gray-100 border border-gray-200/80 px-1.5 py-0.5 rounded select-none"
+                                  className="text-xs font-semibold tracking-tight text-slate-400 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded select-none"
                                   title="This date is unavailable because it is in the past"
                                 >
                                   Unavailable
                                 </span>
                               ) : dayAvail.isWeekend ? (
-                                <span className="text-[9px] font-bold tracking-tight text-gray-400 bg-gray-50 border border-gray-200/60 px-1.5 py-0.5 rounded select-none">
+                                <span className="text-xs font-semibold tracking-tight text-slate-400 bg-slate-50 border border-slate-200/60 px-1.5 py-0.5 rounded select-none">
                                   Weekend
                                 </span>
                               ) : (
@@ -1269,7 +1270,7 @@ const HRSchedulingPage: React.FC = () => {
                                       e.stopPropagation();
                                       setSelectedDayForDayView(dayObj.date);
                                     }}
-                                    className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
+                                    className={`text-xs font-semibold px-1.5 py-0.5 rounded border ${
                                       dayAvail.freeSlots.length > 0
                                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
                                         : 'bg-amber-50 text-amber-700 border-amber-200/80'
@@ -1278,7 +1279,7 @@ const HRSchedulingPage: React.FC = () => {
                                   >
                                     {dayAvail.freeSlots.length > 0 ? `${dayAvail.freeSlots.length} open` : 'Full'}
                                   </span>
-                                  <span className="hidden group-hover:inline text-[#D60041] text-[10px] font-bold transition-opacity">
+                                  <span className="hidden group-hover:inline text-[#D10043] text-xs font-semibold transition-opacity">
                                     + Add
                                   </span>
                                 </div>
@@ -1296,7 +1297,7 @@ const HRSchedulingPage: React.FC = () => {
                                 const isNoShow = ev.status === 'NO_SHOW';
                                 const readOnly = isEventReadOnly(ev);
 
-                                let badgeStyle = 'bg-pink-50 text-[#D60041] border border-pink-200/80 hover:border-[#D60041]';
+                                let badgeStyle = 'bg-rose-50 text-[#D10043] border border-rose-200/80 hover:border-[#D10043]';
                                 if (isHoliday) {
                                   badgeStyle = 'bg-emerald-600 text-white border border-emerald-700 hover:bg-emerald-700';
                                 } else if (isGoogle) {
@@ -1306,11 +1307,11 @@ const HRSchedulingPage: React.FC = () => {
                                 } else if (isCompleted) {
                                   badgeStyle = 'bg-emerald-50 text-emerald-700 border border-emerald-200/80';
                                 } else if (isCanceled) {
-                                  badgeStyle = 'bg-gray-100 text-gray-400 line-through border border-gray-200';
+                                  badgeStyle = 'bg-slate-100 text-slate-400 line-through border border-slate-200';
                                 } else if (isNoShow) {
                                   badgeStyle = 'bg-amber-50 text-amber-700 border border-amber-200';
                                 } else if (readOnly) {
-                                  badgeStyle = 'bg-gray-50 text-gray-700 border border-gray-200 hover:border-gray-400';
+                                  badgeStyle = 'bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-400';
                                 }
 
                                 return (
@@ -1320,7 +1321,7 @@ const HRSchedulingPage: React.FC = () => {
                                       e.stopPropagation();
                                       handleEventClick(ev);
                                     }}
-                                    className={`px-2 py-1 rounded-lg text-[10px] font-bold truncate flex items-center gap-1 transition-transform hover:scale-101 cursor-pointer ${badgeStyle}`}
+                                    className={`px-2 py-1 rounded-lg text-xs font-semibold truncate flex items-center gap-1 transition-transform hover:scale-101 cursor-pointer ${badgeStyle}`}
                                     title={`${ev.title} (${isAllDay ? 'All Day' : formatEventTime(ev.start)})${readOnly && ev.interviewer_name ? ` • Assigned to ${ev.interviewer_name} (Read-Only)` : ''}`}
                                   >
                                     {isGoogle ? (
@@ -1346,7 +1347,7 @@ const HRSchedulingPage: React.FC = () => {
                                     setSelectedDayForDayView(dayObj.date);
                                     setViewMode('day');
                                   }}
-                                  className="text-[9px] font-black text-gray-500 hover:text-[#D60041] px-1 block hover:underline"
+                                  className="text-xs font-semibold text-slate-500 hover:text-[#D10043] px-1 block hover:underline"
                                 >
                                   +{dayEvents.length - 3} more
                                 </button>
@@ -1363,26 +1364,26 @@ const HRSchedulingPage: React.FC = () => {
 
             {/* VIEW 2: WEEK VIEW */}
             {!isLoading && viewMode === 'week' && (
-              <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl shadow-sm overflow-hidden">
-                <div className="md:hidden text-center py-1.5 text-[10px] text-gray-400 font-bold bg-gray-50 border-b border-gray-100 uppercase tracking-wider">
+              <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl shadow-sm overflow-hidden">
+                <div className="md:hidden text-center py-1.5 text-xs text-slate-400 font-semibold bg-slate-50 border-b border-slate-100 uppercase tracking-wider">
                   ↔ Swipe horizontally to explore full week
                 </div>
                 <div className="overflow-x-auto scrollbar-hide">
                   <div className="min-w-[700px] md:min-w-0">
                     {/* 7-column header */}
-                    <div className="grid grid-cols-7 border-b border-gray-100 bg-gray-50/70 text-center divide-x divide-gray-100">
+                    <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/70 text-center divide-x divide-slate-100">
                       {currentWeekDays.map((d, i) => {
                         const isTod = isToday(d);
                         const isPast = isPastDate(d);
                         const dayEvents = getEventsForDay(d);
                         return (
-                          <div key={i} className={`py-3 px-2 ${isPast ? 'bg-gray-100/30' : ''}`}>
-                            <p className="text-[10px] font-black uppercase tracking-wider text-gray-400">
+                          <div key={i} className={`py-3 px-2 ${isPast ? 'bg-slate-100/30' : ''}`}>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                               {DAYS_OF_WEEK[d.getDay()]}
                             </p>
                             {isPast ? (
                               <span
-                                className="text-base font-black mt-0.5 inline-block px-2.5 py-0.5 text-gray-400 select-none cursor-not-allowed"
+                                className="text-base font-semibold mt-0.5 inline-block px-2.5 py-0.5 text-slate-400 select-none cursor-not-allowed"
                                 title="Unavailable: Date has passed"
                               >
                                 {d.getDate()}
@@ -1394,7 +1395,7 @@ const HRSchedulingPage: React.FC = () => {
                                   setSelectedDayForDayView(d);
                                   setViewMode('day');
                                 }}
-                                className={`text-base font-black mt-0.5 inline-block px-2.5 py-0.5 rounded-full transition-all hover:scale-105 ${isTod ? 'bg-[#D60041] text-white shadow-sm' : 'text-gray-900 hover:text-[#D60041]'
+                                className={`text-base font-semibold mt-0.5 inline-block px-2.5 py-0.5 rounded-full transition-all hover:scale-105 ${isTod ? 'bg-[#D10043] text-white shadow-sm' : 'text-slate-900 hover:text-[#D10043]'
                                   }`}
                                 title="View Day Schedule"
                               >
@@ -1404,13 +1405,13 @@ const HRSchedulingPage: React.FC = () => {
                             <div className="mt-1 flex items-center justify-center gap-1">
                               {isPast ? (
                                 <span
-                                  className="text-[9px] font-bold text-gray-400 bg-gray-100 border border-gray-200/60 px-1.5 py-0.5 rounded select-none"
+                                  className="text-xs font-semibold text-slate-400 bg-slate-100 border border-slate-200/60 px-1.5 py-0.5 rounded select-none"
                                   title="Date is unavailable because it has passed"
                                 >
                                   Unavailable
                                 </span>
                               ) : (
-                                <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-md ${dayEvents.length > 0 ? 'bg-pink-100 text-[#D60041]' : 'text-gray-400'
+                                <span className={`text-xs font-semibold px-1.5 py-0.2 rounded-md ${dayEvents.length > 0 ? 'bg-rose-100 text-[#D10043]' : 'text-slate-400'
                                   }`}>
                                   {dayEvents.length} {dayEvents.length === 1 ? 'session' : 'sessions'}
                                 </span>
@@ -1422,24 +1423,24 @@ const HRSchedulingPage: React.FC = () => {
                     </div>
 
                     {/* 7-column Week Schedule Canvas */}
-                    <div className="grid grid-cols-7 divide-x divide-gray-100 min-h-[550px]">
+                    <div className="grid grid-cols-7 divide-x divide-slate-100 min-h-[550px]">
                       {currentWeekDays.map((dayDate, colIdx) => {
                         const isPast = isPastDate(dayDate);
                         const dayEvents = getEventsForDay(dayDate).sort((a, b) => a.start.getTime() - b.start.getTime());
                         return (
                           <div
                             key={colIdx}
-                            className={`p-2.5 flex flex-col justify-between transition-colors ${isPast ? 'bg-gray-50/50' : 'hover:bg-gray-50/30'
+                            className={`p-2.5 flex flex-col justify-between transition-colors ${isPast ? 'bg-slate-50/50' : 'hover:bg-slate-50/30'
                               }`}
                           >
                             <div className="space-y-2 flex-1">
                               {dayEvents.length === 0 ? (
-                                <div className="h-36 flex flex-col items-center justify-center text-center p-2 text-gray-300">
+                                <div className="h-36 flex flex-col items-center justify-center text-center p-2 text-slate-300">
                                   <CalendarIcon size={20} className="mb-1 opacity-50" />
-                                  <span className="text-[11px] font-medium">No sessions</span>
+                                  <span className="text-xs font-medium">No sessions</span>
                                   {isPast ? (
                                     <span
-                                      className="mt-2 text-[10px] font-bold text-gray-400 bg-gray-100 border border-gray-200/80 px-2 py-0.5 rounded select-none cursor-not-allowed"
+                                      className="mt-2 text-xs font-semibold text-slate-400 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded select-none cursor-not-allowed"
                                       title="This date is unavailable because it is in the past"
                                     >
                                       Unavailable (Past)
@@ -1448,7 +1449,7 @@ const HRSchedulingPage: React.FC = () => {
                                     <button
                                       type="button"
                                       onClick={() => handleOpenNewSchedule(dayDate)}
-                                      className="mt-2 text-[10px] font-bold text-[#D60041] hover:underline"
+                                      className="mt-2 text-xs font-semibold text-[#D10043] hover:underline"
                                     >
                                       + Schedule
                                     </button>
@@ -1466,35 +1467,35 @@ const HRSchedulingPage: React.FC = () => {
                                     <div
                                       key={ev.id}
                                       onClick={() => handleEventClick(ev)}
-                                      className={`p-2.5 rounded-2xl border text-xs cursor-pointer shadow-sm hover:shadow-md transition-all group ${isGoogle
+                                      className={`p-2.5 rounded-xl border text-xs cursor-pointer shadow-sm hover:shadow-sm transition-all group ${isGoogle
                                         ? 'bg-blue-50/60 border-blue-200 text-blue-900'
                                         : isCompleted
                                           ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900'
                                           : isCanceled
-                                            ? 'bg-gray-100 border-gray-200 text-gray-400 line-through'
+                                            ? 'bg-slate-100 border-slate-200 text-slate-400 line-through'
                                             : readOnly
-                                              ? 'bg-gray-50/70 border-gray-200 text-gray-800 hover:border-gray-300'
-                                              : 'bg-white border-pink-200/90 text-gray-900 hover:border-[#D60041]'
+                                              ? 'bg-slate-50/70 border-slate-200 text-slate-800 hover:border-slate-300'
+                                              : 'bg-white border-rose-200/90 text-slate-900 hover:border-[#D10043]'
                                         }`}
                                     >
-                                      <div className="flex items-center justify-between text-[10px] font-bold text-gray-500 mb-1">
+                                      <div className="flex items-center justify-between text-xs font-semibold text-slate-500 mb-1">
                                         <span>{ev.isAllDay ? 'All Day' : `${formatEventTime(ev.start)} – ${formatEventTime(ev.end)}`}</span>
                                         <div className="flex items-center gap-1 flex-wrap justify-end">
                                           {readOnly && (
-                                            <span className="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-700 bg-amber-50 px-1 py-0.5 rounded border border-amber-200" title="Read-Only">
+                                            <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-amber-700 bg-amber-50 px-1 py-0.5 rounded border border-amber-200" title="Read-Only">
                                               <Lock size={8} /> Read-Only
                                             </span>
                                           )}
                                         </div>
                                       </div>
-                                      <h5 className="font-bold text-xs truncate group-hover:text-[#D60041] transition-colors">
+                                      <h5 className="font-semibold text-xs truncate group-hover:text-[#D10043] transition-colors">
                                         {ev.candidate_name && !isGoogle ? ev.candidate_name : ev.title}
                                       </h5>
-                                      <p className="text-[11px] text-gray-500 font-medium truncate mt-0.5">
+                                      <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
                                         {ev.job_title || (isGoogle ? 'External Google Event' : ev.title)}
                                       </p>
                                       {!isGoogle && (
-                                        <p className={`text-[10px] font-bold truncate mt-1 flex items-center gap-1 ${readOnly ? 'text-gray-600' : 'text-[#D60041]'
+                                        <p className={`text-xs font-semibold truncate mt-1 flex items-center gap-1 ${readOnly ? 'text-slate-600' : 'text-[#D10043]'
                                           }`}>
                                           {readOnly ? (
                                             <>
@@ -1518,16 +1519,16 @@ const HRSchedulingPage: React.FC = () => {
                             {/* Quick Add footer button for this day */}
                             {isPast ? (
                               <div
-                                className="mt-3 w-full py-1.5 border border-dashed border-gray-200 bg-gray-100/50 text-gray-400 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1 cursor-not-allowed select-none"
+                                className="mt-3 w-full py-1.5 border border-dashed border-slate-200 bg-slate-100/50 text-slate-400 rounded-xl text-xs font-medium flex items-center justify-center gap-1 cursor-not-allowed select-none"
                                 title="This date is unavailable because it is in the past"
                               >
-                                <Clock size={11} className="text-gray-400" /> Unavailable (Past)
+                                <Clock size={11} className="text-slate-400" /> Unavailable (Past)
                               </div>
                             ) : (
                               <button
                                 type="button"
                                 onClick={() => handleOpenNewSchedule(dayDate)}
-                                className="mt-3 w-full py-1.5 border border-dashed border-gray-200 hover:border-[#D60041] text-gray-400 hover:text-[#D60041] hover:bg-pink-50/30 rounded-xl text-[11px] font-bold transition-all flex items-center justify-center gap-1"
+                                className="mt-3 w-full py-1.5 border border-dashed border-slate-200 hover:border-[#D10043] text-slate-400 hover:text-[#D10043] hover:bg-rose-50/30 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1"
                               >
                                 <Plus size={12} /> Add
                               </button>
@@ -1545,21 +1546,21 @@ const HRSchedulingPage: React.FC = () => {
             {!isLoading && viewMode === 'day' && (() => {
               const isDayPast = isPastDate(selectedDayForDayView);
               return (
-                <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl shadow-sm p-4 sm:p-6 space-y-6">
+                <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl shadow-sm p-4 sm:p-6 space-y-6">
                   {/* Day Header with Quick Date Selector */}
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-gray-100">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="text-lg sm:text-xl font-black text-gray-900">
+                        <h4 className="text-lg sm:text-xl font-semibold text-slate-900">
                           {selectedDayForDayView.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
                         </h4>
                         {isDayPast && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-gray-100 text-gray-500 border border-gray-200 select-none">
+                          <span className="px-2 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200 select-none">
                             Unavailable (Past Date)
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-gray-500 font-medium mt-0.5">
+                      <p className="text-xs text-slate-500 font-medium mt-0.5">
                         {getEventsForDay(selectedDayForDayView).length} scheduled session(s) on this date
                       </p>
                     </div>
@@ -1576,22 +1577,22 @@ const HRSchedulingPage: React.FC = () => {
                             setSelectedDayForDayView(newD);
                           }
                         }}
-                        className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 cursor-pointer shadow-sm"
+                        className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 cursor-pointer shadow-sm"
                       />
 
                       {isDayPast ? (
                         <button
                           disabled
-                          className="px-4 py-2 bg-gray-100 border border-gray-200 text-gray-400 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-not-allowed select-none"
+                          className="px-4 py-2 bg-slate-100 border border-slate-200 text-slate-400 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-not-allowed select-none"
                           title="Cannot schedule interviews on past dates"
                         >
-                          <AlertCircle size={14} className="text-gray-400" />
+                          <AlertCircle size={14} className="text-slate-400" />
                           <span>Unavailable (Past Date)</span>
                         </button>
                       ) : (
                         <button
                           onClick={() => handleOpenNewSchedule(selectedDayForDayView)}
-                          className="px-4 py-2 bg-[#D60041] hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 shadow-sm shadow-[#D60041]/20"
+                          className="px-4 py-2 bg-[#D10043] hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm shadow-[#D10043]/20"
                         >
                           <Plus size={14} /> Schedule for this day
                         </button>
@@ -1628,13 +1629,13 @@ const HRSchedulingPage: React.FC = () => {
                       return (
                         <div
                           key={slot.hour}
-                          className="flex items-start gap-4 p-3.5 rounded-2xl border border-gray-100 hover:border-gray-200 transition-colors bg-gray-50/20"
+                          className="flex items-start gap-4 p-3.5 rounded-xl border border-slate-100 hover:border-slate-200 transition-colors bg-slate-50/20"
                         >
                           {/* Hour marker */}
                           <div className="w-20 shrink-0 text-center py-1">
-                            <span className="text-xs font-black text-gray-700 block">{slot.label}</span>
+                            <span className="text-xs font-semibold text-slate-700 block">{slot.label}</span>
                             {slot.isLunch && (
-                              <span className="text-[9px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-md mt-0.5 inline-block">
+                              <span className="text-xs font-semibold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-md mt-0.5 inline-block">
                                 Lunch Break
                               </span>
                             )}
@@ -1643,8 +1644,8 @@ const HRSchedulingPage: React.FC = () => {
                           {/* Hourly Content */}
                           <div className="flex-1 min-w-0">
                             {hourEvents.length === 0 ? (
-                              <div className="flex items-center justify-between p-3 bg-white border border-dashed border-gray-200 rounded-xl hover:border-pink-300 transition-colors group">
-                                <span className="text-xs text-gray-400 font-medium">
+                              <div className="flex items-center justify-between p-3 bg-white border border-dashed border-slate-200 rounded-xl hover:border-rose-300 transition-colors group">
+                                <span className="text-xs text-slate-400 font-medium">
                                   {slot.isLunch ? 'Lunch break window (12:00 PM – 1:00 PM)' : 'No interviews scheduled — Slot available'}
                                 </span>
                                 {slot.isLunch ? (
@@ -1652,14 +1653,14 @@ const HRSchedulingPage: React.FC = () => {
                                     <Clock size={12} className="text-amber-500" /> Lunch Break (Protected)
                                   </span>
                                 ) : isDayPast ? (
-                                  <span className="px-3 py-1 bg-gray-100 text-gray-400 border border-gray-200 rounded-lg text-xs font-semibold cursor-not-allowed select-none">
+                                  <span className="px-3 py-1 bg-slate-100 text-slate-400 border border-slate-200 rounded-lg text-xs font-semibold cursor-not-allowed select-none">
                                     Unavailable (Past)
                                   </span>
                                 ) : (
                                   <button
                                     type="button"
                                     onClick={() => handleOpenNewSchedule(selectedDayForDayView, `${String(slot.hour).padStart(2, '0')}:00`)}
-                                    className="px-3 py-1 bg-gray-50 hover:bg-pink-50 text-gray-600 hover:text-[#D60041] border border-gray-200 hover:border-pink-200 rounded-lg text-xs font-bold transition-colors flex items-center gap-1 group-hover:border-[#D60041]/40"
+                                    className="px-3 py-1 bg-slate-50 hover:bg-rose-50 text-slate-600 hover:text-[#D10043] border border-slate-200 hover:border-rose-200 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 group-hover:border-[#D10043]/40"
                                   >
                                     <Plus size={12} /> Schedule at {slot.label}
                                   </button>
@@ -1675,42 +1676,42 @@ const HRSchedulingPage: React.FC = () => {
                                     <div
                                       key={ev.id}
                                       onClick={() => handleEventClick(ev)}
-                                      className="p-3.5 bg-white hover:bg-pink-50/30 border border-gray-200 hover:border-[#D60041]/40 rounded-xl cursor-pointer transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm"
+                                      className="p-3.5 bg-white hover:bg-rose-50/30 border border-slate-200 hover:border-[#D10043]/40 rounded-xl cursor-pointer transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm"
                                     >
                                       <div className="flex items-center gap-3 min-w-0">
-                                        <div className="w-10 h-10 rounded-xl bg-pink-50 text-[#D60041] border border-pink-200 flex items-center justify-center font-bold text-sm shrink-0">
+                                        <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-200 flex items-center justify-center font-semibold text-sm shrink-0">
                                           {isGoogle ? 'G' : (ev.candidate_name || 'C').charAt(0)}
                                         </div>
                                         <div className="truncate">
                                           <div className="flex items-center gap-2 flex-wrap">
-                                            <h5 className="text-sm font-bold text-gray-900 truncate">
+                                            <h5 className="text-sm font-semibold text-slate-900 truncate">
                                               {ev.candidate_name && !isGoogle ? ev.candidate_name : ev.title}
                                             </h5>
                                             {isGoogle ? (
-                                              <span className="bg-blue-100 text-blue-700 text-[9px] font-black px-2 py-0.5 rounded-full uppercase">Google</span>
+                                              <span className="bg-blue-100 text-blue-700 text-xs font-semibold px-2 py-0.5 rounded-full uppercase">Google</span>
                                             ) : (
                                               <>
-                                                <span className={`text-[9px] font-black px-2 py-0.5 rounded-full uppercase ${ev.status === 'COMPLETED'
+                                                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full uppercase ${ev.status === 'COMPLETED'
                                                   ? 'bg-emerald-100 text-emerald-700'
                                                   : ev.status === 'CANCELED' || ev.status === 'CANCELLED'
                                                     ? 'bg-rose-100 text-rose-700 line-through'
-                                                    : 'bg-pink-100 text-[#D60041]'
+                                                    : 'bg-rose-100 text-[#D10043]'
                                                   }`}>
                                                   {ev.status}
                                                 </span>
                                                 {readOnly && (
-                                                  <span className="bg-amber-100 text-amber-800 text-[9px] font-black px-2 py-0.5 rounded-full uppercase inline-flex items-center gap-1">
+                                                  <span className="bg-amber-100 text-amber-800 text-xs font-semibold px-2 py-0.5 rounded-full uppercase inline-flex items-center gap-1">
                                                     <Lock size={9} /> Read-Only ({ev.interviewer_name ? `Assigned to ${ev.interviewer_name}` : 'Other HR'})
                                                   </span>
                                                 )}
                                               </>
                                             )}
                                           </div>
-                                          <p className="text-xs text-gray-500 font-medium truncate mt-0.5">
+                                          <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
                                             {ev.job_title ? `${ev.job_title} • ` : ''}{ev.title} ({formatEventTime(ev.start)} – {formatEventTime(ev.end)})
                                           </p>
                                           {!isGoogle && (
-                                            <p className="text-[11px] text-[#D60041] font-semibold mt-0.5 flex items-center gap-1.5">
+                                            <p className="text-xs text-[#D10043] font-semibold mt-0.5 flex items-center gap-1.5">
                                               <Users size={12} /> Panelist: {isOwner ? 'You' : (ev.interviewer_name || 'Assigned HR')}
                                             </p>
                                           )}
@@ -1721,7 +1722,7 @@ const HRSchedulingPage: React.FC = () => {
                                         <button
                                           type="button"
                                           onClick={() => handleEventClick(ev)}
-                                          className="px-3 py-1.5 bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
+                                          className="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5"
                                         >
                                           {readOnly ? (
                                             <>
@@ -1749,42 +1750,42 @@ const HRSchedulingPage: React.FC = () => {
 
             {/* VIEW 4: AGENDA / LIST VIEW */}
             {!isLoading && viewMode === 'agenda' && (
-              <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl shadow-sm p-4 sm:p-6 space-y-6">
+              <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl shadow-sm p-4 sm:p-6 space-y-6">
                 {/* Agenda Header & Sub-filter tabs */}
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-gray-100">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                   <div>
-                    <h4 className="text-lg sm:text-xl font-black text-gray-900">Upcoming Schedule Agenda</h4>
-                    <p className="text-xs text-gray-500 font-medium mt-0.5">
+                    <h4 className="text-lg sm:text-xl font-semibold text-slate-900">Upcoming Schedule Agenda</h4>
+                    <p className="text-xs text-slate-500 font-medium mt-0.5">
                       All scheduled candidate interviews and synchronized Google Calendar commitments
                     </p>
                   </div>
 
                   {/* Filter Tabs within Agenda */}
-                  <div className="flex bg-gray-100 p-1 rounded-xl border border-gray-200 text-xs font-bold text-gray-600">
+                  <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">
                     <button
                       onClick={() => setAgendaFilterTab('upcoming')}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${agendaFilterTab === 'upcoming' ? 'bg-white text-[#D60041] shadow-sm font-black' : 'hover:text-gray-900'
+                      className={`px-3 py-1.5 rounded-lg transition-all ${agendaFilterTab === 'upcoming' ? 'bg-white text-[#D10043] shadow-sm font-semibold' : 'hover:text-slate-900'
                         }`}
                     >
                       All Upcoming
                     </button>
                     <button
                       onClick={() => setAgendaFilterTab('month')}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${agendaFilterTab === 'month' ? 'bg-white text-[#D60041] shadow-sm font-black' : 'hover:text-gray-900'
+                      className={`px-3 py-1.5 rounded-lg transition-all ${agendaFilterTab === 'month' ? 'bg-white text-[#D10043] shadow-sm font-semibold' : 'hover:text-slate-900'
                         }`}
                     >
                       This Month
                     </button>
                     <button
                       onClick={() => setAgendaFilterTab('week')}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${agendaFilterTab === 'week' ? 'bg-white text-[#D60041] shadow-sm font-black' : 'hover:text-gray-900'
+                      className={`px-3 py-1.5 rounded-lg transition-all ${agendaFilterTab === 'week' ? 'bg-white text-[#D10043] shadow-sm font-semibold' : 'hover:text-slate-900'
                         }`}
                     >
                       This Week
                     </button>
                     <button
                       onClick={() => setAgendaFilterTab('past')}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${agendaFilterTab === 'past' ? 'bg-white text-[#D60041] shadow-sm font-black' : 'hover:text-gray-900'
+                      className={`px-3 py-1.5 rounded-lg transition-all ${agendaFilterTab === 'past' ? 'bg-white text-[#D10043] shadow-sm font-semibold' : 'hover:text-slate-900'
                         }`}
                     >
                       Past Sessions
@@ -1793,15 +1794,15 @@ const HRSchedulingPage: React.FC = () => {
                 </div>
 
                 {groupedAgendaEvents.length === 0 ? (
-                  <div className="py-16 text-center text-gray-400 space-y-3">
-                    <CalendarIcon size={36} className="mx-auto text-gray-300" />
-                    <p className="text-sm font-bold text-gray-700">No scheduled sessions found for this agenda view</p>
-                    <p className="text-xs text-gray-400 max-w-sm mx-auto">
+                  <div className="py-16 text-center text-slate-400 space-y-3">
+                    <CalendarIcon size={36} className="mx-auto text-slate-300" />
+                    <p className="text-sm font-semibold text-slate-700">No scheduled sessions found for this agenda view</p>
+                    <p className="text-xs text-slate-400 max-w-sm mx-auto">
                       Adjust your filter settings or click "New Schedule" to create a new candidate interview session.
                     </p>
                     <button
                       onClick={() => handleOpenNewSchedule(new Date())}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#D60041] hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#D10043] hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition-all shadow-sm"
                     >
                       <Plus size={14} /> Schedule Interview
                     </button>
@@ -1815,22 +1816,22 @@ const HRSchedulingPage: React.FC = () => {
                         <div key={toLocalDateString(group.date)} className="space-y-3">
                           {/* Date Section Header */}
                           <div className="flex items-center gap-3">
-                            <div className={`px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider ${isGroupToday
-                              ? 'bg-[#D60041] text-white shadow-sm'
+                            <div className={`px-3 py-1 rounded-xl text-xs font-semibold uppercase tracking-wider ${isGroupToday
+                              ? 'bg-[#D10043] text-white shadow-sm'
                               : isGroupPast
-                                ? 'bg-gray-100 text-gray-500 border border-gray-200'
-                                : 'bg-gray-100 text-gray-700 border border-gray-200'
+                                ? 'bg-slate-100 text-slate-500 border border-slate-200'
+                                : 'bg-slate-100 text-slate-700 border border-slate-200'
                               }`}>
                               {isGroupToday ? 'Today — ' : ''}
                               {group.date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
                               {isGroupPast && !isGroupToday && (
-                                <span className="ml-2 text-[10px] text-gray-400 font-bold lowercase tracking-normal">
+                                <span className="ml-2 text-xs text-slate-400 font-semibold lowercase tracking-normal">
                                   (past)
                                 </span>
                               )}
                             </div>
-                            <div className="h-px bg-gray-100 flex-1" />
-                            <span className="text-[11px] font-bold text-gray-400">
+                            <div className="h-px bg-slate-100 flex-1" />
+                            <span className="text-xs font-semibold text-slate-400">
                               {group.events.length} session{group.events.length > 1 ? 's' : ''}
                             </span>
                           </div>
@@ -1845,52 +1846,52 @@ const HRSchedulingPage: React.FC = () => {
                                 <div
                                   key={ev.id}
                                   onClick={() => handleEventClick(ev)}
-                                  className="p-4 bg-white hover:bg-pink-50/20 border border-gray-200 hover:border-[#D60041]/40 rounded-2xl cursor-pointer transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm"
+                                  className="p-4 bg-white hover:bg-rose-50/20 border border-slate-200 hover:border-[#D10043]/40 rounded-xl cursor-pointer transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm"
                                 >
                                   <div className="flex items-center gap-4 min-w-0">
-                                    <div className="w-14 h-14 rounded-2xl bg-gray-50 border border-gray-200 text-center flex flex-col items-center justify-center shrink-0">
-                                      <span className="text-[10px] font-black uppercase text-gray-400">
+                                    <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-200 text-center flex flex-col items-center justify-center shrink-0">
+                                      <span className="text-xs font-semibold uppercase text-slate-400">
                                         {ev.start.toLocaleString('en-US', { month: 'short' })}
                                       </span>
-                                      <span className="text-lg font-black text-gray-900 leading-none">
+                                      <span className="text-lg font-semibold text-slate-900 leading-none">
                                         {ev.start.getDate()}
                                       </span>
                                     </div>
 
                                     <div className="truncate">
                                       <div className="flex items-center gap-2 flex-wrap">
-                                        <h5 className="text-sm font-bold text-gray-900 truncate">
+                                        <h5 className="text-sm font-semibold text-slate-900 truncate">
                                           {ev.candidate_name && !isGoogle ? ev.candidate_name : ev.title}
                                         </h5>
                                         {isGoogle ? (
-                                          <span className="bg-blue-100 text-blue-700 text-[9px] font-black px-2 py-0.5 rounded-full uppercase">Google Calendar</span>
+                                          <span className="bg-blue-100 text-blue-700 text-xs font-semibold px-2 py-0.5 rounded-full uppercase">Google Calendar</span>
                                         ) : (
                                           <>
-                                            <span className={`text-[9px] font-black px-2 py-0.5 rounded-full uppercase ${ev.status === 'COMPLETED'
+                                            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full uppercase ${ev.status === 'COMPLETED'
                                               ? 'bg-emerald-100 text-emerald-700'
                                               : ev.status === 'CANCELED' || ev.status === 'CANCELLED'
                                                 ? 'bg-rose-100 text-rose-700'
-                                                : 'bg-pink-100 text-[#D60041]'
+                                                : 'bg-rose-100 text-[#D10043]'
                                               }`}>
                                               {ev.status}
                                             </span>
                                             {readOnly && (
-                                              <span className="bg-amber-100 text-amber-800 text-[9px] font-black px-2 py-0.5 rounded-full uppercase inline-flex items-center gap-1">
+                                              <span className="bg-amber-100 text-amber-800 text-xs font-semibold px-2 py-0.5 rounded-full uppercase inline-flex items-center gap-1">
                                                 <Lock size={9} /> Read-Only ({ev.interviewer_name ? `Assigned to ${ev.interviewer_name}` : 'Other HR'})
                                               </span>
                                             )}
                                           </>
                                         )}
                                       </div>
-                                      <p className="text-xs text-gray-500 font-medium truncate mt-0.5">
+                                      <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
                                         {ev.job_title ? `${ev.job_title} • ` : ''}{ev.title}
                                       </p>
-                                      <p className="text-[11px] text-gray-400 font-semibold mt-1 flex items-center gap-1.5">
-                                        <Clock size={12} className="text-[#D60041]" />
+                                      <p className="text-xs text-slate-400 font-semibold mt-1 flex items-center gap-1.5">
+                                        <Clock size={12} className="text-[#D10043]" />
                                         {ev.isAllDay ? 'All Day Event' : `${formatEventTime(ev.start)} – ${formatEventTime(ev.end)}`}
                                       </p>
                                       {!isGoogle && (
-                                        <p className="text-[11px] text-[#D60041] font-semibold mt-1 flex items-center gap-1.5">
+                                        <p className="text-xs text-[#D10043] font-semibold mt-1 flex items-center gap-1.5">
                                           <Users size={12} /> Assigned Panelist: {isOwner ? 'You' : (ev.interviewer_name || 'Assigned HR')}
                                         </p>
                                       )}
@@ -1901,7 +1902,7 @@ const HRSchedulingPage: React.FC = () => {
                                     <button
                                       type="button"
                                       onClick={() => handleEventClick(ev)}
-                                      className="px-3.5 py-2 bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
+                                      className="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5"
                                     >
                                       {readOnly ? (
                                         <>

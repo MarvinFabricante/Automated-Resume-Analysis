@@ -13,6 +13,7 @@ import {
   useGetAvailableSlotsMutation,
   useCandidateRescheduleInterviewMutation,
 } from '../../../redux/api/apiSlice';
+import { filterFutureInterviewSlots, isPastInterviewSlot } from '../../../utils/interviewUtils';
 
 export function isInterviewMissed(interview: any): boolean {
   if (!interview) return false;
@@ -130,11 +131,8 @@ const CandidateRescheduleModal: React.FC<CandidateRescheduleModalProps> = ({
 
         if (cancelled) return;
 
-        const rawSlots = Array.isArray(res) ? res : res?.slots || [];
-        const nowMs = Date.now();
-        const futureSlots = rawSlots.filter(
-          (slot: any) => new Date(slot.start_time).getTime() > nowMs
-        );
+        const rawSlots: Array<{ start_time: string; end_time: string }> = Array.isArray(res) ? res : res?.slots || [];
+        const futureSlots = filterFutureInterviewSlots(rawSlots);
         setAvailableSlots(futureSlots);
         setAlternativeDates(!Array.isArray(res) && Array.isArray(res?.alternative_dates) ? res.alternative_dates : []);
         setAvailabilityMessage(
@@ -279,19 +277,25 @@ const CandidateRescheduleModal: React.FC<CandidateRescheduleModalProps> = ({
             ) : availableSlots.length > 0 ? (
               <div className="grid grid-cols-2 gap-2">
                 {availableSlots.map((slot) => {
-                  const isSelected = selectedSlot?.start_time === slot.start_time;
+                  const slotIsPast = isPastInterviewSlot(slot.start_time);
+                  const isSelected = !slotIsPast && selectedSlot?.start_time === slot.start_time;
                   return (
                     <button
                       key={slot.start_time}
                       type="button"
-                      onClick={() => setSelectedSlot(slot)}
-                      className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer text-center ${
-                        isSelected
-                          ? 'bg-[#D10043] text-white border-[#D10043] shadow-sm shadow-[#D10043]/25'
-                          : 'bg-white text-slate-700 border-slate-200 hover:border-[#D10043]/50 hover:bg-rose-50/40'
+                      disabled={slotIsPast}
+                      onClick={() => {
+                        if (!slotIsPast) setSelectedSlot(slot);
+                      }}
+                      className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all text-center ${
+                        slotIsPast
+                          ? 'bg-slate-100 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed line-through'
+                          : isSelected
+                          ? 'bg-[#D10043] text-white border-[#D10043] shadow-sm shadow-[#D10043]/25 cursor-pointer'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-[#D10043]/50 hover:bg-rose-50/40 cursor-pointer'
                       }`}
                     >
-                      {formatSlotTime(slot.start_time)} – {formatSlotTime(slot.end_time)}
+                      {formatSlotTime(slot.start_time)} – {formatSlotTime(slot.end_time)}{slotIsPast ? ' (Past)' : ''}
                     </button>
                   );
                 })}

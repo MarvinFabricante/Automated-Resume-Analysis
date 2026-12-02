@@ -146,11 +146,11 @@ const ScoreRing: React.FC<ScoreRingProps> = ({ score, size = 124, strokeWidth = 
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-3xl font-black text-gray-900 tracking-tight leading-none">
+        <span className="text-3xl font-semibold text-slate-900 tracking-tight leading-none">
           {Math.round(clampedScore)}
-          <span className="text-base font-bold text-gray-400">%</span>
+          <span className="text-base font-semibold text-slate-400">%</span>
         </span>
-        <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mt-1">
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 mt-1">
           ATS Score
         </span>
       </div>
@@ -190,12 +190,12 @@ const PillarBar: React.FC<PillarBarProps> = ({
       <div className="flex items-center justify-between mb-1.5">
         <div className="flex items-center gap-1.5">
           <Icon size={13} className={color} />
-          <span className="text-xs font-bold text-gray-800">{label}</span>
-          <span className="text-[10px] font-semibold text-gray-400">({weight}%)</span>
+          <span className="text-xs font-semibold text-slate-800">{label}</span>
+          <span className="text-xs font-semibold text-slate-400">({weight}%)</span>
         </div>
         <div className="flex items-baseline gap-1.5">
-          <span className={`text-xs font-black ${color}`}>{Math.round(score)}%</span>
-          <span className="text-[10px] font-semibold text-gray-400">→ {contribution} pts</span>
+          <span className={`text-xs font-semibold ${color}`}>{Math.round(score)}%</span>
+          <span className="text-xs font-semibold text-slate-400">→ {contribution} pts</span>
         </div>
       </div>
       <div className="w-full h-1.5 bg-white/80 rounded-full overflow-hidden">
@@ -217,7 +217,7 @@ interface SkillTagProps {
 const SkillTag: React.FC<SkillTagProps> = ({ skill, type }) => {
   if (type === 'matched') {
     return (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold tracking-tight bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs hover:bg-emerald-100/70 transition-colors">
+      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold tracking-tight bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs hover:bg-emerald-100/70 transition-colors">
         <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
         <span>{skill}</span>
       </span>
@@ -225,14 +225,14 @@ const SkillTag: React.FC<SkillTagProps> = ({ skill, type }) => {
   }
   if (type === 'missing') {
     return (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold tracking-tight bg-rose-50 text-rose-700 border border-rose-200 shadow-2xs hover:bg-rose-100/70 transition-colors">
+      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold tracking-tight bg-rose-50 text-rose-700 border border-rose-200 shadow-2xs hover:bg-rose-100/70 transition-colors">
         <XCircle size={13} className="text-rose-500 shrink-0" />
         <span>{skill}</span>
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-50 text-gray-700 border border-gray-200/80 hover:bg-gray-100 transition-colors">
+    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200/80 hover:bg-slate-100 transition-colors">
       <span>{skill}</span>
     </span>
   );
@@ -355,6 +355,11 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
   const candidate = fullApplication ? { ...initialCandidate, ...fullApplication } : initialCandidate;
 
   const allCandidateInterviews = mergeInterviewsById(appInterviews, emailInterviews);
+  const trackerInterviews = allCandidateInterviews.filter((iv: any) =>
+    candidateAppId != null && iv?.job_application_id != null
+      ? Number(iv.job_application_id) === Number(candidateAppId)
+      : appInterviews.includes(iv)
+  );
   const upcomingInterviews = filterAndSortUpcomingInterviews(allCandidateInterviews);
   const pastOrCompletedInterviews = allCandidateInterviews.filter((iv) => !isUpcomingInterview(iv));
   const messageLogs = extractMessageLogs(
@@ -398,7 +403,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
   const tracker = computeApplicationTracker({
     status: currentStatus,
     statusHistory,
-    interviews: allCandidateInterviews,
+    interviews: trackerInterviews,
     jobHasAssessment: jobHasAssessmentForTracker,
     createdAt: candidate.created_at || candidate.date,
     resolvedAt: candidate.resolved_at || candidate.updated_at,
@@ -613,7 +618,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
     if (l.includes('secondary') || l.includes('junior high') || l.includes('high school')) {
       return { bg: 'bg-slate-50 text-slate-700 border-slate-200', label: level || 'Secondary / High School' };
     }
-    return { bg: 'bg-gray-50 text-gray-700 border-gray-200', label: level || 'Education' };
+    return { bg: 'bg-slate-50 text-slate-700 border-slate-200', label: level || 'Education' };
   };
 
   const getEduStatusBadge = (status?: string) => {
@@ -747,18 +752,18 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
     return (
       <div
         data-testid={compact ? 'overview-recommended-positions' : 'recommendations-recommended-positions'}
-        className="bg-white border border-gray-200/80 rounded-2xl p-4 sm:p-5 space-y-3"
+        className="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-5 space-y-3"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
               <TrendingUp size={14} />
             </div>
             <div>
-              <h4 className="text-xs font-black text-gray-900 uppercase tracking-wider">
+              <h4 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
                 Recommended Positions Based on Analysis ({recommendedPositions.length})
               </h4>
-              <p className="text-[11px] text-gray-500 font-medium">
+              <p className="text-xs text-slate-500 font-medium">
                 Other active roles ranked by candidate resume fit
               </p>
             </div>
@@ -768,7 +773,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('recommendations')}
-              className="text-[11px] font-bold text-[#D60041] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#D10043] hover:underline cursor-pointer"
             >
               View All Details →
             </button>
@@ -789,25 +794,25 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h5 className="text-xs sm:text-sm font-black text-gray-900">{pos.job_title}</h5>
+                        <h5 className="text-xs sm:text-sm font-semibold text-slate-900">{pos.job_title}</h5>
                         {pos.already_applied && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                          <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                             Already Applied{pos.existing_application_status ? ` • ${pos.existing_application_status}` : ''}
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-gray-500 font-medium mt-0.5">
+                      <p className="text-xs text-slate-500 font-medium mt-0.5">
                         {[pos.department, pos.location, pos.job_id].filter(Boolean).join(' • ')}
                       </p>
                     </div>
 
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-black border shrink-0 ${tier.badgeBg} ${tier.badgeText} ${tier.badgeBorder}`}>
+                    <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border shrink-0 ${tier.badgeBg} ${tier.badgeText} ${tier.badgeBorder}`}>
                       {pct}% Match • {pos.match_level || tier.label}
                     </span>
                   </div>
 
                   {!compact && (
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                       <span className="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-100">
                         Skills {Math.round(Number(pos.skills_score ?? 0))}%
                       </span>
@@ -824,7 +829,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   )}
 
                   {pos.reason && (
-                    <p className="text-xs text-gray-600 leading-relaxed">{pos.reason}</p>
+                    <p className="text-xs text-slate-600 leading-relaxed">{pos.reason}</p>
                   )}
 
                   {matchedList.length > 0 && (
@@ -832,7 +837,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                       {matchedList.slice(0, compact ? 4 : 6).map((sk: string, idx: number) => (
                         <span
                           key={idx}
-                          className="px-2 py-0.5 rounded-lg bg-white border border-gray-200 text-[10px] font-semibold text-gray-700"
+                          className="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700"
                         >
                           {sk}
                         </span>
@@ -844,7 +849,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
             })}
           </div>
         ) : (
-          <p className="text-xs text-gray-500 italic">
+          <p className="text-xs text-slate-500 italic">
             No other active positions currently meet the match threshold based on this candidate&apos;s analysis.
           </p>
         )}
@@ -862,18 +867,18 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
         {/* Upcoming Interviews Section */}
         <div
           data-testid={compact ? 'overview-upcoming-interviews' : 'candidate-profile-interviews'}
-          className="bg-white border border-gray-200/80 rounded-2xl p-4 sm:p-5 space-y-3"
+          className="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-5 space-y-3"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-xl bg-pink-50 border border-pink-100 flex items-center justify-center text-[#D60041]">
+              <div className="w-7 h-7 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-[#D10043]">
                 <Calendar size={14} />
               </div>
               <div>
-                <h4 className="text-xs font-black text-gray-900 uppercase tracking-wider">
+                <h4 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
                   Upcoming Interviews ({upcomingInterviews.length})
                 </h4>
-                <p className="text-[11px] text-gray-500 font-medium">
+                <p className="text-xs text-slate-500 font-medium">
                   Scheduled evaluation sessions for {candidateName}
                 </p>
               </div>
@@ -883,7 +888,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('schedule_calls')}
-                className="text-[11px] font-bold text-[#D60041] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[#D10043] hover:underline cursor-pointer"
               >
                 View Full History →
               </button>
@@ -894,7 +899,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
             <div className="h-14 rounded-xl bg-slate-50 animate-pulse" />
           ) : displayedUpcoming.length === 0 ? (
             <div className="py-4 px-3 rounded-xl bg-slate-50/80 border border-slate-100 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-gray-500 font-medium">
+              <p className="text-xs text-slate-500 font-medium">
                 No upcoming interviews scheduled for this candidate yet.
               </p>
               {handleInterviewAction && (
@@ -904,7 +909,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                     onClose();
                     handleInterviewAction(candidate);
                   }}
-                  className="px-3 py-1.5 bg-[#D60041] hover:bg-[#b50037] text-white rounded-xl text-[11px] font-bold transition-colors cursor-pointer"
+                  className="px-3 py-1.5 bg-[#D10043] hover:bg-[#b00038] text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer"
                 >
                   Schedule Interview
                 </button>
@@ -920,10 +925,10 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-black text-gray-900 truncate">
+                      <span className="text-xs font-semibold text-slate-900 truncate">
                         {iv.title || 'Interview Session'}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-pink-100 text-[#D60041]">
+                      <span className="px-2 py-0.5 rounded-full text-xs font-semibold uppercase bg-rose-100 text-[#D10043]">
                         {iv.status || 'SCHEDULED'}
                       </span>
                       {(() => {
@@ -932,7 +937,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                         const isFailed = ivSmsStatus === 'FAILED';
                         return (
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase border ${isFailed
+                            className={`px-2 py-0.5 rounded-full text-xs font-semibold uppercase border ${isFailed
                               ? 'bg-rose-100 text-rose-800 border-rose-200'
                               : 'bg-emerald-100 text-emerald-800 border-emerald-200'
                               }`}
@@ -942,12 +947,12 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                         );
                       })()}
                     </div>
-                    <p className="text-[11px] text-gray-600 font-semibold flex items-center gap-1.5">
-                      <Clock size={12} className="text-[#D60041] shrink-0" />
+                    <p className="text-xs text-slate-600 font-semibold flex items-center gap-1.5">
+                      <Clock size={12} className="text-[#D10043] shrink-0" />
                       <span>{formatInterviewSlot(iv.start_time, iv.end_time)}</span>
                     </p>
                     {iv.interviewer_name && (
-                      <p className="text-[11px] text-gray-500 font-medium flex items-center gap-1.5">
+                      <p className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
                         <User size={11} className="shrink-0" />
                         <span>Interviewer: {iv.interviewer_name}</span>
                       </p>
@@ -959,7 +964,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                       href={iv.meeting_link}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-[11px] font-bold shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-semibold shrink-0"
                     >
                       <Video size={12} />
                       <span>{getJoinButtonLabel(iv.meeting_link, iv.platform)}</span>
@@ -971,20 +976,20 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
           )}
 
           {displayedPast.length > 0 && (
-            <div className="pt-2 border-t border-gray-100 space-y-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+            <div className="pt-2 border-t border-slate-100 space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Past / Completed Interviews ({displayedPast.length})
               </p>
               <div className="space-y-1.5">
                 {displayedPast.map((iv: any) => (
                   <div
                     key={iv.id}
-                    className="p-2.5 rounded-xl bg-gray-50 border border-gray-200/70 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-xs"
                   >
-                    <span className="font-bold text-gray-700">{iv.title || 'Interview Session'}</span>
+                    <span className="font-semibold text-slate-700">{iv.title || 'Interview Session'}</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-gray-500">{formatInterviewSlot(iv.start_time, iv.end_time)}</span>
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-gray-200 text-gray-700">
+                      <span className="text-xs text-slate-500">{formatInterviewSlot(iv.start_time, iv.end_time)}</span>
+                      <span className="px-2 py-0.5 rounded-full text-xs font-semibold uppercase bg-slate-200 text-slate-700">
                         {iv.status || 'COMPLETED'}
                       </span>
                     </div>
@@ -998,18 +1003,18 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
         {/* Message Logs Section (SMS & Notification Delivery Logs) */}
         <div
           data-testid={compact ? 'overview-message-logs' : 'candidate-profile-message-logs'}
-          className="bg-white border border-gray-200/80 rounded-2xl p-4 sm:p-5 space-y-3"
+          className="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-5 space-y-3"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
                 <MessageSquare size={14} />
               </div>
               <div>
-                <h4 className="text-xs font-black text-gray-900 uppercase tracking-wider">
+                <h4 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
                   Message Logs ({messageLogs.length})
                 </h4>
-                <p className="text-[11px] text-gray-500 font-medium">
+                <p className="text-xs text-slate-500 font-medium">
                   SMS interview notifications, backup text alerts, and delivery status
                 </p>
               </div>
@@ -1017,13 +1022,13 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
 
             <div className="flex items-center gap-1.5 flex-wrap">
               {queuedSmsCount > 0 && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
                   <CheckCircle2 size={12} className="text-emerald-600" />
                   <span>SMS Queued ({queuedSmsCount})</span>
                 </span>
               )}
               {failedSmsCount > 0 && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-rose-50 text-rose-700 border border-rose-200">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold uppercase bg-rose-50 text-rose-700 border border-rose-200">
                   <AlertTriangle size={12} className="text-rose-600" />
                   <span>SMS Failed ({failedSmsCount})</span>
                 </span>
@@ -1034,7 +1039,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
           {isLoadingHistory ? (
             <div className="h-14 rounded-xl bg-slate-50 animate-pulse" />
           ) : displayedMessages.length === 0 ? (
-            <div className="py-4 px-3 rounded-xl bg-slate-50/80 border border-slate-100 text-xs text-gray-500 font-medium">
+            <div className="py-4 px-3 rounded-xl bg-slate-50/80 border border-slate-100 text-xs text-slate-500 font-medium">
               No SMS or notification messages recorded for this candidate yet.
             </div>
           ) : (
@@ -1052,11 +1057,11 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   >
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-black text-gray-900">
+                        <span className="font-semibold text-slate-900">
                           {msg.label}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase border ${msg.channel === 'SMS'
+                          className={`px-2 py-0.5 rounded-full text-xs font-semibold uppercase border ${msg.channel === 'SMS'
                             ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
                             : 'bg-sky-100 text-sky-800 border-sky-200'
                             }`}
@@ -1064,7 +1069,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                           {msg.channel}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase border inline-flex items-center gap-1 ${isFailed
+                          className={`px-2 py-0.5 rounded-full text-xs font-semibold uppercase border inline-flex items-center gap-1 ${isFailed
                             ? 'bg-rose-100 text-rose-800 border-rose-200'
                             : 'bg-emerald-100 text-emerald-800 border-emerald-200'
                             }`}
@@ -1073,17 +1078,17 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                           <span>{msg.status || (msg.channel === 'SMS' ? 'QUEUED' : 'DELIVERED')}</span>
                         </span>
                       </div>
-                      <p className="text-[11px] text-gray-500 font-medium">
+                      <p className="text-xs text-slate-500 font-medium">
                         To {msg.recipient}
                         {msg.interview_title ? ` • ${msg.interview_title}` : ''}
                       </p>
                       {msg.details && (
-                        <p className={`text-[11px] leading-relaxed ${isFailed ? 'text-rose-700 font-medium' : 'text-gray-600'}`}>
+                        <p className={`text-xs leading-relaxed ${isFailed ? 'text-rose-700 font-medium' : 'text-slate-600'}`}>
                           {msg.details}
                         </p>
                       )}
                     </div>
-                    <span className="text-[10px] text-gray-400 font-mono shrink-0">
+                    <span className="text-xs text-slate-400 font-mono shrink-0">
                       {formatUtcLogTimestamp(msg.created_at)}
                     </span>
                   </div>
@@ -1110,17 +1115,17 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
         onClick={handleUserEngagement}
         onMouseMove={handleUserEngagement}
         onKeyDown={handleUserEngagement}
-        className="bg-white w-full max-w-6xl max-h-[96vh] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-250 border border-gray-100"
+        className="bg-white w-full max-w-6xl max-h-[96vh] sm:max-h-[92vh] rounded-xl sm:rounded-xl shadow-lg overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-250 border border-slate-100"
       >
 
         {/* ═══════ TOP HEADER ═══════ */}
-        <header className="px-4 sm:px-6 py-3.5 border-b border-gray-100 flex flex-wrap justify-between items-center bg-white sticky top-0 z-20 shrink-0 gap-3">
+        <header className="px-4 sm:px-6 py-3.5 border-b border-slate-100 flex flex-wrap justify-between items-center bg-white sticky top-0 z-20 shrink-0 gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {/* Header Badge */}
             <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-100 border border-slate-200/80 rounded-xl shrink-0">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               <User size={14} className="text-slate-700" />
-              <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider">Application Details</span>
+              <span className="text-xs font-semibold text-slate-800 uppercase tracking-wider">Application Details</span>
             </div>
 
             {/* Source Tag */}
@@ -1130,26 +1135,26 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
               const origin = candidate.import_origin || fullApplication?.import_origin;
               return (
                 <span
-                  className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold border ${isImp
+                  className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold border ${isImp
                     ? 'bg-amber-50 text-amber-800 border-amber-200'
                     : 'bg-slate-100 text-slate-700 border-slate-200'
                     }`}
                   title={isImp ? `Imported resume: ${origin || 'Walk-in'}` : 'Online application'}
                 >
                   <span>{isImp ? 'Imported' : 'Online'}</span>
-                  {isImp && origin && <span className="text-[10px] opacity-75">• {origin}</span>}
+                  {isImp && origin && <span className="text-xs opacity-75">• {origin}</span>}
                 </span>
               );
             })()}
 
             {/* Status Selector & Controls */}
             {onUpdateStatus && (
-              <div className="flex items-center gap-2 pl-2 border-l border-gray-200 flex-wrap">
-                <span className="hidden md:inline text-[10px] font-bold text-gray-400 uppercase tracking-wider">Status:</span>
+              <div className="flex items-center gap-2 pl-2 border-l border-slate-200 flex-wrap">
+                <span className="hidden md:inline text-xs font-semibold text-slate-400 uppercase tracking-wider">Status:</span>
                 {isWithdrawn ? (
                   <span
                     data-testid="hr-withdrawn-badge"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-semibold"
                   >
                     Withdrawn
                   </span>
@@ -1157,7 +1162,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   <select
                     value={selectStatusValue}
                     onChange={(e) => onUpdateStatus(candidate.id, e.target.value)}
-                    className="px-2.5 py-1 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-xl text-xs font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 cursor-pointer transition-colors"
+                    className="px-2.5 py-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 cursor-pointer transition-colors"
                   >
                     {[
                       'Submitted',
@@ -1196,7 +1201,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                     }}
                     disabled={isUndoing}
                     title={`Undo automatic status change (revert to ${statusHistory[0]?.old_status})`}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl transition-colors cursor-pointer"
                   >
                     <RotateCcw size={12} className={isUndoing ? "animate-spin" : ""} />
                     <span>Undo auto ({statusHistory[0]?.old_status})</span>
@@ -1208,9 +1213,9 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   type="button"
                   onClick={() => setShowStatusHistory(!showStatusHistory)}
                   title="View Status Change History"
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-xl border transition-colors cursor-pointer ${showStatusHistory
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-xl border transition-colors cursor-pointer ${showStatusHistory
                     ? 'bg-rose-50 text-rose-700 border-rose-200'
-                    : 'bg-gray-50 text-gray-600 hover:bg-gray-100 border-gray-200'
+                    : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border-slate-200'
                     }`}
                 >
                   <History size={12} />
@@ -1225,7 +1230,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
             <button
               onClick={handlePrint}
               title="Print or Save Report"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
             >
               <Printer size={13} />
               <span>Print</span>
@@ -1234,7 +1239,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
             <button
               onClick={onClose}
               aria-label="Close Analysis Modal"
-              className="p-1.5 sm:p-2 hover:bg-gray-100 rounded-xl transition-colors text-gray-400 hover:text-gray-700 cursor-pointer"
+              className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-lg transition-colors text-slate-400 hover:text-slate-700 cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -1243,48 +1248,48 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
 
         {/* Status History Slide-down Drawer */}
         {showStatusHistory && (
-          <div className="bg-slate-50 border-b border-gray-200 px-6 py-4 animate-in slide-in-from-top duration-200">
+          <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 animate-in slide-in-from-top duration-200">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <History size={16} className="text-gray-700" />
-                <h4 className="text-sm font-bold text-gray-900">Application Status Audit History</h4>
-                <span className="text-xs text-gray-500">Every manual and automatic status update is logged below.</span>
+                <History size={16} className="text-slate-700" />
+                <h4 className="text-sm font-semibold text-slate-900">Application Status Audit History</h4>
+                <span className="text-xs text-slate-500">Every manual and automatic status update is logged below.</span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowStatusHistory(false)}
-                className="text-gray-400 hover:text-gray-600 p-1 rounded-lg cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
 
             {tracker.skippedStageKeys.length > 0 && (
-              <div className="mb-3 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-[11px] text-slate-600 font-medium">
+              <div className="mb-3 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-600 font-medium">
                 Stages before the current stage are marked completed on the timeline ({tracker.skippedStageKeys.map((k) => k === 'shortlisted' ? 'Shortlisted' : k === 'under_review' ? 'Under Review' : k).join(', ')} — Skipped by HR).
               </div>
             )}
 
             {statusHistory.length === 0 ? (
-              <p className="text-xs text-gray-500 italic py-2">No status history recorded yet.</p>
+              <p className="text-xs text-slate-500 italic py-2">No status history recorded yet.</p>
             ) : (
               <div className="space-y-2 max-h-48 overflow-y-auto pr-2">
                 {statusHistory.map((item: any, idx: number) => (
-                  <div key={item.id || idx} className="bg-white border border-gray-200 rounded-xl p-3 flex items-center justify-between gap-4 text-xs">
+                  <div key={item.id || idx} className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-4 text-xs">
                     <div className="flex items-center gap-3">
                       <div className="flex items-center gap-2 font-semibold">
-                        <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-700">{item.old_status}</span>
-                        <span className="text-gray-400">→</span>
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">{item.old_status}</span>
+                        <span className="text-slate-400">→</span>
                         <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">{item.new_status}</span>
                       </div>
-                      <span className="text-gray-400">•</span>
-                      <span className="text-gray-600 font-medium">{item.reason || item.change_type}</span>
-                      <span className="text-gray-400">•</span>
-                      <span className="text-gray-400">{item.changed_by}</span>
+                      <span className="text-slate-400">•</span>
+                      <span className="text-slate-600 font-medium">{item.reason || item.change_type}</span>
+                      <span className="text-slate-400">•</span>
+                      <span className="text-slate-400">{item.changed_by}</span>
                     </div>
 
                     <div className="flex items-center gap-3 shrink-0">
-                      <span className="text-gray-400">{new Date(item.created_at).toLocaleString()}</span>
+                      <span className="text-slate-400">{new Date(item.created_at).toLocaleString()}</span>
                       {item.can_undo && (
                         <button
                           type="button"
@@ -1297,7 +1302,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                             }
                           }}
                           disabled={isUndoing}
-                          className="px-2 py-1 text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg transition-colors cursor-pointer"
+                          className="px-2 py-1 text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg transition-colors cursor-pointer"
                         >
                           Undo
                         </button>
@@ -1311,13 +1316,13 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
         )}
 
         {/* ═══════ MOBILE TAB SWITCHER ═══════ */}
-        <div className="flex md:hidden border-b border-gray-200 bg-gray-50/90 p-1.5 gap-1 shrink-0 overflow-x-auto scrollbar-none">
+        <div className="flex md:hidden border-b border-slate-200 bg-slate-50/90 p-1.5 gap-1 shrink-0 overflow-x-auto scrollbar-none">
           <button
             type="button"
             onClick={() => { setActiveTab('dossier'); handleUserEngagement(); }}
-            className={`px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap cursor-pointer ${activeTab === 'dossier'
-              ? 'bg-white text-[#D60041] shadow-xs'
-              : 'text-gray-600 hover:text-gray-900'
+            className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all whitespace-nowrap cursor-pointer ${activeTab === 'dossier'
+              ? 'bg-white text-[#D10043] shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
               }`}
           >
             Profile
@@ -1327,14 +1332,14 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
               key={tab.id}
               type="button"
               onClick={() => { setActiveTab(tab.id); handleUserEngagement(); }}
-              className={`px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${activeTab === tab.id
-                ? 'bg-white text-[#D60041] shadow-xs'
-                : 'text-gray-600 hover:text-gray-900'
+              className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${activeTab === tab.id
+                ? 'bg-white text-[#D10043] shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
                 }`}
             >
               <span>{tab.label}</span>
               {tab.count !== undefined && (
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${activeTab === tab.id ? 'bg-pink-50 text-[#D60041]' : 'bg-gray-200 text-gray-600'
+                <span className={`px-1.5 py-0.2 rounded-full text-xs font-semibold ${activeTab === tab.id ? 'bg-rose-50 text-[#D10043]' : 'bg-slate-200 text-slate-600'
                   }`}>
                   {tab.count}
                 </span>
@@ -1352,52 +1357,52 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
           {/* ─── LEFT DOSSIER SIDEBAR ─── */}
           <aside
             onScroll={handleUserEngagement}
-            className={`w-full md:w-[320px] bg-gradient-to-b from-slate-50/80 via-white to-slate-50/50 border-b md:border-b-0 md:border-r border-gray-200/80 p-5 sm:p-6 md:overflow-y-auto shrink-0 ${activeTab === 'dossier' ? 'block' : 'hidden md:block'
+            className={`w-full md:w-[320px] bg-gradient-to-b from-slate-50/80 via-white to-slate-50/50 border-b md:border-b-0 md:border-r border-slate-200/80 p-5 sm:p-6 md:overflow-y-auto shrink-0 ${activeTab === 'dossier' ? 'block' : 'hidden md:block'
               }`}
           >
             {/* Candidate Identity */}
             <div className="text-center mb-6">
-              <div className="relative w-20 h-20 rounded-2xl overflow-hidden border-4 border-white shadow-md mx-auto mb-3 bg-pink-50">
+              <div className="relative w-20 h-20 rounded-xl overflow-hidden border-4 border-white shadow-sm mx-auto mb-3 bg-rose-50">
                 {candidate.profileImage ? (
                   <img src={getAssetUrl(candidate.profileImage)} alt={candidateName} className="w-full h-full object-cover" />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-[#D60041] text-2xl font-black bg-gradient-to-br from-pink-100 to-rose-50">
+                  <div className="w-full h-full flex items-center justify-center text-[#D10043] text-2xl font-semibold bg-gradient-to-br from-rose-100 to-rose-50">
                     {candidateName.charAt(0)}
                   </div>
                 )}
               </div>
-              <h2 className="text-lg font-black text-gray-900 tracking-tight leading-snug">{candidateName}</h2>
-              <p className="text-xs text-[#D60041] font-bold mt-0.5 flex items-center justify-center gap-1">
+              <h2 className="text-lg font-semibold text-slate-900 tracking-tight leading-snug">{candidateName}</h2>
+              <p className="text-xs text-[#D10043] font-semibold mt-0.5 flex items-center justify-center gap-1">
                 <Briefcase size={12} />
                 <span>{candidateRole}</span>
               </p>
               {candidateDept && (
-                <p className="text-[11px] text-gray-500 font-medium">{candidateDept}</p>
+                <p className="text-xs text-slate-500 font-medium">{candidateDept}</p>
               )}
             </div>
 
             {/* Multi-Application Status Indicator & Other Applications (REQ083 & REQ086) */}
             {fullApplication?.is_flagged_for_review && (
               <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-xl text-left">
-                <div className="flex items-center gap-1.5 text-xs font-black text-rose-800">
-                  <AlertTriangle size={14} className="text-[#D60041] shrink-0" />
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-800">
+                  <AlertTriangle size={14} className="text-[#D10043] shrink-0" />
                   <span>Flagged for Review (REQ086)</span>
                 </div>
-                <p className="text-[11px] text-rose-700 mt-1 font-medium leading-relaxed">
+                <p className="text-xs text-rose-700 mt-1 font-medium leading-relaxed">
                   {fullApplication.review_flag_reason || "Candidate was accepted/hired for another role."}
                 </p>
               </div>
             )}
 
             {fullApplication?.other_applications && fullApplication.other_applications.length > 0 && (
-              <div className="mb-6 p-3 bg-white rounded-2xl border border-gray-100 shadow-2xs text-left">
+              <div className="mb-6 p-3 bg-white rounded-xl border border-slate-100 shadow-2xs text-left">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-gray-500 flex items-center gap-1">
-                    <Building2 size={11} className="text-[#D60041]" />
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                    <Building2 size={11} className="text-[#D10043]" />
                     <span>Other Applications ({fullApplication.other_applications.length})</span>
                   </span>
                   {fullApplication.has_other_active_applications && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9px] font-extrabold uppercase">
+                    <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold uppercase">
                       Active Multi-App
                     </span>
                   )}
@@ -1406,10 +1411,10 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   {fullApplication.other_applications.map((oa: any) => (
                     <div key={oa.id} className="p-2 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
                       <div className="min-w-0 pr-2">
-                        <p className="font-bold text-gray-800 truncate text-[11px]">{oa.job_title}</p>
-                        <span className="text-[10px] text-gray-400">Match: {oa.match_score ?? 'N/A'}%</span>
+                        <p className="font-semibold text-slate-800 truncate text-xs">{oa.job_title}</p>
+                        <span className="text-xs text-slate-400">Match: {oa.match_score ?? 'N/A'}%</span>
                       </div>
-                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase shrink-0 ${oa.is_active ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-gray-100 text-gray-500'
+                      <span className={`px-1.5 py-0.5 rounded text-xs font-semibold uppercase shrink-0 ${oa.is_active ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-slate-100 text-slate-500'
                         }`}>
                         {oa.status}
                       </span>
@@ -1420,23 +1425,23 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
             )}
 
             {/* Score Ring Section */}
-            <div className="flex flex-col items-center mb-6 p-4 bg-white rounded-2xl border border-gray-100 shadow-2xs">
+            <div className="flex flex-col items-center mb-6 p-4 bg-white rounded-xl border border-slate-100 shadow-2xs">
               <ScoreRing score={matchScore} />
               <div className="mt-3 text-center">
-                <span className={`inline-block px-3 py-1 rounded-full text-xs font-black border ${fitTier.badgeBg} ${fitTier.badgeText} ${fitTier.badgeBorder}`}>
+                <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold border ${fitTier.badgeBg} ${fitTier.badgeText} ${fitTier.badgeBorder}`}>
                   {fitTier.label}
                 </span>
                 {(fullApplication?.below_minimum_proceeded || candidate?.below_minimum_proceeded || fullApplication?.eligibility_flag || candidate?.eligibility_flag) && (
-                  <div className="mt-2 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-900">
+                  <div className="mt-2 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
                     <p>{fullApplication?.eligibility_flag || candidate?.eligibility_flag || 'Below minimum – applicant chose to proceed'}</p>
                     {(fullApplication?.below_minimum_acknowledged_at || candidate?.below_minimum_acknowledged_at) && (
-                      <p className="text-[10px] font-normal text-amber-700 mt-0.5">
+                      <p className="text-xs font-normal text-amber-700 mt-0.5">
                         Acknowledged {new Date(fullApplication?.below_minimum_acknowledged_at || candidate?.below_minimum_acknowledged_at).toLocaleString()}
                       </p>
                     )}
                   </div>
                 )}
-                <p className="text-[10px] text-gray-400 font-semibold mt-1">
+                <p className="text-xs text-slate-400 font-semibold mt-1">
                   {candidate.ai_powered ? "AI + ATS Hybrid Analysis" : "ATS Automated Rule Analysis"}
                 </p>
               </div>
@@ -1445,8 +1450,8 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
             {/* Performance Pillars Matrix */}
             <div className="space-y-2.5 mb-6">
               <div className="flex items-center justify-between px-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Pillar Scoring Breakdown</span>
-                <span className="text-[10px] font-bold text-gray-500">Weight</span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Pillar Scoring Breakdown</span>
+                <span className="text-xs font-semibold text-slate-500">Weight</span>
               </div>
 
               <PillarBar
@@ -1507,24 +1512,24 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
             </div>
 
             {/* Candidate Contact Snapshot */}
-            <div className="p-3.5 bg-white rounded-2xl border border-gray-100 shadow-2xs space-y-2.5 mb-6 text-xs text-gray-600">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">Contact & Dossier</p>
+            <div className="p-3.5 bg-white rounded-xl border border-slate-100 shadow-2xs space-y-2.5 mb-6 text-xs text-slate-600">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Contact & Dossier</p>
 
               <div className="flex items-start gap-2.5">
-                <MapPin size={14} className="text-gray-400 shrink-0 mt-0.5" />
+                <MapPin size={14} className="text-slate-400 shrink-0 mt-0.5" />
                 <span className="font-medium break-words">{candidateLocation}</span>
               </div>
 
               <div className="flex items-start justify-between group">
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <Mail size={14} className="text-gray-400 shrink-0 mt-0.5" />
-                  <span className="font-medium break-all text-gray-800">{candidateEmail}</span>
+                  <Mail size={14} className="text-slate-400 shrink-0 mt-0.5" />
+                  <span className="font-medium break-all text-slate-800">{candidateEmail}</span>
                 </div>
                 {candidateEmail && candidateEmail !== "Not provided" && (
                   <button
                     onClick={() => handleCopy(candidateEmail, 'email')}
                     title="Copy Email"
-                    className="p-1 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-700 transition-colors shrink-0 ml-1 cursor-pointer"
+                    className="p-1 hover:bg-slate-100 rounded text-slate-400 hover:text-slate-700 transition-colors shrink-0 ml-1 cursor-pointer"
                   >
                     {copiedField === 'email' ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
                   </button>
@@ -1533,14 +1538,14 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
 
               <div className="flex items-start justify-between group">
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <Phone size={14} className="text-gray-400 shrink-0 mt-0.5" />
-                  <span className="font-medium break-words text-gray-800">{candidatePhone}</span>
+                  <Phone size={14} className="text-slate-400 shrink-0 mt-0.5" />
+                  <span className="font-medium break-words text-slate-800">{candidatePhone}</span>
                 </div>
                 {candidatePhone && candidatePhone !== "Not provided" && (
                   <button
                     onClick={() => handleCopy(candidatePhone, 'phone')}
                     title="Copy Phone"
-                    className="p-1 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-700 transition-colors shrink-0 ml-1 cursor-pointer"
+                    className="p-1 hover:bg-slate-100 rounded text-slate-400 hover:text-slate-700 transition-colors shrink-0 ml-1 cursor-pointer"
                   >
                     {copiedField === 'phone' ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
                   </button>
@@ -1548,9 +1553,9 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
               </div>
 
               {candidateCompany && candidateCompany !== "Not provided" && (
-                <div className="flex items-start gap-2.5 pt-1 border-t border-gray-100">
-                  <Building2 size={14} className="text-gray-400 shrink-0 mt-0.5" />
-                  <span className="font-medium break-words text-gray-600">Prev: {candidateCompany}</span>
+                <div className="flex items-start gap-2.5 pt-1 border-t border-slate-100">
+                  <Building2 size={14} className="text-slate-400 shrink-0 mt-0.5" />
+                  <span className="font-medium break-words text-slate-600">Prev: {candidateCompany}</span>
                 </div>
               )}
             </div>
@@ -1561,7 +1566,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowMessageModal(true)}
-                  className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold transition-all shadow-xs active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <MessageSquare size={14} />
                   <span>Message applicant</span>
@@ -1575,7 +1580,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                     onClose();
                     handleInterviewAction(candidate);
                   }}
-                  className="w-full py-2.5 px-4 bg-[#D60041] hover:bg-[#b50037] text-white rounded-xl text-xs font-bold transition-all shadow-xs hover:shadow-md hover:shadow-pink-500/20 active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-2.5 px-4 bg-[#D10043] hover:bg-[#b00038] text-white rounded-xl text-xs font-semibold transition-all shadow-xs hover:shadow-sm hover:shadow-rose-500/20 active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Calendar size={14} />
                   <span>Schedule Interview</span>
@@ -1595,7 +1600,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                     link.click();
                     document.body.removeChild(link);
                   }}
-                  className="w-full py-2.5 px-4 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-2.5 px-4 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Download size={14} />
                   <span>Download Resume</span>
@@ -1603,7 +1608,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
               ) : (
                 <button
                   disabled
-                  className="w-full py-2.5 px-4 bg-gray-100 text-gray-400 rounded-xl text-xs font-bold cursor-not-allowed flex items-center justify-center gap-2 border border-gray-200"
+                  className="w-full py-2.5 px-4 bg-slate-100 text-slate-400 rounded-lg text-xs font-semibold cursor-not-allowed flex items-center justify-center gap-2 border border-slate-200"
                 >
                   <Download size={14} />
                   <span>Resume Unavailable</span>
@@ -1616,7 +1621,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
           <main className="flex-1 flex flex-col min-w-0 bg-white">
 
             {/* Desktop Navigation Tabs */}
-            <div className="hidden md:flex border-b border-gray-200 bg-gray-50/60 px-6 pt-3 gap-2 shrink-0 overflow-x-auto scrollbar-none">
+            <div className="hidden md:flex border-b border-slate-200 bg-slate-50/60 px-6 pt-3 gap-2 shrink-0 overflow-x-auto scrollbar-none">
               {tabs.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
@@ -1625,15 +1630,15 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`pb-3 px-3 text-xs font-bold flex items-center gap-2 transition-all relative cursor-pointer border-b-2 ${isActive
-                      ? 'border-[#D60041] text-[#D60041]'
-                      : 'border-transparent text-gray-500 hover:text-gray-800 hover:border-gray-300'
+                    className={`pb-3 px-3 text-xs font-semibold flex items-center gap-2 transition-all relative cursor-pointer border-b-2 ${isActive
+                      ? 'border-[#D10043] text-[#D10043]'
+                      : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
                       }`}
                   >
                     <Icon size={14} />
                     <span>{tab.label}</span>
                     {tab.count !== undefined && (
-                      <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${isActive ? 'bg-pink-100 text-[#D60041]' : 'bg-gray-200 text-gray-600'
+                      <span className={`px-1.5 py-0.2 rounded-full text-xs font-semibold ${isActive ? 'bg-rose-100 text-[#D10043]' : 'bg-slate-200 text-slate-600'
                         }`}>
                         {tab.count}
                       </span>
@@ -1657,15 +1662,15 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   <ApplicationStageTracker tracker={tracker} audience="hr" compact />
 
                   {/* Hero Match Verdict Banner */}
-                  <div className="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-5 rounded-2xl shadow-md border border-slate-700/50">
+                  <div className="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-5 rounded-xl shadow-sm border border-slate-700/50">
                     <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                       <div className="flex items-center gap-2">
                         <div className="p-1.5 bg-emerald-500/20 rounded-lg border border-emerald-500/30">
                           <Target size={16} className="text-emerald-400" />
                         </div>
                         <div>
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">ATS Verdict & Score Formulation</span>
-                          <h3 className="text-base font-black text-white">
+                          <span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">ATS Verdict & Score Formulation</span>
+                          <h3 className="text-base font-semibold text-white">
                             {fitTier.label} • {matchScore}% Overall Match
                           </h3>
                         </div>
@@ -1678,24 +1683,24 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                     <div className="space-y-2 pt-2 border-t border-white/10 text-xs">
                       {candidate.ai_powered ? (
                         <p className="font-mono text-slate-200">
-                          Hybrid Analysis = ATS Rules &amp; NLP Grounding <span className="text-blue-400 font-bold">60%</span> + Semantic AI <span className="text-emerald-400 font-bold">40%</span>
+                          Hybrid Analysis = ATS Rules &amp; NLP Grounding <span className="text-blue-400 font-semibold">60%</span> + Semantic AI <span className="text-emerald-400 font-semibold">40%</span>
                         </p>
                       ) : (
                         <p className="text-slate-200 font-semibold">
                           Match based on: Skills {wSkillsPct}%, Experience {wExpPct}%, Education {wEduPct}%, Certifications {wCertsPct}%, Completeness {wCompPct}%
                         </p>
                       )}
-                      <p className="text-slate-300 text-[11px]">
+                      <p className="text-slate-300 text-xs">
                         Criterion Weights: Skills {wSkillsPct}% · Experience {wExpPct}% · Education {wEduPct}% · Certifications {wCertsPct}% · Completeness {wCompPct}%
                       </p>
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300 bg-white/5 px-3 py-2 rounded-xl border border-white/10">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300 bg-white/5 px-3 py-2 rounded-xl border border-white/10">
                         <span className="font-semibold text-slate-200">Weighted Contribution:</span>
-                        <span className="font-mono font-bold text-emerald-400">
+                        <span className="font-mono font-semibold text-emerald-400">
                           Skills ({skillsScore}% × {wSkillsPct}% = {skillsContribution} pts) + Experience ({experienceScore}% × {wExpPct}% = {experienceContribution} pts) + Education ({educationScore}% × {wEduPct}% = {educationContribution} pts) + Certifications ({Math.round(rawCertsNumeric)}% × {wCertsPct}% = {certsContribution} pts) + Completeness ({completenessScore}% × {wCompPct}% = {compContribution} pts) = {calculatedContributionTotal}%
                         </span>
                       </div>
                       {candidate.ai_powered && (
-                        <p className="text-slate-400 text-[11px]">
+                        <p className="text-slate-400 text-xs">
                           Combines deterministic ATS rule validation (verified tenure, Philippine degree hierarchy, applicant confirmations) with semantic AI evaluation and detailed score derivation below.
                         </p>
                       )}
@@ -1704,79 +1709,79 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
 
                   {/* Quick Highlight Metrics Strip */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="bg-blue-50/60 border border-blue-100 p-3.5 rounded-2xl">
+                    <div className="bg-blue-50/60 border border-blue-100 p-3.5 rounded-xl">
                       <div className="flex items-center justify-between text-blue-700 mb-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider">Skills Score</span>
+                        <span className="text-xs font-semibold uppercase tracking-wider">Skills Score</span>
                         <Zap size={14} />
                       </div>
-                      <p className="text-xl font-black text-blue-900">{skillsScore}%</p>
-                      <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(skillsStatus).badgeClass}`}>
+                      <p className="text-xl font-semibold text-blue-900">{skillsScore}%</p>
+                      <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${getCriterionStatusBadgeStyle(skillsStatus).badgeClass}`}>
                         {skillsStatus}
                       </span>
                     </div>
 
-                    <div className="bg-purple-50/60 border border-purple-100 p-3.5 rounded-2xl">
+                    <div className="bg-purple-50/60 border border-purple-100 p-3.5 rounded-xl">
                       <div className="flex items-center justify-between text-purple-700 mb-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider">Experience</span>
+                        <span className="text-xs font-semibold uppercase tracking-wider">Experience</span>
                         <Briefcase size={14} />
                       </div>
-                      <p className="text-xl font-black text-purple-900">{experienceScore}%</p>
-                      <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(expStatus).badgeClass}`}>
+                      <p className="text-xl font-semibold text-purple-900">{experienceScore}%</p>
+                      <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${getCriterionStatusBadgeStyle(expStatus).badgeClass}`}>
                         {expStatus}
                       </span>
                     </div>
 
-                    <div className="bg-amber-50/60 border border-amber-100 p-3.5 rounded-2xl">
+                    <div className="bg-amber-50/60 border border-amber-100 p-3.5 rounded-xl">
                       <div className="flex items-center justify-between text-amber-700 mb-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider">Education</span>
+                        <span className="text-xs font-semibold uppercase tracking-wider">Education</span>
                         <GraduationCap size={14} />
                       </div>
-                      <p className="text-xl font-black text-amber-900">{educationScore}%</p>
-                      <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(eduStatus).badgeClass}`}>
+                      <p className="text-xl font-semibold text-amber-900">{educationScore}%</p>
+                      <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${getCriterionStatusBadgeStyle(eduStatus).badgeClass}`}>
                         {eduStatus}
                       </span>
                     </div>
 
-                    <div className="bg-rose-50/60 border border-rose-100 p-3.5 rounded-2xl">
+                    <div className="bg-rose-50/60 border border-rose-100 p-3.5 rounded-xl">
                       <div className="flex items-center justify-between text-rose-700 mb-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider">Certifications</span>
+                        <span className="text-xs font-semibold uppercase tracking-wider">Certifications</span>
                         <Award size={14} />
                       </div>
-                      <p className="text-xl font-black text-rose-900">
+                      <p className="text-xl font-semibold text-rose-900">
                         {Math.round(rawCertsNumeric)}%
                       </p>
-                      <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(certsStatus).badgeClass}`}>
+                      <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${getCriterionStatusBadgeStyle(certsStatus).badgeClass}`}>
                         {certsStatus}
                       </span>
                     </div>
                   </div>
 
                   {/* AI Comprehensive Assessment Narrative & Percentage Derivation */}
-                  <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 space-y-2.5">
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-5 space-y-2.5">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-2">
-                        <Sparkles size={16} className="text-[#D60041]" />
-                        <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
+                        <Sparkles size={16} className="text-[#D10043]" />
+                        <h4 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
                           Executive Assessment &amp; Score Derivation
                         </h4>
                       </div>
                       {candidate.ai_powered && (
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
                           AI Powered Analysis
                         </span>
                       )}
                     </div>
-                    <p className="text-xs sm:text-sm text-gray-700 font-medium leading-relaxed whitespace-pre-line break-words">
+                    <p className="text-xs sm:text-sm text-slate-700 font-medium leading-relaxed whitespace-pre-line break-words">
                       {candidate.ai_summary || fallbackAssessment || "The candidate's resume was evaluated against the job description requirements using automated criteria matching."}
                     </p>
                   </div>
 
                   {/* Detailed Pillar-by-Pillar Score Reasoning (Zero Truncation) */}
                   {(candidate.skills_reason || candidate.experience_reason || candidate.education_reason || candidate.certifications_reason) && (
-                    <div className="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3">
+                    <div className="bg-white border border-slate-200/80 rounded-xl p-5 space-y-3">
                       <div className="flex items-center gap-2">
-                        <Target size={15} className="text-[#D60041]" />
-                        <h4 className="text-xs font-black text-gray-900 uppercase tracking-wider">
+                        <Target size={15} className="text-[#D10043]" />
+                        <h4 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
                           How Each Criterion Contributed to {matchScore}%
                         </h4>
                       </div>
@@ -1823,12 +1828,12 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                           .map((pillar) => (
                             <div key={pillar.title} className={`p-3.5 rounded-xl border ${pillar.accent} space-y-1.5`}>
                               <div className="flex items-center justify-between gap-2 flex-wrap">
-                                <span className="text-xs font-black text-slate-900">{pillar.title}</span>
+                                <span className="text-xs font-semibold text-slate-900">{pillar.title}</span>
                                 <div className="flex items-center gap-1.5">
-                                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-white text-slate-800 border border-slate-200">
+                                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white text-slate-800 border border-slate-200">
                                     {pillar.score}% · +{pillar.contribution} pts ({pillar.weight}% wt)
                                   </span>
-                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(pillar.status).badgeClass}`}>
+                                  <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${getCriterionStatusBadgeStyle(pillar.status).badgeClass}`}>
                                     {pillar.status}
                                   </span>
                                 </div>
@@ -1845,10 +1850,10 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   {/* Side-by-Side: Key Strengths vs Gaps / Red Flags */}
                   <div className="grid md:grid-cols-2 gap-4">
                     {/* Strengths */}
-                    <div className="bg-emerald-50/50 border border-emerald-200/80 rounded-2xl p-4 sm:p-5">
+                    <div className="bg-emerald-50/50 border border-emerald-200/80 rounded-xl p-4 sm:p-5">
                       <div className="flex items-center gap-2 mb-3">
                         <CheckCircle2 size={16} className="text-emerald-600" />
-                        <h4 className="text-xs font-black text-emerald-900 uppercase tracking-wider">
+                        <h4 className="text-xs font-semibold text-emerald-900 uppercase tracking-wider">
                           Key Strengths & Qualifications
                         </h4>
                       </div>
@@ -1859,7 +1864,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                           (eduStatus === 'Meets requirement' || eduStatus === 'Exceeds requirement') ? candidate.education_reason : "",
                           (certsStatus === 'Meets requirement' || certsStatus === 'Exceeds requirement') ? candidate.certifications_reason : ""
                         ].filter(Boolean).slice(0, 4)).map((item, i) => (
-                          <div key={i} className="flex items-start gap-2 text-xs text-gray-700 leading-relaxed bg-white/80 p-2.5 rounded-xl border border-emerald-100">
+                          <div key={i} className="flex items-start gap-2 text-xs text-slate-700 leading-relaxed bg-white/80 p-2.5 rounded-xl border border-emerald-100">
                             <CheckCircle size={14} className="text-emerald-500 shrink-0 mt-0.5" />
                             <span>{item}</span>
                           </div>
@@ -1868,10 +1873,10 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                     </div>
 
                     {/* Gaps / Risks */}
-                    <div className="bg-rose-50/50 border border-rose-200/80 rounded-2xl p-4 sm:p-5">
+                    <div className="bg-rose-50/50 border border-rose-200/80 rounded-xl p-4 sm:p-5">
                       <div className="flex items-center gap-2 mb-3">
                         <AlertTriangle size={16} className="text-rose-600" />
-                        <h4 className="text-xs font-black text-rose-900 uppercase tracking-wider">
+                        <h4 className="text-xs font-semibold text-rose-900 uppercase tracking-wider">
                           Critical Gaps & Attention Areas
                         </h4>
                       </div>
@@ -1882,7 +1887,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                           (eduStatus === 'Does not meet' || eduStatus === 'Partially meets') && candidate.education_reason ? candidate.education_reason : "",
                           (certsStatus === 'Does not meet' || certsStatus === 'Partially meets') && candidate.certifications_reason ? candidate.certifications_reason : ""
                         ].filter(Boolean).slice(0, 4)).map((item, i) => (
-                          <div key={i} className="flex items-start gap-2 text-xs text-gray-700 leading-relaxed bg-white/80 p-2.5 rounded-xl border border-rose-100">
+                          <div key={i} className="flex items-start gap-2 text-xs text-slate-700 leading-relaxed bg-white/80 p-2.5 rounded-xl border border-rose-100">
                             <AlertTriangle size={14} className="text-rose-500 shrink-0 mt-0.5" />
                             <span>{item}</span>
                           </div>
@@ -1892,13 +1897,13 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   </div>
 
                   {/* Core Candidate Expertise Chips */}
-                  <div className="p-4 bg-gray-50/80 rounded-2xl border border-gray-100">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-2.5">
+                  <div className="p-4 bg-slate-50/80 rounded-xl border border-slate-100">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2.5">
                       Extracted Candidate Competencies ({candidateSkills.length})
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {candidateSkills.map((skill, i) => (
-                        <span key={i} className="px-2.5 py-1 bg-white border border-gray-200 rounded-xl text-xs font-semibold text-gray-700 shadow-2xs">
+                        <span key={i} className="px-2.5 py-1 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 shadow-2xs">
                           {skill}
                         </span>
                       ))}
@@ -1913,12 +1918,12 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
               {/* ══════════ TAB 1B: INTERVIEWS & CALL LOGS ══════════ */}
               {(activeTab === 'schedule_calls' || activeTab === 'all') && (
                 <div className="space-y-6 animate-in fade-in duration-150 pt-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-100">
                     <div>
-                      <h3 className="text-sm font-black text-gray-900 uppercase tracking-tight">
+                      <h3 className="text-sm font-semibold text-slate-900 uppercase tracking-tight">
                         Interview Schedule, Voice Call & Message History
                       </h3>
-                      <p className="text-xs text-gray-500 font-medium">
+                      <p className="text-xs text-slate-500 font-medium">
                         Upcoming interviews, historical sessions, automated AI call logs, and SMS message logs
                       </p>
                     </div>
@@ -1931,30 +1936,30 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
               {/* ══════════ TAB 2: SKILLS GAP ANALYSIS ══════════ */}
               {(activeTab === 'skills' || activeTab === 'all') && (
                 <div className="space-y-6 animate-in fade-in duration-150 pt-2">
-                  <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-100">
                     <div className="flex items-center gap-2.5">
                       <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
                         <Zap size={16} />
                       </div>
                       <div>
-                        <h3 className="text-sm font-black text-gray-900 uppercase tracking-tight">Skills Alignment & Gap Analysis</h3>
+                        <h3 className="text-sm font-semibold text-slate-900 uppercase tracking-tight">Skills Alignment & Gap Analysis</h3>
                         <p className="text-xs text-blue-600 font-semibold">{skillsScore}% Score — Contributes {wSkillsPct}% to overall match</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold">
+                      <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-semibold">
                         {matchedSkills.length} Confirmed
                       </span>
                       {(candidate.requirement_evaluations || []).filter(
                         (r: any) => r.field === 'skills' && (r.status === 'Not confirmed' || r.status === 'Possible match')
                       ).length > 0 && (
-                          <span className="px-2.5 py-1 bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold">
+                          <span className="px-2.5 py-1 bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold">
                             {(candidate.requirement_evaluations || []).filter(
                               (r: any) => r.field === 'skills' && (r.status === 'Not confirmed' || r.status === 'Possible match')
                             ).length} Not confirmed
                           </span>
                         )}
-                      <span className="px-2.5 py-1 bg-rose-50 text-rose-700 border border-rose-200 rounded-lg text-xs font-bold">
+                      <span className="px-2.5 py-1 bg-rose-50 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold">
                         {missingSkills.length} Missing
                       </span>
                     </div>
@@ -1966,10 +1971,10 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                     confirmedAt={candidate.created_at || candidate.date}
                   />
                   {/* Matched Skills Found */}
-                  <div className="bg-emerald-50/40 border border-emerald-100 rounded-2xl p-5">
+                  <div className="bg-emerald-50/40 border border-emerald-100 rounded-xl p-5">
                     <div className="flex items-center gap-2 mb-3">
                       <CheckCircle2 size={16} className="text-emerald-600" />
-                      <h4 className="text-xs font-black text-emerald-900 uppercase tracking-wider">
+                      <h4 className="text-xs font-semibold text-emerald-900 uppercase tracking-wider">
                         Confirmed Skills ({matchedSkills.length})
                       </h4>
                     </div>
@@ -1980,22 +1985,22 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                         ))}
                       </div>
                     ) : (
-                      <p className="text-xs text-gray-500 italic bg-white/80 p-3 rounded-xl border border-emerald-100">
+                      <p className="text-xs text-slate-500 italic bg-white/80 p-3 rounded-xl border border-emerald-100">
                         No direct match found between the extracted resume skills and the explicit JD requirements.
                       </p>
                     )}
                   </div>
 
                   {/* Missing / Gap Skills */}
-                  <div className="bg-rose-50/40 border border-rose-100 rounded-2xl p-5">
+                  <div className="bg-rose-50/40 border border-rose-100 rounded-xl p-5">
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <div className="flex items-center gap-2">
                         <XCircle size={16} className="text-rose-600" />
-                        <h4 className="text-xs font-black text-rose-900 uppercase tracking-wider">
+                        <h4 className="text-xs font-semibold text-rose-900 uppercase tracking-wider">
                           Missing Required Skills ({missingSkills.length})
                         </h4>
                       </div>
-                      <span className="text-[10px] font-bold text-rose-600 bg-white/80 px-2 py-0.5 rounded-md border border-rose-200">
+                      <span className="text-xs font-semibold text-rose-600 bg-white/80 px-2 py-0.5 rounded-md border border-rose-200">
                         High Priority Gaps
                       </span>
                     </div>
@@ -2006,7 +2011,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                             <SkillTag key={idx} skill={skill} type="missing" />
                           ))}
                         </div>
-                        <p className="text-[11px] text-rose-700 font-medium">
+                        <p className="text-xs text-rose-700 font-medium">
                           These technical competencies were specified in the job posting but were not identified in the candidate's resume.
                         </p>
                       </div>
@@ -2029,12 +2034,12 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   </div>
 
                   {/* Full Candidate Skills Inventory */}
-                  <div className="bg-gray-50/80 border border-gray-100 rounded-2xl p-5">
+                  <div className="bg-slate-50/80 border border-slate-100 rounded-xl p-5">
                     <div className="flex items-center justify-between gap-2 mb-3">
-                      <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+                      <h4 className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
                         All Extracted Resume Skills ({candidateSkills.length})
                       </h4>
-                      <span className="text-[10px] text-gray-400 font-semibold">Parsed by NLP engine</span>
+                      <span className="text-xs text-slate-400 font-semibold">Parsed by NLP engine</span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {candidateSkills.map((skill, idx) => {
@@ -2043,8 +2048,8 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                           <span
                             key={idx}
                             className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${isMatched
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 font-bold'
-                              : 'bg-white text-gray-700 border-gray-200'
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 font-semibold'
+                              : 'bg-white text-slate-700 border-slate-200'
                               }`}
                           >
                             {skill}
@@ -2055,8 +2060,8 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   </div>
 
                   {/* Skills Assessment Justification */}
-                  <div className="p-4 bg-white rounded-xl border border-gray-200 text-xs text-gray-600">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">ATS Evaluation Notes</p>
+                  <div className="p-4 bg-white rounded-xl border border-slate-200 text-xs text-slate-600">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">ATS Evaluation Notes</p>
                     <p className="font-medium leading-relaxed">
                       {candidate.skills_reason || "Skills match was evaluated based on keyword matching, synonyms, and contextual role relevance."}
                     </p>
@@ -2067,15 +2072,15 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
               {/* ══════════ TAB 3: WORK HISTORY & EXPERIENCE ══════════ */}
               {(activeTab === 'experience' || activeTab === 'all') && (
                 <div className="space-y-6 animate-in fade-in duration-150 pt-2">
-                  <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-100">
                     <div className="flex items-center gap-2.5">
                       <div className="w-8 h-8 rounded-xl bg-purple-50 border border-purple-200 flex items-center justify-center text-purple-600">
                         <Briefcase size={16} />
                       </div>
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-sm font-black text-gray-900 uppercase tracking-tight">Work Experience & Role History</h3>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(expStatus).badgeClass}`}>
+                          <h3 className="text-sm font-semibold text-slate-900 uppercase tracking-tight">Work Experience & Role History</h3>
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${getCriterionStatusBadgeStyle(expStatus).badgeClass}`}>
                             {expStatus}
                           </span>
                         </div>
@@ -2085,7 +2090,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
 
                     <div className="flex items-center gap-2">
                       {candidate.total_experience_months ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-purple-50 text-purple-700 rounded-full border border-purple-200 text-xs font-bold">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-purple-50 text-purple-700 rounded-full border border-purple-200 text-xs font-semibold">
                           <Clock size={12} className="text-purple-600" />
                           {formatMonths(candidate.total_experience_months)} Total
                         </span>
@@ -2095,10 +2100,10 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
 
                   {/* Experience Gap Warning Callout */}
                   {candidate.experience_gaps && (
-                    <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
+                    <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
                       <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
                       <div>
-                        <h4 className="text-xs font-bold text-amber-900 uppercase tracking-wider">Experience Tenure Gap</h4>
+                        <h4 className="text-xs font-semibold text-amber-900 uppercase tracking-wider">Experience Tenure Gap</h4>
                         <p className="text-xs text-amber-800 font-medium mt-0.5">{candidate.experience_gaps}</p>
                       </div>
                     </div>
@@ -2114,50 +2119,50 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                         return (
                           <div
                             key={idx}
-                            className="bg-white rounded-2xl border border-gray-200 p-5 shadow-2xs hover:border-purple-200 hover:shadow-xs transition-all relative pl-6"
+                            className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-purple-200 hover:shadow-xs transition-all relative pl-6"
                           >
                             {/* Visual Timeline Marker */}
                             <div className="absolute left-0 top-6 bottom-6 w-1 bg-purple-200 rounded-r"></div>
 
                             <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
                               <div>
-                                <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                                <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
                                   <span>{exp.job_title}</span>
                                   {badge && (
-                                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${badge.bg}`}>
+                                    <span className={`px-2 py-0.5 rounded-md text-xs font-semibold border ${badge.bg}`}>
                                       {badge.label}
                                     </span>
                                   )}
                                 </h4>
                                 {exp.raw_job_title && exp.raw_job_title.toLowerCase() !== exp.job_title.toLowerCase() && (
-                                  <p className="text-xs text-gray-400 italic">
+                                  <p className="text-xs text-slate-400 italic">
                                     Resume title: "{exp.raw_job_title}"
                                   </p>
                                 )}
                               </div>
 
                               <div className="text-right">
-                                <span className="text-xs font-bold text-gray-700">
+                                <span className="text-xs font-semibold text-slate-700">
                                   {[exp.start_date, exp.end_date || 'Present'].filter(Boolean).join(' – ')}
                                 </span>
                                 {durationFormatted && (
-                                  <p className="text-[10px] font-semibold text-purple-600">
+                                  <p className="text-xs font-semibold text-purple-600">
                                     {durationFormatted}
                                   </p>
                                 )}
                               </div>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600 mb-3">
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 mb-3">
                               {exp.company_name && (
-                                <div className="flex items-center gap-1.5 font-medium text-gray-700">
-                                  <Building2 size={13} className="text-gray-400" />
+                                <div className="flex items-center gap-1.5 font-medium text-slate-700">
+                                  <Building2 size={13} className="text-slate-400" />
                                   <span>{exp.company_name}</span>
                                 </div>
                               )}
                               {exp.location && (
-                                <div className="flex items-center gap-1.5 text-gray-500">
-                                  <MapPin size={12} className="text-gray-400" />
+                                <div className="flex items-center gap-1.5 text-slate-500">
+                                  <MapPin size={12} className="text-slate-400" />
                                   <span>{exp.location}</span>
                                 </div>
                               )}
@@ -2165,13 +2170,13 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
 
                             {/* Duties */}
                             {exp.responsibilities && exp.responsibilities.length > 0 && (
-                              <div className="mt-3 pt-3 border-t border-gray-100">
-                                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
+                              <div className="mt-3 pt-3 border-t border-slate-100">
+                                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
                                   Key Responsibilities & Achievements
                                 </p>
                                 <ul className="space-y-1.5">
                                   {exp.responsibilities.map((duty: string, dIdx: number) => (
-                                    <li key={dIdx} className="text-xs text-gray-600 flex items-start gap-2 leading-relaxed">
+                                    <li key={dIdx} className="text-xs text-slate-600 flex items-start gap-2 leading-relaxed">
                                       <span className="text-purple-500 mt-1 shrink-0">•</span>
                                       <span>{duty}</span>
                                     </li>
@@ -2184,17 +2189,17 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                       })}
                     </div>
                   ) : (
-                    <div className="bg-gray-50/80 rounded-2xl border border-gray-100 p-5">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Extracted Relevance</p>
-                      <p className="text-xs text-gray-700 font-medium leading-relaxed bg-white p-4 rounded-xl border border-gray-100">
+                    <div className="bg-slate-50/80 rounded-xl border border-slate-100 p-5">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Extracted Relevance</p>
+                      <p className="text-xs text-slate-700 font-medium leading-relaxed bg-white p-4 rounded-xl border border-slate-100">
                         {candidate.relevant_experience || candidate.relevance || "No structured work experience entries were detected in the resume."}
                       </p>
                     </div>
                   )}
 
                   {/* Justification */}
-                  <div className="p-4 bg-white rounded-xl border border-gray-200 text-xs text-gray-600">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">Experience Evaluation Assessment</p>
+                  <div className="p-4 bg-white rounded-xl border border-slate-200 text-xs text-slate-600">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Experience Evaluation Assessment</p>
                     <p className="font-medium leading-relaxed">
                       {candidate.experience_reason || "Experience was evaluated against required role seniority, duration, and industry keywords."}
                     </p>
@@ -2205,15 +2210,15 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
               {/* ══════════ TAB 4: EDUCATION & CREDENTIALS ══════════ */}
               {(activeTab === 'education' || activeTab === 'all') && (
                 <div className="space-y-6 animate-in fade-in duration-150 pt-2">
-                  <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-100">
                     <div className="flex items-center gap-2.5">
                       <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
                         <GraduationCap size={16} />
                       </div>
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-sm font-black text-gray-900 uppercase tracking-tight">Academic Background & Professional Licenses</h3>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(eduStatus).badgeClass}`}>
+                          <h3 className="text-sm font-semibold text-slate-900 uppercase tracking-tight">Academic Background & Professional Licenses</h3>
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${getCriterionStatusBadgeStyle(eduStatus).badgeClass}`}>
                             {eduStatus}
                           </span>
                         </div>
@@ -2224,7 +2229,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                     </div>
 
                     {candidate.highest_educational_attainment && (
-                      <span className="px-3 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-xs font-bold">
+                      <span className="px-3 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-xs font-semibold">
                         {candidate.highest_educational_attainment}
                       </span>
                     )}
@@ -2232,10 +2237,10 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
 
                   {/* Manual Review Notice for Unrecognized Education Text */}
                   {eduStatus === 'Needs manual review' && (
-                    <div className="bg-indigo-50/80 border border-indigo-200 rounded-2xl p-4 flex items-start gap-3">
+                    <div className="bg-indigo-50/80 border border-indigo-200 rounded-xl p-4 flex items-start gap-3">
                       <AlertTriangle size={16} className="text-indigo-600 shrink-0 mt-0.5" />
                       <div>
-                        <h4 className="text-xs font-bold text-indigo-900 uppercase tracking-wider">Education Needs Manual Review</h4>
+                        <h4 className="text-xs font-semibold text-indigo-900 uppercase tracking-wider">Education Needs Manual Review</h4>
                         <p className="text-xs text-indigo-800 font-medium mt-0.5 leading-relaxed">
                           {candidate.education_reason || "Automated scoring assigned a neutral score because this education credential could not be normalized automatically. Please verify the candidate's educational background manually."}
                         </p>
@@ -2244,16 +2249,16 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   )}
 
                   {/* Qualification Comparison Card */}
-                  <div className="grid sm:grid-cols-2 gap-3 bg-slate-50 border border-slate-200 p-4 rounded-2xl">
-                    <div className="bg-white p-3.5 rounded-xl border border-gray-200">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Required by Job</span>
-                      <p className="text-sm font-black text-gray-900 mt-1">
+                  <div className="grid sm:grid-cols-2 gap-3 bg-slate-50 border border-slate-200 p-4 rounded-xl">
+                    <div className="bg-white p-3.5 rounded-xl border border-slate-200">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Required by Job</span>
+                      <p className="text-sm font-semibold text-slate-900 mt-1">
                         {candidate.required_degree || "Standard Requirements"}
                       </p>
                     </div>
-                    <div className="bg-white p-3.5 rounded-xl border border-gray-200">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Candidate Attainment</span>
-                      <p className="text-sm font-black text-gray-900 mt-1">
+                    <div className="bg-white p-3.5 rounded-xl border border-slate-200">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Candidate Attainment</span>
+                      <p className="text-sm font-semibold text-slate-900 mt-1">
                         {candidate.candidate_degree || candidate.degree || "Declared Attainment"}
                       </p>
                     </div>
@@ -2262,7 +2267,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   {/* Structured Education History */}
                   {candidate.education_entries && candidate.education_entries.length > 0 ? (
                     <div className="space-y-3">
-                      <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+                      <h4 className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
                         Educational Institutions & Degrees ({candidate.education_entries.length})
                       </h4>
                       {candidate.education_entries.map((edu: any, idx: number) => {
@@ -2274,28 +2279,28 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                         return (
                           <div
                             key={idx}
-                            className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 shadow-2xs hover:border-amber-200 transition-all"
+                            className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-2xs hover:border-amber-200 transition-all"
                           >
                             <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${levelBadge.bg}`}>
+                                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${levelBadge.bg}`}>
                                   {levelBadge.label}
                                 </span>
                                 {edu.status && (
-                                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${statusBadge.bg}`}>
+                                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${statusBadge.bg}`}>
                                     {statusBadge.label}
                                   </span>
                                 )}
                               </div>
                               {yearsDisplay && (
-                                <div className="text-right flex items-center gap-1 text-xs font-semibold text-gray-600">
-                                  <Calendar size={12} className="text-gray-400" />
+                                <div className="text-right flex items-center gap-1 text-xs font-semibold text-slate-600">
+                                  <Calendar size={12} className="text-slate-400" />
                                   <span>{yearsDisplay}</span>
                                 </div>
                               )}
                             </div>
 
-                            {displayDegree && <h5 className="text-sm font-bold text-gray-900">{displayDegree}</h5>}
+                            {displayDegree && <h5 className="text-sm font-semibold text-slate-900">{displayDegree}</h5>}
 
                             {edu.major_or_specialization && (
                               <p className="text-xs text-amber-700 font-medium mt-0.5">
@@ -2303,16 +2308,16 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                               </p>
                             )}
 
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600 mt-2">
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 mt-2">
                               {edu.institution_name && (
-                                <div className="flex items-center gap-1.5 font-medium text-gray-700">
-                                  <Building2 size={13} className="text-gray-400" />
+                                <div className="flex items-center gap-1.5 font-medium text-slate-700">
+                                  <Building2 size={13} className="text-slate-400" />
                                   <span>{edu.institution_name}</span>
                                 </div>
                               )}
                               {edu.location && (
-                                <div className="flex items-center gap-1.5 text-gray-500">
-                                  <MapPin size={12} className="text-gray-400" />
+                                <div className="flex items-center gap-1.5 text-slate-500">
+                                  <MapPin size={12} className="text-slate-400" />
                                   <span>{edu.location}</span>
                                 </div>
                               )}
@@ -2328,11 +2333,11 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <div className="flex items-center gap-2">
                         <Award size={16} className="text-rose-600" />
-                        <h4 className="text-xs font-black text-rose-900 uppercase tracking-wider">
+                        <h4 className="text-xs font-semibold text-rose-900 uppercase tracking-wider">
                           Licenses, Eligibility & Government Credentials
                         </h4>
                       </div>
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
                         {extractedCertifications.length} Credential{extractedCertifications.length === 1 ? '' : 's'}
                       </span>
                     </div>
@@ -2344,31 +2349,31 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                           return (
                             <div
                               key={idx}
-                              className="bg-white p-4 rounded-xl border border-gray-200 shadow-2xs hover:border-rose-200 transition-colors"
+                              className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs hover:border-rose-200 transition-colors"
                             >
                               <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
                                 <div className="flex items-center gap-1.5">
-                                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${catBadge.bg}`}>
+                                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${catBadge.bg}`}>
                                     {catBadge.label}
                                   </span>
                                   {c.status && (
-                                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200">
+                                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200">
                                       {c.status}
                                     </span>
                                   )}
                                 </div>
                                 {c.issue_date && (
-                                  <span className="text-xs font-semibold text-gray-500">{c.issue_date}</span>
+                                  <span className="text-xs font-semibold text-slate-500">{c.issue_date}</span>
                                 )}
                               </div>
 
-                              <h5 className="text-sm font-bold text-gray-900">{c.canonical_name || c}</h5>
+                              <h5 className="text-sm font-semibold text-slate-900">{c.canonical_name || c}</h5>
 
-                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600 mt-2">
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 mt-2">
                                 {c.issuing_organization && (
-                                  <div className="flex items-center gap-1 text-gray-600">
+                                  <div className="flex items-center gap-1 text-slate-600">
                                     <ShieldCheck size={13} className="text-rose-500" />
-                                    <span>Issuer: <strong className="text-gray-800">{c.issuing_organization}</strong></span>
+                                    <span>Issuer: <strong className="text-slate-800">{c.issuing_organization}</strong></span>
                                   </div>
                                 )}
                                 {c.credential_id_or_details && (
@@ -2380,20 +2385,20 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                         })}
                       </div>
                     ) : (
-                      <div className="bg-gray-50 p-5 rounded-2xl border border-gray-200/80 text-center">
-                        <Award size={24} className="text-gray-300 mx-auto mb-2" />
-                        <p className="text-xs font-bold text-gray-700">No Government Licenses or Certifications Detected</p>
-                        <p className="text-[11px] text-gray-400 mt-0.5">Resume does not list PRC licenses, TESDA NC certificates, or safety accreditations.</p>
+                      <div className="bg-slate-50 p-5 rounded-xl border border-slate-200/80 text-center">
+                        <Award size={24} className="text-slate-300 mx-auto mb-2" />
+                        <p className="text-xs font-semibold text-slate-700">No Government Licenses or Certifications Detected</p>
+                        <p className="text-xs text-slate-400 mt-0.5">Resume does not list PRC licenses, TESDA NC certificates, or safety accreditations.</p>
                       </div>
                     )}
                   </div>
 
                   {/* Justification */}
                   <div className="grid sm:grid-cols-2 gap-3">
-                    <div className="p-4 bg-white rounded-xl border border-gray-200 text-xs text-gray-600">
+                    <div className="p-4 bg-white rounded-xl border border-slate-200 text-xs text-slate-600">
                       <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Education Assessment Rationale</p>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(eduStatus).badgeClass}`}>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Education Assessment Rationale</p>
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${getCriterionStatusBadgeStyle(eduStatus).badgeClass}`}>
                           {eduStatus}
                         </span>
                       </div>
@@ -2402,10 +2407,10 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                       </p>
                     </div>
 
-                    <div className="p-4 bg-white rounded-xl border border-gray-200 text-xs text-gray-600">
+                    <div className="p-4 bg-white rounded-xl border border-slate-200 text-xs text-slate-600">
                       <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Certifications Assessment Rationale</p>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCriterionStatusBadgeStyle(certsStatus).badgeClass}`}>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Certifications Assessment Rationale</p>
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${getCriterionStatusBadgeStyle(certsStatus).badgeClass}`}>
                           {certsStatus}
                         </span>
                       </div>
@@ -2420,12 +2425,12 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
               {/* ══════════ TAB 5: RECOMMENDATIONS ══════════ */}
               {(activeTab === 'recommendations' || activeTab === 'all') && (
                 <div className="space-y-6 animate-in fade-in duration-150 pt-2">
-                  <div className="flex items-center gap-2.5 pb-2 border-b border-gray-100">
+                  <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100">
                     <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
                       <Lightbulb size={16} />
                     </div>
                     <div>
-                      <h3 className="text-sm font-black text-gray-900 uppercase tracking-tight">AI Screening & Interview Recommendations</h3>
+                      <h3 className="text-sm font-semibold text-slate-900 uppercase tracking-tight">AI Screening & Interview Recommendations</h3>
                       <p className="text-xs text-emerald-600 font-semibold">Actionable insights to probe qualifications during interview</p>
                     </div>
                   </div>
@@ -2433,12 +2438,12 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   <div className="space-y-3">
                     {recommendations.length > 0 ? (
                       recommendations.map((rec, i) => (
-                        <div key={i} className="flex items-start gap-3 bg-emerald-50/40 p-4 rounded-2xl border border-emerald-100">
-                          <div className="flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs font-black shrink-0 mt-0.5">
+                        <div key={i} className="flex items-start gap-3 bg-emerald-50/40 p-4 rounded-xl border border-emerald-100">
+                          <div className="flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs font-semibold shrink-0 mt-0.5">
                             {i + 1}
                           </div>
                           <div>
-                            <p className="text-xs sm:text-sm text-gray-800 font-medium leading-relaxed">
+                            <p className="text-xs sm:text-sm text-slate-800 font-medium leading-relaxed">
                               {rec}
                             </p>
                           </div>
@@ -2447,40 +2452,40 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                     ) : (
                       <div className="space-y-3">
                         {missingSkills.length > 0 && (
-                          <div className="flex items-start gap-3 bg-emerald-50/40 p-4 rounded-2xl border border-emerald-100">
-                            <div className="flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs font-black shrink-0 mt-0.5">
+                          <div className="flex items-start gap-3 bg-emerald-50/40 p-4 rounded-xl border border-emerald-100">
+                            <div className="flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs font-semibold shrink-0 mt-0.5">
                               1
                             </div>
-                            <p className="text-xs sm:text-sm text-gray-800 font-medium leading-relaxed">
+                            <p className="text-xs sm:text-sm text-slate-800 font-medium leading-relaxed">
                               Probe practical familiarity and onboarding needs for missing required skills: {missingSkills.slice(0, 5).join(', ')}.
                             </p>
                           </div>
                         )}
                         {candidate.experience_gaps && (
-                          <div className="flex items-start gap-3 bg-emerald-50/40 p-4 rounded-2xl border border-emerald-100">
-                            <div className="flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs font-black shrink-0 mt-0.5">
+                          <div className="flex items-start gap-3 bg-emerald-50/40 p-4 rounded-xl border border-emerald-100">
+                            <div className="flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs font-semibold shrink-0 mt-0.5">
                               {missingSkills.length > 0 ? 2 : 1}
                             </div>
-                            <p className="text-xs sm:text-sm text-gray-800 font-medium leading-relaxed">
+                            <p className="text-xs sm:text-sm text-slate-800 font-medium leading-relaxed">
                               Evaluate whether hands-on projects or transferable training offset the experience gap ({candidate.experience_gaps}).
                             </p>
                           </div>
                         )}
                         {missingSkills.length === 0 && !candidate.experience_gaps && (
                           <>
-                            <div className="flex items-start gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                              <div className="flex items-center justify-center w-6 h-6 rounded-lg bg-[#D60041] text-white text-xs font-black shrink-0 mt-0.5">
+                            <div className="flex items-start gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                              <div className="flex items-center justify-center w-6 h-6 rounded-lg bg-[#D10043] text-white text-xs font-semibold shrink-0 mt-0.5">
                                 1
                               </div>
-                              <p className="text-xs text-gray-700 font-medium leading-relaxed">
+                              <p className="text-xs text-slate-700 font-medium leading-relaxed">
                                 Cross-examine experience claims and validate hands-on proficiency in core role competencies during technical interviewing.
                               </p>
                             </div>
-                            <div className="flex items-start gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                              <div className="flex items-center justify-center w-6 h-6 rounded-lg bg-[#D60041] text-white text-xs font-black shrink-0 mt-0.5">
+                            <div className="flex items-start gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                              <div className="flex items-center justify-center w-6 h-6 rounded-lg bg-[#D10043] text-white text-xs font-semibold shrink-0 mt-0.5">
                                 2
                               </div>
-                              <p className="text-xs text-gray-700 font-medium leading-relaxed">
+                              <p className="text-xs text-slate-700 font-medium leading-relaxed">
                                 Verify employment dates, academic credentials, and required licenses if the candidate advances to final selection.
                               </p>
                             </div>
@@ -2504,7 +2509,9 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                       candidate.job || fullApplication?.job
                         ? Boolean(
                             candidate.job?.assessment_form_url ||
-                              fullApplication?.job?.assessment_form_url
+                              fullApplication?.job?.assessment_form_url ||
+                              candidate.job?.job_has_assessment ||
+                              fullApplication?.job?.job_has_assessment
                           )
                         : true
                     }
@@ -2535,8 +2542,8 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
             </div>
 
             {/* ═══════ FOOTER ═══════ */}
-            <footer className="p-3.5 sm:p-5 border-t border-gray-200 bg-slate-50/80 flex flex-wrap sm:flex-nowrap justify-between items-center gap-3 shrink-0">
-              <div className="text-[11px] text-gray-400 font-medium">
+            <footer className="p-3.5 sm:p-5 border-t border-slate-200 bg-slate-50/80 flex flex-wrap sm:flex-nowrap justify-between items-center gap-3 shrink-0">
+              <div className="text-xs text-slate-400 font-medium">
                 Application #{candidate.id} • Evaluated by Mariwasa ATS
               </div>
 
@@ -2544,7 +2551,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-100 transition-all cursor-pointer"
+                  className="px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-100 transition-all cursor-pointer"
                 >
                   Close
                 </button>
@@ -2553,7 +2560,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowMessageModal(true)}
-                    className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
+                    className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <MessageSquare size={14} />
                     <span>Message applicant</span>
@@ -2567,7 +2574,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                       onClose();
                       handleInterviewAction(candidate);
                     }}
-                    className="px-4 py-2 bg-[#D60041] hover:bg-[#b50037] text-white rounded-xl text-xs font-bold transition-all shadow-xs hover:shadow-md hover:shadow-pink-500/20 active:scale-[0.98] inline-flex items-center justify-center gap-2 cursor-pointer"
+                    className="px-4 py-2 bg-[#D10043] hover:bg-[#b00038] text-white rounded-xl text-xs font-semibold transition-all shadow-xs hover:shadow-sm hover:shadow-rose-500/20 active:scale-[0.98] inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Calendar size={14} />
                     <span>Schedule Interview</span>

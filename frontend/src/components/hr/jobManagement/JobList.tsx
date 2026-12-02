@@ -48,11 +48,11 @@ const JobList: React.FC<JobListProps> = ({
 }) => {
   if (jobs.length === 0) {
     return (
-      <div className="text-center py-14 sm:py-20 px-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs">
+      <div className="text-center py-14 sm:py-20 px-4 bg-white rounded-xl border border-slate-200/90 shadow-2xs">
         <div className="w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center mx-auto mb-3.5 border border-slate-200/70">
           <Search className="w-5 h-5 text-slate-400" />
         </div>
-        <h4 className="text-base font-bold text-slate-900">No matching positions found</h4>
+        <h4 className="text-base font-semibold text-slate-900">No matching positions found</h4>
         <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">
           Try adjusting your search query, status tab, or department filters.
         </p>
@@ -60,7 +60,7 @@ const JobList: React.FC<JobListProps> = ({
           <button
             type="button"
             onClick={onResetFilters}
-            className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+            className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
           >
             <RotateCcw size={13} />
             <span>Reset all filters</span>
@@ -72,11 +72,11 @@ const JobList: React.FC<JobListProps> = ({
 
   if (viewMode === 'table') {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50/90 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <tr className="bg-slate-50/90 border-b border-slate-200/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
                 <th className="py-3 px-5">Position & Code</th>
                 <th className="py-3 px-4">Department & Location</th>
                 <th className="py-3 px-4">Compensation</th>
@@ -111,7 +111,7 @@ const JobList: React.FC<JobListProps> = ({
                       >
                         {jobTitle}
                       </button>
-                      <span className="text-[11px] font-mono text-slate-400">
+                      <span className="text-xs font-mono text-slate-400">
                         {jobId}
                         {jobType ? ` • ${jobType}` : ''}
                       </span>
@@ -119,7 +119,7 @@ const JobList: React.FC<JobListProps> = ({
 
                     <td className="py-3.5 px-4 text-xs text-slate-600 min-w-[160px]">
                       <div className="font-medium text-slate-800">{job.department || '—'}</div>
-                      <div className="text-[11px] text-slate-400 truncate max-w-[190px]">
+                      <div className="text-xs text-slate-400 truncate max-w-[190px]">
                         {job.location || '—'}
                       </div>
                     </td>
@@ -143,7 +143,7 @@ const JobList: React.FC<JobListProps> = ({
                     >
                       <div className="flex flex-col gap-1.5">
                         <span
-                          className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
+                          className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
                             isCustomWeights ? 'text-[#D10043]' : 'text-slate-600'
                           }`}
                         >
@@ -166,7 +166,7 @@ const JobList: React.FC<JobListProps> = ({
 
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
                           job.is_active
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
                             : 'bg-slate-100 text-slate-600 border-slate-200'

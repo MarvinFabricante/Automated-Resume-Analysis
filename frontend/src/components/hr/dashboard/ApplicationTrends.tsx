@@ -9,10 +9,12 @@ import {
 import { useGetDashboardTrendsQuery } from '../../../redux/api/apiSlice';
 import { exportToCSV } from '../../../utils/exportUtils';
 import {
+  categorizeApplicationStatus,
   computeAverageMatchScore,
   computeDepartmentDistribution,
   computePositionDistribution,
   computeSkillsDistribution,
+  computeStatusCounts,
   extractAppUtcDateIso,
 } from '../../../utils/hrAnalytics';
 
@@ -52,7 +54,7 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
   return (
     <div
       data-testid={testId}
-      className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between"
+      className="bg-white border border-slate-200/80 rounded-xl p-5 sm:p-6 shadow-xs flex flex-col justify-between"
     >
       <div className="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-100">
         <div>
@@ -76,7 +78,7 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
           {visibleItems.map((item: any, idx: number) => (
             <div key={idx} className="space-y-1">
               <div className="flex items-center justify-between text-xs gap-2">
-                <span className="font-bold text-slate-800 truncate">{item.label}</span>
+                <span className="font-semibold text-slate-800 truncate">{item.label}</span>
                 <span className="font-semibold text-slate-900 shrink-0">{renderValue(item)}</span>
               </div>
               <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
@@ -91,7 +93,7 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
             <button
               type="button"
               onClick={() => setExpanded((prev) => !prev)}
-              className="w-full pt-2 text-xs font-bold text-[#D60041] hover:underline text-center cursor-pointer"
+              className="w-full pt-2 text-xs font-semibold text-[#D10043] hover:underline text-center cursor-pointer"
             >
               {expanded ? `Show top ${initialLimit}` : `Show all ${items.length} items`}
             </button>
@@ -176,11 +178,11 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
         if (!dateBreakdown[dStr]) {
           dateBreakdown[dStr] = { pending: 0, reviewed: 0, accepted: 0, rejected: 0 };
         }
-        const st = (app.status || 'pending').toLowerCase();
-        if (dateBreakdown[dStr][st] !== undefined) {
-          dateBreakdown[dStr][st] += 1;
+        const bucket = categorizeApplicationStatus(app.status);
+        if (bucket === 'withdrawn') {
+          dateBreakdown[dStr].rejected += 1;
         } else {
-          dateBreakdown[dStr].pending += 1;
+          dateBreakdown[dStr][bucket] += 1;
         }
       });
     }
@@ -306,25 +308,17 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
   );
 
   const statusDistributionData = useMemo(() => {
-    let pending = appStats?.pending ?? 0;
-    let reviewed = appStats?.reviewed ?? 0;
-    let accepted = appStats?.accepted ?? 0;
-    let rejected = (appStats?.rejected ?? 0) + (appStats?.archived ?? 0);
-
-    if (applications && applications.length > 0) {
-      pending = applications.filter((a: any) => (a.status || '').toUpperCase() === 'PENDING').length;
-      reviewed = applications.filter((a: any) => ['REVIEWED', 'TECHNICAL INTERVIEW', 'FINAL INTERVIEW'].includes((a.status || '').toUpperCase())).length;
-      accepted = applications.filter((a: any) => (a.status || '').toUpperCase() === 'ACCEPTED').length;
-      rejected = applications.filter((a: any) => ['REJECTED', 'ARCHIVED'].includes((a.status || '').toUpperCase())).length;
-    }
-
-    const total = (pending + reviewed + accepted + rejected) || 1;
+    const counts = computeStatusCounts(applications, appStats);
+    const total = counts.total || 1;
 
     return [
-      { label: 'Under Review', value: reviewed, color: '#3B82F6', percentage: `${Math.round((reviewed / total) * 100)}%`, statusKey: 'REVIEWED' },
-      { label: 'Pending Action', value: pending, color: '#F59E0B', percentage: `${Math.round((pending / total) * 100)}%`, statusKey: 'PENDING' },
-      { label: 'Accepted Candidates', value: accepted, color: '#10B981', percentage: `${Math.round((accepted / total) * 100)}%`, statusKey: 'ACCEPTED' },
-      { label: 'Archived / Rejected', value: rejected, color: '#94A3B8', percentage: `${Math.round((rejected / total) * 100)}%`, statusKey: 'REJECTED' },
+      { label: 'Under Review', value: counts.reviewed, color: '#3B82F6', percentage: `${Math.round((counts.reviewed / total) * 100)}%`, statusKey: 'ACTIVE_REVIEW' },
+      { label: 'Pending Action', value: counts.pending, color: '#F59E0B', percentage: `${Math.round((counts.pending / total) * 100)}%`, statusKey: 'PENDING' },
+      { label: 'Accepted Candidates', value: counts.accepted, color: '#10B981', percentage: `${Math.round((counts.accepted / total) * 100)}%`, statusKey: 'ACCEPTED' },
+      { label: 'Archived / Rejected', value: counts.rejected, color: '#94A3B8', percentage: `${Math.round((counts.rejected / total) * 100)}%`, statusKey: 'REJECTED' },
+      ...(counts.withdrawn > 0
+        ? [{ label: 'Withdrawn', value: counts.withdrawn, color: '#64748B', percentage: `${Math.round((counts.withdrawn / total) * 100)}%`, statusKey: 'WITHDRAWN' }]
+        : []),
     ];
   }, [appStats, applications]);
 
@@ -357,8 +351,10 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
 
   // Derived recruitment intelligence
   const pendingCount = useMemo(() => {
-    if (appStats?.pending !== undefined && appStats?.pending !== null) return appStats.pending;
-    return applications.filter((a: any) => (a.status || '').toUpperCase() === 'PENDING').length;
+    if (Array.isArray(applications) && applications.length > 0) {
+      return computeStatusCounts(applications, appStats).pending;
+    }
+    return Number(appStats?.pending ?? 0);
   }, [appStats, applications]);
 
   const highMatchCandidates = useMemo(() => {
@@ -388,7 +384,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
           title: "Fast-Track Top Matches",
           description: (
             <>
-              You have <strong className="text-white font-bold">{pendingCount} candidate{pendingCount === 1 ? '' : 's'}</strong> awaiting review, with <strong className="text-white font-bold">{highMatchCandidates.length} high-match applicant{highMatchCandidates.length === 1 ? '' : 's'} (≥80%)</strong>. Prioritize screening candidates in <strong className="text-white font-bold">{topDepartment}</strong> to lock in top talent early.
+              You have <strong className="text-white font-semibold">{pendingCount} candidate{pendingCount === 1 ? '' : 's'}</strong> awaiting review, with <strong className="text-white font-semibold">{highMatchCandidates.length} high-match applicant{highMatchCandidates.length === 1 ? '' : 's'} (≥80%)</strong>. Prioritize screening candidates in <strong className="text-white font-semibold">{topDepartment}</strong> to lock in top talent early.
             </>
           ),
           buttonLabel: `Review ${pendingCount} Pending Applicant${pendingCount === 1 ? '' : 's'}`,
@@ -400,7 +396,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
         title: "Review Incoming Pipeline",
         description: (
           <>
-            <strong className="text-white font-bold">{pendingCount} new candidate{pendingCount === 1 ? '' : 's'}</strong> awaiting your initial evaluation. Review applicants in <strong className="text-white font-bold">{topDepartment}</strong> ({topDeptPercentage} of volume) to maintain short turnaround times.
+            <strong className="text-white font-semibold">{pendingCount} new candidate{pendingCount === 1 ? '' : 's'}</strong> awaiting your initial evaluation. Review applicants in <strong className="text-white font-semibold">{topDepartment}</strong> ({topDeptPercentage} of volume) to maintain short turnaround times.
           </>
         ),
         buttonLabel: `Screen ${pendingCount} Applicant${pendingCount === 1 ? '' : 's'}`,
@@ -414,7 +410,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
         title: "Pipeline Up to Date",
         description: (
           <>
-            All current candidate submissions have been reviewed. Talent intake is strongest in <strong className="text-white font-bold">{topDepartment}</strong>. Coordinate with interview panelists to advance candidates in the hiring pipeline.
+            All current candidate submissions have been reviewed. Talent intake is strongest in <strong className="text-white font-semibold">{topDepartment}</strong>. Coordinate with interview panelists to advance candidates in the hiring pipeline.
           </>
         ),
         buttonLabel: "Manage Active Pipeline",
@@ -427,7 +423,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
       title: "Talent Inflow Steady",
       description: (
         <>
-          No pending submissions in the current window. Keep active job postings open in <strong className="text-white font-bold">{topDepartment}</strong> to continuously draw qualified applicants.
+          No pending submissions in the current window. Keep active job postings open in <strong className="text-white font-semibold">{topDepartment}</strong> to continuously draw qualified applicants.
         </>
       ),
       buttonLabel: "Explore Screening Portal",
@@ -516,14 +512,14 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
 
   if (isLoading && !data && applications.length === 0) {
     return (
-      <div className="space-y-8 mb-8">
-        <div className="bg-white border border-gray-100 rounded-[32px] p-6 sm:p-8 lg:p-10 shadow-sm h-[420px] flex flex-col justify-between animate-pulse">
+      <div className="space-y-6">
+        <div className="bg-white border border-slate-100 rounded-[32px] p-6 sm:p-8 lg:p-10 shadow-sm h-[420px] flex flex-col justify-between animate-pulse">
           <div className="space-y-2">
-            <div className="h-6 bg-gray-100 rounded w-1/4"></div>
-            <div className="h-4 bg-gray-50 rounded w-1/3"></div>
+            <div className="h-6 bg-slate-100 rounded w-1/4"></div>
+            <div className="h-4 bg-slate-50 rounded w-1/3"></div>
           </div>
-          <div className="h-48 bg-gray-50 rounded-2xl w-full"></div>
-          <div className="h-8 bg-gray-100 rounded w-1/2"></div>
+          <div className="h-48 bg-slate-50 rounded-xl w-full"></div>
+          <div className="h-8 bg-slate-100 rounded w-1/2"></div>
         </div>
       </div>
     );
@@ -534,44 +530,43 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
       <div className="bg-red-50 border border-red-100 text-red-700 p-6 rounded-[32px] mb-8 text-center font-medium flex items-center justify-center gap-3">
         <Info size={18} />
         <span>Failed to load application trends data.</span>
-        <button onClick={handleRefresh} className="px-4 py-1.5 bg-red-600 text-white rounded-xl text-xs font-bold hover:bg-red-700 cursor-pointer">Retry</button>
+        <button onClick={handleRefresh} className="px-4 py-1.5 bg-red-600 text-white rounded-lg text-xs font-semibold hover:bg-red-700 cursor-pointer">Retry</button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-8 mb-8">
+    <div className="space-y-6">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-8 right-8 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-bold z-50 animate-in fade-in slide-from-bottom-3 duration-300 border border-slate-800">
+        <div className="fixed bottom-8 right-8 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-lg flex items-center gap-3 text-xs font-semibold z-50 animate-in fade-in slide-from-bottom-3 duration-300 border border-slate-800">
           <Check size={16} className="text-emerald-400" />
           <span>{toastMessage}</span>
         </div>
       )}
 
       {/* 1. Main Trends Chart Card */}
-      <div className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-6 lg:p-8 shadow-xs relative overflow-hidden group/container">
+      <div className="bg-white border border-slate-200/80 rounded-xl p-5 sm:p-6 shadow-xs relative overflow-hidden group/container">
         {/* Subtle Ambient Glow */}
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-80 h-80 bg-pink-50/40 rounded-full blur-3xl pointer-events-none group-hover/container:bg-pink-100/40 transition-colors duration-700" />
 
         {/* Top Header & Interactive Controls */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 sm:mb-8 gap-4 sm:gap-6 relative z-20">
+        <div className="flex flex-col justify-between items-start mb-5 gap-4 sm:gap-6 relative z-20">
           <div>
             <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <h3 className="text-lg sm:text-xl md:text-2xl font-semibold tracking-tight text-slate-900">Application Trends</h3>
+              <h3 className="text-base font-semibold tracking-tight text-slate-900">Application Trends</h3>
               <span className="bg-emerald-50 text-emerald-700 text-xs sm:text-xs font-semibold px-2 sm:px-2.5 py-0.5 rounded-full flex items-center gap-1 border border-emerald-200/80 shadow-xs uppercase tracking-wider">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Live Sync
               </span>
             </div>
             <p className="text-xs sm:text-xs md:text-sm text-slate-500 font-semibold tracking-tight">
-              Submission volume analysis • <span className="font-bold text-slate-700">{startDateLabel} — {endDateLabel}</span>
+              Submission volume analysis • <span className="font-semibold text-slate-700">{startDateLabel} — {endDateLabel}</span>
             </p>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-between sm:justify-end">
             {/* Range Selector Buttons (7D, 14D, 30D) */}
-            <div className="inline-flex bg-slate-50 p-1 rounded-2xl border border-slate-100">
+            <div className="inline-flex bg-slate-50 p-1 rounded-xl border border-slate-100">
               {[
                 { id: '7D' as const, label: '7D', full: '7 Days' },
                 { id: '14D' as const, label: '14D', full: '14 Days' },
@@ -595,13 +590,13 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
             </div>
 
             {/* View Mode Toggle (Bar vs Area) */}
-            <div className="inline-flex bg-gray-50 p-1 rounded-2xl border border-gray-100">
+            <div className="inline-flex bg-slate-50 p-1 rounded-xl border border-slate-100">
               <button
                 onClick={() => setChartView('bar')}
                 title="Bar Chart View"
                 className={`p-1.5 rounded-xl transition-all cursor-pointer ${chartView === 'bar'
-                    ? 'bg-white text-[#D60041] shadow-sm'
-                    : 'text-gray-400 hover:text-gray-800'
+                    ? 'bg-white text-[#D10043] shadow-sm'
+                    : 'text-slate-400 hover:text-slate-800'
                   }`}
               >
                 <BarChart3 size={16} />
@@ -610,8 +605,8 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
                 onClick={() => setChartView('area')}
                 title="Trend Curve View"
                 className={`p-1.5 rounded-xl transition-all cursor-pointer ${chartView === 'area'
-                    ? 'bg-white text-[#D60041] shadow-sm'
-                    : 'text-gray-400 hover:text-gray-800'
+                    ? 'bg-white text-[#D10043] shadow-sm'
+                    : 'text-slate-400 hover:text-slate-800'
                   }`}
               >
                 <Activity size={16} />
@@ -622,20 +617,20 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
             <div className="relative" ref={calendarRef}>
               <button
                 onClick={() => setIsCalendarOpen(!isCalendarOpen)}
-                className={`p-2.5 rounded-2xl transition-all border shadow-xs flex items-center gap-2 cursor-pointer ${isCalendarOpen
+                className={`p-2.5 rounded-xl transition-all border shadow-xs flex items-center gap-2 cursor-pointer ${isCalendarOpen
                     ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-white text-gray-600 border-gray-200/90 hover:bg-gray-50 hover:border-pink-200'
+                    : 'bg-white text-slate-600 border-slate-200/90 hover:bg-slate-50 hover:border-rose-200'
                   }`}
                 title="Select Date Window"
               >
-                <Calendar size={16} className={isCalendarOpen ? 'text-white' : 'text-gray-500'} />
+                <Calendar size={16} className={isCalendarOpen ? 'text-white' : 'text-slate-500'} />
               </button>
 
               {isCalendarOpen && (
-                <div className="absolute right-0 top-full mt-2 w-64 bg-white border border-gray-100 rounded-3xl shadow-2xl p-4 z-40 animate-in fade-in zoom-in-95 duration-200">
-                  <div className="flex items-center justify-between pb-3 border-b border-gray-50 mb-3">
-                    <span className="text-xs font-semibold text-gray-900 uppercase tracking-wider">Date Window</span>
-                    <span className="text-xs font-bold text-gray-400">{timeRange}</span>
+                <div className="absolute right-0 top-full mt-2 w-64 bg-white border border-slate-100 rounded-xl shadow-lg p-4 z-40 animate-in fade-in zoom-in-95 duration-200">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-50 mb-3">
+                    <span className="text-xs font-semibold text-slate-900 uppercase tracking-wider">Date Window</span>
+                    <span className="text-xs font-semibold text-slate-400">{timeRange}</span>
                   </div>
                   <div className="space-y-1">
                     {[
@@ -651,15 +646,15 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
                           setSelectedDay(null);
                         }}
                         className={`w-full text-left px-3 py-2.5 rounded-xl text-xs flex items-center justify-between transition-colors cursor-pointer ${timeRange === opt.id
-                            ? 'bg-red-50 text-[#D60041] font-bold'
-                            : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                            ? 'bg-red-50 text-[#D10043] font-semibold'
+                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                           }`}
                       >
                         <div>
-                          <div className="font-bold">{opt.label}</div>
-                          <div className="text-xs text-gray-400">{opt.desc}</div>
+                          <div className="font-semibold">{opt.label}</div>
+                          <div className="text-xs text-slate-400">{opt.desc}</div>
                         </div>
-                        {timeRange === opt.id && <Check size={14} className="text-[#D60041]" />}
+                        {timeRange === opt.id && <Check size={14} className="text-[#D10043]" />}
                       </button>
                     ))}
                   </div>
@@ -671,9 +666,9 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
             <div className="relative" ref={menuRef}>
               <button
                 onClick={() => setIsMenuOpen(!isMenuOpen)}
-                className={`p-2.5 rounded-2xl transition-all border shadow-xs cursor-pointer ${isMenuOpen
+                className={`p-2.5 rounded-xl transition-all border shadow-xs cursor-pointer ${isMenuOpen
                     ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-white text-gray-600 border-gray-200/90 hover:bg-gray-50 hover:border-pink-200'
+                    : 'bg-white text-slate-600 border-slate-200/90 hover:bg-slate-50 hover:border-rose-200'
                   }`}
                 title="Chart Options"
               >
@@ -681,38 +676,38 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
               </button>
 
               {isMenuOpen && (
-                <div className="absolute right-0 top-full mt-2 w-56 bg-white border border-gray-100 rounded-3xl shadow-2xl p-2 z-40 animate-in fade-in zoom-in-95 duration-200">
+                <div className="absolute right-0 top-full mt-2 w-56 bg-white border border-slate-100 rounded-xl shadow-lg p-2 z-40 animate-in fade-in zoom-in-95 duration-200">
                   <button
                     onClick={handleRefresh}
                     disabled={isRefreshing}
-                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold text-gray-700 hover:bg-gray-50 hover:text-gray-900 flex items-center gap-2.5 transition-colors cursor-pointer"
+                    className="w-full text-left px-3 py-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center gap-2.5 transition-colors cursor-pointer"
                   >
-                    <RefreshCw size={14} className={`text-gray-400 ${isRefreshing ? 'animate-spin text-[#D60041]' : ''}`} />
+                    <RefreshCw size={14} className={`text-slate-400 ${isRefreshing ? 'animate-spin text-[#D10043]' : ''}`} />
                     <span>Sync Live Data</span>
                   </button>
 
                   <button
                     onClick={handleExport}
-                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold text-gray-700 hover:bg-gray-50 hover:text-gray-900 flex items-center gap-2.5 transition-colors cursor-pointer"
+                    className="w-full text-left px-3 py-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center gap-2.5 transition-colors cursor-pointer"
                   >
-                    <Download size={14} className="text-gray-400" />
+                    <Download size={14} className="text-slate-400" />
                     <span>Export CSV Dataset</span>
                   </button>
 
-                  <div className="h-px bg-gray-100 my-1" />
+                  <div className="h-px bg-slate-100 my-1" />
 
                   <button
                     onClick={() => {
                       setShowGrid(!showGrid);
                       setIsMenuOpen(false);
                     }}
-                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold text-gray-700 hover:bg-gray-50 hover:text-gray-900 flex items-center justify-between transition-colors cursor-pointer"
+                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center justify-between transition-colors cursor-pointer"
                   >
                     <span className="flex items-center gap-2.5">
-                      <Layers size={14} className="text-gray-400" />
+                      <Layers size={14} className="text-slate-400" />
                       Gridlines
                     </span>
-                    <span className="text-xs font-semibold text-gray-400 uppercase">{showGrid ? 'On' : 'Off'}</span>
+                    <span className="text-xs font-semibold text-slate-400 uppercase">{showGrid ? 'On' : 'Off'}</span>
                   </button>
 
                   <button
@@ -720,9 +715,9 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
                       setChartView(chartView === 'bar' ? 'area' : 'bar');
                       setIsMenuOpen(false);
                     }}
-                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold text-gray-700 hover:bg-gray-50 hover:text-gray-900 flex items-center gap-2.5 transition-colors cursor-pointer"
+                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center gap-2.5 transition-colors cursor-pointer"
                   >
-                    {chartView === 'bar' ? <Activity size={14} className="text-gray-400" /> : <BarChart3 size={14} className="text-gray-400" />}
+                    {chartView === 'bar' ? <Activity size={14} className="text-slate-400" /> : <BarChart3 size={14} className="text-slate-400" />}
                     <span>Switch to {chartView === 'bar' ? 'Area Curve' : 'Bar Columns'}</span>
                   </button>
                 </div>
@@ -732,15 +727,15 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
         </div>
 
         {/* Detailed Metrics Overview Ribbon */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4 p-3.5 sm:p-5 bg-gradient-to-br from-slate-50/80 to-pink-50/20 rounded-2xl border border-slate-200/70 mb-6 sm:mb-8 relative z-10">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 p-3.5 sm:p-5 bg-slate-50 rounded-xl border border-slate-200/70 mb-6 sm:mb-8 relative z-10">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-pink-100/70 text-[#D60041] flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-100/70 text-[#D10043] flex items-center justify-center shrink-0">
               <Zap size={16} />
             </div>
             <div className="min-w-0">
               <p className="text-xs sm:text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">Period Peak</p>
               <p className="text-xs sm:text-base font-semibold text-slate-900 truncate">
-                {maxApps} <span className="text-xs sm:text-xs text-slate-500 font-bold">{maxApps === 1 ? 'App' : 'Apps'}</span>
+                {maxApps} <span className="text-xs sm:text-xs text-slate-500 font-semibold">{maxApps === 1 ? 'App' : 'Apps'}</span>
               </p>
             </div>
           </div>
@@ -752,7 +747,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
             <div className="min-w-0">
               <p className="text-xs sm:text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">Daily Average</p>
               <p className="text-xs sm:text-base font-semibold text-slate-900 truncate">
-                {dailyAverage} <span className="text-xs sm:text-xs text-slate-500 font-bold">/ day</span>
+                {dailyAverage} <span className="text-xs sm:text-xs text-slate-500 font-semibold">/ day</span>
               </p>
             </div>
           </div>
@@ -764,7 +759,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
             <div className="min-w-0">
               <p className="text-xs sm:text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">Window Total</p>
               <p className="text-xs sm:text-base font-semibold text-slate-900 truncate">
-                {totalAppsInPeriod} <span className="text-xs sm:text-xs text-slate-500 font-bold">Total</span>
+                {totalAppsInPeriod} <span className="text-xs sm:text-xs text-slate-500 font-semibold">Total</span>
               </p>
             </div>
           </div>
@@ -784,7 +779,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
 
         {/* Selected Day Inspector Ribbon (if user clicks a bar/point) */}
         {selectedDay && (
-          <div className="mb-6 p-4 rounded-2xl bg-slate-900 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-2 duration-200 relative z-20">
+          <div className="mb-6 p-4 rounded-xl bg-slate-900 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-2 duration-200 relative z-20">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-[#ff4d7d]">
                 <Calendar size={18} />
@@ -792,16 +787,16 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold text-white">{selectedDay.fullDate || selectedDay.date}</span>
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white/10 text-gray-300">
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white/10 text-slate-300">
                     {selectedDay.day}
                   </span>
                   {selectedDay.isPeak && (
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#D60041] text-white uppercase tracking-wider">
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#D10043] text-white uppercase tracking-wider">
                       Peak Day
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-gray-300 mt-0.5">
+                <p className="text-xs text-slate-300 mt-0.5">
                   <strong className="text-white font-semibold">{selectedDay.applications}</strong> application{selectedDay.applications === 1 ? '' : 's'} recorded ({selectedDay.percentageOfTotal}% of window)
                 </p>
               </div>
@@ -810,14 +805,14 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
             <div className="flex items-center gap-2 self-end sm:self-center">
               <button
                 onClick={() => navigate('/hr/screeningportal')}
-                className="px-4 py-2 bg-[#D60041] hover:bg-[#b50037] text-white text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 shadow-md shadow-pink-900/30 cursor-pointer"
+                className="px-4 py-2 bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 shadow-sm shadow-rose-900/30 cursor-pointer"
               >
                 <span>Filter Candidates</span>
                 <ChevronRight size={14} />
               </button>
               <button
                 onClick={() => setSelectedDay(null)}
-                className="p-2 bg-white/10 hover:bg-white/20 text-gray-300 hover:text-white rounded-xl transition-colors cursor-pointer"
+                className="p-2 bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white rounded-xl transition-colors cursor-pointer"
                 title="Dismiss"
               >
                 <X size={14} />
@@ -829,7 +824,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
         {/* 2. Interactive Chart Canvas */}
         <div className="overflow-x-auto scrollbar-hide pb-2 -mx-2 px-2 relative z-10">
           {timeRange !== '7D' && (
-            <div className="sm:hidden flex items-center justify-between text-xs text-slate-500 font-bold mb-1 px-1">
+            <div className="sm:hidden flex items-center justify-between text-xs text-slate-500 font-semibold mb-1 px-1">
               <span>Volume Trend ({timeRange})</span>
               <span>Scroll chart →</span>
             </div>
@@ -882,18 +877,18 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
                         >
                           {/* Detailed Tooltip on Hover */}
                           <div
-                            className={`absolute -top-24 left-1/2 -translate-x-1/2 bg-slate-900 text-white p-3 rounded-2xl transition-all duration-200 pointer-events-none shadow-2xl z-30 min-w-[140px] ${isHovered ? 'opacity-100 -translate-y-2 scale-100' : 'opacity-0 scale-95 pointer-events-none'
+                            className={`absolute -top-24 left-1/2 -translate-x-1/2 bg-slate-900 text-white p-3 rounded-xl transition-all duration-200 pointer-events-none shadow-lg z-30 min-w-[140px] ${isHovered ? 'opacity-100 -translate-y-2 scale-100' : 'opacity-0 scale-95 pointer-events-none'
                               }`}
                           >
                             <div className="flex justify-between items-center mb-1">
-                              <span className="text-xs text-gray-400 font-bold uppercase">{item.day}, {item.date}</span>
+                              <span className="text-xs text-slate-400 font-semibold uppercase">{item.day}, {item.date}</span>
                               <span className={`text-xs font-semibold px-1.5 py-0.5 rounded ${item.growth.startsWith('+') ? 'text-emerald-400 bg-emerald-500/20' : 'text-red-400 bg-red-500/20'
                                 }`}>
                                 {item.growth}
                               </span>
                             </div>
                             <div className="text-sm font-semibold text-white">{item.applications} Applications</div>
-                            <div className="text-xs text-gray-400 mt-0.5 font-medium">
+                            <div className="text-xs text-slate-400 mt-0.5 font-medium">
                               {item.percentageOfTotal}% of window
                             </div>
                             <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-slate-900 rotate-45" />
@@ -903,19 +898,19 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
                           <div className="w-full flex flex-col items-center h-full justify-end cursor-pointer">
                             {item.isPeak && (
                               <div className="absolute top-0 flex flex-col items-center">
-                                <span className="text-xs font-semibold text-[#D60041] uppercase tracking-tighter bg-pink-50 px-1.5 py-0.5 rounded-full mb-1 border border-pink-100 shadow-2xs">
+                                <span className="text-xs font-semibold text-[#D10043] uppercase tracking-tighter bg-rose-50 px-1.5 py-0.5 rounded-full mb-1 border border-rose-100 shadow-2xs">
                                   Peak
                                 </span>
-                                <div className="w-px h-full bg-gradient-to-b from-[#D60041] to-transparent border-dashed border-l border-pink-300 opacity-60" />
+                                <div className="w-px h-full bg-gradient-to-b from-[#D10043] to-transparent border-dashed border-l border-rose-300 opacity-60" />
                               </div>
                             )}
 
                             <div
                               className={`w-full max-w-[28px] sm:max-w-[40px] rounded-t-[10px] sm:rounded-t-[14px] transition-all duration-500 ease-out relative ${isSelected
-                                  ? 'bg-gradient-to-t from-slate-900 to-slate-700 ring-4 ring-slate-300 shadow-xl'
+                                  ? 'bg-gradient-to-t from-slate-900 to-slate-700 ring-4 ring-slate-300 shadow-sm'
                                   : item.isPeak
-                                    ? 'bg-gradient-to-t from-[#D60041] to-[#ff4d7d] shadow-[0_4px_20px_rgba(214,0,65,0.25)]'
-                                    : 'bg-gradient-to-t from-gray-100 to-gray-200 group-hover:from-pink-100 group-hover:to-[#D60041] group-hover:shadow-[0_4px_20px_rgba(214,0,65,0.2)]'
+                                    ? 'bg-gradient-to-t from-[#D10043] to-[#ff4d7d] shadow-[0_4px_20px_rgba(214,0,65,0.25)]'
+                                    : 'bg-gradient-to-t from-slate-100 to-slate-200 group-hover:from-rose-100 group-hover:to-[#D10043] group-hover:shadow-[0_4px_20px_rgba(214,0,65,0.2)]'
                                 }`}
                               style={{ height: item.height }}
                             >
@@ -945,11 +940,11 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
                             }`}
                           style={{ width: `${Math.max(100 / chartData.length - (timeRange === '7D' ? 3 : 1.5), 2)}%` }}
                         >
-                          <span className={`text-xs sm:text-xs font-semibold tracking-tight leading-none ${isSelected ? 'text-[#D60041]' : 'text-slate-900 group-hover:text-[#D60041]'
+                          <span className={`text-xs sm:text-xs font-semibold tracking-tight leading-none ${isSelected ? 'text-[#D10043]' : 'text-slate-900 group-hover:text-[#D10043]'
                             }`}>
                             {item.day}
                           </span>
-                          <span className="text-xs sm:text-xs text-slate-500 font-bold leading-none mt-0.5 whitespace-nowrap">
+                          <span className="text-xs sm:text-xs text-slate-500 font-semibold leading-none mt-0.5 whitespace-nowrap">
                             {item.date.split(' ')[1] || item.date}
                           </span>
                         </div>
@@ -967,8 +962,8 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
                     <svg viewBox="0 0 800 240" preserveAspectRatio="none" className="w-full h-full overflow-visible">
                       <defs>
                         <linearGradient id="trendGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#D60041" stopOpacity="0.35" />
-                          <stop offset="100%" stopColor="#D60041" stopOpacity="0.0" />
+                          <stop offset="0%" stopColor="#D10043" stopOpacity="0.35" />
+                          <stop offset="100%" stopColor="#D10043" stopOpacity="0.0" />
                         </linearGradient>
                       </defs>
 
@@ -979,7 +974,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
                       <path
                         d={areaSvgData.path}
                         fill="none"
-                        stroke="#D60041"
+                        stroke="#D10043"
                         strokeWidth="3.5"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -992,7 +987,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
                           y1={0}
                           x2={hoveredAreaPt.x}
                           y2={240}
-                          stroke="#D60041"
+                          stroke="#D10043"
                           strokeWidth="1.5"
                           strokeDasharray="4 4"
                           strokeOpacity="0.45"
@@ -1029,7 +1024,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
                                 cx={pt.x}
                                 cy={pt.y}
                                 r={isSelected ? 14 : 11}
-                                fill="#D60041"
+                                fill="#D10043"
                                 fillOpacity={isSelected ? 0.35 : 0.2}
                                 className="pointer-events-none transition-all duration-200"
                               />
@@ -1040,8 +1035,8 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
                               cx={pt.x}
                               cy={pt.y}
                               r={isSelected ? 7.5 : isHovered ? 6.5 : isPeak ? 6 : 4.5}
-                              fill={isHovered || isPeak ? '#D60041' : '#ffffff'}
-                              stroke={isHovered || isPeak ? '#ffffff' : '#D60041'}
+                              fill={isHovered || isPeak ? '#D10043' : '#ffffff'}
+                              stroke={isHovered || isPeak ? '#ffffff' : '#D10043'}
                               strokeWidth={isHovered || isSelected ? 3 : 2}
                               className="pointer-events-none transition-all duration-150"
                             />
@@ -1061,9 +1056,9 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
                             }, ${hoveredAreaPt.y < 70 ? '16px' : 'calc(-100% - 14px)'})`
                         }}
                       >
-                        <div className="bg-slate-900 text-white p-3 rounded-2xl shadow-2xl min-w-[140px] relative">
+                        <div className="bg-slate-900 text-white p-3 rounded-xl shadow-lg min-w-[140px] relative">
                           <div className="flex justify-between items-center gap-2 mb-1">
-                            <span className="text-xs text-gray-400 font-bold uppercase whitespace-nowrap">
+                            <span className="text-xs text-slate-400 font-semibold uppercase whitespace-nowrap">
                               {hoveredAreaPt.data.day}, {hoveredAreaPt.data.date}
                             </span>
                             <span className={`text-xs font-semibold px-1.5 py-0.5 rounded ${hoveredAreaPt.data.growth.startsWith('+') ? 'text-emerald-400 bg-emerald-500/20' : 'text-red-400 bg-red-500/20'
@@ -1072,7 +1067,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
                             </span>
                           </div>
                           <div className="text-sm font-semibold text-white">{hoveredAreaPt.data.applications} Applications</div>
-                          <div className="text-xs text-gray-400 mt-0.5 font-medium">
+                          <div className="text-xs text-slate-400 mt-0.5 font-medium">
                             {hoveredAreaPt.data.percentageOfTotal}% of window
                           </div>
                           {/* Tooltip triangle arrow */}
@@ -1108,11 +1103,11 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
                           className={`flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${showLabel ? 'visible' : 'invisible'
                             }`}
                         >
-                          <span className={`text-xs sm:text-xs font-semibold leading-none ${isSelected || isHovered ? 'text-[#D60041]' : 'text-slate-900 hover:text-[#D60041]'
+                          <span className={`text-xs sm:text-xs font-semibold leading-none ${isSelected || isHovered ? 'text-[#D10043]' : 'text-slate-900 hover:text-[#D10043]'
                             }`}>
                             {item.day}
                           </span>
-                          <span className="text-xs sm:text-xs text-slate-500 font-bold leading-none mt-0.5 whitespace-nowrap">
+                          <span className="text-xs sm:text-xs text-slate-500 font-semibold leading-none mt-0.5 whitespace-nowrap">
                             {item.date.split(' ')[1] || item.date}
                           </span>
                         </div>
@@ -1129,8 +1124,8 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
         <div className="mt-6 sm:mt-8 flex flex-wrap items-center justify-between gap-3 pt-4 sm:pt-6 border-t border-slate-100 relative z-10 text-xs">
           <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
             <div className="flex items-center gap-1.5 sm:gap-2">
-              <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-gradient-to-br from-pink-400 to-[#D60041]" />
-              <span className="text-slate-600 font-bold text-xs sm:text-xs">Submissions</span>
+              <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-gradient-to-br from-rose-400 to-[#D10043]" />
+              <span className="text-slate-600 font-semibold text-xs sm:text-xs">Submissions</span>
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2">
               <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-slate-900" />
@@ -1146,19 +1141,18 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
       </div>
 
       {/* 3. Distribution Breakdown & Dynamic Hiring Insights Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 gap-6">
         {/* Left 2 Cols: Distribution Card (Switchable by Dept / by Status) */}
-        <div className="lg:col-span-2 bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-6 lg:p-8 shadow-xs group/pie relative overflow-hidden flex flex-col justify-between">
-          <div className="absolute bottom-0 left-0 -ml-16 -mb-16 w-56 h-56 bg-blue-50/40 rounded-full blur-3xl pointer-events-none" />
+        <div className="bg-white border border-slate-200/80 rounded-xl p-5 sm:p-6 shadow-xs group/pie relative overflow-hidden flex flex-col justify-between">
 
           {/* Distribution Header & Tab Toggle */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 sm:mb-8 gap-3 sm:gap-4 relative z-10">
+          <div className="flex flex-col justify-between items-start mb-5 gap-3 sm:gap-4 relative z-10">
             <div>
               <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-900 flex items-center gap-2">
-                <PieIcon size={18} className="text-[#D60041]" />
+                <PieIcon size={18} className="text-[#D10043]" />
                 Application Distribution
               </h3>
-              <p className="text-xs sm:text-xs text-slate-500 font-bold uppercase tracking-wider mt-0.5 sm:mt-1">
+              <p className="text-xs sm:text-xs text-slate-500 font-semibold uppercase tracking-wider mt-0.5 sm:mt-1">
                 {distributionTab === 'position'
                   ? 'Applicants per Position'
                   : distributionTab === 'skills'
@@ -1170,7 +1164,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
             </div>
 
             {/* Segmented Switcher Button */}
-            <div className="inline-flex flex-wrap bg-slate-50 p-1 rounded-2xl border border-slate-100 self-end sm:self-auto gap-0.5">
+            <div className="inline-flex flex-wrap bg-slate-50 p-1 rounded-xl border border-slate-100 self-end sm:self-auto gap-0.5">
               {(
                 [
                   { id: 'position', label: 'Position' },
@@ -1211,10 +1205,10 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
                 }}
               />
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-2xl sm:text-3xl font-semibold text-slate-900 leading-none">
+                <span className="text-2xl sm:text-2xl font-semibold text-slate-900 leading-none">
                   {totalBackendApps}
                 </span>
-                <span className="text-xs sm:text-xs font-bold text-slate-500 uppercase tracking-wider mt-1">
+                <span className="text-xs sm:text-xs font-semibold text-slate-500 uppercase tracking-wider mt-1">
                   Total Apps
                 </span>
               </div>
@@ -1236,18 +1230,18 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
                       navigate('/hr/screeningportal');
                     }
                   }}
-                  className="p-2 sm:p-2.5 rounded-xl sm:rounded-2xl hover:bg-slate-50 transition-all cursor-pointer group/row border border-transparent hover:border-slate-100"
+                  className="p-2 sm:p-2.5 rounded-xl sm:rounded-xl hover:bg-slate-50 transition-all cursor-pointer group/row border border-transparent hover:border-slate-100"
                   title="Click to view applicants in screening portal"
                 >
                   <div className="flex justify-between items-center mb-1 sm:mb-1.5 gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                      <span className="text-xs sm:text-sm font-bold text-slate-700 group-hover/row:text-[#D60041] transition-colors truncate">
+                      <span className="text-xs sm:text-sm font-semibold text-slate-700 group-hover/row:text-[#D10043] transition-colors truncate">
                         {item.label}
                       </span>
                     </div>
                     <span className="text-xs sm:text-sm font-semibold text-slate-900 shrink-0">
-                      {item.percentage} <span className="text-slate-500 font-bold">({item.value})</span>
+                      {item.percentage} <span className="text-slate-500 font-semibold">({item.value})</span>
                     </span>
                   </div>
                   <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
@@ -1265,7 +1259,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
             <span className="font-medium truncate mr-2">Tap any category to filter applicants</span>
             <button
               onClick={() => navigate('/hr/screeningportal')}
-              className="text-[#D60041] font-bold hover:underline flex items-center gap-1 shrink-0 cursor-pointer"
+              className="text-[#D10043] font-semibold hover:underline flex items-center gap-1 shrink-0 cursor-pointer"
             >
               <span>View All</span>
               <ChevronRight size={14} />
@@ -1274,42 +1268,39 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
         </div>
 
         {/* Right Col: Intelligent Recruitment Action Card */}
-        <div className="bg-gradient-to-br from-[#D60041] via-[#c2003b] to-[#8f0029] rounded-2xl p-4 sm:p-6 lg:p-8 text-white shadow-xl shadow-pink-900/15 relative overflow-hidden flex flex-col justify-between">
-          <div className="absolute top-0 right-0 p-8 opacity-15 pointer-events-none">
-            <Briefcase size={100} />
-          </div>
+        <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 text-slate-900  relative overflow-hidden flex flex-col justify-between">
 
           <div className="relative z-10">
             <div className="flex items-center justify-between mb-3.5 sm:mb-5">
-              <div className="bg-white/20 backdrop-blur-md w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl flex items-center justify-center shadow-inner">
-                <Sparkles size={16} className="text-pink-100" />
+              <div className="bg-rose-50  w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-xl flex items-center justify-center shadow-none">
+                <Sparkles size={16} className="text-[#D10043]" />
               </div>
-              <span className="text-xs sm:text-xs font-semibold uppercase tracking-widest px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-white/15 border border-white/20 backdrop-blur-md">
+              <span className="text-xs sm:text-xs font-semibold uppercase tracking-widest px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-slate-50 border border-slate-200 ">
                 {recommendation.badge}
               </span>
             </div>
 
-            <h4 className="text-lg sm:text-2xl font-semibold tracking-tight mb-2 sm:mb-2.5 leading-tight">
+            <h4 className="text-lg sm:text-lg font-semibold tracking-tight mb-2 sm:mb-2.5 leading-tight">
               {recommendation.title}
             </h4>
 
-            <p className="text-white/90 text-xs sm:text-sm font-medium leading-relaxed mb-4 sm:mb-6">
+            <p className="text-slate-600 text-xs sm:text-sm font-medium leading-relaxed mb-4 sm:mb-6">
               {recommendation.description}
             </p>
 
             {/* Quick KPI Chips */}
             <div className="grid grid-cols-3 gap-2 mb-4 sm:mb-5">
-              <div className="bg-black/15 backdrop-blur-md border border-white/10 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 text-center min-w-0">
-                <span className="text-xs sm:text-xs uppercase font-semibold tracking-wider text-pink-200/90 block mb-0.5 truncate">Queue</span>
-                <span className="text-sm sm:text-base font-semibold text-white">{pendingCount}</span>
+              <div className="bg-slate-50  border border-slate-200 rounded-xl sm:rounded-xl p-2 sm:p-2.5 text-center min-w-0">
+                <span className="text-xs sm:text-xs uppercase font-semibold tracking-wider text-slate-500 block mb-0.5 truncate">Queue</span>
+                <span className="text-sm sm:text-base font-semibold text-slate-900">{pendingCount}</span>
               </div>
-              <div className="bg-black/15 backdrop-blur-md border border-white/10 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 text-center min-w-0">
-                <span className="text-xs sm:text-xs uppercase font-semibold tracking-wider text-pink-200/90 block mb-0.5 truncate">Avg Score</span>
-                <span className="text-sm sm:text-base font-semibold text-white">{totalBackendApps > 0 ? `${averageScore}%` : 'N/A'}</span>
+              <div className="bg-slate-50  border border-slate-200 rounded-xl sm:rounded-xl p-2 sm:p-2.5 text-center min-w-0">
+                <span className="text-xs sm:text-xs uppercase font-semibold tracking-wider text-slate-500 block mb-0.5 truncate">Avg Score</span>
+                <span className="text-sm sm:text-base font-semibold text-slate-900">{totalBackendApps > 0 ? `${averageScore}%` : 'N/A'}</span>
               </div>
-              <div className="bg-black/15 backdrop-blur-md border border-white/10 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 text-center min-w-0">
-                <span className="text-xs sm:text-xs uppercase font-semibold tracking-wider text-pink-200/90 block mb-0.5 truncate">Top Match</span>
-                <span className="text-sm sm:text-base font-semibold text-white">{topMatchScore > 0 ? `${topMatchScore}%` : 'N/A'}</span>
+              <div className="bg-slate-50  border border-slate-200 rounded-xl sm:rounded-xl p-2 sm:p-2.5 text-center min-w-0">
+                <span className="text-xs sm:text-xs uppercase font-semibold tracking-wider text-slate-500 block mb-0.5 truncate">Top Match</span>
+                <span className="text-sm sm:text-base font-semibold text-slate-900">{topMatchScore > 0 ? `${topMatchScore}%` : 'N/A'}</span>
               </div>
             </div>
           </div>
@@ -1318,7 +1309,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
           <div className="relative z-10 pt-1">
             <button
               onClick={() => navigate(recommendation.targetUrl)}
-              className="w-full bg-white hover:bg-pink-50 text-[#D60041] py-3 sm:py-3.5 px-4 sm:px-5 rounded-2xl font-semibold text-xs sm:text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 sm:gap-2 transition-all shadow-lg shadow-black/15 active:scale-95 group text-center leading-tight cursor-pointer"
+              className="w-full bg-[#D10043] hover:bg-[#b00038] text-white py-3 sm:py-3.5 px-4 sm:px-5 rounded-xl font-semibold text-xs sm:text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 sm:gap-2 transition-all  active:scale-95 group text-center leading-tight cursor-pointer"
             >
               <span className="truncate">{recommendation.buttonLabel}</span>
               <ChevronRight size={16} className="group-hover:translate-x-1 transition-transform shrink-0" />
@@ -1328,10 +1319,10 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
       </div>
 
       {/* 4. Exact Analytics Summary: Applicants per Position, Average Score & Skills Distribution */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
+      <div className="grid grid-cols-1 gap-6">
         <MetricBreakdownCard
           testId="applicants-per-position-card"
-          icon={<Briefcase size={17} className="text-[#D60041]" />}
+          icon={<Briefcase size={17} className="text-[#D10043]" />}
           title="Applicants per Position"
           subtitle={
             <>
@@ -1340,13 +1331,13 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
             </>
           }
           badgeText={`${positionData.length} Roles`}
-          badgeClassName="bg-rose-50 text-[#D60041] border-rose-100"
+          badgeClassName="bg-rose-50 text-[#D10043] border-rose-100"
           emptyText="No position application data yet."
           items={positionData}
           renderValue={(pos) => (
             <>
               {pos.value} applicant{pos.value === 1 ? '' : 's'}{' '}
-              <span className="text-slate-500 font-bold">
+              <span className="text-slate-500 font-semibold">
                 ({pos.percentage}
                 {pos.avg_score !== undefined ? ` • Avg ${pos.avg_score}%` : ''})
               </span>
@@ -1366,7 +1357,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
           initialLimit={25}
           renderValue={(skill) => (
             <>
-              {skill.value} <span className="text-slate-500 font-bold">({skill.percentage})</span>
+              {skill.value} <span className="text-slate-500 font-semibold">({skill.percentage})</span>
             </>
           )}
         />

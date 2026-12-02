@@ -16,14 +16,14 @@ const JobManagementHeader: React.FC<JobManagementHeaderProps> = ({
     <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-2 border-b border-slate-200/70">
       <div className="space-y-1">
         <div className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500">
-          <span className="inline-flex items-center gap-1.5 text-[#D10043] font-bold">
+          <span className="inline-flex items-center gap-1.5 text-[#D10043] font-semibold">
             <Briefcase size={14} />
             Talent Acquisition
           </span>
           <span className="text-slate-300">/</span>
           <span>Job Requisitions</span>
         </div>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl sm:text-2xl font-semibold tracking-tight text-slate-900">
           Job Management
         </h1>
         <p className="text-sm text-slate-500 max-w-2xl">
@@ -37,7 +37,7 @@ const JobManagementHeader: React.FC<JobManagementHeaderProps> = ({
             type="button"
             onClick={onExportCsv}
             disabled={!canExport}
-            className="flex-1 md:flex-none inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 shadow-2xs text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-1 md:flex-none inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 shadow-2xs text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             title="Export filtered positions to CSV"
           >
             <Download size={15} className="text-slate-500" />
@@ -48,7 +48,7 @@ const JobManagementHeader: React.FC<JobManagementHeaderProps> = ({
         <button
           type="button"
           onClick={onCreateJob}
-          className="flex-1 md:flex-none inline-flex items-center justify-center gap-2 h-10 px-4.5 rounded-xl bg-[#D10043] hover:bg-[#B00038] text-white text-sm font-semibold shadow-sm shadow-[#D10043]/20 transition-colors cursor-pointer"
+          className="flex-1 md:flex-none inline-flex items-center justify-center gap-2 h-10 px-4.5 rounded-lg bg-[#D10043] hover:bg-[#B00038] text-white text-sm font-semibold shadow-sm shadow-[#D10043]/20 transition-colors cursor-pointer"
         >
           <Plus size={16} />
           <span>Create Position</span>

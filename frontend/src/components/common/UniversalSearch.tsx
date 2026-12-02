@@ -292,7 +292,7 @@ const UniversalSearch: React.FC<UniversalSearchProps> = ({
             subtitle: `Position: ${s.job_title || 'General'}`,
             tag: `${s.total_candidates ?? s.candidate_count ?? 0} candidates`,
             tagColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-            url: `/hr/screeningportal?tab=shortlists&rosterId=${s.id}`,
+            url: `/hr/screening/shortlist/${s.id}`,
             data: s,
           });
         }

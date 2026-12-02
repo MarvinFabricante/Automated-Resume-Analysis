@@ -683,6 +683,64 @@ def _generate_unique_application_code(application_id: int) -> str:
     return f"MRC-{application_id:05d}-{token}"
 
 
+async def _auto_advance_application_stage(
+    db: AsyncSession,
+    *,
+    application_id: int,
+    target_stage: str,
+    allowed_from: tuple[str, ...],
+    actor_email: str = "SYSTEM",
+    reason: str,
+    send_notification: bool = False,
+) -> None:
+    """Safely auto-advance an application along post-interview pipeline stages without overwriting later stages."""
+    from app.services.status_management_service import normalize_status, apply_application_status_change
+
+    app_res = await db.execute(select(JobApplication).where(JobApplication.id == application_id))
+    app_obj = app_res.scalar_one_or_none()
+    if not app_obj:
+        return
+    if normalize_status(app_obj.status) in allowed_from:
+        await apply_application_status_change(
+            db=db,
+            application=app_obj,
+            new_status=target_stage,
+            changed_by=actor_email,
+            change_type="auto",
+            reason=reason,
+            send_email=False,
+            send_notification=send_notification,
+        )
+
+
+async def _auto_advance_completed_assignments(
+    db: AsyncSession,
+    assignments: List[AssessmentAssignment],
+    *,
+    actor_email: str = "SYSTEM",
+    reason: str = "auto: Google Form assessment response submitted",
+) -> None:
+    """Move any Submitted/Scored assessment assignments from Assessment/Passed initial into Final Interview."""
+    try:
+        completed_app_ids = {
+            int(a.application_id)
+            for a in assignments
+            if a.application_id and (a.status or "") in ("Submitted", "Scored")
+        }
+        for aid in completed_app_ids:
+            await _auto_advance_application_stage(
+                db,
+                application_id=aid,
+                target_stage="Final Interview",
+                allowed_from=("Passed initial interview", "Assessment"),
+                actor_email=actor_email,
+                reason=reason,
+                send_notification=True,
+            )
+    except Exception as adv_err:
+        logger.warning(f"Auto-advance to Final Interview failed: {adv_err}")
+
+
 async def assign_assessment_to_application(
     db: AsyncSession,
     *,
@@ -706,6 +764,24 @@ async def assign_assessment_to_application(
     )
     existing = existing_res.scalar_one_or_none()
     if existing is not None:
+        if (existing.status or "") in ("Submitted", "Scored"):
+            await _auto_advance_application_stage(
+                db,
+                application_id=application.id,
+                target_stage="Final Interview",
+                allowed_from=("Passed initial interview", "Assessment"),
+                actor_email=actor_email or "SYSTEM",
+                reason="auto: assessment already completed",
+            )
+        else:
+            await _auto_advance_application_stage(
+                db,
+                application_id=application.id,
+                target_stage="Assessment",
+                allowed_from=("Passed initial interview",),
+                actor_email=actor_email or "SYSTEM",
+                reason="auto: assessment assigned after passing initial interview",
+            )
         return existing
 
     job_res = await db.execute(select(JobDescription).where(JobDescription.id == application.job_id))
@@ -793,6 +869,14 @@ async def assign_assessment_to_application(
         action="ASSIGN_ASSESSMENT",
         target=f"Application #{application.id} ({job.job_title})",
         details=f"{actor_email} assigned Google Form assessment (code={code}, deadline={deadline_at.isoformat()}).",
+    )
+    await _auto_advance_application_stage(
+        db,
+        application_id=application.id,
+        target_stage="Assessment",
+        allowed_from=("Passed initial interview",),
+        actor_email=actor_email or "SYSTEM",
+        reason="auto: moved to Assessment upon Google Form assignment",
     )
     return assignment
 
@@ -1339,6 +1423,7 @@ async def sync_job_google_form_responses(
         matched_new += 1
 
     await db.commit()
+    await _auto_advance_completed_assignments(db, assignments)
     try:
         from app.services import phase7_evaluation_service
         await phase7_evaluation_service.recalculate_job_final_snapshots(db, job.id)
@@ -1520,6 +1605,7 @@ async def import_google_forms_csv(
         matched_new += 1
 
     await db.commit()
+    await _auto_advance_completed_assignments(db, assignments)
     try:
         from app.services import phase7_evaluation_service
         await phase7_evaluation_service.recalculate_job_final_snapshots(db, job.id)
@@ -1661,6 +1747,16 @@ async def grade_open_ended_answers(
         target=f"Application #{application_id}",
         details=f"HR ({actor_email}) confirmed open-ended assessment grading -> score={assignment.assessment_score}.",
     )
+    if (assignment.status or "") in ("Submitted", "Scored"):
+        await _auto_advance_application_stage(
+            db,
+            application_id=application_id,
+            target_stage="Final Interview",
+            allowed_from=("Passed initial interview", "Assessment"),
+            actor_email=actor_email or "SYSTEM",
+            reason="auto: assessment graded and completed",
+            send_notification=True,
+        )
     try:
         from app.services import phase7_evaluation_service
         await phase7_evaluation_service.recalculate_application_final_snapshot(db, application_id)
@@ -1734,6 +1830,15 @@ async def set_manual_assessment_score(
         action="MANUAL_ASSESSMENT_SCORE",
         target=f"Application #{application_id}",
         details=f"HR ({actor_email}) set manual assessment score={computed}.",
+    )
+    await _auto_advance_application_stage(
+        db,
+        application_id=application_id,
+        target_stage="Final Interview",
+        allowed_from=("Passed initial interview", "Assessment"),
+        actor_email=actor_email or "SYSTEM",
+        reason="auto: manual assessment score recorded",
+        send_notification=True,
     )
     try:
         from app.services import phase7_evaluation_service
@@ -2493,6 +2598,16 @@ async def submit_native_assessment_for_applicant(
 
     await db.commit()
     await db.refresh(asg)
+
+    await _auto_advance_application_stage(
+        db,
+        application_id=application_id,
+        target_stage="Final Interview",
+        allowed_from=("Passed initial interview", "Assessment"),
+        actor_email="applicant",
+        reason="auto: applicant completed and submitted assessment",
+        send_notification=True,
+    )
 
     try:
         cand_name = getattr(app_obj, "candidate_name", None) or acct_email or "A candidate"

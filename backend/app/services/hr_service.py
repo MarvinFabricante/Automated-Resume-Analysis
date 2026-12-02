@@ -87,13 +87,21 @@ async def get_application_stats(db: AsyncSession):
             withdrawn += cnt
         elif norm == "Submitted":
             pending += cnt
-        elif norm in ("Under Review", "Shortlisted", "Interview Scheduled", "Interviewed", "On Hold"):
+        elif norm in (
+            "Under Review",
+            "Shortlisted",
+            "Interview Scheduled",
+            "Interviewed",
+            "Assessment",
+            "Final Interview",
+            "On Hold",
+        ):
             reviewed += cnt
-        elif norm == "Passed initial interview":
+        elif norm in ("Passed initial interview", "Selected", "Offer Sent", "Offer Accepted"):
             accepted += cnt
         elif raw_status == "ARCHIVED":
             archived += cnt
-        elif norm == "Not Selected":
+        elif norm in ("Not Selected", "Offer Declined", "Offer Expired"):
             rejected += cnt
 
     total_archived = rejected + archived

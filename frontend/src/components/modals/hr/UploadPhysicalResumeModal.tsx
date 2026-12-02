@@ -418,22 +418,22 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200">
+      <div className="bg-white rounded-xl sm:rounded-xl shadow-lg max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200">
 
         {/* MODAL HEADER */}
         <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-slate-50 to-white shrink-0">
           <div className="flex items-center space-x-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#D60041] to-[#B50037] text-white flex items-center justify-center shadow-xs shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#D10043] to-[#b00038] text-white flex items-center justify-center shadow-xs shrink-0">
               <FolderArchive size={20} />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h3 className="text-sm sm:text-base font-black text-slate-900 tracking-tight truncate">
+                <h3 className="text-sm sm:text-base font-semibold text-slate-900 tracking-tight truncate">
                   Import Resumes
                 </h3>
                 <HelpTooltip text="Add resumes that did not come through this website, such as resumes from other job sites, emails or walk-ins, so they can be screened with the others." />
               </div>
-              <p className="text-[11px] sm:text-xs text-slate-500 font-medium truncate">
+              <p className="text-xs sm:text-xs text-slate-500 font-medium truncate">
                 Screen walk-in, emailed, or job board applicants with the same automated matching.
               </p>
             </div>
@@ -441,7 +441,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
           <button
             type="button"
             onClick={handleClose}
-            className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer shrink-0 ml-2"
+            className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer shrink-0 ml-2"
             aria-label="Close modal"
           >
             <X size={18} />
@@ -458,20 +458,20 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                 <React.Fragment key={s.step}>
                   <div className="flex items-center gap-2">
                     <div
-                      className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black transition-all ${isPassed
+                      className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold transition-all ${isPassed
                         ? 'bg-emerald-500 text-white shadow-xs'
                         : isCurrent
-                          ? 'bg-[#D60041] text-white ring-4 ring-[#D60041]/20 shadow-xs'
+                          ? 'bg-[#D10043] text-white ring-4 ring-[#D10043]/20 shadow-xs'
                           : 'bg-slate-200 text-slate-500'
                         }`}
                     >
                       {isPassed ? <Check size={14} strokeWidth={3} /> : s.step}
                     </div>
                     <div className="hidden sm:block text-left">
-                      <p className={`text-[11px] font-bold leading-tight ${isCurrent ? 'text-slate-900' : 'text-slate-400'}`}>
+                      <p className={`text-xs font-semibold leading-tight ${isCurrent ? 'text-slate-900' : 'text-slate-400'}`}>
                         {s.title}
                       </p>
-                      <p className="text-[9px] text-slate-400 font-medium">{s.desc}</p>
+                      <p className="text-xs text-slate-400 font-medium">{s.desc}</p>
                     </div>
                   </div>
                   {idx < STEPS.length - 1 && (
@@ -489,11 +489,11 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
         {/* MODAL BODY: ONLY CURRENT STEP CONTENT */}
         <div className="p-5 sm:p-6 overflow-y-auto flex-1 custom-scrollbar">
           {errorMessage && (
-            <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-2.5 text-xs text-rose-700 font-semibold animate-in shake duration-300">
+            <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2.5 text-xs text-rose-700 font-semibold animate-in shake duration-300">
               <AlertCircle size={16} className="shrink-0 text-rose-600 mt-0.5" />
               <div>
                 {/wrong document detected/i.test(errorMessage) && (
-                  <p className="font-black text-rose-900 mb-0.5">Wrong Document Detected</p>
+                  <p className="font-semibold text-rose-900 mb-0.5">Wrong Document Detected</p>
                 )}
                 <span>{errorMessage}</span>
               </div>
@@ -504,7 +504,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
           {currentStep === 1 && (
             <div className="space-y-5 animate-in fade-in duration-200">
               <div>
-                <h4 className="text-sm sm:text-base font-black text-slate-900">Step 1: Choose Resume File</h4>
+                <h4 className="text-sm sm:text-base font-semibold text-slate-900">Step 1: Choose Resume File</h4>
                 <p className="text-xs text-slate-500 font-medium mt-0.5">
                   Attach a PDF, Word document (.docx), or plain text (.txt) file up to 10 MB.
                 </p>
@@ -517,8 +517,8 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                 onDragOver={handleDrag}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className={`border-2 border-dashed rounded-3xl p-6 sm:p-8 text-center transition-all cursor-pointer relative ${dragActive
-                  ? 'border-[#D60041] bg-pink-50/50 scale-[0.99]'
+                className={`border-2 border-dashed rounded-xl p-6 sm:p-8 text-center transition-all cursor-pointer relative ${dragActive
+                  ? 'border-[#D10043] bg-rose-50/50 scale-[0.99]'
                   : selectedFile
                     ? 'border-emerald-300 bg-emerald-50/30'
                     : 'border-slate-200 hover:border-slate-300 bg-slate-50/50 hover:bg-slate-50'
@@ -539,18 +539,18 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
 
                 {isExtracting ? (
                   <div className="flex flex-col items-center justify-center py-4 space-y-3">
-                    <Loader2 size={32} className="animate-spin text-[#D60041]" />
-                    <p className="text-xs font-bold text-slate-700">Reading and extracting candidate details...</p>
-                    <p className="text-[11px] text-slate-400">Looking up name, email, phone, education, and skills.</p>
+                    <Loader2 size={32} className="animate-spin text-[#D10043]" />
+                    <p className="text-xs font-semibold text-slate-700">Reading and extracting candidate details...</p>
+                    <p className="text-xs text-slate-400">Looking up name, email, phone, education, and skills.</p>
                   </div>
                 ) : selectedFile ? (
                   <div className="flex flex-col items-center justify-center space-y-2.5">
-                    <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shadow-xs">
+                    <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shadow-xs">
                       <CheckCircle2 size={24} />
                     </div>
                     <div className="min-w-0 max-w-full">
-                      <p className="text-xs font-black text-slate-900 truncate">{selectedFile.name}</p>
-                      <p className="text-[11px] text-slate-500 font-semibold mt-0.5">
+                      <p className="text-xs font-semibold text-slate-900 truncate">{selectedFile.name}</p>
+                      <p className="text-xs text-slate-500 font-semibold mt-0.5">
                         {(selectedFile.size / 1024).toFixed(1)} KB • Ready for review
                       </p>
                     </div>
@@ -560,21 +560,21 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                         e.stopPropagation();
                         fileInputRef.current?.click();
                       }}
-                      className="text-[11px] font-bold text-[#D60041] hover:underline pt-1"
+                      className="text-xs font-semibold text-[#D10043] hover:underline pt-1"
                     >
                       Choose a different file
                     </button>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center justify-center space-y-3">
-                    <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 text-slate-600 flex items-center justify-center shadow-xs">
-                      <Upload size={22} className="text-[#D60041]" />
+                    <div className="w-12 h-12 rounded-xl bg-white border border-slate-200 text-slate-600 flex items-center justify-center shadow-xs">
+                      <Upload size={22} className="text-[#D10043]" />
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-slate-700">
-                        Drag and drop your resume here, or <span className="text-[#D60041] underline">browse files</span>
+                      <p className="text-xs font-semibold text-slate-700">
+                        Drag and drop your resume here, or <span className="text-[#D10043] underline">browse files</span>
                       </p>
-                      <p className="text-[11px] text-slate-400 font-medium mt-1">
+                      <p className="text-xs text-slate-400 font-medium mt-1">
                         Supports PDF, DOCX, and TXT files up to 10 MB
                       </p>
                     </div>
@@ -583,7 +583,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
               </div>
 
               {errors.file && (
-                <p className="text-xs font-bold text-rose-600 flex items-center gap-1.5">
+                <p className="text-xs font-semibold text-rose-600 flex items-center gap-1.5">
                   <AlertCircle size={14} />
                   <span>{errors.file}</span>
                 </p>
@@ -596,7 +596,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
             <div className="space-y-4 sm:space-y-5 animate-in fade-in duration-200">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-sm sm:text-base font-black text-slate-900">Step 2: Review Extracted Details</h4>
+                  <h4 className="text-sm sm:text-base font-semibold text-slate-900">Step 2: Review Extracted Details</h4>
                   <p className="text-xs text-slate-500 font-medium mt-0.5">
                     We automatically filled in details from the resume. Edit any fields below if needed.
                   </p>
@@ -608,12 +608,12 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                 {/* Full Name */}
                 <div className="space-y-1 sm:col-span-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                      <User size={13} className="text-[#D60041]" />
+                    <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                      <User size={13} className="text-[#D10043]" />
                       Full Name <span className="text-rose-500">*</span>
                     </label>
                     {!formData.candidate_name && (
-                      <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                      <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
                         Please check
                       </span>
                     )}
@@ -624,22 +624,22 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                     value={formData.candidate_name}
                     onChange={(e) => setFormData({ ...formData, candidate_name: e.target.value })}
                     placeholder="e.g. John Paul T. Basagre"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#D60041] focus:ring-1 focus:ring-[#D60041]"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#D10043] focus:ring-1 focus:ring-[#D10043]"
                   />
                   {errors.candidate_name && (
-                    <p className="text-[11px] font-bold text-rose-600">{errors.candidate_name}</p>
+                    <p className="text-xs font-semibold text-rose-600">{errors.candidate_name}</p>
                   )}
                 </div>
 
                 {/* Email */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                       <Mail size={13} className="text-slate-400" />
                       Email Address
                     </label>
                     {!formData.candidate_email && (
-                      <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                      <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
                         Please check
                       </span>
                     )}
@@ -649,19 +649,19 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                     value={formData.candidate_email}
                     onChange={(e) => setFormData({ ...formData, candidate_email: e.target.value })}
                     placeholder="e.g. johnny.basagre@gmail.com"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#D60041] focus:ring-1 focus:ring-[#D60041]"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#D10043] focus:ring-1 focus:ring-[#D10043]"
                   />
                 </div>
 
                 {/* Phone */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                       <Phone size={13} className="text-slate-400" />
                       Contact Number
                     </label>
                     {!formData.candidate_phone && (
-                      <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                      <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
                         Please check
                       </span>
                     )}
@@ -671,19 +671,19 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                     value={formData.candidate_phone}
                     onChange={(e) => setFormData({ ...formData, candidate_phone: e.target.value })}
                     placeholder="e.g. 0917-123-4567"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#D60041] focus:ring-1 focus:ring-[#D60041]"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#D10043] focus:ring-1 focus:ring-[#D10043]"
                   />
                 </div>
 
                 {/* Location / Address */}
                 <div className="space-y-1 sm:col-span-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                       <MapPin size={13} className="text-slate-400" />
                       Address / City
                     </label>
                     {!formData.location && (
-                      <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                      <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
                         Please check
                       </span>
                     )}
@@ -694,19 +694,19 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                     options={PH_LOCATIONS}
                     placeholder="Select city / province..."
                     otherPlaceholder="Enter address or city..."
-                    selectClassName="w-full h-10 appearance-none px-3 pr-9 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#D60041] focus:ring-1 focus:ring-[#D60041] cursor-pointer"
+                    selectClassName="w-full h-10 appearance-none px-3 pr-9 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#D10043] focus:ring-1 focus:ring-[#D10043] cursor-pointer"
                   />
                 </div>
 
                 {/* Education */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                       <GraduationCap size={13} className="text-slate-400" />
                       Highest Education / Degree
                     </label>
                     {!formData.education && (
-                      <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                      <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
                         Please check
                       </span>
                     )}
@@ -717,19 +717,19 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                     options={DEGREE_OPTIONS}
                     placeholder="Select degree / education..."
                     otherPlaceholder="Enter specific degree..."
-                    selectClassName="w-full h-10 appearance-none px-3 pr-9 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#D60041] focus:ring-1 focus:ring-[#D60041] cursor-pointer"
+                    selectClassName="w-full h-10 appearance-none px-3 pr-9 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#D10043] focus:ring-1 focus:ring-[#D10043] cursor-pointer"
                   />
                 </div>
 
                 {/* Experience */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                       <Briefcase size={13} className="text-slate-400" />
                       Recent Work Experience
                     </label>
                     {!formData.experience && (
-                      <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                      <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
                         Please check
                       </span>
                     )}
@@ -740,19 +740,19 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                     options={EXPERIENCE_LEVEL_OPTIONS}
                     placeholder="Select experience level..."
                     otherPlaceholder="e.g. Machine Operator (2 years)"
-                    selectClassName="w-full h-10 appearance-none px-3 pr-9 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#D60041] focus:ring-1 focus:ring-[#D60041] cursor-pointer"
+                    selectClassName="w-full h-10 appearance-none px-3 pr-9 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#D10043] focus:ring-1 focus:ring-[#D10043] cursor-pointer"
                   />
                 </div>
 
                 {/* Skills */}
                 <div className="space-y-1 sm:col-span-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                       <Sparkles size={13} className="text-slate-400" />
                       Key Skills
                     </label>
                     {!formData.skills && (
-                      <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                      <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
                         Please check
                       </span>
                     )}
@@ -764,13 +764,13 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                     placeholder="Select skills from dropdown..."
                     otherPlaceholder="Enter custom skill and click Add..."
                     emptyStateText="No skills selected yet."
-                    selectClassName="w-full h-10 appearance-none px-3 pr-9 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#D60041] focus:ring-1 focus:ring-[#D60041] cursor-pointer"
+                    selectClassName="w-full h-10 appearance-none px-3 pr-9 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#D10043] focus:ring-1 focus:ring-[#D10043] cursor-pointer"
                   />
                 </div>
 
                 {/* Certifications */}
                 <div className="space-y-1 sm:col-span-2">
-                  <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                     <Award size={13} className="text-slate-400" />
                     Licenses & Certifications (optional)
                   </label>
@@ -781,7 +781,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                     placeholder="Select licenses or certifications..."
                     otherPlaceholder="Enter custom certification and click Add..."
                     emptyStateText="No certifications selected."
-                    selectClassName="w-full h-10 appearance-none px-3 pr-9 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#D60041] focus:ring-1 focus:ring-[#D60041] cursor-pointer"
+                    selectClassName="w-full h-10 appearance-none px-3 pr-9 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#D10043] focus:ring-1 focus:ring-[#D10043] cursor-pointer"
                   />
                 </div>
               </div>
@@ -792,7 +792,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
           {currentStep === 3 && (
             <div className="space-y-4 sm:space-y-5 animate-in fade-in duration-200">
               <div>
-                <h4 className="text-sm sm:text-base font-black text-slate-900">Step 3: Position & Source Info</h4>
+                <h4 className="text-sm sm:text-base font-semibold text-slate-900">Step 3: Position & Source Info</h4>
                 <p className="text-xs text-slate-500 font-medium mt-0.5">
                   Select which active job this candidate is applying for and where the resume was received.
                 </p>
@@ -800,12 +800,12 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
 
               {/* Duplicate Warning */}
               {duplicateWarning && (
-                <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl flex items-start gap-2.5 text-xs text-amber-800 font-semibold animate-in shake duration-200">
+                <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2.5 text-xs text-amber-800 font-semibold animate-in shake duration-200">
                   <AlertTriangle size={18} className="text-amber-600 shrink-0 mt-0.5" />
                   <div className="flex-1">
-                    <p className="font-bold">Possible duplicate application detected</p>
-                    <p className="text-[11px] font-normal mt-0.5 text-amber-700">{duplicateWarning}</p>
-                    <p className="text-[11px] font-bold text-amber-800 mt-1">
+                    <p className="font-semibold">Possible duplicate application detected</p>
+                    <p className="text-xs font-normal mt-0.5 text-amber-700">{duplicateWarning}</p>
+                    <p className="text-xs font-semibold text-amber-800 mt-1">
                       You can continue to import a newer version or choose a different position.
                     </p>
                   </div>
@@ -815,8 +815,8 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
               {/* Position Applied For (Searchable Combobox) */}
               <div className="space-y-1.5" ref={jobDropdownRef}>
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                    <Briefcase size={14} className="text-[#D60041]" />
+                  <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                    <Briefcase size={14} className="text-[#D10043]" />
                     Position Applied For <span className="text-rose-500">*</span>
                   </label>
                   <HelpTooltip text="Assigns this candidate to an active job opening so the system can compute match scores and add them to screening." />
@@ -848,7 +848,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                     }}
                     placeholder="Search active position by title, department, or code..."
                     aria-label="Search active position"
-                    className={`w-full h-11 pl-10 pr-16 rounded-xl border text-xs font-semibold text-slate-800 placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:border-[#D60041] bg-white transition-colors ${
+                    className={`w-full h-11 pl-10 pr-16 rounded-xl border text-xs font-semibold text-slate-800 placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:border-[#D10043] bg-white transition-colors ${
                       errors.target_job_id ? 'border-rose-400' : 'border-slate-200'
                     }`}
                   />
@@ -882,7 +882,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                   </div>
 
                   {isJobDropdownOpen && (
-                    <div className="absolute z-30 mt-1.5 w-full bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto py-1">
+                    <div className="absolute z-30 mt-1.5 w-full bg-white border border-slate-200 rounded-xl shadow-sm max-h-60 overflow-y-auto py-1">
                       {filteredActiveJobs.length === 0 ? (
                         <div className="px-4 py-5 text-center text-xs text-slate-500">
                           No active positions match &ldquo;{jobSearchQuery}&rdquo;.
@@ -897,7 +897,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                               onClick={() => handleJobSelect(String(job.id))}
                               className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                                 isSelected
-                                  ? 'bg-rose-50 text-[#D60041]'
+                                  ? 'bg-rose-50 text-[#D10043]'
                                   : 'hover:bg-slate-50 text-slate-800'
                               }`}
                             >
@@ -905,13 +905,13 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                                 <p className="text-xs font-semibold truncate">
                                   {job.job_title || job.title}
                                 </p>
-                                <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                                <p className="text-xs text-slate-500 truncate mt-0.5">
                                   {job.department || 'General'}
                                   {job.job_id ? ` • ${job.job_id}` : ''}
                                   {job.location ? ` • ${job.location}` : ''}
                                 </p>
                               </div>
-                              {isSelected && <Check size={14} className="text-[#D60041] shrink-0" />}
+                              {isSelected && <Check size={14} className="text-[#D10043] shrink-0" />}
                             </button>
                           );
                         })
@@ -921,14 +921,14 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                 </div>
 
                 {errors.target_job_id && (
-                  <p className="text-[11px] font-bold text-rose-600">{errors.target_job_id}</p>
+                  <p className="text-xs font-semibold text-rose-600">{errors.target_job_id}</p>
                 )}
               </div>
 
               {/* Source Origin */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                     Where did this resume come from? <span className="text-rose-500">*</span>
                   </label>
                   <HelpTooltip text="Tracks the hiring channel for analytics and source tags." />
@@ -936,7 +936,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                 <select
                   value={formData.import_origin}
                   onChange={(e) => setFormData({ ...formData, import_origin: e.target.value })}
-                  className="w-full h-11 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#D60041] bg-white cursor-pointer"
+                  className="w-full h-11 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#D10043] bg-white cursor-pointer"
                 >
                   <option value="Walk-in">Walk-in (Plant Front Desk / Office)</option>
                   <option value="Email">Email submission</option>
@@ -947,7 +947,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
 
               {/* Physical Storage Reference (optional) */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                   Filing & Archive Reference (optional)
                 </label>
                 <SelectWithOther
@@ -956,19 +956,19 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                   options={PHYSICAL_ARCHIVE_LOCATIONS}
                   placeholder="Select archive location..."
                   otherPlaceholder="e.g. Cabinet A • Shelf 1 • Folder #14"
-                  selectClassName="w-full h-11 appearance-none px-3 pr-9 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#D60041] cursor-pointer"
+                  selectClassName="w-full h-11 appearance-none px-3 pr-9 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#D10043] cursor-pointer"
                 />
               </div>
 
               {/* Notes */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700">Internal HR Notes (optional)</label>
+                <label className="text-xs font-semibold text-slate-700">Internal HR Notes (optional)</label>
                 <textarea
                   rows={2}
                   value={formData.notes}
                   onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                   placeholder="e.g. Recommended by Production supervisor; available immediately."
-                  className="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#D60041]"
+                  className="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#D10043]"
                 />
               </div>
             </div>
@@ -978,59 +978,59 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
           {currentStep === 4 && (
             <div className="space-y-4 sm:space-y-5 animate-in fade-in duration-200">
               <div>
-                <h4 className="text-sm sm:text-base font-black text-slate-900">Step 4: Confirm & Import</h4>
+                <h4 className="text-sm sm:text-base font-semibold text-slate-900">Step 4: Confirm & Import</h4>
                 <p className="text-xs text-slate-500 font-medium mt-0.5">
                   Please review the application summary before adding to the candidate pool.
                 </p>
               </div>
 
               {/* Summary Card */}
-              <div className="bg-slate-50/80 rounded-2xl p-4 sm:p-5 border border-slate-200/80 space-y-3.5">
+              <div className="bg-slate-50/80 rounded-xl p-4 sm:p-5 border border-slate-200/80 space-y-3.5">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-200">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-pink-100 text-[#D60041] flex items-center justify-center font-black text-base">
+                    <div className="w-10 h-10 rounded-xl bg-rose-100 text-[#D10043] flex items-center justify-center font-semibold text-base">
                       {formData.candidate_name.charAt(0) || 'C'}
                     </div>
                     <div>
-                      <h5 className="text-sm font-black text-slate-900">{formData.candidate_name}</h5>
-                      <p className="text-[11px] text-slate-500 font-medium">{formData.candidate_email || 'No email provided'}</p>
+                      <h5 className="text-sm font-semibold text-slate-900">{formData.candidate_name}</h5>
+                      <p className="text-xs text-slate-500 font-medium">{formData.candidate_email || 'No email provided'}</p>
                     </div>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-pink-50 text-[#D60041] border border-pink-200">
+                  <span className="px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-rose-50 text-[#D10043] border border-rose-200">
                     Imported • {formData.import_origin}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Target Job</span>
-                    <p className="font-bold text-slate-800 mt-0.5">{formData.target_job_title || 'Position'}</p>
+                    <span className="text-xs font-semibold text-slate-400 uppercase">Target Job</span>
+                    <p className="font-semibold text-slate-800 mt-0.5">{formData.target_job_title || 'Position'}</p>
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Contact Phone</span>
-                    <p className="font-bold text-slate-800 mt-0.5">{formData.candidate_phone || 'None'}</p>
+                    <span className="text-xs font-semibold text-slate-400 uppercase">Contact Phone</span>
+                    <p className="font-semibold text-slate-800 mt-0.5">{formData.candidate_phone || 'None'}</p>
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Education</span>
+                    <span className="text-xs font-semibold text-slate-400 uppercase">Education</span>
                     <p className="font-semibold text-slate-700 mt-0.5 truncate">{formData.education || 'Not listed'}</p>
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Experience</span>
+                    <span className="text-xs font-semibold text-slate-400 uppercase">Experience</span>
                     <p className="font-semibold text-slate-700 mt-0.5 truncate">{formData.experience || 'Not listed'}</p>
                   </div>
                 </div>
 
                 {formData.skills && (
                   <div className="pt-2 border-t border-slate-200/60">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Key Skills</span>
+                    <span className="text-xs font-semibold text-slate-400 uppercase">Key Skills</span>
                     <div className="flex flex-wrap gap-1.5 mt-1">
                       {formData.skills.split(',').slice(0, 8).map((sk, idx) => (
-                        <span key={idx} className="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[11px] font-medium text-slate-700">
+                        <span key={idx} className="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700">
                           {sk.trim()}
                         </span>
                       ))}
                       {formData.skills.split(',').length > 8 && (
-                        <span className="text-[10px] text-slate-400 self-center">
+                        <span className="text-xs text-slate-400 self-center">
                           +{formData.skills.split(',').length - 8} more
                         </span>
                       )}
@@ -1038,7 +1038,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                   </div>
                 )}
 
-                <div className="pt-2 border-t border-slate-200/60 text-[11px] text-slate-500 flex items-center justify-between">
+                <div className="pt-2 border-t border-slate-200/60 text-xs text-slate-500 flex items-center justify-between">
                   <span className="flex items-center gap-1.5 truncate">
                     <FileText size={13} className="text-slate-400 shrink-0" />
                     <span className="truncate">{selectedFile?.name}</span>
@@ -1057,7 +1057,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
               type="button"
               onClick={() => setCurrentStep((prev) => prev - 1)}
               disabled={isUploading}
-              className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <ArrowLeft size={14} />
               <span>Back</span>
@@ -1066,7 +1066,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
             <button
               type="button"
               onClick={handleClose}
-              className="px-4 py-2 rounded-xl text-slate-500 hover:text-slate-800 text-xs font-bold transition-all cursor-pointer"
+              className="px-4 py-2 rounded-lg text-slate-500 hover:text-slate-800 text-xs font-semibold transition-all cursor-pointer"
             >
               Cancel
             </button>
@@ -1077,7 +1077,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
               type="button"
               onClick={handleProceedToStep2}
               disabled={!selectedFile || isExtracting}
-              className="px-5 py-2.5 rounded-xl bg-[#D60041] hover:bg-[#B50037] text-white text-xs font-bold transition-all shadow-xs hover:shadow-md flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-5 py-2.5 rounded-lg bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold transition-all shadow-xs hover:shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <span>Next: Review Details</span>
               <ArrowRight size={14} />
@@ -1088,7 +1088,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
             <button
               type="button"
               onClick={handleProceedToStep3}
-              className="px-5 py-2.5 rounded-xl bg-[#D60041] hover:bg-[#B50037] text-white text-xs font-bold transition-all shadow-xs hover:shadow-md flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2.5 rounded-lg bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold transition-all shadow-xs hover:shadow-sm flex items-center gap-2 cursor-pointer"
             >
               <span>Next: Application Info</span>
               <ArrowRight size={14} />
@@ -1099,7 +1099,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
             <button
               type="button"
               onClick={handleProceedToStep4}
-              className="px-5 py-2.5 rounded-xl bg-[#D60041] hover:bg-[#B50037] text-white text-xs font-bold transition-all shadow-xs hover:shadow-md flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2.5 rounded-lg bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold transition-all shadow-xs hover:shadow-sm flex items-center gap-2 cursor-pointer"
             >
               <span>Next: Confirm</span>
               <ArrowRight size={14} />
@@ -1111,7 +1111,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
               type="button"
               onClick={handleSubmit}
               disabled={isUploading}
-              className="px-6 py-2.5 rounded-xl bg-[#D60041] hover:bg-[#B50037] text-white text-xs font-black uppercase tracking-wider transition-all shadow-xs hover:shadow-md flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="px-6 py-2.5 rounded-lg bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold uppercase tracking-wider transition-all shadow-xs hover:shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {isUploading ? (
                 <>

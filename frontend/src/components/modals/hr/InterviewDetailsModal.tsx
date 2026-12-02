@@ -29,7 +29,7 @@ import {
   useGetHRInterviewersQuery,
   useGetApplicationByIdQuery,
 } from '../../../redux/api/apiSlice';
-import { formatUtcLogTimestamp, extractMessageLogs } from '../../../utils/interviewUtils';
+import { formatUtcLogTimestamp, extractMessageLogs, isPastInterviewSlot, filterFutureInterviewSlots } from '../../../utils/interviewUtils';
 import CustomMessagePreviewSection, { CustomMessageValues } from '../../notifications/CustomMessagePreviewSection';
 import MessageApplicantModal from './MessageApplicantModal';
 import RequirementEvidence from '../../common/RequirementEvidence';
@@ -168,7 +168,8 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
             end_date: `${formData.date}T17:00:00`,
             hr_id: formData.interviewerId || undefined
           }).unwrap();
-          setAvailableSlots(Array.isArray(res) ? (res || []) : (res?.slots || []));
+          const rawSlots = Array.isArray(res) ? (res || []) : (res?.slots || []);
+          setAvailableSlots(filterFutureInterviewSlots(rawSlots));
         } catch {
           setAvailableSlots([]);
         }
@@ -231,6 +232,11 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
 
     if (new Date(startDateTime) >= new Date(endDateTime)) {
       setErrorMsg('End time must be after start time.');
+      return;
+    }
+
+    if (isPastInterviewSlot(startDateTime)) {
+      setErrorMsg('Cannot reschedule interview to a time that has already passed.');
       return;
     }
 
@@ -314,36 +320,36 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
   const getStatusBadge = (status?: string) => {
     switch (status?.toUpperCase()) {
       case 'CONFIRMED':
-        return <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-full text-xs font-black tracking-wider uppercase">Confirmed</span>;
+        return <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase">Confirmed</span>;
       case 'RESCHEDULE_REQUESTED':
-        return <span className="bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1 rounded-full text-xs font-black tracking-wider uppercase">Reschedule Requested</span>;
+        return <span className="bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase">Reschedule Requested</span>;
       case 'ESCALATED_TO_HR':
-        return <span className="bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1 rounded-full text-xs font-black tracking-wider uppercase">Escalated to HR</span>;
+        return <span className="bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase">Escalated to HR</span>;
       case 'COMPLETED':
-        return <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-full text-xs font-black tracking-wider uppercase">Completed</span>;
+        return <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase">Completed</span>;
       case 'CANCELED':
-        return <span className="bg-rose-50 text-rose-700 border border-rose-200 px-3 py-1 rounded-full text-xs font-black tracking-wider uppercase">Canceled</span>;
+        return <span className="bg-rose-50 text-rose-700 border border-rose-200 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase">Canceled</span>;
       case 'NO_SHOW':
-        return <span className="bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1 rounded-full text-xs font-black tracking-wider uppercase">No Show</span>;
+        return <span className="bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase">No Show</span>;
       default:
-        return <span className="bg-pink-50 text-[#D60041] border border-pink-200 px-3 py-1 rounded-full text-xs font-black tracking-wider uppercase">Scheduled</span>;
+        return <span className="bg-rose-50 text-[#D10043] border border-rose-200 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase">Scheduled</span>;
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-gray-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white w-full max-w-2xl max-h-[96vh] sm:max-h-[90vh] rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white w-full max-w-2xl max-h-[96vh] sm:max-h-[90vh] rounded-xl sm:rounded-xl shadow-lg overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="px-4 sm:px-8 py-3.5 sm:py-5 border-b border-gray-100 flex justify-between items-center bg-white sticky top-0 z-10 shrink-0">
+        <div className="px-4 sm:px-8 py-3.5 sm:py-5 border-b border-slate-100 flex justify-between items-center bg-white sticky top-0 z-10 shrink-0">
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className={`h-2.5 w-2.5 rounded-full ${isGoogleOnlyEvent ? 'bg-blue-500' : 'bg-[#D60041]'} animate-pulse shrink-0`} />
-            <span className="text-[11px] sm:text-xs font-black text-gray-500 uppercase tracking-wider truncate">
+            <div className={`h-2.5 w-2.5 rounded-full ${isGoogleOnlyEvent ? 'bg-blue-500' : 'bg-[#D10043]'} animate-pulse shrink-0`} />
+            <span className="text-xs sm:text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">
               {isGoogleOnlyEvent ? 'Google Calendar Event' : (isEditing ? 'Reschedule / Edit Interview' : 'Interview Session Details')}
             </span>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 sm:p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-400 hover:text-gray-700"
+            className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-400 hover:text-slate-700"
           >
             <X size={20} />
           </button>
@@ -352,7 +358,7 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
         {/* Modal Body */}
         <div className="p-4 sm:p-8 overflow-y-auto flex-1 space-y-5 sm:space-y-6">
           {errorMsg && (
-            <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-2xl flex items-center gap-3 text-xs font-semibold">
+            <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl flex items-center gap-3 text-xs font-semibold">
               <AlertCircle size={18} className="shrink-0" />
               <span>{errorMsg}</span>
             </div>
@@ -360,10 +366,10 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
 
           {/* Read-Only Notice Banner for Other HR Users */}
           {!canModify && !isGoogleOnlyEvent && (
-            <div className="bg-slate-50 border border-slate-200 text-slate-700 px-4 py-3.5 rounded-2xl flex items-center gap-3 text-xs font-semibold shadow-sm">
+            <div className="bg-slate-50 border border-slate-200 text-slate-700 px-4 py-3.5 rounded-xl flex items-center gap-3 text-xs font-semibold shadow-sm">
               <Lock size={18} className="text-slate-500 shrink-0" />
               <span>
-                🔒 Assigned to <span className="font-bold text-slate-900">{interview.interviewer_name || interview.interviewer?.fullname || 'another HR'}</span>. Read-only view: you cannot edit, reschedule, or cancel this interview.
+                🔒 Assigned to <span className="font-semibold text-slate-900">{interview.interviewer_name || interview.interviewer?.fullname || 'another HR'}</span>. Read-only view: you cannot edit, reschedule, or cancel this interview.
               </span>
             </div>
           )}
@@ -372,14 +378,14 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
           {!isEditing || !canModify ? (
             <>
               {/* Event Title & Status */}
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-6 border-b border-gray-100">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-6 border-b border-slate-100">
                 <div>
-                  <h3 className="text-2xl font-black text-gray-900 tracking-tight">
+                  <h3 className="text-2xl font-semibold text-slate-900 tracking-tight">
                     {interview.title || interview.summary || 'Interview Session'}
                   </h3>
                   <div className="flex items-center gap-2 mt-2">
-                    <Calendar size={14} className="text-[#D60041]" />
-                    <span className="text-sm font-semibold text-gray-600">
+                    <Calendar size={14} className="text-[#D10043]" />
+                    <span className="text-sm font-semibold text-slate-600">
                       {formatDateTime(interview.start_time || interview.start || interview.start_datetime)}
                       {(interview.end_time || interview.end || interview.end_datetime) && (
                         <span>
@@ -392,7 +398,7 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                 </div>
                 <div>
                   {isGoogleOnlyEvent ? (
-                    <span className="bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1 rounded-full text-xs font-black tracking-wider uppercase">
+                    <span className="bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase">
                       Google Event
                     </span>
                   ) : (
@@ -403,20 +409,20 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
 
               {/* Candidate Card (For System Interviews) */}
               {!isGoogleOnlyEvent && (
-                <div className="bg-gray-50/80 border border-gray-100 rounded-2xl p-5">
-                  <p className="text-[10px] font-black uppercase text-gray-400 tracking-wider mb-3">
+                <div className="bg-slate-50/80 border border-slate-100 rounded-xl p-5">
+                  <p className="text-xs font-semibold uppercase text-slate-400 tracking-wider mb-3">
                     Candidate Profile
                   </p>
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-pink-100 text-[#D60041] flex items-center justify-center font-black text-lg shadow-sm">
+                    <div className="w-12 h-12 rounded-xl bg-rose-100 text-[#D10043] flex items-center justify-center font-semibold text-lg shadow-sm">
                       {interview.candidate_name ? interview.candidate_name.charAt(0) : <User size={20} />}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <h4 className="text-base font-black text-gray-900 truncate">
+                      <h4 className="text-base font-semibold text-slate-900 truncate">
                         {interview.candidate_name || 'Assigned Candidate'}
                       </h4>
-                      <p className="text-xs text-gray-500 font-semibold flex items-center gap-1.5 mt-0.5">
-                        <Briefcase size={12} className="text-gray-400" />
+                      <p className="text-xs text-slate-500 font-semibold flex items-center gap-1.5 mt-0.5">
+                        <Briefcase size={12} className="text-slate-400" />
                         {interview.job_title || 'Application Position'}
                       </p>
                     </div>
@@ -424,7 +430,7 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                       <button
                         type="button"
                         onClick={() => setShowMessageModal(true)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-[#D60041] text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-[#D10043] text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
                       >
                         <MessageSquare size={13} />
                         <span>Message applicant</span>
@@ -432,13 +438,13 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 pt-4 border-t border-gray-200/60">
-                    <div className="flex items-center gap-2 text-xs text-gray-600 font-medium">
-                      <Mail size={14} className="text-gray-400 shrink-0" />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 pt-4 border-t border-slate-200/60">
+                    <div className="flex items-center gap-2 text-xs text-slate-600 font-medium">
+                      <Mail size={14} className="text-slate-400 shrink-0" />
                       <span className="truncate">{interview.candidate_email || 'No email provided'}</span>
                     </div>
-                    <div className="flex items-center gap-2 text-xs text-gray-600 font-medium">
-                      <Phone size={14} className="text-gray-400 shrink-0" />
+                    <div className="flex items-center gap-2 text-xs text-slate-600 font-medium">
+                      <Phone size={14} className="text-slate-400 shrink-0" />
                       <span>{interview.candidate_phone || 'No phone provided'}</span>
                     </div>
                   </div>
@@ -458,23 +464,23 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
 
               {/* Assigned HR Interviewer / Panelist Card */}
               {!isGoogleOnlyEvent && (
-                <div className="bg-rose-50/40 border border-rose-100 rounded-2xl p-5">
-                  <p className="text-[10px] font-black uppercase text-rose-600 tracking-wider mb-3">
+                <div className="bg-rose-50/40 border border-rose-100 rounded-xl p-5">
+                  <p className="text-xs font-semibold uppercase text-rose-600 tracking-wider mb-3">
                     Assigned HR Interviewer / Panelist
                   </p>
                   <div className="flex items-center gap-4">
-                    <div className="w-11 h-11 rounded-xl bg-rose-100 text-[#D60041] flex items-center justify-center font-black text-base shadow-sm">
+                    <div className="w-11 h-11 rounded-xl bg-rose-100 text-[#D10043] flex items-center justify-center font-semibold text-base shadow-sm">
                       {(interview.interviewer_name || interview.interviewer?.fullname || 'H').charAt(0).toUpperCase()}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <h4 className="text-sm font-bold text-gray-900 truncate">
+                      <h4 className="text-sm font-semibold text-slate-900 truncate">
                         {interview.interviewer_name || interview.interviewer?.fullname || 'Mariwasa Siam Ceramics HR'}
                       </h4>
-                      <p className="text-xs text-gray-500 font-medium truncate mt-0.5">
+                      <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
                         {interview.interviewer_email || interview.interviewer?.email || 'HR Department'}
                       </p>
                     </div>
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-rose-100 text-[#D60041] uppercase tracking-wider">
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-[#D10043] uppercase tracking-wider">
                       HR Panelist
                     </span>
                   </div>
@@ -482,13 +488,13 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
               )}
 
               {/* Candidate Email Notification Box */}
-              <div className="bg-rose-50/60 border border-rose-100 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="bg-rose-50/60 border border-rose-100 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#D60041] text-white flex items-center justify-center shadow-md shadow-[#D60041]/20 shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#D10043] text-white flex items-center justify-center shadow-sm shadow-[#D10043]/20 shrink-0">
                     <Mail size={20} />
                   </div>
                   <div>
-                    <p className="text-[10px] font-black uppercase text-[#D60041] tracking-wider">
+                    <p className="text-xs font-semibold uppercase text-[#D10043] tracking-wider">
                       Candidate Gmail Notification
                     </p>
                     <p className="text-xs font-semibold text-slate-800">
@@ -498,30 +504,30 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                     </p>
                   </div>
                 </div>
-                <span className="px-3 py-1 bg-white border border-rose-200 text-[#D60041] rounded-xl text-[11px] font-bold shadow-sm self-start sm:self-auto">
+                <span className="px-3 py-1 bg-white border border-rose-200 text-[#D10043] rounded-xl text-xs font-semibold shadow-sm self-start sm:self-auto">
                   Emailed via SMTP
                 </span>
               </div>
 
               {/* SMS & Email Message Logs (IPROG SMS & Notification Delivery Status) */}
               {!isGoogleOnlyEvent && (
-                <div className="bg-gradient-to-br from-white via-rose-50/30 to-pink-50/40 border border-rose-200/80 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+                <div className="bg-gradient-to-br from-white via-rose-50/30 to-rose-50/40 border border-rose-200/80 rounded-xl p-5 sm:p-6 shadow-sm space-y-4">
                   {/* Card Header */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-rose-100">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#D60041] to-rose-500 text-white flex items-center justify-center shadow-md shadow-[#D60041]/20 shrink-0">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#D10043] to-rose-500 text-white flex items-center justify-center shadow-sm shadow-[#D10043]/20 shrink-0">
                         <MessageSquare size={20} />
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <h4 className="text-sm font-black text-gray-900 tracking-tight">
+                          <h4 className="text-sm font-semibold text-slate-900 tracking-tight">
                             SMS & Email Notification Logs
                           </h4>
-                          <span className="px-2 py-0.5 bg-rose-100 text-[#D60041] rounded-full text-[10px] font-black uppercase tracking-wider">
+                          <span className="px-2 py-0.5 bg-rose-100 text-[#D10043] rounded-full text-xs font-semibold uppercase tracking-wider">
                             IPROG SMS + Email
                           </span>
                         </div>
-                        <p className="text-[11px] font-semibold text-gray-500">
+                        <p className="text-xs font-semibold text-slate-500">
                           Automated interview SMS & email delivery tracking
                         </p>
                       </div>
@@ -529,12 +535,12 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                   </div>
 
                   {/* Candidate Phone */}
-                  <div className="bg-white/80 p-3 rounded-2xl border border-rose-100/70">
-                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-wider block">
+                  <div className="bg-white/80 p-3 rounded-xl border border-rose-100/70">
+                    <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">
                       Candidate Phone (SMS Recipient)
                     </span>
-                    <span className="text-xs font-bold text-gray-900 flex items-center gap-1.5 mt-0.5">
-                      <Phone size={13} className="text-[#D60041]" />
+                    <span className="text-xs font-semibold text-slate-900 flex items-center gap-1.5 mt-0.5">
+                      <Phone size={13} className="text-[#D10043]" />
                       {interview.candidate_phone || 'No phone provided'}
                     </span>
                   </div>
@@ -555,20 +561,20 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                     ).length;
                     return (
                       <div className="pt-2 border-t border-rose-100/60">
-                        <div className="flex items-center justify-between gap-2 flex-wrap text-xs font-bold text-gray-600 py-1">
+                        <div className="flex items-center justify-between gap-2 flex-wrap text-xs font-semibold text-slate-600 py-1">
                           <span className="flex items-center gap-1.5">
                             <MessageSquare size={14} className="text-emerald-600" />
                             Message Logs ({interviewMsgLogs.length})
                           </span>
                           <div className="flex items-center gap-1.5 flex-wrap">
                             {queuedSmsCount > 0 && (
-                              <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-100 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1">
+                              <span className="px-2 py-0.5 rounded-full text-xs font-semibold uppercase bg-emerald-100 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1">
                                 <Check size={10} />
                                 <span>SMS Queued{queuedSmsCount > 1 ? ` (${queuedSmsCount})` : ''}</span>
                               </span>
                             )}
                             {failedSmsCount > 0 && (
-                              <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-rose-100 text-rose-800 border border-rose-200 inline-flex items-center gap-1">
+                              <span className="px-2 py-0.5 rounded-full text-xs font-semibold uppercase bg-rose-100 text-rose-800 border border-rose-200 inline-flex items-center gap-1">
                                 <AlertCircle size={10} />
                                 <span>SMS Failed{failedSmsCount > 1 ? ` (${failedSmsCount})` : ''}</span>
                               </span>
@@ -585,14 +591,14 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                                   className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-start justify-between gap-2 text-xs ${
                                     isFailed
                                       ? 'bg-rose-50/60 border-rose-200'
-                                      : 'bg-white/90 border-gray-100'
+                                      : 'bg-white/90 border-slate-100'
                                   }`}
                                 >
                                   <div className="space-y-0.5 min-w-0">
                                     <div className="flex items-center gap-2 flex-wrap">
-                                      <span className="font-black text-gray-900">{msg.label}</span>
+                                      <span className="font-semibold text-slate-900">{msg.label}</span>
                                       <span
-                                        className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase border ${
+                                        className={`px-2 py-0.5 rounded-full text-xs font-semibold uppercase border ${
                                           msg.channel === 'SMS'
                                             ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
                                             : 'bg-sky-100 text-sky-800 border-sky-200'
@@ -601,7 +607,7 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                                         {msg.channel}
                                       </span>
                                       <span
-                                        className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase border inline-flex items-center gap-1 ${
+                                        className={`px-2 py-0.5 rounded-full text-xs font-semibold uppercase border inline-flex items-center gap-1 ${
                                           isFailed
                                             ? 'bg-rose-100 text-rose-800 border-rose-200'
                                             : 'bg-emerald-100 text-emerald-800 border-emerald-200'
@@ -611,21 +617,21 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                                         <span>{msg.status || (msg.channel === 'SMS' ? 'QUEUED' : 'DELIVERED')}</span>
                                       </span>
                                     </div>
-                                    <p className="text-[11px] text-gray-500 font-medium">To {msg.recipient}</p>
+                                    <p className="text-xs text-slate-500 font-medium">To {msg.recipient}</p>
                                     {msg.details && (
-                                      <p className={`text-[11px] leading-relaxed ${isFailed ? 'text-rose-700 font-medium' : 'text-gray-600'}`}>
+                                      <p className={`text-xs leading-relaxed ${isFailed ? 'text-rose-700 font-medium' : 'text-slate-600'}`}>
                                         {msg.details}
                                       </p>
                                     )}
                                   </div>
-                                  <span className="text-[10px] text-gray-400 font-mono shrink-0">
+                                  <span className="text-xs text-slate-400 font-mono shrink-0">
                                     {formatUtcLogTimestamp(msg.created_at)}
                                   </span>
                                 </div>
                               );
                             })
                           ) : (
-                            <p className="text-xs text-gray-400 font-medium py-2 text-center">
+                            <p className="text-xs text-slate-400 font-medium py-2 text-center">
                               No SMS or message logs recorded yet.
                             </p>
                           )}
@@ -640,7 +646,7 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
               {(() => {
                 const resolvedPlatform = resolveMeetingPlatform(interview.meeting_link, interview.platform);
                 return (
-                  <div className="text-sm text-gray-700 space-y-1">
+                  <div className="text-sm text-slate-700 space-y-1">
                     <p>Interview type: {interview.interview_type || 'Not specified'}</p>
                     {resolvedPlatform && <p>Platform: {resolvedPlatform}</p>}
                     {interview.instructions && <p>Instructions: {interview.instructions}</p>}
@@ -653,17 +659,17 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                   {(interview.location || interview.meeting_link) && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {interview.location && (
-                        <div className="bg-gray-50/80 border border-gray-100 rounded-2xl p-3.5">
-                          <p className="text-[10px] font-black uppercase text-gray-400 tracking-wider mb-1 flex items-center gap-1">
-                            <MapPin size={11} className="text-[#D60041]" /> Venue / Format
+                        <div className="bg-slate-50/80 border border-slate-100 rounded-xl p-3.5">
+                          <p className="text-xs font-semibold uppercase text-slate-400 tracking-wider mb-1 flex items-center gap-1">
+                            <MapPin size={11} className="text-[#D10043]" /> Venue / Format
                           </p>
-                          <p className="text-xs font-bold text-gray-800">{interview.location}</p>
+                          <p className="text-xs font-semibold text-slate-800">{interview.location}</p>
                         </div>
                       )}
                       {interview.meeting_link && (
-                        <div className="bg-gray-50/80 border border-gray-100 rounded-2xl p-3.5">
-                          <p className="text-[10px] font-black uppercase text-gray-400 tracking-wider mb-1 flex items-center gap-1">
-                            <Video size={11} className="text-[#D60041]" />{' '}
+                        <div className="bg-slate-50/80 border border-slate-100 rounded-xl p-3.5">
+                          <p className="text-xs font-semibold uppercase text-slate-400 tracking-wider mb-1 flex items-center gap-1">
+                            <Video size={11} className="text-[#D10043]" />{' '}
                             {(() => {
                               const resolvedPlatform = resolveMeetingPlatform(interview.meeting_link, interview.platform);
                               return resolvedPlatform && resolvedPlatform !== 'Other'
@@ -675,7 +681,7 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                             href={interview.meeting_link}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-xs font-bold text-[#D60041] hover:underline break-all"
+                            className="text-xs font-semibold text-[#D10043] hover:underline break-all"
                           >
                             {interview.meeting_link}
                           </a>
@@ -686,10 +692,10 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
 
                   {(interview.description || interview.notes) && (
                     <div>
-                      <p className="text-[10px] font-black uppercase text-gray-400 tracking-wider mb-2">
+                      <p className="text-xs font-semibold uppercase text-slate-400 tracking-wider mb-2">
                         Agenda & Notes
                       </p>
-                      <p className="text-xs text-gray-700 font-medium bg-gray-50/60 p-4 rounded-2xl border border-gray-100 leading-relaxed">
+                      <p className="text-xs text-slate-700 font-medium bg-slate-50/60 p-4 rounded-xl border border-slate-100 leading-relaxed">
                         {interview.description || interview.notes}
                       </p>
                     </div>
@@ -698,15 +704,15 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
               )}
 
               {/* Google Sync Status Indicator */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2.5">
-                  <div className={`w-2.5 h-2.5 rounded-full ${interview.google_event_id ? 'bg-emerald-500' : 'bg-gray-400'}`} />
-                  <span className="font-semibold text-gray-700">
+                  <div className={`w-2.5 h-2.5 rounded-full ${interview.google_event_id ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                  <span className="font-semibold text-slate-700">
                     {interview.google_event_id ? 'Synchronized with Google Calendar' : 'Local System Schedule'}
                   </span>
                 </div>
                 {interview.google_event_id && (
-                  <span className="text-[10px] font-mono text-gray-400 truncate max-w-[140px]">
+                  <span className="text-xs font-mono text-slate-400 truncate max-w-[140px]">
                     ID: {interview.google_event_id}
                   </span>
                 )}
@@ -714,12 +720,12 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
 
               {/* Action Buttons */}
               {!isGoogleOnlyEvent && canModify && (
-                <div className="pt-4 border-t border-gray-100 space-y-3">
+                <div className="pt-4 border-t border-slate-100 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         onClick={() => setIsEditing(true)}
-                        className="px-3.5 sm:px-4 py-2 sm:py-2.5 bg-gray-900 hover:bg-[#D60041] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 sm:gap-2 shadow-sm"
+                        className="px-3.5 sm:px-4 py-2 sm:py-2.5 bg-slate-900 hover:bg-[#D10043] text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 sm:gap-2 shadow-sm"
                       >
                         <Edit3 size={14} />
                         Reschedule / Edit
@@ -728,7 +734,7 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                       {interview.status !== 'COMPLETED' && (
                         <button
                           onClick={() => handleQuickStatusChange('COMPLETED')}
-                          className="px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
+                          className="px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5"
                         >
                           <CheckCircle2 size={14} />
                           Mark Completed
@@ -746,7 +752,7 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                             });
                             setIsCancelConfirmOpen(true);
                           }}
-                          className="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
+                          className="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5"
                         >
                           Cancel Session
                         </button>
@@ -755,12 +761,12 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                   </div>
 
                   {isCancelConfirmOpen && (
-                    <div className="p-4 bg-rose-50/60 border border-rose-200 rounded-2xl space-y-3">
-                      <p className="text-xs font-black text-rose-900">
+                    <div className="p-4 bg-rose-50/60 border border-rose-200 rounded-xl space-y-3">
+                      <p className="text-xs font-semibold text-rose-900">
                         Cancel Interview & Notify Candidate
                       </p>
                       <div>
-                        <label className="block text-[10px] font-bold uppercase text-rose-800 mb-1">
+                        <label className="block text-xs font-semibold normal-case text-rose-800 mb-1">
                           Cancellation Reason (Included in Email & SMS)
                         </label>
                         <input
@@ -768,7 +774,7 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                           value={cancelReason}
                           onChange={(e) => setCancelReason(e.target.value)}
                           placeholder="e.g., Panelist unavailable; HR will reach out with new dates"
-                          className="w-full px-3 py-2 bg-white border border-rose-200 rounded-xl text-xs font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                          className="w-full px-3 py-2 bg-white border border-rose-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
                         />
                       </div>
                       <CustomMessagePreviewSection
@@ -789,7 +795,7 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                         <button
                           type="button"
                           onClick={() => setIsCancelConfirmOpen(false)}
-                          className="px-3.5 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-50"
+                          className="px-3.5 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold hover:bg-slate-50"
                         >
                           Keep Schedule
                         </button>
@@ -797,7 +803,7 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                           type="button"
                           disabled={isCanceling}
                           onClick={handleConfirmCancelSession}
-                          className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold disabled:opacity-50"
+                          className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold disabled:opacity-50"
                         >
                           {isCanceling ? 'Canceling & Notifying...' : 'Confirm Cancellation'}
                         </button>
@@ -811,26 +817,26 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
             /* RESCHEDULE / EDIT FORM */
             <form onSubmit={handleSaveEdit} className="space-y-5">
               <div>
-                <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-semibold text-slate-700 normal-case tracking-normal mb-2">
                   Interview Title
                 </label>
                 <input
                   type="text"
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-semibold text-slate-700 normal-case tracking-normal mb-2">
                   Assigned HR Interviewer / Panelist
                 </label>
                 <select
                   value={formData.interviewerId || ''}
                   onChange={(e) => setFormData({ ...formData, interviewerId: e.target.value ? parseInt(e.target.value, 10) : null })}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
                 >
                   <option value="">Default (Current HR)</option>
                   {interviewers.map((hr: any) => (
@@ -843,7 +849,7 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">
+                  <label className="block text-xs font-semibold text-slate-700 normal-case tracking-normal mb-2">
                     Date (Mon - Fri)
                   </label>
                   <input
@@ -851,38 +857,38 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                     min={toLocalDateString(new Date())}
                     value={formData.date}
                     onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
                     required
                   />
                   {formData.date && formData.date < toLocalDateString(new Date()) && (
-                    <p className="text-[11px] text-rose-600 font-semibold mt-1 flex items-center gap-1">
+                    <p className="text-xs text-rose-600 font-semibold mt-1 flex items-center gap-1">
                       <AlertCircle size={12} /> This date is unavailable because it is in the past.
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">
+                  <label className="block text-xs font-semibold text-slate-700 normal-case tracking-normal mb-2">
                     Start Time
                   </label>
                   <input
                     type="time"
                     value={formData.startTime}
                     onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">
+                  <label className="block text-xs font-semibold text-slate-700 normal-case tracking-normal mb-2">
                     End Time
                   </label>
                   <input
                     type="time"
                     value={formData.endTime}
                     onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
                     required
                   />
                 </div>
@@ -890,14 +896,14 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
 
               {/* Available Slots Helper */}
               {formData.date && isWeekday(formData.date) && (
-                <div className="p-4 bg-gray-50/80 rounded-2xl border border-gray-200">
-                  <p className="text-[10px] font-black uppercase text-gray-500 tracking-wider mb-2 flex items-center gap-1.5">
-                    <Clock size={12} className="text-[#D60041]" />
+                <div className="p-4 bg-slate-50/80 rounded-xl border border-slate-200">
+                  <p className="text-xs font-semibold uppercase text-slate-500 tracking-wider mb-2 flex items-center gap-1.5">
+                    <Clock size={12} className="text-[#D10043]" />
                     Available Conflict-Free Slots for {formData.date}:
                   </p>
                   {isFetchingSlots ? (
-                    <div className="flex items-center gap-2 text-xs text-gray-500 py-1">
-                      <RefreshCw size={12} className="animate-spin text-[#D60041]" />
+                    <div className="flex items-center gap-2 text-xs text-slate-500 py-1">
+                      <RefreshCw size={12} className="animate-spin text-[#D10043]" />
                       Checking schedule availability...
                     </div>
                   ) : availableSlots.length > 0 ? (
@@ -909,14 +915,22 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                         };
                         const sTime = formatTimeToHHMM(slot.start_time);
                         const eTime = formatTimeToHHMM(slot.end_time);
+                        const slotIsPast = isPastInterviewSlot(slot.start_time);
                         return (
                           <button
                             type="button"
                             key={i}
-                            onClick={() => setFormData({ ...formData, startTime: sTime, endTime: eTime })}
-                            className="px-2.5 py-1 bg-white hover:bg-pink-50 hover:border-[#D60041] hover:text-[#D60041] border border-gray-200 rounded-lg text-xs font-bold text-gray-700 transition-colors"
+                            disabled={slotIsPast}
+                            onClick={() => {
+                              if (!slotIsPast) setFormData({ ...formData, startTime: sTime, endTime: eTime });
+                            }}
+                            className={`px-2.5 py-1 border rounded-lg text-xs font-semibold transition-colors ${
+                              slotIsPast
+                                ? 'bg-slate-100 border-slate-200 text-slate-400 opacity-60 cursor-not-allowed line-through'
+                                : 'bg-white hover:bg-rose-50 hover:border-[#D10043] hover:text-[#D10043] border-slate-200 text-slate-700'
+                            }`}
                           >
-                            {sTime} - {eTime}
+                            {sTime} - {eTime}{slotIsPast ? ' (Past)' : ''}
                           </button>
                         );
                       })}
@@ -928,13 +942,13 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
               )}
 
               <div>
-                <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-semibold text-slate-700 normal-case tracking-normal mb-2">
                   Session Status
                 </label>
                 <select
                   value={formData.status}
                   onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041]"
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
                 >
                   <option value="SCHEDULED">SCHEDULED</option>
                   <option value="COMPLETED">COMPLETED</option>
@@ -946,7 +960,7 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
               <InterviewVenueFields value={venue} onChange={setVenue} companyAddress={interviewDefaults?.company_address} />
 
               <div>
-                <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-semibold text-slate-700 normal-case tracking-normal mb-2">
                   Description / Notes
                 </label>
                 <textarea
@@ -954,7 +968,7 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder="Add interview agenda or notes for HR panel..."
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 focus:border-[#D60041] resize-none"
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043] resize-none"
                 />
               </div>
 
@@ -980,18 +994,18 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                 );
               })()}
 
-              <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-2.5 sm:gap-3 pt-4 border-t border-gray-100">
+              <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-2.5 sm:gap-3 pt-4 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setIsEditing(false)}
-                  className="w-full sm:w-auto px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-colors text-center"
+                  className="w-full sm:w-auto px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors text-center"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isUpdating || !validInterviewVenue(venue)}
-                  className="w-full sm:w-auto px-6 py-2.5 bg-[#D60041] hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-[#D60041]/20 disabled:opacity-50 text-center"
+                  className="w-full sm:w-auto px-6 py-2.5 bg-[#D10043] hover:bg-rose-700 text-white rounded-lg text-xs font-semibold transition-all shadow-sm shadow-[#D10043]/20 disabled:opacity-50 text-center"
                 >
                   {isUpdating ? 'Saving to System & Google Calendar...' : 'Save Changes'}
                 </button>

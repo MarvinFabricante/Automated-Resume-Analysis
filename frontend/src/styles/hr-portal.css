@@ -1,0 +1,66 @@
+/* HR uses the Candidate portal's neutral surfaces and rose interaction states.
+   Keep semantic status colors and component-specific sizing in the components. */
+.hr-portal {
+  display: contents;
+  --portal-accent: #D10043;
+  --portal-border: #e2e8f0;
+}
+
+.hr-portal main {
+  color: #0f172a;
+}
+
+.hr-portal :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--portal-accent);
+  outline-offset: 3px;
+}
+
+.hr-portal :is(input, select, textarea) {
+  accent-color: var(--portal-accent);
+}
+
+.hr-portal :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']), select, textarea) {
+  font-size: .875rem;
+  border-radius: .5rem;
+}
+
+.hr-portal :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']), select) {
+  min-height: 2.5rem;
+}
+
+.hr-portal textarea {
+  min-height: 6rem;
+}
+
+.hr-portal button:disabled {
+  cursor: not-allowed;
+}
+
+.hr-portal main table {
+  font-size: .875rem;
+}
+
+.hr-portal main th {
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.hr-portal main :is(td, th) {
+  vertical-align: middle;
+}
+
+@media (max-width: 639px) {
+  /* Avoid mobile browser zoom while entering form data. */
+  .hr-portal :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+    font-size: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hr-portal *, .hr-portal *::before, .hr-portal *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

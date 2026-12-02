@@ -222,7 +222,13 @@ const assessmentService = {
 
   async getApplicationAssessment(
     applicationId: number | string
-  ): Promise<{ assigned: boolean; assessment: HRAssessmentDetail | null }> {
+  ): Promise<{
+    assigned: boolean;
+    assessment: HRAssessmentDetail | null;
+    job_id?: number | null;
+    job_has_assessment_form?: boolean;
+    job_assessment_form_url?: string | null;
+  }> {
     const res = await api.get(`/assessments/applications/${applicationId}`);
     return res.data;
   },

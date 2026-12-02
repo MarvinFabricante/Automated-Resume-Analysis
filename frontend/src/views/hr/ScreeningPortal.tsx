@@ -1,3 +1,4 @@
+import { portalPageClassName } from '@/styles/portal';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useNavigate, useSearchParams } from '@/utils/navigation';
@@ -31,7 +32,6 @@ import StartScreeningModal from '../../components/hr/screening/StartScreeningMod
 import FinalizeShortlistModal from '../../components/hr/screening/FinalizeShortlistModal';
 import ScreeningWorkflowBoard from '../../components/hr/screening/ScreeningWorkflowBoard';
 import ShortlistRostersList from '../../components/hr/screening/ShortlistRostersList';
-import RosterPipelineModal from '../../components/hr/screening/RosterPipelineModal';
 import { exportToCSV } from '../../utils/exportUtils';
 import { filterAndRankJobs, filterAndRankCandidates } from '../../utils/jobSearch';
 import {
@@ -67,7 +67,10 @@ const ScreeningPortal: React.FC = () => {
   };
 
   // Active Main Tab: 'workflow' | 'shortlists' | 'pool'
-  const [activeTab, setActiveTab] = useState<'workflow' | 'shortlists' | 'pool'>('workflow');
+  const initialTabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<'workflow' | 'shortlists' | 'pool'>(
+    initialTabParam === 'shortlists' || initialTabParam === 'pool' ? initialTabParam : 'workflow'
+  );
 
   // Screening Configuration
   const [screeningConfig, setScreeningConfig] = useState<{
@@ -80,7 +83,17 @@ const ScreeningPortal: React.FC = () => {
   const [startModalOpen, setStartModalOpen] = useState<boolean>(false);
   const [finalizeModalOpen, setFinalizeModalOpen] = useState<boolean>(false);
   const [finalizeCandidateIds, setFinalizeCandidateIds] = useState<(number | string)[]>([]);
-  const [activeRoster, setActiveRoster] = useState<any | null>(null);
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam === 'shortlists' || tabParam === 'workflow' || tabParam === 'pool') {
+      setActiveTab(tabParam);
+    }
+    const rosterIdParam = searchParams.get('rosterId');
+    if (rosterIdParam) {
+      navigate(`/hr/screening/shortlist/${rosterIdParam}`, { replace: true });
+    }
+  }, [searchParams, navigate]);
 
   // Auto-initialize or update screeningConfig when URL ?job= param changes or jobs load
   useEffect(() => {
@@ -172,6 +185,8 @@ const ScreeningPortal: React.FC = () => {
       const upper = statusParam.toUpperCase();
       if (upper === 'PENDING' || upper === 'SUBMITTED') {
         setStatusFilter('Submitted');
+      } else if (upper === 'ACTIVE_REVIEW') {
+        setStatusFilter('In Pipeline');
       } else if (upper === 'REVIEWED' || upper === 'SCREENED' || upper === 'UNDER REVIEW') {
         setStatusFilter('Under Review');
       } else if (upper === 'SHORTLISTED') {
@@ -318,6 +333,8 @@ const ScreeningPortal: React.FC = () => {
       // Status filtering
       if (statusFilter === "Archived" || statusFilter === "Not Selected") {
         if (normStatus !== "not selected" && rawStatus !== "archived") return false;
+      } else if (statusFilter === "In Pipeline") {
+        if (!['under review', 'shortlisted', 'interview scheduled', 'interviewed', 'assessment', 'final interview', 'on hold', 'reviewed', 'screened', 'technical interview', 'interview'].includes(rawStatus) && !['under review', 'shortlisted', 'interview scheduled', 'interviewed', 'assessment', 'final interview', 'on hold'].includes(normStatus)) return false;
       } else if (statusFilter === "Withdrawn") {
         if (!isWithdrawnStatus(c.status)) return false;
       } else if (statusFilter === "Passed initial interview" || statusFilter === "Passed Initial Interview" || statusFilter === "Passed") {
@@ -709,7 +726,7 @@ const ScreeningPortal: React.FC = () => {
   };
 
   return (
-    <div className="bg-[#FCFCFC] text-gray-800 antialiased min-h-screen flex flex-col font-sans">
+    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen flex flex-col font-sans">
       <Helmet>
         <title>Screening | Mariwasa Recruitment HR Portal</title>
       </Helmet>
@@ -718,29 +735,29 @@ const ScreeningPortal: React.FC = () => {
 
       <div className="flex flex-1">
         <Sidebar />
-        <main className="flex-1 w-full max-w-full min-w-0 px-3 sm:px-6 md:px-8 lg:px-10 py-4 sm:py-7 md:py-8 animate-in fade-in duration-300 overflow-x-hidden">
+        <main className={`${portalPageClassName} animate-in fade-in duration-300 overflow-x-hidden`}>
 
           {/* Main Mode Navigation Bar */}
-          <div className="flex items-center justify-between gap-4 mb-6 pb-2 border-b border-gray-200/80 flex-wrap">
-            <div className="flex items-center gap-2 p-1 bg-gray-100 rounded-2xl">
+          <div className="flex items-center justify-between gap-4 mb-6 pb-2 border-b border-slate-200/80 flex-wrap">
+            <div className="flex items-center gap-2 p-1 bg-slate-100 rounded-xl">
               <button
                 type="button"
                 onClick={() => setActiveTab('workflow')}
-                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'workflow'
+                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'workflow'
                   ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-gray-500 hover:text-gray-900'
+                  : 'text-slate-500 hover:text-slate-900'
                   }`}
               >
-                <Sliders size={15} className={activeTab === 'workflow' ? 'text-[#D60041]' : ''} />
+                <Sliders size={15} className={activeTab === 'workflow' ? 'text-[#D10043]' : ''} />
                 <span>Screening Workflow</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveTab('shortlists')}
-                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'shortlists'
+                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'shortlists'
                   ? 'bg-white text-purple-700 shadow-xs'
-                  : 'text-gray-500 hover:text-gray-900'
+                  : 'text-slate-500 hover:text-slate-900'
                   }`}
               >
                 <Layers size={15} />
@@ -750,9 +767,9 @@ const ScreeningPortal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('pool')}
-                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'pool'
+                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'pool'
                   ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-gray-500 hover:text-gray-900'
+                  : 'text-slate-500 hover:text-slate-900'
                   }`}
               >
                 <List size={15} />
@@ -764,7 +781,7 @@ const ScreeningPortal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setStartModalOpen(true)}
-                className="px-4 py-2 bg-[#D60041] hover:bg-[#b50037] text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer"
               >
                 <Play size={13} fill="currentColor" />
                 <span>Start Screening</span>
@@ -789,16 +806,16 @@ const ScreeningPortal: React.FC = () => {
                 onChangeParams={() => setStartModalOpen(true)}
               />
             ) : (
-              <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center space-y-4">
+              <div className="bg-white rounded-xl border border-slate-200 p-12 text-center space-y-4">
                 <Sliders size={40} className="mx-auto text-slate-300" />
-                <h3 className="text-lg font-black text-slate-800">Ready to Screen Resumes</h3>
+                <h3 className="text-lg font-semibold text-slate-800">Ready to Screen Resumes</h3>
                 <p className="text-xs text-slate-500 max-w-md mx-auto">
                   Select an open position and set your minimum match score to separate qualified applicants into recommended shortlists and the talent pool.
                 </p>
                 <button
                   type="button"
                   onClick={() => setStartModalOpen(true)}
-                  className="px-5 py-2.5 bg-[#D60041] hover:bg-[#b50037] text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-rose-200 transition-all inline-flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2.5 bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm shadow-rose-200 transition-all inline-flex items-center gap-2 cursor-pointer"
                 >
                   <Play size={14} fill="currentColor" />
                   <span>Choose Role & Start Screening</span>
@@ -810,7 +827,7 @@ const ScreeningPortal: React.FC = () => {
           {/* ═══════ TAB 2: SHORTLIST ROSTERS ═══════ */}
           {activeTab === 'shortlists' && (
             <ShortlistRostersList
-              onOpenRoster={(roster) => setActiveRoster(roster)}
+              onOpenRoster={(roster) => navigate(`/hr/screening/shortlist/${roster.id}`)}
               onStartScreening={() => {
                 setStartModalOpen(true);
                 setActiveTab('workflow');
@@ -877,19 +894,19 @@ const ScreeningPortal: React.FC = () => {
 
               {/* Active Banner when Archived candidates are visible alongside active */}
               {includeArchived && statusFilter !== 'Archived' && (
-                <div className="mb-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 sm:p-4 bg-amber-50/90 border border-amber-200/90 rounded-2xl text-xs sm:text-sm text-amber-900 shadow-xs animate-in fade-in duration-200">
+                <div className="mb-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 sm:p-4 bg-amber-50/90 border border-amber-200/90 rounded-xl text-xs sm:text-sm text-amber-900 shadow-xs animate-in fade-in duration-200">
                   <div className="flex items-center gap-2.5">
                     <div className="p-1.5 bg-amber-100 rounded-xl text-amber-800 shrink-0">
                       <Archive size={15} />
                     </div>
                     <div>
-                      <span className="font-bold">Archived records visible:</span> Both active and archived candidate applications are included in the screening view.
+                      <span className="font-semibold">Archived records visible:</span> Both active and archived candidate applications are included in the screening view.
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setIncludeArchived(false)}
-                    className="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold rounded-xl text-xs transition-all cursor-pointer whitespace-nowrap self-end sm:self-auto shadow-xs"
+                    className="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold rounded-xl text-xs transition-all cursor-pointer whitespace-nowrap self-end sm:self-auto shadow-xs"
                   >
                     Hide Archived
                   </button>
@@ -898,19 +915,19 @@ const ScreeningPortal: React.FC = () => {
 
               {/* Job Filter Indicator Banner */}
               {jobFilter !== "All Jobs" && (
-                <div className="mb-5 bg-pink-50/70 border border-pink-200/70 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs animate-in fade-in duration-200">
+                <div className="mb-5 bg-rose-50/70 border border-rose-200/70 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs animate-in fade-in duration-200">
                   <div>
-                    <h3 className="text-sm sm:text-base font-bold text-gray-900">
-                      Showing applicants for: <span className="text-[#D60041]">{jobFilter}</span>
+                    <h3 className="text-sm sm:text-base font-semibold text-slate-900">
+                      Showing applicants for: <span className="text-[#D10043]">{jobFilter}</span>
                     </h3>
-                    <p className="text-xs text-gray-500 font-medium mt-0.5">
-                      Total matching applicants: <span className="font-bold text-gray-800">{filteredCandidates.length}</span>
+                    <p className="text-xs text-slate-500 font-medium mt-0.5">
+                      Total matching applicants: <span className="font-semibold text-slate-800">{filteredCandidates.length}</span>
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setJobFilter("All Jobs")}
-                    className="px-3 py-1.5 bg-white hover:bg-gray-50 rounded-xl text-xs font-bold text-[#D60041] border border-pink-200 shadow-xs transition-all cursor-pointer self-end sm:self-auto"
+                    className="px-3 py-1.5 bg-white hover:bg-slate-50 rounded-xl text-xs font-semibold text-[#D10043] border border-rose-200 shadow-xs transition-all cursor-pointer self-end sm:self-auto"
                   >
                     Clear Position
                   </button>
@@ -933,10 +950,10 @@ const ScreeningPortal: React.FC = () => {
 
               {/* Candidates Content Area */}
               {isLoading ? (
-                <div className="flex flex-col items-center justify-center py-20 sm:py-24 bg-white rounded-2xl sm:rounded-3xl border border-gray-200/80 shadow-xs">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 border-3 sm:border-4 border-pink-100 border-t-[#D60041] rounded-full animate-spin mb-4"></div>
-                  <p className="text-gray-600 font-bold text-xs sm:text-sm">Loading candidates...</p>
-                  <p className="text-gray-400 text-xs mt-1">Retrieving ATS match scores from database</p>
+                <div className="flex flex-col items-center justify-center py-20 sm:py-24 bg-white rounded-xl sm:rounded-xl border border-slate-200/80 shadow-xs">
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 border-3 sm:border-4 border-rose-100 border-t-[#D10043] rounded-full animate-spin mb-4"></div>
+                  <p className="text-slate-600 font-semibold text-xs sm:text-sm">Loading candidates...</p>
+                  <p className="text-slate-400 text-xs mt-1">Retrieving ATS match scores from database</p>
                 </div>
               ) : (
                 <>
@@ -999,23 +1016,6 @@ const ScreeningPortal: React.FC = () => {
         onFinalize={handleFinalizeShortlist}
       />
 
-      {/* Roster Pipeline Tracking Modal */}
-      {activeRoster && (
-        <RosterPipelineModal
-          rosterId={activeRoster.id}
-          isOpen={!!activeRoster}
-          onClose={() => setActiveRoster(null)}
-          onScheduleInterview={(c) => {
-            setSelectedCandidate(c);
-            setInterviewModalOpen(true);
-          }}
-          onOpenDetails={(c) => {
-            setSelectedCandidate(c);
-            setDetailsModalOpen(true);
-          }}
-        />
-      )}
-
       {/* Schedule Interview Modal */}
       <ScheduleInterviewModal
         isOpen={interviewModalOpen}
@@ -1042,15 +1042,15 @@ const ScreeningPortal: React.FC = () => {
       {/* Custom Confirmation Modal */}
       {confirmModal.isOpen && (
         <div className="fixed inset-0 bg-[#0c0d12]/60 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-md rounded-2xl sm:rounded-[32px] border border-gray-100 shadow-2xl overflow-hidden p-6 sm:p-8 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-center w-14 h-14 bg-rose-50 border-2 border-rose-100 rounded-2xl text-rose-600 mb-6 mx-auto">
+          <div className="bg-white w-full max-w-md rounded-xl sm:rounded-[32px] border border-slate-100 shadow-lg overflow-hidden p-6 sm:p-8 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-center w-14 h-14 bg-rose-50 border-2 border-rose-100 rounded-xl text-rose-600 mb-6 mx-auto">
               <AlertCircle className="w-6 h-6" />
             </div>
 
-            <h3 className="text-lg font-bold text-gray-900 text-center uppercase tracking-wider mb-2">
+            <h3 className="text-lg font-semibold text-slate-900 text-center uppercase tracking-wider mb-2">
               {confirmModal.title}
             </h3>
-            <p className="text-sm text-gray-500 text-center font-medium leading-relaxed mb-8">
+            <p className="text-sm text-slate-500 text-center font-medium leading-relaxed mb-8">
               {confirmModal.message}
             </p>
 
@@ -1058,7 +1058,7 @@ const ScreeningPortal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setConfirmModal({ ...confirmModal, isOpen: false })}
-                className="flex-1 py-3 px-5 border-2 border-gray-100 text-gray-500 rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-gray-50 transition-all"
+                className="flex-1 py-3 px-5 border-2 border-slate-100 text-slate-500 rounded-xl text-xs font-semibold uppercase tracking-wider hover:bg-slate-50 transition-all"
               >
                 Cancel
               </button>
@@ -1068,7 +1068,7 @@ const ScreeningPortal: React.FC = () => {
                   confirmModal.onConfirm?.();
                   setConfirmModal({ ...confirmModal, isOpen: false });
                 }}
-                className="flex-1 py-3 px-5 bg-rose-600 text-white rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-rose-700 shadow-md shadow-rose-100 transition-all"
+                className="flex-1 py-3 px-5 bg-rose-600 text-white rounded-xl text-xs font-semibold uppercase tracking-wider hover:bg-rose-700 shadow-sm shadow-rose-100 transition-all"
               >
                 Confirm
               </button>
@@ -1079,7 +1079,7 @@ const ScreeningPortal: React.FC = () => {
 
       {/* Toast Notification */}
       {toast && (
-        <div className={`fixed bottom-6 right-6 flex items-center gap-3 px-5 py-4 rounded-2xl shadow-2xl border animate-in slide-in-from-bottom-5 duration-300 z-50 ${toast.type === 'success'
+        <div className={`fixed bottom-6 right-6 flex items-center gap-3 px-5 py-4 rounded-xl shadow-lg border animate-in slide-in-from-bottom-5 duration-300 z-50 ${toast.type === 'success'
           ? 'bg-emerald-50 border-emerald-100 text-emerald-800'
           : 'bg-rose-50 border-rose-100 text-rose-800'
           }`}>
@@ -1088,7 +1088,7 @@ const ScreeningPortal: React.FC = () => {
           ) : (
             <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
           )}
-          <span className="text-xs font-bold uppercase tracking-wider">{toast.message}</span>
+          <span className="text-xs font-semibold uppercase tracking-wider">{toast.message}</span>
           <button onClick={() => setToast(null)} className="ml-2 hover:opacity-75">
             <X className="w-4 h-4" />
           </button>

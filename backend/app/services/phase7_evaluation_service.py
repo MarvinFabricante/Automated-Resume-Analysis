@@ -1052,6 +1052,92 @@ async def send_or_update_job_offer(
     return serialize_offer_for_hr(offer)
 
 
+async def mark_job_offer_signed(
+    db: AsyncSession,
+    *,
+    application_id: int,
+    note: Optional[str] = None,
+    actor_email: str = "HR",
+    actor_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    """
+    HR marks a candidate's job offer/contract as signed by the applicant (`Offer Signed`).
+    Works whether the offer was sent online or signed directly offline/onsite.
+    """
+    from app.services.status_management_service import (
+        apply_application_status_change,
+        is_withdrawn_status,
+        normalize_status,
+    )
+
+    app_obj = (
+        await db.execute(select(JobApplication).where(JobApplication.id == application_id))
+    ).scalar_one_or_none()
+    if not app_obj:
+        raise HTTPException(status_code=404, detail="Application not found.")
+    if is_withdrawn_status(app_obj.status):
+        raise HTTPException(status_code=400, detail="Cannot mark offer signed for a withdrawn application.")
+
+    cur_norm = normalize_status(app_obj.status)
+    if cur_norm not in ("Selected", "Offer Sent", "Offer Accepted", "Offer Signed"):
+        raise HTTPException(
+            status_code=400,
+            detail="Only Selected candidates or candidates with an active/accepted offer can be marked as Signed.",
+        )
+
+    now = datetime.utcnow()
+    offer = (
+        await db.execute(select(JobOffer).where(JobOffer.application_id == application_id))
+    ).scalar_one_or_none()
+    if offer is None:
+        job_title = getattr(app_obj, "job_title", None) or "Position"
+        offer = JobOffer(
+            application_id=application_id,
+            job_id=app_obj.job_id,
+            position_title=job_title,
+            salary="Per signed offer letter",
+            start_date="Confirmed",
+            notes=(note or "").strip() or "Contract signed by applicant.",
+            status="Signed",
+            sent_by=actor_email,
+            sent_at=now,
+            responded_at=now,
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(offer)
+    else:
+        offer.status = "Signed"
+        if not offer.responded_at:
+            offer.responded_at = now
+        if note and note.strip():
+            offer.applicant_response_note = note.strip()
+        offer.updated_at = now
+
+    await db.commit()
+    await db.refresh(offer)
+
+    await apply_application_status_change(
+        db=db,
+        application=app_obj,
+        new_status="Offer Signed",
+        changed_by=f"HR ({actor_email})",
+        change_type="manual",
+        reason=(note or "").strip() or f"Job offer signed by applicant ({offer.position_title})",
+        send_email=False,
+        send_notification=True,
+    )
+
+    await audit_service.record_activity(
+        db=db,
+        user_id=actor_id,
+        action="MARK_JOB_OFFER_SIGNED",
+        target=f"Application #{application_id} ({offer.position_title})",
+        details=f"HR ({actor_email}) recorded signed job offer.",
+    )
+    return serialize_offer_for_hr(offer)
+
+
 async def expire_single_offer_if_overdue(db: AsyncSession, application_id: int) -> bool:
     from app.services.status_management_service import apply_application_status_change
 

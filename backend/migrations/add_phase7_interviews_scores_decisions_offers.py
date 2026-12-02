@@ -72,6 +72,36 @@ def _upgrade_sync(sync_conn) -> None:
                 except Exception as exc:
                     logger.debug("[Migration] job_applications.%s skipped: %s", col_name, exc)
 
+    if "job_offers" in tables:
+        jo_cols = {c["name"] for c in inspector.get_columns("job_offers")}
+        bool_default = "FALSE" if dialect == "postgresql" else "0"
+        for col_name, col_ddl in [
+            ("job_id", "INTEGER NULL"),
+            ("user_id", "INTEGER NULL"),
+            ("expiry_at", "TIMESTAMP NULL"),
+            ("offer_file_url", "VARCHAR(1024) NULL"),
+            ("applicant_response_note", "TEXT NULL"),
+            ("expired_at", "TIMESTAMP NULL"),
+            ("is_anonymized", f"BOOLEAN NOT NULL DEFAULT {bool_default}"),
+        ]:
+            if col_name not in jo_cols:
+                try:
+                    sync_conn.execute(
+                        text(f"ALTER TABLE job_offers ADD COLUMN {col_name} {col_ddl}")
+                    )
+                except Exception as exc:
+                    logger.debug("[Migration] job_offers.%s skipped: %s", col_name, exc)
+        if "job_id" not in jo_cols and dialect == "postgresql":
+            try:
+                sync_conn.execute(
+                    text(
+                        "UPDATE job_offers SET job_id = ja.job_id "
+                        "FROM job_applications ja WHERE job_offers.application_id = ja.id AND job_offers.job_id IS NULL"
+                    )
+                )
+            except Exception as exc:
+                logger.debug("[Migration] job_offers.job_id backfill skipped: %s", exc)
+
 
 async def upgrade(conn: AsyncConnection) -> None:
     await conn.run_sync(_upgrade_sync)

@@ -40,22 +40,22 @@ const Pagination: React.FC<PaginationProps> = ({
   };
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 mt-6 sm:mt-8 pt-4 sm:pt-6 border-t border-gray-200/80 text-xs text-gray-500 font-medium">
-      
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 mt-6 sm:mt-8 pt-4 sm:pt-6 border-t border-slate-200/80 text-xs text-slate-500 font-medium">
+
       {/* Left: Summary and Page Size */}
       <div className="flex items-center justify-between sm:justify-start gap-2.5 sm:gap-3 w-full sm:w-auto">
         <span>
-          Showing <span className="font-bold text-gray-900">{startItem}</span>–<span className="font-bold text-gray-900">{endItem}</span> of <span className="font-bold text-gray-900">{totalItems}</span>
+          Showing <span className="font-semibold text-slate-900">{startItem}</span>–<span className="font-semibold text-slate-900">{endItem}</span> of <span className="font-semibold text-slate-900">{totalItems}</span>
         </span>
 
-        <span className="text-gray-300 hidden sm:inline">•</span>
+        <span className="text-slate-300 hidden sm:inline">•</span>
 
         <div className="flex items-center gap-1.5">
-          <span className="text-gray-400">Rows:</span>
+          <span className="text-slate-400">Rows:</span>
           <select
             value={itemsPerPage}
             onChange={(e) => onItemsPerPageChange(e.target.value === 'all' ? 'all' : parseInt(e.target.value, 10))}
-            className="bg-gray-50 border border-gray-200 rounded-lg px-2 py-1 text-xs font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#D60041]/20 cursor-pointer"
+            className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 cursor-pointer"
           >
             <option value={5}>5</option>
             <option value={10}>10</option>
@@ -73,7 +73,7 @@ const Pagination: React.FC<PaginationProps> = ({
             type="button"
             onClick={() => onPageChange(currentPage - 1)}
             disabled={currentPage === 1}
-            className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-not-allowed"
+            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-not-allowed"
             title="Previous page"
           >
             <ChevronLeft size={16} />
@@ -83,7 +83,7 @@ const Pagination: React.FC<PaginationProps> = ({
           <div className="hidden sm:flex items-center gap-1">
             {getPageNumbers().map((p, idx) => {
               if (p === '...') {
-                return <span key={idx} className="px-1.5 py-1 text-gray-400 font-bold">...</span>;
+                return <span key={idx} className="px-1.5 py-1 text-slate-400 font-semibold">...</span>;
               }
               const isCurrent = p === currentPage;
               return (
@@ -91,10 +91,10 @@ const Pagination: React.FC<PaginationProps> = ({
                   key={idx}
                   type="button"
                   onClick={() => onPageChange(Number(p))}
-                  className={`min-w-[32px] h-8 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    isCurrent 
-                      ? 'bg-[#D60041] text-white shadow-xs' 
-                      : 'border border-gray-200 text-gray-700 hover:bg-gray-50'
+                  className={`min-w-[32px] h-8 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    isCurrent
+                      ? 'bg-[#D10043] text-white shadow-xs'
+                      : 'border border-slate-200 text-slate-700 hover:bg-slate-50'
                   }`}
                 >
                   {p}
@@ -104,7 +104,7 @@ const Pagination: React.FC<PaginationProps> = ({
           </div>
 
           {/* Mobile compact indicator */}
-          <span className="sm:hidden px-3 py-1 text-xs font-bold text-gray-700 bg-gray-50 border border-gray-200 rounded-lg">
+          <span className="sm:hidden px-3 py-1 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg">
             Page {currentPage} / {totalPages}
           </span>
 
@@ -112,7 +112,7 @@ const Pagination: React.FC<PaginationProps> = ({
             type="button"
             onClick={() => onPageChange(currentPage + 1)}
             disabled={currentPage === totalPages}
-            className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-not-allowed"
+            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-not-allowed"
             title="Next page"
           >
             <ChevronRight size={16} />

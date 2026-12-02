@@ -1,3 +1,4 @@
+import { portalPageClassName } from '@/styles/portal';
 import RequirementEvidence from '../../components/common/RequirementEvidence';
 import styles from './CompareCandidates.module.css';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
@@ -824,9 +825,9 @@ const CompareCandidates: React.FC = () => {
         <div className="mb-4 sm:mb-8">
           <button
             onClick={() => setIsComparing(false)}
-            className="inline-flex items-center text-xs sm:text-sm font-bold text-slate-500 hover:text-[#D60041] transition-colors mb-2.5 sm:mb-4 group cursor-pointer"
+            className="inline-flex items-center text-xs sm:text-sm font-semibold text-slate-500 hover:text-[#D10043] transition-colors mb-2.5 sm:mb-4 group cursor-pointer"
           >
-            <div className="p-1.5 bg-slate-100 rounded-lg group-hover:bg-rose-50 group-hover:text-[#D60041] mr-2 transition-colors">
+            <div className="p-1.5 bg-slate-100 rounded-lg group-hover:bg-rose-50 group-hover:text-[#D10043] mr-2 transition-colors">
               <ArrowLeft className="w-4 h-4" />
             </div>
             Back to Candidate Selection
@@ -843,7 +844,7 @@ const CompareCandidates: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2 self-start sm:self-auto">
-              <div className="px-3 py-1.5 bg-rose-50 border border-rose-100 rounded-xl text-xs font-bold text-[#D60041] flex items-center gap-1.5 shadow-2xs">
+              <div className="px-3 py-1.5 bg-rose-50 border border-rose-100 rounded-xl text-xs font-semibold text-[#D10043] flex items-center gap-1.5 shadow-2xs">
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Match score overview</span>
               </div>
@@ -853,7 +854,7 @@ const CompareCandidates: React.FC = () => {
           {/* Reference Position Selector */}
           <div className={styles.referenceBar}>
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-rose-50 text-[#D60041] flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-rose-50 text-[#D10043] flex items-center justify-center shrink-0">
                 <Briefcase size={16} />
               </div>
               <div>
@@ -873,7 +874,7 @@ const CompareCandidates: React.FC = () => {
                   setSelectedRefJobId(e.target.value);
                   setSelectedJobId(e.target.value);
                 }}
-                className="px-3 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-[#D60041] cursor-pointer min-w-[220px]"
+                className="px-3 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-[#D10043] cursor-pointer min-w-[220px]"
               >
                 {(jobs as Job[]).map((job) => (
                   <option key={job.id} value={job.id}>
@@ -882,7 +883,7 @@ const CompareCandidates: React.FC = () => {
                 ))}
               </select>
               {isComparingServer && (
-                <span role="status" className="text-xs font-semibold text-[#D60041] shrink-0 flex items-center gap-1.5">
+                <span role="status" className="text-xs font-semibold text-[#D10043] shrink-0 flex items-center gap-1.5">
                   <Sparkles size={13} className="animate-pulse" />
                   Analyzing candidates…
                 </span>
@@ -892,13 +893,13 @@ const CompareCandidates: React.FC = () => {
 
           {/* Filtered Job Offer Benchmark Requirements Summary */}
           {serverComparison?.reference_job && (
-            <div className="mt-4 bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
+            <div className="mt-4 bg-white border border-slate-200/90 rounded-xl p-4 sm:p-5 shadow-2xs space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-rose-50 text-[#D60041] border border-rose-200 text-[11px] font-black uppercase tracking-wider">
+                  <span className="px-2.5 py-0.5 rounded-full bg-rose-50 text-[#D10043] border border-rose-200 text-xs font-semibold uppercase tracking-wider">
                     Target Job Offer
                   </span>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 break-words whitespace-normal">
+                  <h3 className="text-sm sm:text-base font-semibold text-slate-900 break-words whitespace-normal">
                     {serverComparison.reference_job.job_title}
                   </h3>
                 </div>
@@ -908,25 +909,25 @@ const CompareCandidates: React.FC = () => {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                 <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Required Skills</span>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-1">Required Skills</span>
                   <p className="text-slate-800 font-semibold break-words whitespace-normal leading-relaxed">
                     {serverComparison.reference_job.skills_requirements || 'Not specified'}
                   </p>
                 </div>
                 <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Experience Required</span>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-1">Experience Required</span>
                   <p className="text-slate-800 font-semibold break-words whitespace-normal leading-relaxed">
                     {serverComparison.reference_job.experience_requirements || 'Not specified'}
                   </p>
                 </div>
                 <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Education Required</span>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-1">Education Required</span>
                   <p className="text-slate-800 font-semibold break-words whitespace-normal leading-relaxed">
                     {serverComparison.reference_job.education_requirements || 'Not specified'}
                   </p>
                 </div>
                 <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Certifications Required</span>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-1">Certifications Required</span>
                   <p className="text-slate-800 font-semibold break-words whitespace-normal leading-relaxed">
                     {serverComparison.reference_job.certifications_requirements || 'None required'}
                   </p>
@@ -937,12 +938,12 @@ const CompareCandidates: React.FC = () => {
 
           {/* Cross-Job Comparison Note */}
           {(serverComparison?.is_cross_job || serverComparison?.note) && (
-            <div className="mt-4 bg-amber-50/90 border border-amber-200 rounded-2xl p-4 flex items-start gap-3 shadow-2xs">
+            <div className="mt-4 bg-amber-50/90 border border-amber-200 rounded-xl p-4 flex items-start gap-3 shadow-2xs">
               <div className="w-7 h-7 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
                 <Zap size={15} />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold text-amber-900">Cross-Position Comparison Notice</p>
+                <p className="text-xs font-semibold text-amber-900">Cross-Position Comparison Notice</p>
                 <p className="text-xs text-amber-800 mt-0.5 break-words whitespace-normal leading-relaxed">
                   {serverComparison?.note || `Candidates applied for different positions. Scores are based on ${serverComparison?.reference_job?.job_title || 'the reference position'} and include transferable skills.`}
                 </p>
@@ -952,14 +953,14 @@ const CompareCandidates: React.FC = () => {
 
           {/* Grounded Hybrid AI Comparison Verdict (Complete & Uncut) */}
           {serverComparison?.ai_comparison?.overall_summary && (
-            <div className="mt-4 bg-gradient-to-br from-indigo-50/90 via-white to-rose-50/40 border border-indigo-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+            <div className="mt-4 bg-gradient-to-br from-indigo-50/90 via-white to-rose-50/40 border border-indigo-200 rounded-xl p-5 sm:p-6 shadow-xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-indigo-100">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
                     <Sparkles size={18} />
                   </div>
                   <div>
-                    <p className="text-xs sm:text-sm font-black uppercase tracking-wider text-indigo-950">
+                    <p className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-indigo-950">
                       AI + ATS Detailed Comparison Verdict
                     </p>
                     <p className="text-xs text-indigo-700 font-medium">
@@ -969,7 +970,7 @@ const CompareCandidates: React.FC = () => {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {serverComparison.ai_comparison.recommended_candidate && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white shadow-2xs">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-600 text-white shadow-2xs">
                       <Trophy size={13} />
                       Recommended: {serverComparison.ai_comparison.recommended_candidate}
                     </span>
@@ -983,7 +984,7 @@ const CompareCandidates: React.FC = () => {
                 </p>
                 {serverComparison.ai_comparison.decision_rationale && (
                   <div className="bg-white/90 border border-indigo-100 rounded-xl p-3.5">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 block mb-1">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-indigo-700 block mb-1">
                       Head-to-Head Decision Rationale
                     </span>
                     <p className="text-xs sm:text-sm text-slate-700 leading-relaxed break-words whitespace-normal">
@@ -1006,7 +1007,7 @@ const CompareCandidates: React.FC = () => {
                       .filter(item => serverComparison.ai_comparison.criterion_comparison[item.key])
                       .map(item => (
                         <div key={item.key} className={`rounded-xl border p-3.5 ${item.accent}`}>
-                          <span className={`text-[10px] font-black uppercase tracking-wider block mb-1 ${item.tag}`}>
+                          <span className={`text-xs font-semibold uppercase tracking-wider block mb-1 ${item.tag}`}>
                             {item.label}
                           </span>
                           <p className="text-xs text-slate-800 leading-relaxed break-words whitespace-normal">
@@ -1020,13 +1021,13 @@ const CompareCandidates: React.FC = () => {
               {Array.isArray(serverComparison.ai_comparison.comparative_insights) &&
                 serverComparison.ai_comparison.comparative_insights.length > 0 && (
                   <div className="pt-1">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 block mb-1.5">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-indigo-700 block mb-1.5">
                       Key Comparative Insights
                     </span>
                     <ul className="space-y-1.5">
                       {serverComparison.ai_comparison.comparative_insights.map((insight: string, idx: number) => (
                         <li key={idx} className="text-xs sm:text-sm text-slate-800 flex items-start gap-2 leading-relaxed">
-                          <span className="text-indigo-600 font-black mt-0.5 shrink-0">•</span>
+                          <span className="text-indigo-600 font-semibold mt-0.5 shrink-0">•</span>
                           <span className="break-words whitespace-normal">{insight}</span>
                         </li>
                       ))}
@@ -1037,8 +1038,8 @@ const CompareCandidates: React.FC = () => {
           )}
 
           {serverCompareError && (
-            <div className="mt-4 bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-center gap-3 text-rose-800 text-xs font-bold">
-              <AlertTriangle size={16} className="text-[#D60041] shrink-0" />
+            <div className="mt-4 bg-rose-50 border border-rose-200 rounded-xl p-4 flex items-center gap-3 text-rose-800 text-xs font-semibold">
+              <AlertTriangle size={16} className="text-[#D10043] shrink-0" />
               <span>{(serverCompareError as any)?.data?.detail || 'Comparison error: Candidates must be different people.'}</span>
             </div>
           )}
@@ -1064,14 +1065,14 @@ const CompareCandidates: React.FC = () => {
         {(categoryWinners.skills || categoryWinners.experience || categoryWinners.education || categoryWinners.certifications) && (
           <div className={styles.categoryHighlights}>
             {evaluationFilters.skills && categoryWinners.skills && (
-              <div className="bg-blue-50/60 border border-blue-100 rounded-2xl p-3 sm:p-4 flex items-center justify-between shadow-2xs">
+              <div className="bg-blue-50/60 border border-blue-100 rounded-xl p-3 sm:p-4 flex items-center justify-between shadow-2xs">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="p-2 bg-blue-100 text-blue-600 rounded-xl shrink-0">
                     <Zap className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Top Skills Match</p>
-                    <p className="text-xs sm:text-sm font-bold text-slate-800 break-words whitespace-normal leading-snug">{categoryWinners.skills.name}</p>
+                    <p className="text-xs sm:text-sm font-semibold text-slate-800 break-words whitespace-normal leading-snug">{categoryWinners.skills.name}</p>
                   </div>
                 </div>
                 <span className="px-2 py-1 bg-blue-100/80 text-blue-700 rounded-lg text-xs font-semibold shrink-0">
@@ -1080,14 +1081,14 @@ const CompareCandidates: React.FC = () => {
               </div>
             )}
             {evaluationFilters.experience && categoryWinners.experience && (
-              <div className="bg-purple-50/60 border border-purple-100 rounded-2xl p-3 sm:p-4 flex items-center justify-between shadow-2xs">
+              <div className="bg-purple-50/60 border border-purple-100 rounded-xl p-3 sm:p-4 flex items-center justify-between shadow-2xs">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="p-2 bg-purple-100 text-purple-600 rounded-xl shrink-0">
                     <Briefcase className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Top Experience</p>
-                    <p className="text-xs sm:text-sm font-bold text-slate-800 break-words whitespace-normal leading-snug">{categoryWinners.experience.name}</p>
+                    <p className="text-xs sm:text-sm font-semibold text-slate-800 break-words whitespace-normal leading-snug">{categoryWinners.experience.name}</p>
                   </div>
                 </div>
                 <span className="px-2 py-1 bg-purple-100/80 text-purple-700 rounded-lg text-xs font-semibold shrink-0">
@@ -1096,14 +1097,14 @@ const CompareCandidates: React.FC = () => {
               </div>
             )}
             {categoryWinners.education && (
-              <div className="bg-emerald-50/60 border border-emerald-100 rounded-2xl p-3 sm:p-4 flex items-center justify-between shadow-2xs">
+              <div className="bg-emerald-50/60 border border-emerald-100 rounded-xl p-3 sm:p-4 flex items-center justify-between shadow-2xs">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="p-2 bg-emerald-100 text-emerald-600 rounded-xl shrink-0">
                     <GraduationCap className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Top Education</p>
-                    <p className="text-xs sm:text-sm font-bold text-slate-800 break-words whitespace-normal leading-snug">{categoryWinners.education.name}</p>
+                    <p className="text-xs sm:text-sm font-semibold text-slate-800 break-words whitespace-normal leading-snug">{categoryWinners.education.name}</p>
                   </div>
                 </div>
                 <span className="px-2 py-1 bg-emerald-100/80 text-emerald-700 rounded-lg text-xs font-semibold shrink-0">
@@ -1112,14 +1113,14 @@ const CompareCandidates: React.FC = () => {
               </div>
             )}
             {evaluationFilters.certifications && categoryWinners.certifications && (
-              <div className="bg-amber-50/60 border border-amber-100 rounded-2xl p-3 sm:p-4 flex items-center justify-between shadow-2xs">
+              <div className="bg-amber-50/60 border border-amber-100 rounded-xl p-3 sm:p-4 flex items-center justify-between shadow-2xs">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="p-2 bg-amber-100 text-amber-600 rounded-xl shrink-0">
                     <Award className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Top Certifications</p>
-                    <p className="text-xs sm:text-sm font-bold text-slate-800 break-words whitespace-normal leading-snug">{categoryWinners.certifications.name}</p>
+                    <p className="text-xs sm:text-sm font-semibold text-slate-800 break-words whitespace-normal leading-snug">{categoryWinners.certifications.name}</p>
                   </div>
                 </div>
                 <span className="px-2 py-1 bg-amber-100/80 text-amber-700 rounded-lg text-xs font-semibold shrink-0">
@@ -1134,27 +1135,27 @@ const CompareCandidates: React.FC = () => {
         <div className={styles.resultsToolbar}>
           <div className="flex items-center gap-2 min-w-0">
             <h3 className="text-xs sm:text-base font-semibold text-slate-900 tracking-tight">Comparison Results</h3>
-            <span className="text-xs font-bold text-slate-500 shrink-0">({selectedCandidatesData.length} / {MAX_COMPARE_CANDIDATES})</span>
+            <span className="text-xs font-semibold text-slate-500 shrink-0">({selectedCandidatesData.length} / {MAX_COMPARE_CANDIDATES})</span>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap justify-end">
             <button
               type="button"
               onClick={exportToCSV}
-              className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-[#D60041] hover:border-rose-200 text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
+              className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-[#D10043] hover:border-rose-200 text-xs font-semibold transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
               title="Export comparison to CSV"
             >
-              <Download size={13} className="text-[#D60041]" />
+              <Download size={13} className="text-[#D10043]" />
               <span className="hidden sm:inline">Export CSV</span>
               <span className="sm:hidden">CSV</span>
             </button>
             <button
               type="button"
               onClick={exportToPDF}
-              className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-[#D60041] hover:border-rose-200 text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
+              className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-[#D10043] hover:border-rose-200 text-xs font-semibold transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
               title="Print comparison or save as PDF"
             >
-              <Printer size={13} className="text-[#D60041]" />
+              <Printer size={13} className="text-[#D10043]" />
               <span className="hidden sm:inline">Print / PDF</span>
               <span className="sm:hidden">PDF</span>
             </button>
@@ -1165,22 +1166,22 @@ const CompareCandidates: React.FC = () => {
                 type="button"
                 aria-pressed={compareViewMode === 'table'}
                 onClick={() => setCompareViewMode('table')}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${compareViewMode === 'table' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${compareViewMode === 'table' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
                   }`}
                 title="Side-by-side Table Matrix"
               >
-                <Table size={13} className={compareViewMode === 'table' ? 'text-[#D60041]' : ''} />
+                <Table size={13} className={compareViewMode === 'table' ? 'text-[#D10043]' : ''} />
                 <span>Table Matrix</span>
               </button>
               <button
                 type="button"
                 aria-pressed={compareViewMode === 'cards'}
                 onClick={() => setCompareViewMode('cards')}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${compareViewMode === 'cards' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${compareViewMode === 'cards' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
                   }`}
                 title="Card Scorecards"
               >
-                <LayoutGrid size={13} className={compareViewMode === 'cards' ? 'text-[#D60041]' : ''} />
+                <LayoutGrid size={13} className={compareViewMode === 'cards' ? 'text-[#D10043]' : ''} />
                 <span>Scorecards</span>
               </button>
             </div>
@@ -1191,17 +1192,17 @@ const CompareCandidates: React.FC = () => {
         {compareViewMode === 'table' ? (
           <div>
             {/* Mobile swipe helper badge (< sm) */}
-            <div className="sm:hidden flex items-center justify-between px-3 py-1.5 bg-rose-50/70 border border-rose-100 rounded-xl mb-2.5 text-xs font-bold text-rose-800 shadow-2xs">
+            <div className="sm:hidden flex items-center justify-between px-3 py-1.5 bg-rose-50/70 border border-rose-100 rounded-xl mb-2.5 text-xs font-semibold text-rose-800 shadow-2xs">
               <span className="flex items-center gap-1.5">
                 <span>↔</span>
                 <span>Swipe left/right to compare</span>
               </span>
-              <span className="text-xs bg-white px-2 py-0.5 rounded-md border border-rose-200/70 text-[#D60041] font-semibold">
+              <span className="text-xs bg-white px-2 py-0.5 rounded-md border border-rose-200/70 text-[#D10043] font-semibold">
                 Labels Pinned
               </span>
             </div>
 
-            <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
+            <div className="bg-white border border-slate-200/90 rounded-xl shadow-xs overflow-hidden">
               <div className={styles.matrixScroll} tabIndex={0} role="region" aria-label="Candidate comparison table; scroll horizontally to see all candidates">
                 <table className={styles.matrix}>
                   <caption className="sr-only">Candidate scores, qualifications, and assessment notes</caption>
@@ -1223,7 +1224,7 @@ const CompareCandidates: React.FC = () => {
                               }`}
                           >
                             {isTop && (
-                              <div className="absolute top-0 left-0 right-0 h-1 bg-[#D60041]" />
+                              <div className="absolute top-0 left-0 right-0 h-1 bg-[#D10043]" />
                             )}
                             <div className="flex items-start gap-2.5">
                               <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl overflow-hidden border border-rose-100 shadow-2xs shrink-0 bg-rose-50">
@@ -1244,7 +1245,7 @@ const CompareCandidates: React.FC = () => {
                                   </span>
                                   {isTop && <Trophy className="w-3 h-3 text-amber-500 shrink-0" />}
                                   {candidate.fit_verdict && (
-                                    <span className={`px-1.5 py-0.5 rounded text-[11px] font-bold border ${isTop ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200'}`}>
+                                    <span className={`px-1.5 py-0.5 rounded text-xs font-semibold border ${isTop ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200'}`}>
                                       {candidate.fit_verdict}
                                     </span>
                                   )}
@@ -1255,7 +1256,7 @@ const CompareCandidates: React.FC = () => {
                                     </span>
                                   )}
                                 </div>
-                                <h4 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight break-words whitespace-normal leading-snug mt-1">{candidate.name}</h4>
+                                <h4 className="text-xs sm:text-sm font-semibold text-slate-900 tracking-tight break-words whitespace-normal leading-snug mt-1">{candidate.name}</h4>
                                 <p className="text-xs text-slate-500 font-semibold break-words whitespace-normal leading-snug mt-0.5">Applied for: {candidate.applied_job_title || candidate.preferredJob}</p>
                               </div>
                             </div>
@@ -1270,7 +1271,7 @@ const CompareCandidates: React.FC = () => {
                     <tr className="hover:bg-slate-50/40 transition-colors">
                       <td className="sticky left-0 z-20 bg-slate-50/95 backdrop-blur-md p-3 sm:p-5 text-xs font-semibold text-slate-700 uppercase tracking-wider w-[125px] min-w-[125px] max-w-[125px] sm:w-56 sm:min-w-[220px] sm:max-w-[220px] shrink-0 border-r-2 border-slate-200 shadow-[3px_0_8px_rgba(0,0,0,0.05)]">
                         <div className="flex items-center gap-1.5 sm:gap-2">
-                          <TrendingUp size={13} className="text-[#D60041] shrink-0" />
+                          <TrendingUp size={13} className="text-[#D10043] shrink-0" />
                           <span>Match Score</span>
                         </div>
                       </td>
@@ -1279,20 +1280,20 @@ const CompareCandidates: React.FC = () => {
                         return (
                           <td key={candidate.id} className={`p-3 sm:p-5 ${isTop ? 'bg-rose-50/15' : ''}`}>
                             <div className="flex items-center gap-2 sm:gap-3">
-                              <span className={`text-lg sm:text-2xl font-semibold ${isTop ? 'text-[#D60041]' : (candidate.matchScore || 0) === 0 ? 'text-slate-500' : 'text-slate-900'}`}>
+                              <span className={`text-lg sm:text-2xl font-semibold ${isTop ? 'text-[#D10043]' : (candidate.matchScore || 0) === 0 ? 'text-slate-500' : 'text-slate-900'}`}>
                                 {candidate.matchScore}%
                               </span>
                               <div className="flex-1 max-w-[80px] sm:max-w-[120px] bg-slate-100 rounded-full h-2">
                                 <div
-                                  className={`h-2 rounded-full ${isTop ? 'bg-[#D60041]' : (candidate.matchScore || 0) === 0 ? 'bg-slate-300' : 'bg-slate-700'}`}
+                                  className={`h-2 rounded-full ${isTop ? 'bg-[#D10043]' : (candidate.matchScore || 0) === 0 ? 'bg-slate-300' : 'bg-slate-700'}`}
                                   style={{ width: `${candidate.matchScore}%` }}
                                 />
                               </div>
                             </div>
                             {isTop ? (
-                              <span className="text-xs font-semibold text-[#D60041] uppercase tracking-wider mt-1 block">Top Match</span>
+                              <span className="text-xs font-semibold text-[#D10043] uppercase tracking-wider mt-1 block">Top Match</span>
                             ) : (candidate.matchScore || 0) === 0 ? (
-                              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider mt-1 block">No Match</span>
+                              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-1 block">No Match</span>
                             ) : null}
                           </td>
                         );
@@ -1312,19 +1313,19 @@ const CompareCandidates: React.FC = () => {
                           <td key={candidate.id} className={`p-3 sm:p-5 text-xs text-slate-700 space-y-2.5 ${idx === 0 ? 'bg-rose-50/15' : ''}`}>
                             {candidate.key_differentiator && (
                               <div className="bg-indigo-50/80 border border-indigo-200/80 rounded-xl p-2.5">
-                                <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 block mb-0.5">Key Differentiator</span>
-                                <p className="text-xs font-bold text-indigo-950 leading-relaxed break-words whitespace-normal">{candidate.key_differentiator}</p>
+                                <span className="text-xs font-semibold uppercase tracking-wider text-indigo-700 block mb-0.5">Key Differentiator</span>
+                                <p className="text-xs font-semibold text-indigo-950 leading-relaxed break-words whitespace-normal">{candidate.key_differentiator}</p>
                               </div>
                             )}
                             {candidate.ai_reasoning && (
                               <div>
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-0.5">Comparative Ranking Rationale</span>
+                                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-0.5">Comparative Ranking Rationale</span>
                                 <p className="text-xs text-slate-700 leading-relaxed break-words whitespace-normal">{candidate.ai_reasoning}</p>
                               </div>
                             )}
                             {candidate.score_breakdown_explanation && (
                               <div className="pt-1.5 border-t border-slate-200/70">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-0.5">Detailed Score Breakdown</span>
+                                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-0.5">Detailed Score Breakdown</span>
                                 <p className="text-xs text-slate-600 leading-relaxed break-words whitespace-normal">{candidate.score_breakdown_explanation}</p>
                               </div>
                             )}
@@ -1346,7 +1347,7 @@ const CompareCandidates: React.FC = () => {
                         return (
                           <td key={candidate.id} className={`p-3 sm:p-5 space-y-2 sm:space-y-2.5 ${isTop ? 'bg-rose-50/15' : ''}`}>
                             <div>
-                              <div className="flex justify-between text-xs font-bold mb-0.5">
+                              <div className="flex justify-between text-xs font-semibold mb-0.5">
                                 <span className={evaluationFilters.skills ? 'text-slate-600' : 'text-slate-300 line-through'}>Skills</span>
                                 <span className="text-blue-600">{candidate.skillsScore}%</span>
                               </div>
@@ -1355,7 +1356,7 @@ const CompareCandidates: React.FC = () => {
                               </div>
                             </div>
                             <div>
-                              <div className="flex justify-between text-xs font-bold mb-0.5">
+                              <div className="flex justify-between text-xs font-semibold mb-0.5">
                                 <span className={evaluationFilters.experience ? 'text-slate-600' : 'text-slate-300 line-through'}>Experience</span>
                                 <span className="text-purple-600">{candidate.experienceScore}%</span>
                               </div>
@@ -1364,7 +1365,7 @@ const CompareCandidates: React.FC = () => {
                               </div>
                             </div>
                             <div>
-                              <div className="flex justify-between text-xs font-bold mb-0.5">
+                              <div className="flex justify-between text-xs font-semibold mb-0.5">
                                 <span className="text-slate-600">Education</span>
                                 <span className="text-emerald-600">{candidate.education_score ?? candidate.educationScore ?? 0}%</span>
                               </div>
@@ -1373,7 +1374,7 @@ const CompareCandidates: React.FC = () => {
                               </div>
                             </div>
                             <div>
-                              <div className="flex justify-between text-xs font-bold mb-0.5">
+                              <div className="flex justify-between text-xs font-semibold mb-0.5">
                                 <span className={evaluationFilters.certifications ? 'text-slate-600' : 'text-slate-300 line-through'}>Certifications</span>
                                 <span className="text-amber-600">{candidate.certificationsScore || 0}%</span>
                               </div>
@@ -1398,11 +1399,11 @@ const CompareCandidates: React.FC = () => {
                         <td key={candidate.id} className={`p-3 sm:p-5 ${idx === 0 ? 'bg-rose-50/15' : ''}`}>
                           <div className="space-y-2">
                             <div>
-                              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-1">Direct Matches</span>
+                              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-1">Direct Matches</span>
                               <div className="flex flex-wrap gap-1 sm:gap-1.5">
                                 {candidate.matched_skills && candidate.matched_skills.length > 0 ? (
                                   candidate.matched_skills.map((skill, i) => (
-                                    <span key={i} className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded-md text-xs font-bold">
+                                    <span key={i} className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded-md text-xs font-semibold">
                                       <Check className="w-2.5 h-2.5" />
                                       <span>{skill}</span>
                                     </span>
@@ -1415,12 +1416,12 @@ const CompareCandidates: React.FC = () => {
 
                             {candidate.transferable_skills && candidate.transferable_skills.length > 0 && (
                               <div className="pt-2 border-t border-slate-100">
-                                <span className="text-xs font-bold uppercase tracking-wider text-purple-700 mb-1 flex items-center gap-1">
+                                <span className="text-xs font-semibold uppercase tracking-wider text-purple-700 mb-1 flex items-center gap-1">
                                   <Zap size={10} /> Transferable Skills
                                 </span>
                                 <div className="flex flex-wrap gap-1 sm:gap-1.5">
                                   {candidate.transferable_skills.map((skill, i) => (
-                                    <span key={i} className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2 sm:py-0.5 bg-purple-50 text-purple-700 border border-purple-200 rounded-md text-xs font-bold">
+                                    <span key={i} className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2 sm:py-0.5 bg-purple-50 text-purple-700 border border-purple-200 rounded-md text-xs font-semibold">
                                       <span>{skill}</span>
                                       <span className="text-xs bg-purple-100 text-purple-800 px-1 rounded uppercase font-semibold">Transferable</span>
                                     </span>
@@ -1446,13 +1447,13 @@ const CompareCandidates: React.FC = () => {
                           <div className="flex flex-wrap gap-1 sm:gap-1.5">
                             {candidate.missing_skills && candidate.missing_skills.length > 0 ? (
                               candidate.missing_skills.map((skill, i) => (
-                                <span key={i} className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 bg-rose-50 text-rose-700 border border-rose-200/80 rounded-md text-xs font-bold">
+                                <span key={i} className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 bg-rose-50 text-rose-700 border border-rose-200/80 rounded-md text-xs font-semibold">
                                   <XCircle className="w-2.5 h-2.5" />
                                   <span>{skill}</span>
                                 </span>
                               ))
                             ) : (
-                              <span className="text-xs text-emerald-600 font-bold">All Requirements Met</span>
+                              <span className="text-xs text-emerald-600 font-semibold">All Requirements Met</span>
                             )}
                           </div>
                         </td>
@@ -1545,12 +1546,12 @@ const CompareCandidates: React.FC = () => {
                         return (
                           <td key={candidate.id} className={`p-3 sm:p-5 text-xs text-slate-700 leading-relaxed ${idx === 0 ? 'bg-rose-50/15' : ''}`}>
                             <div className="flex items-start justify-between gap-2 mb-1">
-                              <span className="font-bold text-slate-900 break-words whitespace-normal">{!isNoValueRequirement(candidate.company) ? candidate.company : "Company Unspecified"}</span>
-                              <span className={`px-2 py-0.5 rounded-full text-xs font-bold border shrink-0 ${getCriterionStatusBadgeStyle(expStatus).badgeClass}`}>
+                              <span className="font-semibold text-slate-900 break-words whitespace-normal">{!isNoValueRequirement(candidate.company) ? candidate.company : "Company Unspecified"}</span>
+                              <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border shrink-0 ${getCriterionStatusBadgeStyle(expStatus).badgeClass}`}>
                                 {expStatus}
                               </span>
                             </div>
-                            <span className="text-xs uppercase font-bold text-slate-500 block mb-1 break-words whitespace-normal">{!isNoValueRequirement(candidate.relevance) ? candidate.relevance : "Role unspecified"}</span>
+                            <span className="text-xs uppercase font-semibold text-slate-500 block mb-1 break-words whitespace-normal">{!isNoValueRequirement(candidate.relevance) ? candidate.relevance : "Role unspecified"}</span>
                             <p className="text-slate-600 text-xs leading-relaxed break-words whitespace-normal">{candidate.experience_reason || "No details provided"}</p>
                           </td>
                         );
@@ -1578,8 +1579,8 @@ const CompareCandidates: React.FC = () => {
                         return (
                           <td key={candidate.id} className={`p-3 sm:p-5 text-xs text-slate-700 leading-relaxed ${idx === 0 ? 'bg-rose-50/15' : ''}`}>
                             <div className="flex items-start justify-between gap-2 mb-1">
-                              <span className="font-bold text-slate-900 break-words whitespace-normal">{candEduDisplay}</span>
-                              <span className={`px-2 py-0.5 rounded-full text-xs font-bold border shrink-0 ${getCriterionStatusBadgeStyle(eduStatus).badgeClass}`}>
+                              <span className="font-semibold text-slate-900 break-words whitespace-normal">{candEduDisplay}</span>
+                              <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border shrink-0 ${getCriterionStatusBadgeStyle(eduStatus).badgeClass}`}>
                                 {eduStatus}
                               </span>
                             </div>
@@ -1615,8 +1616,8 @@ const CompareCandidates: React.FC = () => {
                         return (
                           <td key={candidate.id} className={`p-3 sm:p-5 text-xs text-slate-700 ${idx === 0 ? 'bg-rose-50/15' : ''}`}>
                             <div className="flex items-center justify-between gap-2 mb-1">
-                              <p className="font-bold text-slate-900">{displayCert}</p>
-                              <span className={`px-2 py-0.5 rounded-full text-xs font-bold border shrink-0 ${getCriterionStatusBadgeStyle(certStatus).badgeClass}`}>
+                              <p className="font-semibold text-slate-900">{displayCert}</p>
+                              <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border shrink-0 ${getCriterionStatusBadgeStyle(certStatus).badgeClass}`}>
                                 {certStatus}
                               </span>
                             </div>
@@ -1666,7 +1667,7 @@ const CompareCandidates: React.FC = () => {
                           <td key={candidate.id} className={`p-3 sm:p-5 text-xs ${idx === 0 ? 'bg-rose-50/15' : ''}`}>
                             {isIncomplete ? (
                               <div className="space-y-1">
-                                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold text-xs">
+                                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-xs">
                                   <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
                                   <span>Incomplete Profile ({candidate.completeness_score || 0}%)</span>
                                 </div>
@@ -1677,7 +1678,7 @@ const CompareCandidates: React.FC = () => {
                                 )}
                               </div>
                             ) : (
-                              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-xs">
+                              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold text-xs">
                                 <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
                                 <span>Complete Profile ({candidate.completeness_score || 100}%)</span>
                               </div>
@@ -1691,7 +1692,7 @@ const CompareCandidates: React.FC = () => {
                     <tr className="hover:bg-slate-50/40 transition-colors bg-slate-50/20">
                       <td className="sticky left-0 z-20 bg-slate-50/95 backdrop-blur-md p-3 sm:p-5 text-xs font-semibold text-slate-700 uppercase tracking-wider w-[125px] min-w-[125px] max-w-[125px] sm:w-56 sm:min-w-[220px] sm:max-w-[220px] shrink-0 border-r-2 border-slate-200 shadow-[3px_0_8px_rgba(0,0,0,0.05)]">
                         <div className="flex items-center gap-1.5 sm:gap-2">
-                          <FileText size={13} className="text-[#D60041] shrink-0" />
+                          <FileText size={13} className="text-[#D10043] shrink-0" />
                           <span>HR Notes</span>
                         </div>
                       </td>
@@ -1703,11 +1704,11 @@ const CompareCandidates: React.FC = () => {
                               value={candidateNotes[candidate.id] ?? candidate.hr_shortlist_notes ?? ''}
                               onChange={(e) => setCandidateNotes(prev => ({ ...prev, [candidate.id]: e.target.value }))}
                               placeholder="Add evaluation note or comment..."
-                              className="w-full text-xs p-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-[#D60041] bg-white text-slate-800 resize-none"
+                              className="w-full text-xs p-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-[#D10043] bg-white text-slate-800 resize-none"
                             />
                             <div className="flex items-center justify-between">
                               {savedSuccess[candidate.id] ? (
-                                <span className="text-xs font-bold text-emerald-600 flex items-center gap-1">
+                                <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
                                   <Check className="w-3 h-3" /> Saved to profile
                                 </span>
                               ) : (
@@ -1717,7 +1718,7 @@ const CompareCandidates: React.FC = () => {
                                 type="button"
                                 disabled={savingNotes[candidate.id]}
                                 onClick={() => handleSaveNote(candidate.id)}
-                                className="px-2.5 py-1 bg-slate-900 hover:bg-[#D60041] text-white rounded-md text-xs font-bold transition-colors flex items-center gap-1 shadow-2xs cursor-pointer disabled:opacity-50"
+                                className="px-2.5 py-1 bg-slate-900 hover:bg-[#D10043] text-white rounded-md text-xs font-semibold transition-colors flex items-center gap-1 shadow-2xs cursor-pointer disabled:opacity-50"
                               >
                                 <Save size={10} />
                                 <span>{savingNotes[candidate.id] ? 'Saving...' : 'Save Note'}</span>
@@ -1741,7 +1742,7 @@ const CompareCandidates: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setScorecardFilter('all')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${scorecardFilter === 'all'
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${scorecardFilter === 'all'
                     ? 'bg-slate-900 text-white shadow-2xs'
                     : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
                     }`}
@@ -1755,8 +1756,8 @@ const CompareCandidates: React.FC = () => {
                       key={cand.id}
                       type="button"
                       onClick={() => setScorecardFilter(cand.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${scorecardFilter === cand.id
-                        ? 'bg-[#D60041] text-white shadow-2xs'
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${scorecardFilter === cand.id
+                        ? 'bg-[#D10043] text-white shadow-2xs'
                         : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
                         }`}
                     >
@@ -1778,7 +1779,7 @@ const CompareCandidates: React.FC = () => {
                 return (
                   <div
                     key={candidate.id}
-                    className={`bg-white border rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col justify-between transition-all ${isTopMatch ? 'border-rose-200 ring-2 ring-rose-100 shadow-md' : 'border-slate-200/90'
+                    className={`bg-white border rounded-xl p-4 sm:p-6 shadow-xs flex flex-col justify-between transition-all ${isTopMatch ? 'border-rose-200 ring-2 ring-rose-100 shadow-sm' : 'border-slate-200/90'
                       }`}
                   >
                     <div className="space-y-4">
@@ -1796,10 +1797,10 @@ const CompareCandidates: React.FC = () => {
                             />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <h4 className="text-sm sm:text-base font-bold text-slate-900 break-words whitespace-normal leading-snug">{candidate.name}</h4>
+                            <h4 className="text-sm sm:text-base font-semibold text-slate-900 break-words whitespace-normal leading-snug">{candidate.name}</h4>
                             <p className="text-xs text-slate-500 font-semibold break-words whitespace-normal leading-snug mt-0.5">Applied for: {candidate.applied_job_title || candidate.preferredJob}</p>
                             {candidate.fit_verdict && (
-                              <span className={`inline-block mt-1 px-2 py-0.5 rounded-md text-[11px] font-bold border ${isTopMatch ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200'}`}>
+                              <span className={`inline-block mt-1 px-2 py-0.5 rounded-md text-xs font-semibold border ${isTopMatch ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200'}`}>
                                 {candidate.fit_verdict}
                               </span>
                             )}
@@ -1816,7 +1817,7 @@ const CompareCandidates: React.FC = () => {
                             {isTopMatch && <Trophy size={11} className="text-amber-600" />}
                             {isZeroScore ? 'No Match' : `Rank #${actualRank}`}
                           </span>
-                          <p className={`text-2xl font-semibold mt-0.5 leading-tight ${isZeroScore ? 'text-slate-500' : 'text-[#D60041]'}`}>
+                          <p className={`text-2xl font-semibold mt-0.5 leading-tight ${isZeroScore ? 'text-slate-500' : 'text-[#D10043]'}`}>
                             {candidate.matchScore}%
                           </p>
                         </div>
@@ -1828,28 +1829,28 @@ const CompareCandidates: React.FC = () => {
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
                           <div className="bg-blue-50/60 border border-blue-100/80 rounded-xl p-2 text-center">
                             <p className="text-xs font-semibold text-blue-700">{candidate.skillsScore}%</p>
-                            <p className="text-xs font-bold text-slate-500 uppercase mt-0.5">Skills</p>
+                            <p className="text-xs font-semibold text-slate-500 uppercase mt-0.5">Skills</p>
                             <div className="w-full bg-blue-100 rounded-full h-1 mt-1">
                               <div className="h-1 rounded-full bg-blue-500" style={{ width: `${candidate.skillsScore}%` }} />
                             </div>
                           </div>
                           <div className="bg-purple-50/60 border border-purple-100/80 rounded-xl p-2 text-center">
                             <p className="text-xs font-semibold text-purple-700">{candidate.experienceScore}%</p>
-                            <p className="text-xs font-bold text-slate-500 uppercase mt-0.5">Exp</p>
+                            <p className="text-xs font-semibold text-slate-500 uppercase mt-0.5">Exp</p>
                             <div className="w-full bg-purple-100 rounded-full h-1 mt-1">
                               <div className="h-1 rounded-full bg-purple-500" style={{ width: `${candidate.experienceScore}%` }} />
                             </div>
                           </div>
                           <div className="bg-emerald-50/60 border border-emerald-100/80 rounded-xl p-2 text-center">
                             <p className="text-xs font-semibold text-emerald-700">{candidate.education_score ?? candidate.educationScore ?? 0}%</p>
-                            <p className="text-xs font-bold text-slate-500 uppercase mt-0.5">Edu</p>
+                            <p className="text-xs font-semibold text-slate-500 uppercase mt-0.5">Edu</p>
                             <div className="w-full bg-emerald-100 rounded-full h-1 mt-1">
                               <div className="h-1 rounded-full bg-emerald-500" style={{ width: `${candidate.education_score ?? candidate.educationScore ?? 0}%` }} />
                             </div>
                           </div>
                           <div className="bg-amber-50/60 border border-amber-100/80 rounded-xl p-2 text-center">
                             <p className="text-xs font-semibold text-amber-700">{candidate.certificationsScore || 0}%</p>
-                            <p className="text-xs font-bold text-slate-500 uppercase mt-0.5">Certs</p>
+                            <p className="text-xs font-semibold text-slate-500 uppercase mt-0.5">Certs</p>
                             <div className="w-full bg-amber-100 rounded-full h-1 mt-1">
                               <div className="h-1 rounded-full bg-amber-500" style={{ width: `${candidate.certificationsScore || 0}%` }} />
                             </div>
@@ -1860,25 +1861,25 @@ const CompareCandidates: React.FC = () => {
                       {/* AI Detailed Assessment */}
                       {(candidate.key_differentiator || candidate.ai_reasoning || candidate.score_breakdown_explanation) && (
                         <div className="bg-indigo-50/50 border border-indigo-200/80 rounded-xl p-3.5 space-y-2.5 text-xs">
-                          <span className="font-black text-indigo-800 flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+                          <span className="font-semibold text-indigo-800 flex items-center gap-1.5 uppercase tracking-wider text-xs">
                             <Sparkles size={13} className="text-indigo-600" />
                             AI Comparative Analysis
                           </span>
                           {candidate.key_differentiator && (
                             <div className="bg-white/90 border border-indigo-100 rounded-lg p-2.5">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 block mb-0.5">Key Differentiator</span>
-                              <p className="text-xs font-bold text-slate-900 leading-relaxed break-words whitespace-normal">{candidate.key_differentiator}</p>
+                              <span className="text-xs font-semibold uppercase tracking-wider text-indigo-600 block mb-0.5">Key Differentiator</span>
+                              <p className="text-xs font-semibold text-slate-900 leading-relaxed break-words whitespace-normal">{candidate.key_differentiator}</p>
                             </div>
                           )}
                           {candidate.ai_reasoning && (
                             <div>
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-0.5">Why Ranked #{actualRank}</span>
+                              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-0.5">Why Ranked #{actualRank}</span>
                               <p className="text-xs text-slate-700 leading-relaxed break-words whitespace-normal">{candidate.ai_reasoning}</p>
                             </div>
                           )}
                           {candidate.score_breakdown_explanation && (
                             <div className="pt-1.5 border-t border-indigo-100">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-0.5">Detailed Score Breakdown</span>
+                              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-0.5">Detailed Score Breakdown</span>
                               <p className="text-xs text-slate-600 leading-relaxed break-words whitespace-normal">{candidate.score_breakdown_explanation}</p>
                             </div>
                           )}
@@ -1888,7 +1889,7 @@ const CompareCandidates: React.FC = () => {
                       {/* AI Summary / Quote if present */}
                       {candidate.ai_summary && (
                         <div className="bg-rose-50/40 border border-rose-100/80 rounded-xl p-3 text-xs text-slate-700 italic leading-relaxed break-words whitespace-normal">
-                          <span className="font-bold text-[#D60041] not-italic block text-xs uppercase tracking-wider mb-0.5">ATS Profile Summary</span>
+                          <span className="font-semibold text-[#D10043] not-italic block text-xs uppercase tracking-wider mb-0.5">ATS Profile Summary</span>
                           "{candidate.ai_summary}"
                         </div>
                       )}
@@ -1922,7 +1923,7 @@ const CompareCandidates: React.FC = () => {
                               </div>
                             ))
                           ) : (
-                            <p className="text-xs text-emerald-600 font-bold">No notable gaps identified</p>
+                            <p className="text-xs text-emerald-600 font-semibold">No notable gaps identified</p>
                           )}
                         </div>
                       </div>
@@ -1948,7 +1949,7 @@ const CompareCandidates: React.FC = () => {
                           <div className="flex flex-wrap gap-1">
                             {candidate.matched_skills && candidate.matched_skills.length > 0 ? (
                               candidate.matched_skills.map((skill, i) => (
-                                <span key={i} className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 rounded text-xs font-bold">
+                                <span key={i} className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 rounded text-xs font-semibold">
                                   {skill}
                                 </span>
                               ))
@@ -1965,7 +1966,7 @@ const CompareCandidates: React.FC = () => {
                             </p>
                             <div className="flex flex-wrap gap-1">
                               {candidate.transferable_skills.map((skill, i) => (
-                                <span key={i} className="px-2 py-0.5 bg-purple-50 text-purple-700 border border-purple-200 rounded text-xs font-bold">
+                                <span key={i} className="px-2 py-0.5 bg-purple-50 text-purple-700 border border-purple-200 rounded text-xs font-semibold">
                                   {skill}
                                   <span className="text-xs bg-purple-100 text-purple-800 ml-1 px-1 rounded uppercase font-semibold">Transferable</span>
                                 </span>
@@ -1979,12 +1980,12 @@ const CompareCandidates: React.FC = () => {
                           <div className="flex flex-wrap gap-1">
                             {candidate.missing_skills && candidate.missing_skills.length > 0 ? (
                               candidate.missing_skills.map((skill, i) => (
-                                <span key={i} className="px-2 py-0.5 bg-rose-50 text-rose-700 border border-rose-100 rounded text-xs font-bold">
+                                <span key={i} className="px-2 py-0.5 bg-rose-50 text-rose-700 border border-rose-100 rounded text-xs font-semibold">
                                   {skill}
                                 </span>
                               ))
                             ) : (
-                              <span className="text-emerald-600 font-bold text-xs">All Required Skills Met</span>
+                              <span className="text-emerald-600 font-semibold text-xs">All Required Skills Met</span>
                             )}
                           </div>
                         </div>
@@ -1994,8 +1995,8 @@ const CompareCandidates: React.FC = () => {
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Experience</p>
                         <div className="bg-slate-50/70 border border-slate-100 rounded-xl p-2.5 text-xs text-slate-700">
-                          <p className="font-bold text-slate-900 break-words whitespace-normal">{!isNoValueRequirement(candidate.company) ? candidate.company : "Company Unspecified"}</p>
-                          <p className="text-xs uppercase font-bold text-slate-500 break-words whitespace-normal">{!isNoValueRequirement(candidate.relevance) ? candidate.relevance : "Role unspecified"}</p>
+                          <p className="font-semibold text-slate-900 break-words whitespace-normal">{!isNoValueRequirement(candidate.company) ? candidate.company : "Company Unspecified"}</p>
+                          <p className="text-xs uppercase font-semibold text-slate-500 break-words whitespace-normal">{!isNoValueRequirement(candidate.relevance) ? candidate.relevance : "Role unspecified"}</p>
                           {candidate.experience_reason && (
                             <p className="text-xs text-slate-600 mt-1 leading-relaxed break-words whitespace-normal">{candidate.experience_reason}</p>
                           )}
@@ -2013,14 +2014,14 @@ const CompareCandidates: React.FC = () => {
                               score: candidate.education_score ?? candidate.educationScore ?? 0,
                             });
                             return (
-                              <span className={`px-1.5 py-0.5 rounded-full text-xs font-bold border ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}>
+                              <span className={`px-1.5 py-0.5 rounded-full text-xs font-semibold border ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}>
                                 {eduSt}
                               </span>
                             );
                           })()}
                         </div>
                         <div className="bg-slate-50/70 border border-slate-100 rounded-xl p-2.5 text-xs text-slate-700">
-                          <p className="font-bold text-slate-900 break-words whitespace-normal">
+                          <p className="font-semibold text-slate-900 break-words whitespace-normal">
                             {!isNoValueRequirement(candidate.candidate_degree || candidate.degree || candidate.highest_educational_attainment)
                               ? (candidate.candidate_degree || candidate.degree || candidate.highest_educational_attainment)
                               : "None provided"}
@@ -2038,7 +2039,7 @@ const CompareCandidates: React.FC = () => {
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Certifications</p>
                         <div className="bg-slate-50/70 border border-slate-100 rounded-xl p-2.5 text-xs text-slate-700">
-                          <p className="font-bold text-slate-900 break-words whitespace-normal">
+                          <p className="font-semibold text-slate-900 break-words whitespace-normal">
                             {!isNoValueRequirement(candidate.candidate_certifications || candidate.certifications)
                               ? (candidate.candidate_certifications || candidate.certifications)
                               : "None provided"}
@@ -2077,7 +2078,7 @@ const CompareCandidates: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsComparing(false)}
-            className="w-full sm:w-auto px-5 py-2.5 bg-white border border-slate-200 text-slate-700 hover:text-slate-900 font-bold text-xs sm:text-sm rounded-xl shadow-2xs flex items-center justify-center gap-2 hover:bg-slate-50 transition-all cursor-pointer"
+            className="w-full sm:w-auto px-5 py-2.5 bg-white border border-slate-200 text-slate-700 hover:text-slate-900 font-semibold text-xs sm:text-sm rounded-xl shadow-2xs flex items-center justify-center gap-2 hover:bg-slate-50 transition-all cursor-pointer"
           >
             <ArrowLeft size={14} />
             <span>Back to Candidate Selection</span>
@@ -2126,7 +2127,7 @@ const CompareCandidates: React.FC = () => {
         {/* Position selector when person applied for multiple roles */}
         {hasMultiple && (
           <div className="pl-8 pt-1 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-            <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Compare for:</span>
+            <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">Compare for:</span>
             <select
               aria-label={`Application to compare for ${person.name}`}
               value={effectiveApp.id}
@@ -2204,29 +2205,29 @@ const CompareCandidates: React.FC = () => {
       </section>
 
       {/* Mobile Tab Switcher (< 1024px) */}
-      <div className="lg:hidden flex bg-slate-100 p-1 rounded-2xl mb-4 border border-slate-200/80 shadow-2xs shrink-0">
+      <div className="lg:hidden flex bg-slate-100 p-1 rounded-xl mb-4 border border-slate-200/80 shadow-2xs shrink-0">
         <button
           type="button"
           aria-pressed={mobileTab === 'list'}
           onClick={() => setMobileTab('list')}
-          className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${mobileTab === 'list'
+          className={`flex-1 py-2 px-3 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${mobileTab === 'list'
             ? 'bg-white text-slate-900 shadow-xs'
             : 'text-slate-500 hover:text-slate-800'
             }`}
         >
-          <Users size={14} className={mobileTab === 'list' ? 'text-[#D60041]' : ''} />
+          <Users size={14} className={mobileTab === 'list' ? 'text-[#D10043]' : ''} />
           <span>Candidate List ({personGroups.length})</span>
         </button>
         <button
           type="button"
           aria-pressed={mobileTab === 'profile'}
           onClick={() => setMobileTab('profile')}
-          className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${mobileTab === 'profile'
+          className={`flex-1 py-2 px-3 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${mobileTab === 'profile'
             ? 'bg-white text-slate-900 shadow-xs'
             : 'text-slate-500 hover:text-slate-800'
             }`}
         >
-          <User size={14} className={mobileTab === 'profile' ? 'text-[#D60041]' : ''} />
+          <User size={14} className={mobileTab === 'profile' ? 'text-[#D10043]' : ''} />
           <span className="truncate">{activeCandidate ? activeCandidate.name.split(' ')[0] + "'s Details" : 'Preview Profile'}</span>
         </button>
       </div>
@@ -2237,7 +2238,7 @@ const CompareCandidates: React.FC = () => {
         {/* LEFT COLUMN: Candidate Search and List */}
         <div
           data-panel="candidate-list"
-          className={`w-full lg:w-[380px] bg-white border border-slate-200/90 rounded-2xl shadow-xs flex flex-col shrink-0 overflow-hidden ${mobileTab === 'list' ? 'flex' : 'hidden lg:flex'
+          className={`w-full lg:w-[380px] bg-white border border-slate-200/90 rounded-xl shadow-xs flex flex-col shrink-0 overflow-hidden ${mobileTab === 'list' ? 'flex' : 'hidden lg:flex'
             } max-h-[560px] lg:max-h-none`}
         >
           <div className={styles.listControls}>
@@ -2245,14 +2246,14 @@ const CompareCandidates: React.FC = () => {
             {/* Job Profile Filter */}
             <div>
               <div className="flex items-center justify-between gap-2 mb-1.5">
-                <label htmlFor="compare-against-job-select" className="text-xs font-semibold uppercase tracking-wider text-slate-500 block">
+                <label htmlFor="compare-against-job-select" className="text-xs font-semibold normal-case tracking-normal text-slate-500 block">
                   Reference position
                 </label>
                 {selectedJobId && (
                   <button
                     type="button"
                     onClick={() => handleSelectedJobChange("")}
-                    className="text-xs font-bold text-[#D60041] hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[#D10043] hover:underline cursor-pointer"
                   >
                     Clear
                   </button>
@@ -2262,7 +2263,7 @@ const CompareCandidates: React.FC = () => {
                 id="compare-against-job-select"
                 value={selectedJobId}
                 onChange={(e) => handleSelectedJobChange(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-[#D60041] transition-all font-semibold text-xs sm:text-sm text-slate-800 cursor-pointer"
+                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-[#D10043] transition-all font-semibold text-xs sm:text-sm text-slate-800 cursor-pointer"
               >
                 <option value="">Original application scores</option>
                 {(jobs as Job[]).map(job => (
@@ -2273,7 +2274,7 @@ const CompareCandidates: React.FC = () => {
 
             {/* Evaluation Criteria Checklist */}
             <div>
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5 block">
+              <label className="text-xs font-semibold normal-case tracking-normal text-slate-500 mb-1.5 block">
                 Evaluation Criteria
               </label>
               <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
@@ -2282,7 +2283,7 @@ const CompareCandidates: React.FC = () => {
                   aria-pressed={evaluationFilters.skills}
                   data-control="criterion"
                   onClick={() => setEvaluationFilters(prev => ({ ...prev, skills: !prev.skills }))}
-                  className={`flex items-center justify-center gap-1.5 px-2 py-1.5 sm:py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${evaluationFilters.skills
+                  className={`flex items-center justify-center gap-1.5 px-2 py-1.5 sm:py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${evaluationFilters.skills
                     ? 'bg-blue-50 text-blue-700 border-blue-200 shadow-2xs'
                     : 'bg-white text-slate-500 border-slate-200 hover:text-slate-600'
                     }`}
@@ -2299,7 +2300,7 @@ const CompareCandidates: React.FC = () => {
                   aria-pressed={evaluationFilters.experience}
                   data-control="criterion"
                   onClick={() => setEvaluationFilters(prev => ({ ...prev, experience: !prev.experience }))}
-                  className={`flex items-center justify-center gap-1.5 px-2 py-1.5 sm:py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${evaluationFilters.experience
+                  className={`flex items-center justify-center gap-1.5 px-2 py-1.5 sm:py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${evaluationFilters.experience
                     ? 'bg-purple-50 text-purple-700 border-purple-200 shadow-2xs'
                     : 'bg-white text-slate-500 border-slate-200 hover:text-slate-600'
                     }`}
@@ -2316,7 +2317,7 @@ const CompareCandidates: React.FC = () => {
                   aria-pressed={evaluationFilters.certifications}
                   data-control="criterion"
                   onClick={() => setEvaluationFilters(prev => ({ ...prev, certifications: !prev.certifications }))}
-                  className={`flex items-center justify-center gap-1.5 px-2 py-1.5 sm:py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${evaluationFilters.certifications
+                  className={`flex items-center justify-center gap-1.5 px-2 py-1.5 sm:py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${evaluationFilters.certifications
                     ? 'bg-amber-50 text-amber-700 border-amber-200 shadow-2xs'
                     : 'bg-white text-slate-500 border-slate-200 hover:text-slate-600'
                     }`}
@@ -2339,7 +2340,7 @@ const CompareCandidates: React.FC = () => {
                 placeholder="Search name, role, or skill…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-10 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-[#D60041] transition-all font-semibold text-xs sm:text-sm text-slate-800"
+                className="w-full pl-10 pr-10 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-[#D10043] transition-all font-semibold text-xs sm:text-sm text-slate-800"
               />
               {searchQuery && <button type="button" className={styles.clearSearch} onClick={() => setSearchQuery('')} aria-label="Clear candidate search"><X size={16} /></button>}
             </div>
@@ -2349,8 +2350,8 @@ const CompareCandidates: React.FC = () => {
           <div ref={listScrollRef} className={styles.candidateList}>
             {isLoading ? (
               <div role="status" className="flex flex-col items-center justify-center py-16">
-                <div className="w-8 h-8 border-3 border-rose-100 border-t-[#D60041] rounded-full animate-spin mb-2"></div>
-                <p className="text-slate-500 text-xs font-bold">Loading applicants...</p>
+                <div className="w-8 h-8 border-3 border-rose-100 border-t-[#D10043] rounded-full animate-spin mb-2"></div>
+                <p className="text-slate-500 text-xs font-semibold">Loading applicants...</p>
               </div>
             ) : candidatesError ? (
               <div className={styles.emptyState} role="alert">
@@ -2360,10 +2361,10 @@ const CompareCandidates: React.FC = () => {
               </div>
             ) : personGroups.length === 0 ? (
               <div className="text-center py-12 px-4">
-                <div className="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center mx-auto mb-2.5 border border-slate-100">
+                <div className="w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center mx-auto mb-2.5 border border-slate-100">
                   <Users className="w-5 h-5 text-slate-300" />
                 </div>
-                <h4 className="text-xs sm:text-sm font-bold text-slate-800">No candidates found</h4>
+                <h4 className="text-xs sm:text-sm font-semibold text-slate-800">No candidates found</h4>
                 <p className="text-xs text-slate-500 mt-0.5">{searchQuery ? 'Try another name, role, or skill.' : 'Candidates will appear here once applications are available.'}</p>
                 {searchQuery && <button type="button" className="text-sm text-[#9b2346] mt-4 hover:underline" onClick={() => setSearchQuery('')}>Clear search</button>}
               </div>
@@ -2412,7 +2413,7 @@ const CompareCandidates: React.FC = () => {
         {/* RIGHT COLUMN: Full Resume Details (Detailed Profile View) */}
         <div
           data-panel="profile"
-          className={`flex-1 bg-white border border-slate-200/90 rounded-2xl shadow-xs flex flex-col min-h-0 ${mobileTab === 'profile' ? 'flex' : 'hidden lg:flex'
+          className={`flex-1 bg-white border border-slate-200/90 rounded-xl shadow-xs flex flex-col min-h-0 ${mobileTab === 'profile' ? 'flex' : 'hidden lg:flex'
             } overflow-hidden`}
         >
           {/* Mobile Back to List Button (< 1024px) */}
@@ -2421,12 +2422,12 @@ const CompareCandidates: React.FC = () => {
               type="button"
               aria-pressed={mobileTab === 'list'}
           onClick={() => setMobileTab('list')}
-              className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#D60041] transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#D10043] transition-colors cursor-pointer"
             >
               <ArrowLeft size={14} />
               <span>Back to Candidates List</span>
             </button>
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Candidate Details</span>
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Candidate Details</span>
           </div>
 
           {activeCandidate ? (
@@ -2434,7 +2435,7 @@ const CompareCandidates: React.FC = () => {
               {/* Profile Card Header */}
               <div className={styles.profileHeader}>
                 <div className="flex items-center gap-3 sm:gap-4">
-                  <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl overflow-hidden border border-rose-100 shadow-2xs shrink-0 bg-rose-50">
+                  <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl sm:rounded-xl overflow-hidden border border-rose-100 shadow-2xs shrink-0 bg-rose-50">
                     <img
                       src={getAvatarUrl(activeCandidate)}
                       alt={activeCandidate.name}
@@ -2457,12 +2458,12 @@ const CompareCandidates: React.FC = () => {
                     </div>
                     <p className="text-xs sm:text-sm text-slate-500 font-semibold mt-0.5 break-words whitespace-normal">{activeCandidate.applied_job_title || activeCandidate.preferredJob}</p>
                     <div className="flex flex-wrap items-center gap-2 mt-1 sm:mt-1.5">
-                      <div className="flex items-center gap-1 text-xs text-slate-500 font-bold uppercase">
+                      <div className="flex items-center gap-1 text-xs text-slate-500 font-semibold uppercase">
                         <MapPin className="w-3.5 h-3.5 shrink-0" />
                         <span className="break-words whitespace-normal">{activeCandidate.location || 'N/A'}</span>
                       </div>
                       <div className="w-1 h-1 rounded-full bg-slate-300"></div>
-                      <div className="flex items-center gap-1 text-xs text-slate-500 font-bold uppercase">
+                      <div className="flex items-center gap-1 text-xs text-slate-500 font-semibold uppercase">
                         <Mail className="w-3.5 h-3.5 shrink-0" />
                         <span className="break-words whitespace-normal">{activeCandidate.email || "N/A"}</span>
                       </div>
@@ -2477,7 +2478,7 @@ const CompareCandidates: React.FC = () => {
                     {(() => {
                       const activeScore = activeCandidateEvaluated?.matchScore || 0;
                       return (
-                        <p className={`text-xl sm:text-2xl font-semibold leading-none mt-0.5 ${activeScore > 0 ? 'text-[#D60041]' : 'text-slate-500'}`}>
+                        <p className={`text-xl sm:text-2xl font-semibold leading-none mt-0.5 ${activeScore > 0 ? 'text-[#D10043]' : 'text-slate-500'}`}>
                           {activeScore}%
                         </p>
                       );
@@ -2506,11 +2507,11 @@ const CompareCandidates: React.FC = () => {
                               toggleSelection(activeCandidate.id);
                             }
                           }}
-                          className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition-all border ${isSelected
+                          className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs font-semibold transition-all border ${isSelected
                               ? 'bg-rose-50 text-rose-600 border-rose-200 hover:bg-rose-100/70 cursor-pointer'
                               : isMaxReached
                                 ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
-                                : 'bg-[#D60041] text-white border-[#D60041] hover:bg-rose-700 shadow-2xs hover:shadow-rose-100 cursor-pointer'
+                                : 'bg-[#D10043] text-white border-[#D10043] hover:bg-rose-700 shadow-2xs hover:shadow-rose-100 cursor-pointer'
                             }`}
                         >
                           {isSelected ? (
@@ -2542,7 +2543,7 @@ const CompareCandidates: React.FC = () => {
                 <div>
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2 sm:mb-3">Score Breakdown</h4>
                   <div data-section="profile-scores" className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4">
-                    <div className={`p-2.5 sm:p-4 border rounded-xl sm:rounded-2xl text-center transition-all ${evaluationFilters.skills ? 'bg-blue-50/50 border-blue-100' : 'bg-slate-50/50 border-slate-100 opacity-60'
+                    <div className={`p-2.5 sm:p-4 border rounded-xl sm:rounded-xl text-center transition-all ${evaluationFilters.skills ? 'bg-blue-50/50 border-blue-100' : 'bg-slate-50/50 border-slate-100 opacity-60'
                       }`}>
                       <div className="flex justify-center mb-1">
                         <Zap className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${evaluationFilters.skills ? 'text-blue-500' : 'text-slate-500'}`} />
@@ -2550,10 +2551,10 @@ const CompareCandidates: React.FC = () => {
                       <p className={`text-base sm:text-xl font-semibold ${evaluationFilters.skills ? 'text-blue-700' : 'text-slate-500'}`}>
                         {activeCandidateEvaluated?.skillsScore || 0}%
                       </p>
-                      <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mt-0.5">Skills</p>
+                      <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-0.5">Skills</p>
                     </div>
 
-                    <div className={`p-2.5 sm:p-4 border rounded-xl sm:rounded-2xl text-center transition-all ${evaluationFilters.experience ? 'bg-purple-50/50 border-purple-100' : 'bg-slate-50/50 border-slate-100 opacity-60'
+                    <div className={`p-2.5 sm:p-4 border rounded-xl sm:rounded-xl text-center transition-all ${evaluationFilters.experience ? 'bg-purple-50/50 border-purple-100' : 'bg-slate-50/50 border-slate-100 opacity-60'
                       }`}>
                       <div className="flex justify-center mb-1">
                         <Briefcase className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${evaluationFilters.experience ? 'text-purple-500' : 'text-slate-500'}`} />
@@ -2561,20 +2562,20 @@ const CompareCandidates: React.FC = () => {
                       <p className={`text-base sm:text-xl font-semibold ${evaluationFilters.experience ? 'text-purple-700' : 'text-slate-500'}`}>
                         {activeCandidateEvaluated?.experienceScore || 0}%
                       </p>
-                      <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mt-0.5">Experience</p>
+                      <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-0.5">Experience</p>
                     </div>
 
-                    <div className="p-2.5 sm:p-4 border rounded-xl sm:rounded-2xl text-center transition-all bg-emerald-50/50 border-emerald-100">
+                    <div className="p-2.5 sm:p-4 border rounded-xl sm:rounded-xl text-center transition-all bg-emerald-50/50 border-emerald-100">
                       <div className="flex justify-center mb-1">
                         <GraduationCap className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500" />
                       </div>
                       <p className="text-base sm:text-xl font-semibold text-emerald-700">
                         {activeCandidateEvaluated?.education_score ?? activeCandidateEvaluated?.educationScore ?? 0}%
                       </p>
-                      <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mt-0.5">Education</p>
+                      <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-0.5">Education</p>
                     </div>
 
-                    <div className={`p-2.5 sm:p-4 border rounded-xl sm:rounded-2xl text-center transition-all ${evaluationFilters.certifications ? 'bg-amber-50/50 border-amber-100' : 'bg-slate-50/50 border-slate-100 opacity-60'
+                    <div className={`p-2.5 sm:p-4 border rounded-xl sm:rounded-xl text-center transition-all ${evaluationFilters.certifications ? 'bg-amber-50/50 border-amber-100' : 'bg-slate-50/50 border-slate-100 opacity-60'
                       }`}>
                       <div className="flex justify-center mb-1">
                         <Award className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${evaluationFilters.certifications ? 'text-amber-500' : 'text-slate-500'}`} />
@@ -2582,17 +2583,17 @@ const CompareCandidates: React.FC = () => {
                       <p className={`text-base sm:text-xl font-semibold ${evaluationFilters.certifications ? 'text-amber-700' : 'text-slate-500'}`}>
                         {activeCandidateEvaluated?.certificationsScore || 0}%
                       </p>
-                      <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mt-0.5">Certs</p>
+                      <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-0.5">Certs</p>
                     </div>
                   </div>
                 </div>
 
                 {/* AI Summary */}
                 {activeCandidate.ai_summary && (
-                  <div className="bg-gradient-to-r from-rose-50/40 to-pink-50/30 border border-rose-100/80 rounded-2xl p-4 sm:p-5 shadow-2xs">
+                  <div className="bg-gradient-to-r from-rose-50/40 to-rose-50/30 border border-rose-100/80 rounded-xl p-4 sm:p-5 shadow-2xs">
                     <div className="flex items-center gap-1.5 mb-2">
-                      <Sparkles className="w-3.5 h-3.5 text-[#D60041]" />
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-[#D60041]">AI Evaluation Summary</h4>
+                      <Sparkles className="w-3.5 h-3.5 text-[#D10043]" />
+                      <h4 className="text-xs font-semibold uppercase tracking-wider text-[#D10043]">AI Evaluation Summary</h4>
                     </div>
                     <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium italic">
                       "{activeCandidate.ai_summary}"
@@ -2612,14 +2613,14 @@ const CompareCandidates: React.FC = () => {
                           score: activeCandidateEvaluated.education_score ?? activeCandidateEvaluated.educationScore ?? 0,
                         });
                         return (
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-bold border ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}>
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}>
                             {eduSt}
                           </span>
                         );
                       })()}
                     </div>
-                    <div className="bg-slate-50/60 border border-slate-100 rounded-2xl p-4 space-y-2">
-                      <p className="text-xs sm:text-sm font-bold text-slate-800">
+                    <div className="bg-slate-50/60 border border-slate-100 rounded-xl p-4 space-y-2">
+                      <p className="text-xs sm:text-sm font-semibold text-slate-800">
                         {!isNoValueRequirement(activeCandidateEvaluated.candidate_degree || activeCandidate.degree || activeCandidate.highest_educational_attainment)
                           ? (activeCandidateEvaluated.candidate_degree || activeCandidate.degree || activeCandidate.highest_educational_attainment)
                           : "None Specified"}
@@ -2635,18 +2636,18 @@ const CompareCandidates: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                   <div>
                     <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Work Experience</h4>
-                    <div className="bg-slate-50/60 border border-slate-100 rounded-2xl p-4 space-y-3">
+                    <div className="bg-slate-50/60 border border-slate-100 rounded-xl p-4 space-y-3">
                       <div>
-                        <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-0.5">Company / Last Position</p>
-                        <p className="text-xs sm:text-sm font-bold text-slate-800">{activeCandidate.company || "Not Specified"}</p>
+                        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-0.5">Company / Last Position</p>
+                        <p className="text-xs sm:text-sm font-semibold text-slate-800">{activeCandidate.company || "Not Specified"}</p>
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-0.5">Relevance</p>
+                        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-0.5">Relevance</p>
                         <p className="text-xs font-semibold text-slate-600 leading-relaxed">{activeCandidate.relevance || "No parsed work history details"}</p>
                       </div>
                       {activeCandidate.experience_reason && (
                         <div className="pt-2.5 border-t border-slate-200/60">
-                          <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-0.5">Experience Analysis</p>
+                          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-0.5">Experience Analysis</p>
                           <p className="text-xs text-slate-600 leading-relaxed">{activeCandidate.experience_reason}</p>
                         </div>
                       )}
@@ -2655,14 +2656,14 @@ const CompareCandidates: React.FC = () => {
 
                   <div>
                     <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Certifications</h4>
-                    <div className="bg-slate-50/60 border border-slate-100 rounded-2xl p-4 space-y-3">
+                    <div className="bg-slate-50/60 border border-slate-100 rounded-xl p-4 space-y-3">
                       <div>
-                        <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-0.5">Certifications Held</p>
-                        <p className="text-xs sm:text-sm font-bold text-slate-800">{activeCandidate.candidate_certifications || activeCandidate.certifications || "None Specified"}</p>
+                        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-0.5">Certifications Held</p>
+                        <p className="text-xs sm:text-sm font-semibold text-slate-800">{activeCandidate.candidate_certifications || activeCandidate.certifications || "None Specified"}</p>
                       </div>
                       {activeCandidate.certifications_reason && (
                         <div className="pt-2.5 border-t border-slate-200/60">
-                          <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-0.5">Certifications Analysis</p>
+                          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-0.5">Certifications Analysis</p>
                           <p className="text-xs text-slate-600 leading-relaxed">{activeCandidate.certifications_reason}</p>
                         </div>
                       )}
@@ -2675,7 +2676,7 @@ const CompareCandidates: React.FC = () => {
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Skills Evaluation</h4>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-                    <div className="bg-emerald-50/40 border border-emerald-100 rounded-2xl p-3.5 sm:p-4">
+                    <div className="bg-emerald-50/40 border border-emerald-100 rounded-xl p-3.5 sm:p-4">
                       <h5 className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800 uppercase tracking-wider mb-2.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                         <span>Matched Required Skills</span>
@@ -2683,7 +2684,7 @@ const CompareCandidates: React.FC = () => {
                       <div className="flex flex-wrap gap-1.5">
                         {activeCandidate.matched_skills && activeCandidate.matched_skills.length > 0 ? (
                           activeCandidate.matched_skills.map((skill, i) => (
-                            <span key={i} className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-white text-emerald-700 border border-emerald-200/80 rounded-md text-xs font-bold">
+                            <span key={i} className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-white text-emerald-700 border border-emerald-200/80 rounded-md text-xs font-semibold">
                               {skill}
                             </span>
                           ))
@@ -2693,7 +2694,7 @@ const CompareCandidates: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="bg-rose-50/40 border border-rose-100 rounded-2xl p-3.5 sm:p-4">
+                    <div className="bg-rose-50/40 border border-rose-100 rounded-xl p-3.5 sm:p-4">
                       <h5 className="flex items-center gap-1.5 text-xs font-semibold text-rose-800 uppercase tracking-wider mb-2.5">
                         <XCircle className="w-3.5 h-3.5 text-rose-500" />
                         <span>Missing Required Skills</span>
@@ -2701,7 +2702,7 @@ const CompareCandidates: React.FC = () => {
                       <div className="flex flex-wrap gap-1.5">
                         {activeCandidate.missing_skills && activeCandidate.missing_skills.length > 0 ? (
                           activeCandidate.missing_skills.map((skill, i) => (
-                            <span key={i} className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-white text-rose-700 border border-rose-200/80 rounded-md text-xs font-bold">
+                            <span key={i} className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-white text-rose-700 border border-rose-200/80 rounded-md text-xs font-semibold">
                               {skill}
                             </span>
                           ))
@@ -2712,7 +2713,7 @@ const CompareCandidates: React.FC = () => {
                             No confirmed failures — unconfirmed skills await applicant response
                           </span>
                         ) : (
-                          <span className="text-xs text-emerald-600 font-bold">All Requirements Satisfied</span>
+                          <span className="text-xs text-emerald-600 font-semibold">All Requirements Satisfied</span>
                         )}
                       </div>
                     </div>
@@ -2725,8 +2726,8 @@ const CompareCandidates: React.FC = () => {
                   />
 
                   {activeCandidate.skills_reason && (
-                    <div className="bg-slate-50/60 border border-slate-100 rounded-2xl p-3.5 sm:p-4">
-                      <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Skills Justification</p>
+                    <div className="bg-slate-50/60 border border-slate-100 rounded-xl p-3.5 sm:p-4">
+                      <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Skills Justification</p>
                       <p className="text-xs text-slate-600 leading-relaxed font-semibold">{activeCandidate.skills_reason}</p>
                     </div>
                   )}
@@ -2736,7 +2737,7 @@ const CompareCandidates: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                   <div>
                     <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Core Strengths</h4>
-                    <div className="bg-slate-50/60 border border-slate-100 rounded-2xl p-3.5 sm:p-4 space-y-2">
+                    <div className="bg-slate-50/60 border border-slate-100 rounded-xl p-3.5 sm:p-4 space-y-2">
                       {activeCandidate.strengths && activeCandidate.strengths.length > 0 ? (
                         activeCandidate.strengths.map((str, i) => (
                           <div key={i} className="flex gap-2 items-start text-xs text-slate-700 font-medium">
@@ -2752,7 +2753,7 @@ const CompareCandidates: React.FC = () => {
 
                   <div>
                     <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Areas for Improvement</h4>
-                    <div className="bg-slate-50/60 border border-slate-100 rounded-2xl p-3.5 sm:p-4 space-y-2">
+                    <div className="bg-slate-50/60 border border-slate-100 rounded-xl p-3.5 sm:p-4 space-y-2">
                       {activeCandidate.weaknesses && activeCandidate.weaknesses.length > 0 ? (
                         activeCandidate.weaknesses.map((weak, i) => (
                           <div key={i} className="flex gap-2 items-start text-xs text-slate-700 font-medium">
@@ -2771,7 +2772,7 @@ const CompareCandidates: React.FC = () => {
                 {activeCandidate.recommendations && activeCandidate.recommendations.length > 0 && (
                   <div>
                     <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">AI Recommendations</h4>
-                    <div className="bg-emerald-50/30 border border-emerald-100 rounded-2xl p-3.5 sm:p-4 space-y-2">
+                    <div className="bg-emerald-50/30 border border-emerald-100 rounded-xl p-3.5 sm:p-4 space-y-2">
                       {activeCandidate.recommendations.map((rec, i) => (
                         <div key={i} className="flex gap-2 items-start text-xs text-slate-700 font-medium">
                           <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0 mt-0.5" />
@@ -2785,10 +2786,10 @@ const CompareCandidates: React.FC = () => {
             </div>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-50/30">
-              <div className="w-14 h-14 bg-slate-100 rounded-2xl flex items-center justify-center mb-3 border border-slate-200">
+              <div className="w-14 h-14 bg-slate-100 rounded-xl flex items-center justify-center mb-3 border border-slate-200">
                 <Users className="w-6 h-6 text-slate-300" />
               </div>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900">No Candidate Selected</h3>
+              <h3 className="text-sm sm:text-base font-semibold text-slate-900">No Candidate Selected</h3>
               <p className="text-xs text-slate-500 mt-1 max-w-sm">
                 Select an applicant from the list to see their complete resume information and score breakdown.
               </p>
@@ -2799,20 +2800,20 @@ const CompareCandidates: React.FC = () => {
 
       {/* Mobile Floating Action Bar (< 1024px) when 2+ candidates selected */}
       {selectedCandidateIds.length >= 2 && (
-        <div className="lg:hidden fixed bottom-4 inset-x-3.5 z-40 bg-slate-900/95 backdrop-blur-md text-white p-3 rounded-2xl shadow-2xl border border-slate-800 flex items-center justify-between animate-in slide-in-from-bottom-4">
+        <div className="lg:hidden fixed bottom-4 inset-x-3.5 z-40 bg-slate-900/95 backdrop-blur-md text-white p-3 rounded-xl shadow-lg border border-slate-800 flex items-center justify-between animate-in slide-in-from-bottom-4">
           <div className="flex items-center gap-2.5">
-            <span className="w-7 h-7 rounded-xl bg-[#D60041] text-white flex items-center justify-center font-semibold text-xs shadow-xs">
+            <span className="w-7 h-7 rounded-xl bg-[#D10043] text-white flex items-center justify-center font-semibold text-xs shadow-xs">
               {selectedCandidateIds.length}
             </span>
             <div>
-              <p className="text-xs font-bold leading-none text-white">Candidates Ready</p>
+              <p className="text-xs font-semibold leading-none text-white">Candidates Ready</p>
               <p className="text-xs text-slate-500 leading-none mt-0.5">Tap to compare side-by-side</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setIsComparing(true)}
-            className="px-4 py-2 bg-[#D60041] hover:bg-rose-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer"
+            className="px-4 py-2 bg-[#D10043] hover:bg-rose-700 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer"
           >
             <TrendingUp size={14} />
             <span>Compare Now</span>
@@ -2823,7 +2824,7 @@ const CompareCandidates: React.FC = () => {
   );
 
   return (
-    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col selection:bg-rose-100 selection:text-[#D60041]">
+    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col selection:bg-rose-100 selection:text-[#D10043]">
       <Helmet>
         <title>Candidate Comparison | Mariwasa Recruitment HR Portal</title>
       </Helmet>
@@ -2832,7 +2833,7 @@ const CompareCandidates: React.FC = () => {
 
       <div className="flex flex-1 min-h-0">
         <Sidebar />
-        <main className={styles.workspace}>
+        <main className={`${portalPageClassName} ${styles.workspace}`}>
           {isComparing ? renderComparisonView() : renderSelectionView()}
         </main>
       </div>
