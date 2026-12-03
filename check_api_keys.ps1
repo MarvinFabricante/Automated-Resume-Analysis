@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     API Key Quota, Consumption & Health Monitor (PowerShell version)
     System: Automated Resume Analysis (Mariwasa Siam Ceramics)
