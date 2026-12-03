@@ -1479,7 +1479,7 @@ async def schedule_interview(db: AsyncSession, data: InterviewCreateSchema, user
 
         # 3. Create Google Calendar Event via centralized service if credentials exist
         attendees = []
-        if candidate_email:
+        if candidate_email and not candidate_email.strip().lower().endswith(".local"):
             attendees.append({"email": candidate_email})
 
         # Add HR scheduler to Google Calendar attendees
@@ -1942,7 +1942,7 @@ async def update_interview(db: AsyncSession, interview_id: int, data: InterviewU
             # Create new Google Calendar event for the rescheduled slot with updated attendees
             attendees = []
             notification_email = await _resolve_candidate_notification_email(db, application) if application else None
-            if notification_email:
+            if notification_email and not notification_email.strip().lower().endswith(".local"):
                 attendees.append({"email": notification_email})
             if scheduler_user and getattr(scheduler_user, "email", None):
                 attendees.append({"email": scheduler_user.email})
@@ -2281,7 +2281,7 @@ async def get_calendar_feed(
                     _populate_candidate_info(iv)
                     attendees = []
                     cand_em = await _resolve_candidate_notification_email(db, iv.job_application) if iv.job_application else None
-                    if cand_em:
+                    if cand_em and not cand_em.strip().lower().endswith(".local"):
                         attendees.append({"email": cand_em})
                     iv_em = getattr(iv, "interviewer_email", None)
                     if iv_em and iv_em not in [a["email"] for a in attendees]:

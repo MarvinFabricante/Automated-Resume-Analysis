@@ -191,6 +191,7 @@ class RecommendedPositionSummary(BaseModel):
 class JobApplicationResponse(JobApplicationBase):
     id: int
     job_id: int
+    candidate_email: str
     status: str
     created_at: datetime
     updated_at: datetime

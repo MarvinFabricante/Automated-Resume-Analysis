@@ -179,6 +179,8 @@ async def sync_physical_resume_to_job_application(
         missing_skills=match_res.get("missing_skills") if match_res else [],
         strengths=match_res.get("strengths") if match_res else [],
         weaknesses=match_res.get("weaknesses") if match_res else [],
+        recommendations=match_res.get("recommendations") if match_res else [],
+        requirement_evaluations=match_res.get("requirement_evaluations") if match_res else [],
         ai_summary=match_res.get("ai_summary") if match_res else None,
         source="Imported",
         import_origin=import_origin,
@@ -206,6 +208,20 @@ async def sync_physical_resume_to_job_application(
         )
     except Exception as hist_err:
         logger.warning(f"Could not record status history for imported application: {hist_err}")
+
+    if physical_resume.target_job_id:
+        try:
+            from app.services.job_description_service import sync_job_submitted_count
+            await sync_job_submitted_count(db, physical_resume.target_job_id)
+            await db.commit()
+        except Exception as cnt_err:
+            logger.warning(f"Could not sync submitted count for job #{physical_resume.target_job_id}: {cnt_err}")
+
+    try:
+        from app.tasks import analyze_application_task
+        analyze_application_task.delay(job_app.id)
+    except Exception as task_err:
+        logger.warning(f"Could not enqueue analyze_application_task for imported app #{job_app.id}: {task_err}")
 
     return job_app
 
@@ -436,7 +452,17 @@ async def get_physical_resumes(
         )
 
     if status and status.upper() != "ALL":
-        stmt = stmt.where(PhysicalResume.status == status.upper())
+        st_up = status.upper()
+        status_group_map = {
+            "RECEIVED": ["RECEIVED", "SUBMITTED"],
+            "SUBMITTED": ["RECEIVED", "SUBMITTED"],
+            "UNDER_REVIEW": ["UNDER_REVIEW", "UNDER REVIEW"],
+            "UNDER REVIEW": ["UNDER_REVIEW", "UNDER REVIEW"],
+            "HIRED": ["HIRED", "SELECTED", "OFFER ACCEPTED", "OFFER SENT", "OFFER SIGNED"],
+            "ARCHIVED": ["ARCHIVED", "NOT SELECTED", "WITHDRAWN", "WITHDRAWN BY APPLICANT"],
+        }
+        allowed_statuses = status_group_map.get(st_up, [st_up])
+        stmt = stmt.where(func.upper(PhysicalResume.status).in_(allowed_statuses))
 
     if job_id:
         stmt = stmt.where(PhysicalResume.target_job_id == job_id)
@@ -543,6 +569,9 @@ async def update_physical_resume(
     if not item:
         return None
 
+    old_job_id = item.target_job_id
+    old_email = item.candidate_email
+
     if "candidate_name" in update_data and update_data["candidate_name"]:
         item.candidate_name = update_data["candidate_name"].strip()
     if "candidate_email" in update_data:
@@ -573,6 +602,66 @@ async def update_physical_resume(
     await db.commit()
     await db.refresh(item)
 
+    # Sync edits to linked JobApplication (or create one if target_job_id was newly assigned)
+    try:
+        from app.models.job_application import JobApplication
+        app_stmt = None
+        if item.file_url:
+            app_stmt = select(JobApplication).where(JobApplication.resume_url == item.file_url)
+        elif old_job_id and old_email:
+            app_stmt = select(JobApplication).where(
+                JobApplication.source == "Imported",
+                JobApplication.job_id == old_job_id,
+                or_(
+                    JobApplication.candidate_email == old_email,
+                    JobApplication.contact_email == old_email,
+                ),
+            )
+        linked_app = (await db.execute(app_stmt)).scalar_one_or_none() if app_stmt is not None else None
+
+        if linked_app:
+            if item.candidate_name:
+                linked_app.candidate_name = item.candidate_name
+            if item.candidate_email and not item.candidate_email.lower().endswith(".local"):
+                linked_app.candidate_email = item.candidate_email
+                linked_app.contact_email = item.candidate_email
+            if item.candidate_phone:
+                linked_app.candidate_phone = item.candidate_phone
+                linked_app.contact_phone = item.candidate_phone
+            job_changed = bool(item.target_job_id and item.target_job_id != linked_app.job_id)
+            if job_changed:
+                linked_app.job_id = item.target_job_id
+            linked_app.updated_at = datetime.utcnow()
+            await db.commit()
+
+            if job_changed:
+                try:
+                    from app.services.job_description_service import sync_job_submitted_count
+                    if old_job_id:
+                        await sync_job_submitted_count(db, old_job_id)
+                    await sync_job_submitted_count(db, item.target_job_id)
+                    await db.commit()
+                except Exception as cnt_err:
+                    logger.warning(f"Could not sync submitted count after job change: {cnt_err}")
+                try:
+                    from app.tasks import analyze_application_task
+                    analyze_application_task.delay(linked_app.id)
+                except Exception as task_err:
+                    logger.warning(f"Could not re-analyze imported app #{linked_app.id}: {task_err}")
+        elif item.target_job_id:
+            job_res = await db.execute(select(JobDescription).where(JobDescription.id == item.target_job_id))
+            job = job_res.scalar_one_or_none()
+            await sync_physical_resume_to_job_application(
+                db=db,
+                physical_resume=item,
+                job=job,
+                extracted=item.parsed_data or {},
+                import_origin=item.import_origin or "Walk-in",
+                imported_by=item.uploaded_by or hr_id,
+            )
+    except Exception as sync_err:
+        logger.warning(f"Could not sync physical resume #{item.id} edits to JobApplication: {sync_err}")
+
     try:
         await record_activity(
             db=db,
@@ -585,7 +674,74 @@ async def update_physical_resume(
         pass
 
     await clear_cache_pattern("physical_resumes*")
+    await clear_cache_pattern("job_applications*")
+    await clear_cache_pattern("applications*")
+    await clear_cache_pattern("hr_*")
+    await clear_cache_pattern("shortlist*")
+    await clear_cache_pattern("dashboard*")
     return await get_physical_resume_by_id(db, resume_id)
+
+
+async def sync_physical_resume_status_from_application(
+    db: AsyncSession,
+    application: Any,
+    new_norm: str,
+) -> None:
+    """Sync JobApplication status updates back to the originating PhysicalResume row."""
+    if not application:
+        return
+
+    norm_key = (new_norm or "").strip().lower()
+    status_map = {
+        "submitted": "SUBMITTED",
+        "under review": "UNDER_REVIEW",
+        "shortlisted": "SHORTLISTED",
+        "interview scheduled": "SHORTLISTED",
+        "interviewed": "SHORTLISTED",
+        "passed initial interview": "SHORTLISTED",
+        "assessment": "SHORTLISTED",
+        "final interview": "SHORTLISTED",
+        "selected": "HIRED",
+        "offer sent": "HIRED",
+        "offer signed": "HIRED",
+        "offer accepted": "HIRED",
+        "hired": "HIRED",
+        "not selected": "ARCHIVED",
+        "archived": "ARCHIVED",
+        "withdrawn": "ARCHIVED",
+        "withdrawn by applicant": "ARCHIVED",
+    }
+    target_status = status_map.get(norm_key)
+    if not target_status:
+        return
+
+    conditions = []
+    resume_url = getattr(application, "resume_url", None)
+    if resume_url:
+        conditions.append(PhysicalResume.file_url == resume_url)
+    cand_email = getattr(application, "candidate_email", None) or getattr(application, "contact_email", None)
+    job_id = getattr(application, "job_id", None)
+    if job_id and cand_email:
+        conditions.append(and_(PhysicalResume.target_job_id == job_id, PhysicalResume.candidate_email == cand_email))
+
+    if not conditions:
+        return
+
+    res = await db.execute(select(PhysicalResume).where(or_(*conditions)))
+    rows = res.scalars().all()
+    if not rows:
+        return
+
+    changed = False
+    for pr in rows:
+        if (pr.status or "").upper() != target_status:
+            pr.status = target_status
+            pr.updated_at = datetime.utcnow()
+            changed = True
+
+    if changed:
+        await db.commit()
+        await clear_cache_pattern("physical_resumes*")
 
 
 async def delete_physical_resume(db: AsyncSession, resume_id: int, hr_id: Optional[int] = None) -> bool:

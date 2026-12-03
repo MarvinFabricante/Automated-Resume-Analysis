@@ -401,6 +401,13 @@ async def apply_application_status_change(
     except Exception as sync_err:
         logger.warning(f"Could not sync roster items for app {application.id}: {sync_err}")
 
+    # Keep originating PhysicalResume status synchronized for imported candidates
+    try:
+        from app.services.physical_resume_service import sync_physical_resume_status_from_application
+        await sync_physical_resume_status_from_application(db, application, new_norm)
+    except Exception as pr_sync_err:
+        logger.warning(f"Could not sync physical resume status for app {application.id}: {pr_sync_err}")
+
     # Phase 6: Auto-assign Google Form assessment & advance to Assessment stage whenever job has a form attached
     if new_norm == "Passed initial interview" and getattr(application, "job_id", None):
         try:
