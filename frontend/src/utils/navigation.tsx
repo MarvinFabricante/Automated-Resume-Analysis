@@ -184,7 +184,10 @@ export function useParams<T extends Record<string, string | string[] | undefined
   return (params || {}) as T;
 }
 
-export function useSearchParams(): [URLSearchParams, (params: URLSearchParams | Record<string, string>) => void] {
+export function useSearchParams(): [
+  URLSearchParams,
+  (params: URLSearchParams | Record<string, string>, options?: { replace?: boolean }) => void
+] {
   const router = useNextRouter();
   const pathname = useNextPathname() || '/';
 
@@ -202,15 +205,25 @@ export function useSearchParams(): [URLSearchParams, (params: URLSearchParams | 
   }, [pathname]);
 
   const setSearchParams = useCallback(
-    (newParams: URLSearchParams | Record<string, string>) => {
-      const sp = newParams instanceof URLSearchParams ? newParams : new URLSearchParams(newParams);
-      router.push(`${pathname}?${sp.toString()}`);
+    (newParams: URLSearchParams | Record<string, string>, options?: { replace?: boolean }) => {
+      const sp =
+        newParams instanceof URLSearchParams
+          ? new URLSearchParams(newParams.toString())
+          : new URLSearchParams(newParams);
+      const qs = sp.toString();
+      const target = qs ? `${pathname}?${qs}` : pathname;
       setSearchParamsState(sp);
+      if (options?.replace) {
+        router.replace(target);
+      } else {
+        router.push(target);
+      }
     },
     [router, pathname]
   );
 
-  const currentParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : searchParams;
+  const searchStr = typeof window !== 'undefined' ? window.location.search : searchParams.toString();
+  const currentParams = useMemo(() => new URLSearchParams(searchStr), [searchStr]);
 
   return [currentParams, setSearchParams];
 }

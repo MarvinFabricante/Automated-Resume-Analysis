@@ -135,6 +135,7 @@ class InterviewResponseSchema(BaseModel):
     candidate_name: Optional[str] = None
     candidate_email: Optional[str] = None
     candidate_phone: Optional[str] = None
+    candidate_resume_url: Optional[str] = None
     job_title: Optional[str] = None
     job_id: Optional[int] = None
     interviewer_id: Optional[int] = None

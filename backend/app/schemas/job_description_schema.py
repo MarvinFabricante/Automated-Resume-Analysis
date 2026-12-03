@@ -47,6 +47,7 @@ class JobBase(BaseModel):
     status: Optional[str] = "ACTIVE"
     eligibility_threshold: Optional[float] = Field(default=None, ge=0.0, le=100.0)
     required_documents: Optional[list[str]] = None
+    require_resume_upload: bool = False
     max_applications: Optional[int] = Field(default=None, ge=1)
     closing_at: Optional[datetime] = None
     close_after_days: Optional[int] = Field(default=None, ge=1, le=3650)
@@ -190,6 +191,7 @@ class JobUpdate(BaseModel):
     scoring_weights: Optional[JobScoringWeights] = None
     eligibility_threshold: Optional[float] = Field(default=None, ge=0.0, le=100.0)
     required_documents: Optional[list[str]] = None
+    require_resume_upload: Optional[bool] = None
     max_applications: Optional[int] = Field(default=None, ge=1)
     closing_at: Optional[datetime] = None
     close_after_days: Optional[int] = Field(default=None, ge=1, le=3650)

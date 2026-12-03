@@ -42,6 +42,7 @@ class JobDescription(Base):
     # Per-job soft eligibility threshold (0-100). NULL = inherit System Configuration default (80.0).
     eligibility_threshold = Column(Float, nullable=True)
     required_documents = Column(JSON, nullable=True, default=list)
+    require_resume_upload = Column(Boolean, nullable=False, default=False, server_default="false")
     max_applications = Column(Integer, nullable=True)
     closing_at = Column(DateTime, nullable=True)
 

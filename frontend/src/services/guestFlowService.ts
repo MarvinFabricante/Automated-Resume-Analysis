@@ -106,6 +106,7 @@ export interface AttachedDraftResponse {
   flow_type: string;
   account_email: string;
   form_snapshot: GuestSessionData['form_snapshot'];
+  extracted_data?: any | null;
   field_sources: Record<string, string>;
   uncertain_fields: string[];
   resume_file_meta?: DocumentEntry | null;
@@ -165,6 +166,7 @@ const guestFlowService = {
     uncertain_fields?: string[];
     followup_questions?: FollowupQuestionItem[];
     followup_answers?: any[];
+    discard_extracted_data?: boolean;
   }) => api.put<{ ok: boolean; session: GuestSessionData }>('/guest/draft', payload),
 
   getRecommendations: (formSnapshot: any, turnstileToken?: string | null) =>
@@ -242,6 +244,7 @@ const guestFlowService = {
       followup_questions?: FollowupQuestionItem[];
       followup_answers?: any[];
       save_to_profile?: boolean;
+      discard_extracted_data?: boolean;
     }
   ) => api.put<AttachedDraftResponse>(`/guest/drafts/${draftId}`, payload),
 

@@ -1,5 +1,5 @@
 import { portalPageClassName } from '@/styles/portal';
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useNavigate, useSearchParams } from '@/utils/navigation';
 import Header from '../../components/layout/Header';
@@ -53,7 +53,8 @@ interface ToastState {
 
 const ScreeningPortal: React.FC = () => {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchKey = searchParams.toString();
   const { data: candidates = [], isLoading, isFetching, refetch } = useGetApplicationsQuery();
   const { data: shortlistEligibleCandidates = [], refetch: refetchShortlistEligible } = useGetShortlistEligibleApplicationsQuery();
   const [updateStatus] = useUpdateApplicationStatusMutation();
@@ -84,16 +85,31 @@ const ScreeningPortal: React.FC = () => {
   const [finalizeModalOpen, setFinalizeModalOpen] = useState<boolean>(false);
   const [finalizeCandidateIds, setFinalizeCandidateIds] = useState<(number | string)[]>([]);
 
+  const handleTabChange = useCallback(
+    (nextTab: 'workflow' | 'shortlists' | 'pool') => {
+      setActiveTab(nextTab);
+      const next = new URLSearchParams(searchParams.toString());
+      if (nextTab === 'workflow') {
+        next.delete('tab');
+      } else {
+        next.set('tab', nextTab);
+      }
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams]
+  );
+
   useEffect(() => {
-    const tabParam = searchParams.get('tab');
+    const params = new URLSearchParams(searchKey);
+    const tabParam = params.get('tab');
     if (tabParam === 'shortlists' || tabParam === 'workflow' || tabParam === 'pool') {
       setActiveTab(tabParam);
     }
-    const rosterIdParam = searchParams.get('rosterId');
+    const rosterIdParam = params.get('rosterId');
     if (rosterIdParam) {
       navigate(`/hr/screening/shortlist/${rosterIdParam}`, { replace: true });
     }
-  }, [searchParams, navigate]);
+  }, [searchKey, navigate]);
 
   // Auto-initialize or update screeningConfig when URL ?job= param changes or jobs load
   useEffect(() => {
@@ -154,7 +170,7 @@ const ScreeningPortal: React.FC = () => {
 
     showToastMessage(`Shortlist roster "${name}" saved with ${finalizeCandidateIds.length} candidates!`, 'success');
     refreshAllCandidates();
-    setActiveTab('shortlists');
+    handleTabChange('shortlists');
   };
 
   // Filter & Search states
@@ -168,12 +184,12 @@ const ScreeningPortal: React.FC = () => {
 
   // Sync URL query params into state (e.g. from HR Dashboard links or UniversalSearch)
   useEffect(() => {
-    const statusParam = searchParams.get('status');
-    const searchParam = searchParams.get('search');
-    const jobParam = searchParams.get('job');
-    const scoreParam = searchParams.get('score');
-    const candidateIdParam = searchParams.get('candidateId');
-    const tabParam = searchParams.get('tab');
+    const params = new URLSearchParams(searchKey);
+    const statusParam = params.get('status');
+    const searchParam = params.get('search');
+    const jobParam = params.get('job');
+    const scoreParam = params.get('score');
+    const tabParam = params.get('tab');
 
     if (tabParam === 'shortlists' || tabParam === 'pool' || tabParam === 'workflow') {
       setActiveTab(tabParam);
@@ -215,7 +231,11 @@ const ScreeningPortal: React.FC = () => {
     if (scoreParam) {
       setScoreFilter(scoreParam);
     }
+  }, [searchKey]);
 
+  // Deep-link candidate detail modal when candidateId param is present
+  useEffect(() => {
+    const candidateIdParam = new URLSearchParams(searchKey).get('candidateId');
     if (candidateIdParam && candidates.length > 0) {
       const found = candidates.find((c: any) => String(c.id) === String(candidateIdParam));
       if (found) {
@@ -223,7 +243,7 @@ const ScreeningPortal: React.FC = () => {
         setDetailsModalOpen(true);
       }
     }
-  }, [searchParams, candidates]);
+  }, [searchKey, candidates]);
 
   // View & Pagination states
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
@@ -742,7 +762,7 @@ const ScreeningPortal: React.FC = () => {
             <div className="flex items-center gap-2 p-1 bg-slate-100 rounded-xl">
               <button
                 type="button"
-                onClick={() => setActiveTab('workflow')}
+                onClick={() => handleTabChange('workflow')}
                 className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'workflow'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-500 hover:text-slate-900'
@@ -754,7 +774,7 @@ const ScreeningPortal: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => setActiveTab('shortlists')}
+                onClick={() => handleTabChange('shortlists')}
                 className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'shortlists'
                   ? 'bg-white text-purple-700 shadow-xs'
                   : 'text-slate-500 hover:text-slate-900'
@@ -766,7 +786,7 @@ const ScreeningPortal: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => setActiveTab('pool')}
+                onClick={() => handleTabChange('pool')}
                 className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'pool'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-500 hover:text-slate-900'
@@ -830,7 +850,7 @@ const ScreeningPortal: React.FC = () => {
               onOpenRoster={(roster) => navigate(`/hr/screening/shortlist/${roster.id}`)}
               onStartScreening={() => {
                 setStartModalOpen(true);
-                setActiveTab('workflow');
+                handleTabChange('workflow');
               }}
             />
           )}
@@ -1001,7 +1021,7 @@ const ScreeningPortal: React.FC = () => {
         jobs={rawJobs}
         onStartScreening={(config) => {
           setScreeningConfig(config);
-          setActiveTab('workflow');
+          handleTabChange('workflow');
         }}
         initialJobId={screeningConfig?.jobId}
       />

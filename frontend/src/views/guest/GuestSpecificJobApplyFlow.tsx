@@ -25,6 +25,7 @@ import {
   buildFollowupAnswersPayload,
   stripApplicantPercentages,
 } from '../../utils/softEligibilityHelpers';
+import { hasAttachedResume } from '../../utils/applicationFormHelpers';
 
 type Stage = 'loading' | 'blocked' | 'form' | 'followups' | 'result';
 type AnswerMap = Record<string, { answer?: string; details?: string; years?: string | number | null }>;
@@ -69,6 +70,10 @@ const GuestSpecificJobApplyFlow: React.FC = () => {
 
   const mapSessionToProfile = (sess: GuestSessionData): ApplicantProfileData => {
     const snap = sess.form_snapshot || ({} as any);
+    const docs = Array.isArray(snap.documents) ? [...snap.documents] : [];
+    if (sess.resume_file_meta && !docs.some((d: any) => d?.type === 'resume')) {
+      docs.unshift(sess.resume_file_meta as any);
+    }
     return mergeApplicantProfile(
       {
         personal_info: snap.personal_info,
@@ -79,7 +84,7 @@ const GuestSpecificJobApplyFlow: React.FC = () => {
         languages: snap.languages,
         availability: snap.availability,
         expected_salary: snap.expected_salary,
-        documents: snap.documents,
+        documents: docs,
         field_sources: sess.field_sources || {},
         uncertain_fields: sess.uncertain_fields || [],
         ai_consent_given: Boolean(sess.ai_consent_given),
@@ -131,6 +136,11 @@ const GuestSpecificJobApplyFlow: React.FC = () => {
         const hasPopulatedForm = Boolean(loadedProfile.personal_info?.full_name?.trim());
 
         if (requestedStage === 'followups' && hasPopulatedForm) {
+          if (Boolean(startRes.data.job?.require_resume_upload) && !hasAttachedResume(loadedProfile)) {
+            toast('This position requires a resume/CV upload. Please upload your resume first.');
+            setStage('form');
+            return;
+          }
           try {
             const fq = await guestFlowService.getFollowupQuestions(jobId, buildFormSnapshot(loadedProfile), []);
             if (!active) return;
@@ -326,6 +336,12 @@ const GuestSpecificJobApplyFlow: React.FC = () => {
             turnstileSiteKey={config?.turnstile_site_key}
             initialProfile={profile}
             requiredDocuments={job?.required_documents || []}
+            requireResumeUpload={Boolean(job?.require_resume_upload)}
+            initialPendingExtractedData={sessionData?.extracted_data || null}
+            onDiscardGuestExtractedData={async () => {
+              const res = await guestFlowService.updateDraft({ discard_extracted_data: true });
+              if (res.data?.session) setSessionData(res.data.session);
+            }}
             finalButtonLabel="Continue"
             submittingFinal={savingForm}
             applicationSessionKey={`guest_job_${jobId}`}

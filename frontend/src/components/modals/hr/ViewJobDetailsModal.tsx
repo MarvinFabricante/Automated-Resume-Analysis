@@ -231,6 +231,16 @@ const ViewJobDetailsModal: React.FC<ViewJobDetailsModalProps> = ({ isOpen, onClo
                   );
                 })()}
 
+                    <div className="p-4 sm:p-6 rounded-xl sm:rounded-xl bg-rose-50 border border-rose-100/50">
+                      <div className="flex items-center gap-2 mb-2 text-[#D10043]">
+                        <FileText size={16} />
+                        <span className="text-xs font-semibold uppercase tracking-wider">Resume / CV Upload</span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-slate-800 font-semibold leading-normal">
+                        {job.require_resume_upload ? 'Required for applicants' : 'Not required'}
+                      </p>
+                    </div>
+
                 <div className="p-4 sm:p-6 rounded-xl sm:rounded-xl bg-rose-50 border border-rose-100/50">
                   <div className="flex items-center gap-2 mb-2 sm:mb-3 text-[#D10043]">
                     <CheckCircle2 size={16} />

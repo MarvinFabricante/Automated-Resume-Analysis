@@ -64,6 +64,7 @@ interface EditFormDataState {
   assessment_deadline_days: string;
   assessment_instructions: string;
   assessment_auto_send: boolean;
+  require_resume_upload: boolean;
   use_custom_final_weights: boolean;
   final_score_weights: FinalPerformanceWeights;
   is_active: boolean;
@@ -123,6 +124,7 @@ const EditJobModal: React.FC<EditJobModalProps> = ({ isOpen, onClose, onSuccess,
     assessment_deadline_days: '3',
     assessment_instructions: '',
     assessment_auto_send: false,
+    require_resume_upload: false,
     use_custom_final_weights: false,
     final_score_weights: { ...DEFAULT_FINAL_PERFORMANCE_WEIGHTS },
     is_active: true,
@@ -176,6 +178,7 @@ const EditJobModal: React.FC<EditJobModalProps> = ({ isOpen, onClose, onSuccess,
             : '3',
         assessment_instructions: jobData.assessment_instructions || '',
         assessment_auto_send: Boolean(jobData.assessment_auto_send),
+        require_resume_upload: Boolean(jobData.require_resume_upload),
         use_custom_final_weights: Boolean(jobData.final_score_weights),
         final_score_weights: jobData.final_score_weights
           ? { ...jobData.final_score_weights }
@@ -313,6 +316,7 @@ const EditJobModal: React.FC<EditJobModalProps> = ({ isOpen, onClose, onSuccess,
         assessment_deadline_days: Number.isFinite(parsedAssessDays) ? parsedAssessDays : null,
         assessment_instructions: formData.assessment_instructions.trim() || null,
         assessment_auto_send: Boolean(formData.assessment_auto_send),
+        require_resume_upload: Boolean(formData.require_resume_upload),
         final_score_weights: formData.use_custom_final_weights
           ? formData.final_score_weights
           : null,
@@ -803,6 +807,34 @@ const EditJobModal: React.FC<EditJobModalProps> = ({ isOpen, onClose, onSuccess,
                     }}
                     error={errors.assessment_form_url}
                   />
+
+                  {/* Part 2A: Require Resume / CV Upload Toggle */}
+                  <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-xs font-semibold text-slate-800">Require resume/CV upload</p>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Applicants must upload a valid resume/CV before moving past Step 1 or submitting.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={formData.require_resume_upload}
+                      aria-label="Require resume/CV upload"
+                      onClick={() =>
+                        setFormData((prev) => ({ ...prev, require_resume_upload: !prev.require_resume_upload }))
+                      }
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-[#D10043]/30 ${
+                        formData.require_resume_upload ? 'bg-[#D10043]' : 'bg-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
+                          formData.require_resume_upload ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
                 </div>
               </div>
             )}

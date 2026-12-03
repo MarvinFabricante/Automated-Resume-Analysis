@@ -358,10 +358,10 @@ const ApplicantsList: React.FC = () => {
 
           {/* Search & Filter Toolbar */}
           <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-[minmax(200px,1.4fr)_repeat(4,minmax(0,1fr))] gap-3">
               {/* Search Box */}
-              <div className="relative md:col-span-1">
-                <Search size={14} className="absolute left-3 top-3 text-slate-400" />
+              <div className="relative sm:col-span-2 md:col-span-4 xl:col-span-1 min-w-0">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                 <input
                   type="text"
                   value={search}
@@ -375,14 +375,14 @@ const ApplicantsList: React.FC = () => {
               </div>
 
               {/* Position Filter */}
-              <div>
+              <div className="min-w-0">
                 <select
                   value={selectedPosition}
                   onChange={(e) => {
                     setSelectedPosition(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D10043] transition-all cursor-pointer text-slate-700"
+                  className="w-full min-w-0 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D10043] transition-all cursor-pointer text-slate-700 truncate"
                 >
                   <option value="ALL">All Positions ({uniquePositions.length})</option>
                   {uniquePositions.map((p) => (
@@ -394,14 +394,14 @@ const ApplicantsList: React.FC = () => {
               </div>
 
               {/* Status Filter */}
-              <div>
+              <div className="min-w-0">
                 <select
                   value={selectedStatus}
                   onChange={(e) => {
                     setSelectedStatus(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D10043] transition-all cursor-pointer text-slate-700"
+                  className="w-full min-w-0 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D10043] transition-all cursor-pointer text-slate-700 truncate"
                 >
                   <option value="ALL">All Statuses</option>
                   <option value="Submitted">Submitted</option>
@@ -422,25 +422,28 @@ const ApplicantsList: React.FC = () => {
                 </select>
               </div>
 
-              {/* Source & Sort Controls */}
-              <div className="flex gap-2">
+              {/* Source Filter */}
+              <div className="min-w-0">
                 <select
                   value={selectedSource}
                   onChange={(e) => {
                     setSelectedSource(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D10043] transition-all cursor-pointer text-slate-700"
+                  className="w-full min-w-0 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D10043] transition-all cursor-pointer text-slate-700 truncate"
                 >
                   <option value="ALL">All Sources</option>
                   <option value="Online">Online Website</option>
                   <option value="Imported">Imported Resumes</option>
                 </select>
+              </div>
 
+              {/* Sort Control */}
+              <div className="min-w-0">
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as any)}
-                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D10043] transition-all cursor-pointer text-slate-700"
+                  className="w-full min-w-0 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-[#D10043] transition-all cursor-pointer text-slate-700 truncate"
                 >
                   <option value="date_desc">Newest First</option>
                   <option value="date_asc">Oldest First</option>

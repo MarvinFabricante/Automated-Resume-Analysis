@@ -189,7 +189,10 @@ async def upsert_profile(
     user = user_res.scalar_one_or_none()
     account_email = (getattr(user, "email", "") or "") if user else ""
 
-    existing_sources = dict(profile.field_sources or {})
+    existing_sources = {
+        (k.replace("personal_info.", "personal.", 1) if str(k).startswith("personal_info.") else str(k)): v
+        for k, v in (profile.field_sources or {}).items()
+    }
     incoming_sources = payload.get("field_sources")
     if isinstance(incoming_sources, dict):
         # Canonicalize legacy `personal_info.*` keys to `personal.*`
@@ -215,7 +218,10 @@ async def upsert_profile(
             if k == "contact_email":
                 continue  # Never overwrite login account email
             str_v = str(v or "")
-            if str_v.strip() and str_v != str(old_personal.get(k) or ""):
+            if not str_v.strip():
+                existing_sources.pop(f"personal.{k}", None)
+                existing_sources.pop(f"personal_info.{k}", None)
+            elif str_v != str(old_personal.get(k) or ""):
                 canon_k = f"personal.{k}"
                 if not incoming_sources or canon_k not in incoming_sources:
                     existing_sources[canon_k] = "typed"
@@ -226,35 +232,45 @@ async def upsert_profile(
 
     if payload.get("education_entries") is not None:
         new_edu = list(payload["education_entries"])
-        if new_edu != list(profile.education_entries or []) and new_edu:
+        if not new_edu:
+            existing_sources.pop("education_entries", None)
+        elif new_edu != list(profile.education_entries or []):
             if not incoming_sources or "education_entries" not in incoming_sources:
                 existing_sources["education_entries"] = "typed"
         profile.education_entries = new_edu
 
     if payload.get("work_experience_entries") is not None:
         new_work = list(payload["work_experience_entries"])
-        if new_work != list(profile.work_experience_entries or []) and new_work:
+        if not new_work:
+            existing_sources.pop("work_experience_entries", None)
+        elif new_work != list(profile.work_experience_entries or []):
             if not incoming_sources or "work_experience_entries" not in incoming_sources:
                 existing_sources["work_experience_entries"] = "typed"
         profile.work_experience_entries = new_work
 
     if payload.get("skills") is not None:
         new_skills = _normalize_skills_input(payload["skills"])
-        if new_skills != _normalize_skills_input(profile.skills) and new_skills:
+        if not new_skills:
+            existing_sources.pop("skills", None)
+        elif new_skills != _normalize_skills_input(profile.skills):
             if not incoming_sources or "skills" not in incoming_sources:
                 existing_sources["skills"] = "typed"
         profile.skills = new_skills
 
     if payload.get("certifications_trainings") is not None:
         new_certs = list(payload["certifications_trainings"])
-        if new_certs != list(profile.certifications_trainings or []) and new_certs:
+        if not new_certs:
+            existing_sources.pop("certifications_trainings", None)
+        elif new_certs != list(profile.certifications_trainings or []):
             if not incoming_sources or "certifications_trainings" not in incoming_sources:
                 existing_sources["certifications_trainings"] = "typed"
         profile.certifications_trainings = new_certs
 
     if payload.get("languages") is not None:
         new_langs = list(payload["languages"])
-        if new_langs != list(profile.languages or []) and new_langs:
+        if not new_langs:
+            existing_sources.pop("languages", None)
+        elif new_langs != list(profile.languages or []):
             if not incoming_sources or "languages" not in incoming_sources:
                 existing_sources["languages"] = "typed"
         profile.languages = new_langs
@@ -263,7 +279,9 @@ async def upsert_profile(
         old_avail = dict(profile.availability or {})
         merged_avail = dict(old_avail)
         merged_avail.update(payload["availability"])
-        if merged_avail != old_avail and any(v not in ("", None) for v in merged_avail.values()):
+        if not any(v not in ("", None, False, []) for v in merged_avail.values()):
+            existing_sources.pop("availability", None)
+        elif merged_avail != old_avail:
             if not incoming_sources or "availability" not in incoming_sources:
                 existing_sources["availability"] = "typed"
         profile.availability = merged_avail
@@ -458,6 +476,8 @@ async def autofill_profile_from_resume(
     db: AsyncSession,
     user_id: int,
     file: UploadFile,
+    *,
+    extract_only: bool = False,
 ) -> Dict[str, Any]:
     """
     Optional resume upload to auto-fill the 8-step application form:
@@ -670,8 +690,115 @@ async def autofill_profile_from_resume(
     )
     norm_data = norm_res.data if isinstance(norm_res.data, dict) else {}
 
+    # Build canonicalized extraction payload & summary before deciding whether to mutate profile
+    ext_personal = extracted.get("personal") or {}
+    ext_edu = list(extracted.get("education_entries") or [])
+    norm_edus = norm_data.get("normalized_education") or []
+    for idx, entry in enumerate(ext_edu):
+        if isinstance(entry, dict) and idx < len(norm_edus) and isinstance(norm_edus[idx], dict):
+            if not entry.get("level") and norm_edus[idx].get("level_label"):
+                entry["level"] = norm_edus[idx]["level_label"]
+
+    ext_work = list(extracted.get("work_experience_entries") or [])
+    raw_skills = list(extracted.get("skills") or [])
+    canon_skills = list(norm_data.get("canonical_skills") or [])
+    merged_skills = _normalize_skills_input(canon_skills or raw_skills)
+    ext_certs = list(extracted.get("certifications_trainings") or [])
+    ext_langs = list(extracted.get("languages") or [])
+    ext_avail_raw = extracted.get("availability") or {}
+    clean_avail: Dict[str, Any] = {}
+    for k in ("start_availability", "work_setup", "willing_to_relocate"):
+        if ext_avail_raw.get(k) not in (None, ""):
+            clean_avail[k] = ext_avail_raw[k]
+
+    clean_personal = {
+        k: str(ext_personal.get(k) or "").strip()
+        for k in ("full_name", "phone", "location", "address", "summary", "linkedin_url", "portfolio_url")
+        if str(ext_personal.get(k) or "").strip()
+    }
+    canon_uncertain = []
+    for u in list(extracted.get("uncertain_fields") or []):
+        cu = u.replace("personal_info.", "personal.", 1) if str(u).startswith("personal_info.") else str(u)
+        if cu and cu not in canon_uncertain:
+            canon_uncertain.append(cu)
+
+    clean_extracted: Dict[str, Any] = {
+        "personal_info": clean_personal,
+        "education_entries": ext_edu,
+        "work_experience_entries": ext_work,
+        "skills": merged_skills,
+        "certifications_trainings": ext_certs,
+        "languages": ext_langs,
+        "availability": clean_avail,
+        "uncertain_fields": canon_uncertain,
+    }
+    has_avail_val = any(v not in ("", None, False, []) for v in clean_avail.values())
+    total_items = (
+        len(clean_personal)
+        + len(ext_edu)
+        + len(ext_work)
+        + len(merged_skills)
+        + len(ext_certs)
+        + len(ext_langs)
+        + (1 if has_avail_val else 0)
+    )
+    extracted_summary: Dict[str, Any] = {
+        "has_personal": bool(clean_personal),
+        "personal_fields_count": len(clean_personal),
+        "education_count": len(ext_edu),
+        "experience_count": len(ext_work),
+        "skills_count": len(merged_skills),
+        "certifications_count": len(ext_certs),
+        "languages_count": len(ext_langs),
+        "has_availability": has_avail_val,
+        "total_items": total_items,
+    }
+
+    if extract_only:
+        profile.draft_updated_at = datetime.utcnow()
+        profile.updated_at = datetime.utcnow()
+        await _sync_legacy_candidate_summary(db, profile)
+        await db.commit()
+        await db.refresh(profile)
+        if total_items == 0:
+            return {
+                "ok": True,
+                "autofill_ok": False,
+                "manual_fallback": True,
+                "used_vision_ocr": bool(page_images),
+                "cached": task_res.cached,
+                "error_category": "nothing_extracted",
+                "message": "Your resume file is attached, but we couldn't extract details from it. You can fill in the form manually below.",
+                "filled_fields": [],
+                "skipped_typed_fields": [],
+                "uncertain_fields": [],
+                "resume_document": docs[0],
+                "extracted_data": None,
+                "extracted_summary": extracted_summary,
+                "profile": await serialize_profile(db, profile),
+            }
+        return {
+            "ok": True,
+            "autofill_ok": True,
+            "manual_fallback": False,
+            "used_vision_ocr": bool(page_images),
+            "cached": task_res.cached,
+            "error_category": None,
+            "message": "We found information in your resume that we can use to fill in parts of this form.",
+            "filled_fields": [],
+            "skipped_typed_fields": [],
+            "uncertain_fields": canon_uncertain,
+            "resume_document": docs[0],
+            "extracted_data": clean_extracted,
+            "extracted_summary": extracted_summary,
+            "profile": await serialize_profile(db, profile),
+        }
+
     existing_personal = dict(profile.personal_info or {})
-    existing_sources = dict(profile.field_sources or {})
+    existing_sources = {
+        (k.replace("personal_info.", "personal.", 1) if str(k).startswith("personal_info.") else str(k)): v
+        for k, v in (profile.field_sources or {}).items()
+    }
     filled_fields: List[str] = []
     skipped_typed_fields: List[str] = []
 
@@ -688,16 +815,16 @@ async def autofill_profile_from_resume(
 
     def _can_fill(field_key: str, current_val: Any) -> bool:
         """
-        Strict rule: NEVER overwrite typed input!
-        - If field_sources[field_key] == 'typed' -> skip and keep user's typed value.
-        - If current_val is already non-empty and was NOT previously auto-filled from resume
-          -> skip and keep existing value.
+        Strict rule: NEVER overwrite non-empty typed input!
+        - If current_val is empty ("" / [] / None), allow auto-fill even if a stale
+          `typed` flag remained after the user cleared/deleted entries.
+        - If current_val is non-empty and `typed` or not previously auto-filled from resume,
+          skip and keep the existing value.
         """
+        if not _has_non_empty_value(current_val):
+            return True
         src = existing_sources.get(field_key)
-        if src == "typed":
-            skipped_typed_fields.append(field_key)
-            return False
-        if _has_non_empty_value(current_val) and src != "filled_from_resume":
+        if src == "typed" or src != "filled_from_resume":
             skipped_typed_fields.append(field_key)
             return False
         return True
@@ -719,56 +846,43 @@ async def autofill_profile_from_resume(
     profile.personal_info = existing_personal
 
     # 2. Education entries
-    ext_edu = list(extracted.get("education_entries") or [])
     if ext_edu and _can_fill("education_entries", profile.education_entries):
-        norm_edus = norm_data.get("normalized_education") or []
-        for idx, entry in enumerate(ext_edu):
-            if idx < len(norm_edus) and isinstance(norm_edus[idx], dict):
-                if not entry.get("level") and norm_edus[idx].get("level_label"):
-                    entry["level"] = norm_edus[idx]["level_label"]
         profile.education_entries = ext_edu
         existing_sources["education_entries"] = "filled_from_resume"
         filled_fields.append("education_entries")
 
     # 3. Work experience entries
-    ext_work = list(extracted.get("work_experience_entries") or [])
     if ext_work and _can_fill("work_experience_entries", profile.work_experience_entries):
         profile.work_experience_entries = ext_work
         existing_sources["work_experience_entries"] = "filled_from_resume"
         filled_fields.append("work_experience_entries")
 
     # 4. Skills
-    raw_skills = list(extracted.get("skills") or [])
-    canon_skills = list(norm_data.get("canonical_skills") or [])
-    merged_skills = _normalize_skills_input(canon_skills or raw_skills)
     if merged_skills and _can_fill("skills", profile.skills):
         profile.skills = merged_skills
         existing_sources["skills"] = "filled_from_resume"
         filled_fields.append("skills")
 
     # 5. Certifications & trainings
-    ext_certs = list(extracted.get("certifications_trainings") or [])
     if ext_certs and _can_fill("certifications_trainings", profile.certifications_trainings):
         profile.certifications_trainings = ext_certs
         existing_sources["certifications_trainings"] = "filled_from_resume"
         filled_fields.append("certifications_trainings")
 
     # 6. Languages
-    ext_langs = list(extracted.get("languages") or [])
     if ext_langs and _can_fill("languages", profile.languages):
         profile.languages = ext_langs
         existing_sources["languages"] = "filled_from_resume"
         filled_fields.append("languages")
 
     # 7. Availability
-    ext_avail = extracted.get("availability") or {}
-    if any(ext_avail.get(k) for k in ("start_availability", "work_setup")) and _can_fill(
+    if any(ext_avail_raw.get(k) for k in ("start_availability", "work_setup")) and _can_fill(
         "availability", profile.availability
     ):
         merged_av = dict(profile.availability or {})
         for k in ("start_availability", "work_setup", "willing_to_relocate"):
-            if ext_avail.get(k) not in (None, ""):
-                merged_av[k] = ext_avail[k]
+            if ext_avail_raw.get(k) not in (None, ""):
+                merged_av[k] = ext_avail_raw[k]
         profile.availability = merged_av
         existing_sources["availability"] = "filled_from_resume"
         filled_fields.append("availability")
@@ -813,5 +927,7 @@ async def autofill_profile_from_resume(
         "skipped_typed_fields": skipped_typed_fields,
         "uncertain_fields": uncertain,
         "resume_document": docs[0],
+        "extracted_data": clean_extracted,
+        "extracted_summary": extracted_summary,
         "profile": await serialize_profile(db, profile),
     }

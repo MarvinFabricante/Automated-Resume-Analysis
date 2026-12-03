@@ -94,6 +94,7 @@ class GuestDraftUpdateRequest(BaseModel):
     uncertain_fields: Optional[List[str]] = None
     followup_questions: Optional[List[Dict[str, Any]]] = None
     followup_answers: Optional[List[Dict[str, Any]]] = None
+    discard_extracted_data: Optional[bool] = None
 
 
 class GuestRecommendationsRequest(BaseModel):
@@ -123,6 +124,7 @@ class AttachedDraftUpdateRequest(BaseModel):
     uncertain_fields: Optional[List[str]] = None
     followup_questions: Optional[List[Dict[str, Any]]] = None
     followup_answers: Optional[List[Dict[str, Any]]] = None
+    discard_extracted_data: Optional[bool] = None
     save_to_profile: bool = False
 
 
@@ -288,6 +290,8 @@ async def update_guest_draft(
         session["followup_questions"] = body.followup_questions
     if body.followup_answers is not None:
         session["followup_answers"] = body.followup_answers
+    if body.discard_extracted_data:
+        session["extracted_data"] = None
 
     # Invalidate prior below-minimum ack if form or answers changed
     elig = session.get("eligibility_snapshot")
@@ -536,6 +540,7 @@ async def update_candidate_draft(
         uncertain_fields=body.uncertain_fields,
         job_id=body.job_id,
         save_to_profile=body.save_to_profile,
+        discard_extracted_data=bool(body.discard_extracted_data),
     )
 
 

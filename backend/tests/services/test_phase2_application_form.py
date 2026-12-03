@@ -285,3 +285,173 @@ async def test_supporting_document_upload_and_remove(client, db_session):
     r_del = await client.delete("/applicant-profile/documents/0", headers=headers)
     assert r_del.status_code == 200
     assert r_del.json()["documents"] == []
+
+
+@pytest.mark.asyncio
+async def test_resume_autofill_fills_empty_sections_even_after_deletion_or_stale_typed_flag(
+    client, db_session
+):
+    _, headers = await _create_candidate_and_headers(db_session, "stale@example.com", "Samuel Moscoso")
+
+    await client.post(
+        "/applicant-profile/consent",
+        json={"consent_given": True, "version": "v1"},
+        headers=headers,
+    )
+
+    # 1. Applicant has manually typed education & skills, AND an empty work_experience_entries
+    #    with a stale `"typed"` provenance flag in field_sources (e.g. added then removed).
+    r_put_1 = await client.put(
+        "/applicant-profile/me",
+        json={
+            "personal_info": {"full_name": "Samuel Moscoso", "phone": "09260488030", "location": "Taytay, Rizal"},
+            "education_entries": [
+                {
+                    "level": "Bachelor's Degree",
+                    "degree_or_course": "BS Computer Science",
+                    "institution": "STI Ortigas-Cainta",
+                    "start_year": "2022",
+                    "end_year": "Present",
+                }
+            ],
+            "work_experience_entries": [],
+            "skills": [{"name": "Customer Support", "proficiency": "Intermediate"}],
+            "field_sources": {
+                "education_entries": "typed",
+                "work_experience_entries": "typed",
+                "skills": "typed",
+            },
+        },
+        headers=headers,
+    )
+    assert r_put_1.status_code == 200
+    # Clearing/saving empty work_experience_entries also clears stale provenance
+    assert "work_experience_entries" not in r_put_1.json()["field_sources"]
+
+    # Simulate a stale `"typed"` flag lingering on an empty section via another direct DB/payload state
+    # by testing both: (a) clean cleared state, and (b) explicit stale flag in DB before autofill.
+    from sqlalchemy import select as sa_select
+    from app.models.applicant_profile import ApplicantProfile
+    from app.models.user import User
+
+    u_row = (await db_session.execute(sa_select(User).where(User.email == "stale@example.com"))).scalar_one()
+    p_row = (
+        await db_session.execute(sa_select(ApplicantProfile).where(ApplicantProfile.user_id == u_row.id))
+    ).scalar_one()
+    p_row.field_sources = {**(p_row.field_sources or {}), "work_experience_entries": "typed"}
+    await db_session.commit()
+
+    resume_bytes = (
+        b"Samuel Moscoso\nEmail: stale@example.com\n"
+        b"Education: BS Computer Science - UP Manila (2009-2013)\n"
+        b"Experience: Senior Engineer at Iress (2022-Present)\n"
+        b"Skills: Python, AWS, SQL\n"
+        b"Certifications: AWS Certified Developer\n"
+    )
+    extraction_json = {
+        "is_resume": True,
+        "document_type": "resume",
+        "personal": {
+            "full_name": "Samuel Moscoso",
+            "email": "stale@example.com",
+            "phone": "09260488030",
+            "location": "Binangonan, Rizal",
+            "address": "",
+            "summary": "Backend engineer",
+        },
+        "education_entries": [
+            {
+                "level": "Bachelor's Degree",
+                "degree_or_course": "BS Computer Science",
+                "institution": "UP Manila",
+                "start_year": "2009",
+                "end_year": "2013",
+            }
+        ],
+        "work_experience_entries": [
+            {
+                "job_title": "Senior Engineer",
+                "company": "Iress",
+                "start_date": "2022",
+                "end_date": "Present",
+                "is_current": True,
+                "responsibilities": ["Architect solutions"],
+            }
+        ],
+        "skills": ["Python", "AWS", "SQL"],
+        "certifications_trainings": [
+            {"name": "AWS Certified Developer", "issuer": "AWS", "year": "2023", "kind": "certification"}
+        ],
+        "languages": [],
+        "availability": {"start_availability": "", "work_setup": ""},
+        "uncertain_fields": [],
+    }
+    normalization_json = {
+        "canonical_skills": ["Python", "AWS", "SQL"],
+        "skill_synonyms_map": {},
+        "highest_education_level": 6,
+        "highest_education_label": "Bachelor's degree",
+        "normalized_education": [],
+        "canonical_certifications": ["AWS Certified Developer"],
+        "education_needs_manual_review": False,
+    }
+
+    fake_client = MagicMock()
+    fake_client.generate_content.side_effect = [
+        _mock_gemini_response(extraction_json),
+        _mock_gemini_response(normalization_json),
+    ]
+    with patch.object(gemini_service, "is_gemini_enabled", return_value=True), \
+         patch.object(gemini_service, "get_gemini_client", return_value=fake_client):
+        r_auto_1 = await client.post(
+            "/applicant-profile/autofill-from-resume",
+            files={"file": ("samuel_cv.txt", io.BytesIO(resume_bytes), "text/plain")},
+            headers=headers,
+        )
+
+    assert r_auto_1.status_code == 200
+    prof1 = r_auto_1.json()["profile"]
+    # Non-empty typed education & skills MUST NOT be overwritten
+    assert prof1["education_entries"][0]["institution"] == "STI Ortigas-Cainta"
+    assert [s["name"] for s in prof1["skills"]] == ["Customer Support"]
+    # Empty work_experience_entries (even with stale `"typed"`) & certifications MUST auto-fill
+    assert len(prof1["work_experience_entries"]) == 1
+    assert prof1["work_experience_entries"][0]["job_title"] == "Senior Engineer"
+    assert prof1["field_sources"]["work_experience_entries"] == "filled_from_resume"
+    assert len(prof1["certifications_trainings"]) == 1
+    assert prof1["field_sources"]["certifications_trainings"] == "filled_from_resume"
+
+    # 2. Applicant deletes all education, work experience, skills, and certifications, then re-uploads same resume
+    r_clear = await client.put(
+        "/applicant-profile/me",
+        json={
+            "education_entries": [],
+            "work_experience_entries": [],
+            "skills": [],
+            "certifications_trainings": [],
+        },
+        headers=headers,
+    )
+    assert r_clear.status_code == 200
+    cleared_sources = r_clear.json()["field_sources"]
+    for cleared_key in ("education_entries", "work_experience_entries", "skills", "certifications_trainings"):
+        assert cleared_key not in cleared_sources
+
+    fake_client.generate_content.side_effect = [
+        _mock_gemini_response(extraction_json),
+        _mock_gemini_response(normalization_json),
+    ]
+    with patch.object(gemini_service, "is_gemini_enabled", return_value=True), \
+         patch.object(gemini_service, "get_gemini_client", return_value=fake_client):
+        r_auto_2 = await client.post(
+            "/applicant-profile/autofill-from-resume",
+            files={"file": ("samuel_cv.txt", io.BytesIO(resume_bytes), "text/plain")},
+            headers=headers,
+        )
+
+    assert r_auto_2.status_code == 200
+    prof2 = r_auto_2.json()["profile"]
+    assert prof2["education_entries"][0]["institution"] == "UP Manila"
+    assert len(prof2["work_experience_entries"]) == 1
+    assert [s["name"] for s in prof2["skills"]] == ["Python", "AWS", "SQL"]
+    assert len(prof2["certifications_trainings"]) == 1

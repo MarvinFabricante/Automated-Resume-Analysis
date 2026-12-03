@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   APPLICATION_FORM_STEPS,
   REMINDER_CONTEXTS,
+  clearProfileFieldSource,
   isFieldFilledFromResume,
   isFieldUncertain,
   markProfileFieldTyped,
@@ -141,4 +142,24 @@ test('reminder modals show once per application and can always be reopened manua
     }),
     true
   );
+});
+
+test('clearProfileFieldSource removes canonical and legacy provenance keys without touching others', () => {
+  const profile = {
+    field_sources: {
+      'personal.phone': 'typed',
+      'personal_info.phone': 'typed',
+      work_experience_entries: 'typed',
+      skills: 'filled_from_resume',
+    },
+  };
+  const afterPhoneClear = clearProfileFieldSource(profile, 'personal.phone');
+  assert.equal('personal.phone' in afterPhoneClear.field_sources, false);
+  assert.equal('personal_info.phone' in afterPhoneClear.field_sources, false);
+  assert.equal(afterPhoneClear.field_sources.work_experience_entries, 'typed');
+  assert.equal(afterPhoneClear.field_sources.skills, 'filled_from_resume');
+
+  const afterWorkClear = clearProfileFieldSource(afterPhoneClear, 'work_experience_entries');
+  assert.equal('work_experience_entries' in afterWorkClear.field_sources, false);
+  assert.equal(afterWorkClear.field_sources.skills, 'filled_from_resume');
 });

@@ -710,17 +710,55 @@ async def validate_and_process_guest_upload(
     if str(ext_personal.get("email") or "").strip():
         clean_extracted["personal_info"]["contact_email"] = str(ext_personal.get("email")).strip()
 
-    session["extracted_data"] = clean_extracted
-    await save_guest_session(sid, session, ttl_hours=ttl_hours)
-
+    has_avail_val = any(
+        v not in ("", None, False, [])
+        for v in (clean_extracted.get("availability") or {}).values()
+    )
+    total_items = (
+        len(clean_extracted["personal_info"])
+        + len(clean_extracted["education_entries"])
+        + len(clean_extracted["work_experience_entries"])
+        + len(clean_extracted["skills"])
+        + len(clean_extracted["certifications_trainings"])
+        + len(clean_extracted["languages"])
+        + (1 if has_avail_val else 0)
+    )
     summary = {
         "has_personal": bool(clean_extracted["personal_info"]),
+        "personal_fields_count": len(clean_extracted["personal_info"]),
         "education_count": len(clean_extracted["education_entries"]),
         "experience_count": len(clean_extracted["work_experience_entries"]),
         "skills_count": len(clean_extracted["skills"]),
         "certifications_count": len(clean_extracted["certifications_trainings"]),
         "languages_count": len(clean_extracted["languages"]),
+        "has_availability": has_avail_val,
+        "total_items": total_items,
     }
+
+    if total_items == 0:
+        session["extracted_data"] = None
+        await save_guest_session(sid, session, ttl_hours=ttl_hours)
+        return {
+            "ok": True,
+            "autofill_ok": False,
+            "manual_fallback": True,
+            "error_category": "nothing_extracted",
+            "message": "Your resume file is attached, but we couldn't extract details from it. You can fill in the form manually below.",
+            "extracted_summary": summary,
+            "extracted_data": None,
+            "resume_document": {
+                "type": "resume",
+                "filename": orig_name,
+                "url": "",
+                "uploaded_at": resume_meta["uploaded_at"],
+            },
+            "ai_calls_used": session["ai_calls_used"],
+            "ai_calls_remaining": max(0, max_ai_calls - session["ai_calls_used"]),
+            "session": sanitize_guest_session_for_client(session, max_ai_calls=max_ai_calls),
+        }
+
+    session["extracted_data"] = clean_extracted
+    await save_guest_session(sid, session, ttl_hours=ttl_hours)
 
     return {
         "ok": True,
@@ -1325,6 +1363,7 @@ async def serialize_draft_response(
         "flow_type": draft.flow_type,
         "account_email": account_email,
         "form_snapshot": draft.form_snapshot or _empty_guest_form_snapshot(),
+        "extracted_data": draft.extracted_data,
         "field_sources": draft.field_sources or {},
         "uncertain_fields": draft.uncertain_fields or [],
         "resume_file_meta": draft.resume_file_meta,
@@ -1523,10 +1562,14 @@ async def update_draft_for_user(
     uncertain_fields: Optional[List[str]] = None,
     job_id: Optional[str] = None,
     save_to_profile: bool = False,
+    discard_extracted_data: bool = False,
 ) -> Dict[str, Any]:
     draft = await get_draft_for_user(db, draft_id, user_id)
     if draft.status != "DRAFT":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This draft has already been finalized.")
+
+    if discard_extracted_data:
+        draft.extracted_data = None
 
     if job_id:
         job_obj = await eligibility_flow_service.resolve_job(db, job_id)
@@ -1826,6 +1869,19 @@ async def send_application_draft(
             detail={
                 "code": "ACTIVE_LIMIT_REACHED",
                 "message": f"You already have {len(active_apps)} active applications (maximum: {max_active}). Your draft has been kept.",
+                "draft_kept": True,
+            },
+        )
+
+    if bool(getattr(job, "require_resume_upload", False)) and not eligibility_flow_service.has_valid_attached_resume(
+        form_snapshot=draft.form_snapshot,
+        resume_file_meta=draft.resume_file_meta,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "RESUME_REQUIRED",
+                "message": "This position requires a resume/CV upload. Please upload your resume before sending your application.",
                 "draft_kept": True,
             },
         )

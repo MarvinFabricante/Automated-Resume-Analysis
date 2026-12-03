@@ -139,6 +139,8 @@ async def init_db():
             await upgrade_phase7(conn)
             from migrations.add_guest_application_drafts import upgrade as upgrade_guest_drafts
             await upgrade_guest_drafts(conn)
+            from migrations.add_require_resume_upload import upgrade as upgrade_require_resume_upload
+            await upgrade_require_resume_upload(conn)
 
             # Auto-migrate newly added columns if they don't exist yet
             def _check_and_add_columns(sync_conn):

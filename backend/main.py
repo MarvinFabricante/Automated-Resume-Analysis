@@ -415,6 +415,10 @@ async def create_tables():
             await upgrade_phase6_assessments(conn)
             from migrations.add_phase7_interviews_scores_decisions_offers import upgrade as upgrade_phase7
             await upgrade_phase7(conn)
+            from migrations.add_guest_application_drafts import upgrade as upgrade_guest_drafts
+            await upgrade_guest_drafts(conn)
+            from migrations.add_require_resume_upload import upgrade as upgrade_require_resume_upload
+            await upgrade_require_resume_upload(conn)
             await ensure_cascade_delete_constraints(conn)
             await ensure_performance_indexes(conn)
     except Exception as e:
