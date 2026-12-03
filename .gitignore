@@ -161,3 +161,8 @@ user manual.pdf
 start_services.ps1
 run_all_with_tunnel.ps1
 restart_backend.ps1
+
+# --- Excluded binaries, helper scripts, and test fixtures ---
+bin/
+scripts/
+test_fixtures/
