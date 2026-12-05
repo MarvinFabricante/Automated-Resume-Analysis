@@ -275,7 +275,7 @@ class ResumeFormExtractionOutput(BaseModel):
             if s and s.lower() not in seen:
                 seen.add(s.lower())
                 cleaned.append(s)
-        return cleaned[:60]
+        return cleaned[:100]
 
     @field_validator("certifications_trainings", mode="before")
     @classmethod
@@ -289,7 +289,7 @@ class ResumeFormExtractionOutput(BaseModel):
                     out.append(item)
             elif isinstance(item, str) and clean_non_invented_str(item):
                 out.append({"name": clean_non_invented_str(item)})
-        return out[:30]
+        return out[:50]
 
     @field_validator("languages", mode="before")
     @classmethod
@@ -303,7 +303,7 @@ class ResumeFormExtractionOutput(BaseModel):
                     out.append(item)
             elif isinstance(item, str) and clean_non_invented_str(item):
                 out.append({"language": clean_non_invented_str(item)})
-        return out[:15]
+        return out[:20]
 
     @field_validator("education_entries", mode="before")
     @classmethod
@@ -317,7 +317,7 @@ class ResumeFormExtractionOutput(BaseModel):
                 for k in ("level", "degree_or_course", "field_of_study", "institution")
             ):
                 out.append(item)
-        return out[:10]
+        return out[:15]
 
     @field_validator("work_experience_entries", mode="before")
     @classmethod
@@ -331,7 +331,7 @@ class ResumeFormExtractionOutput(BaseModel):
                 for k in ("job_title", "company")
             ):
                 out.append(item)
-        return out[:15]
+        return out[:30]
 
     @field_validator("uncertain_fields", mode="before")
     @classmethod
@@ -476,7 +476,7 @@ class NormalizedProfileOutput(BaseModel):
             if s and s.lower() not in seen:
                 seen.add(s.lower())
                 out.append(s)
-        return out[:60]
+        return out[:100]
 
 
 # ---------------------------------------------------------------------------

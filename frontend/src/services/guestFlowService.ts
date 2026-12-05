@@ -154,6 +154,7 @@ const guestFlowService = {
     }
     return api.post<GuestUploadResponse>('/guest/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 90000,
     });
   },
 

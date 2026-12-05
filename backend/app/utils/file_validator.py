@@ -4,6 +4,61 @@ from typing import Tuple, Optional
 
 logger = logging.getLogger(__name__)
 
+# Unified strict maximum file size for all resume/CV uploads (10 MB = 10,485,760 bytes).
+# Any page count (>10 pages, 20+ pages, etc.) is accepted as long as the file is <= 10 MB.
+# Any file strictly exceeding 10 MB is rejected across all upload/parse endpoints.
+MAX_RESUME_FILE_MB = 10
+MAX_RESUME_FILE_BYTES = MAX_RESUME_FILE_MB * 1024 * 1024
+
+
+def validate_resume_file_size(
+    file_bytes: bytes,
+    max_bytes: int = MAX_RESUME_FILE_BYTES,
+) -> Tuple[bool, str]:
+    """
+    Strictly enforce the 10 MB file size ceiling on uploaded resume/CV bytes.
+    Returns (is_valid, error_message).
+    """
+    if not file_bytes or len(file_bytes) == 0:
+        return False, "The uploaded file is empty (0 bytes). Please upload a valid resume or CV."
+
+    size_bytes = len(file_bytes)
+    if size_bytes > max_bytes:
+        actual_mb = size_bytes / (1024 * 1024)
+        limit_mb = max_bytes / (1024 * 1024)
+        limit_label = f"{int(limit_mb)}" if float(limit_mb).is_integer() else f"{limit_mb:.1f}"
+        return (
+            False,
+            f"File size ({actual_mb:.2f} MB) exceeds the {limit_label} MB maximum limit. "
+            f"Resumes or CVs larger than {limit_label} MB cannot be accepted. "
+            f"Please compress or upload a file that is {limit_label} MB or smaller.",
+        )
+
+    return True, ""
+
+
+def validate_resume_file_path_size(
+    file_path: str,
+    max_bytes: int = MAX_RESUME_FILE_BYTES,
+) -> Tuple[bool, str]:
+    """Strictly enforce the 10 MB file size ceiling on a resume/CV file path on disk."""
+    if not file_path or not os.path.isfile(file_path):
+        return False, "Resume file could not be found."
+    size_bytes = os.path.getsize(file_path)
+    if size_bytes == 0:
+        return False, "The uploaded file is empty (0 bytes). Please upload a valid resume or CV."
+    if size_bytes > max_bytes:
+        actual_mb = size_bytes / (1024 * 1024)
+        limit_mb = max_bytes / (1024 * 1024)
+        limit_label = f"{int(limit_mb)}" if float(limit_mb).is_integer() else f"{limit_mb:.1f}"
+        return (
+            False,
+            f"File size ({actual_mb:.2f} MB) exceeds the {limit_label} MB maximum limit. "
+            f"Resumes or CVs larger than {limit_label} MB cannot be accepted. "
+            f"Please compress or upload a file that is {limit_label} MB or smaller.",
+        )
+    return True, ""
+
 # Known executable and dangerous binary signatures
 EXECUTABLE_SIGNATURES = [
     (b"MZ", "Windows Executable (.exe, .dll, .sys, .scr)"),

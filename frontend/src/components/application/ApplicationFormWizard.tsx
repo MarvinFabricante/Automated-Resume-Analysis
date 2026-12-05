@@ -577,7 +577,27 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     });
   };
 
+  const MAX_RESUME_BYTES = 10 * 1024 * 1024; // Strict 10 MB cap (any page count >10 pages allowed if <= 10 MB)
+
   const runResumeAutofill = async (file: File) => {
+    if (file.size === 0) {
+      const msg = `"${file.name}" is empty (0 bytes). Please upload a valid resume or CV.`;
+      setAutofillFeedback({ type: 'error', text: msg });
+      setErrors((prev) => ({ ...prev, resume_upload: msg }));
+      toast.error(msg);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    if (file.size > MAX_RESUME_BYTES) {
+      const actualMb = (file.size / (1024 * 1024)).toFixed(2);
+      const msg = `File size (${actualMb} MB) exceeds the 10 MB maximum limit. Resumes or CVs larger than 10 MB are not accepted. Please compress or upload a file that is 10 MB or smaller.`;
+      setAutofillFeedback({ type: 'error', text: msg });
+      setErrors((prev) => ({ ...prev, resume_upload: msg }));
+      toast.error(msg);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
     setUploadingResume(true);
     setAutofillFeedback(null);
     setPendingExtracted(null);
@@ -686,16 +706,23 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     } catch (err: any) {
       const status = err?.response?.status;
       const detail = err?.response?.data?.detail;
-      const isOwnershipReject = status === 422;
+      const isHardReject = status === 413 || status === 422 || status === 400;
       const fallbackMsg =
-        typeof detail === 'string' && !detail.includes('Traceback')
-          ? detail
-          : 'Automatic reading is unavailable right now. You can continue filling in the form manually below.';
+        status === 413
+          ? (typeof detail === 'string' && detail.trim()
+              ? detail
+              : 'File size exceeds the 10 MB maximum limit. Resumes or CVs larger than 10 MB are not accepted.')
+          : typeof detail === 'string' && !detail.includes('Traceback')
+            ? detail
+            : 'Automatic reading is unavailable right now. You can continue filling in the form manually below.';
       setAutofillFeedback({
-        type: isOwnershipReject ? 'error' : 'warning',
+        type: isHardReject ? 'error' : 'warning',
         text: fallbackMsg,
       });
-      if (isOwnershipReject || status === 503) {
+      if (status === 413) {
+        setErrors((prev) => ({ ...prev, resume_upload: fallbackMsg }));
+      }
+      if (isHardReject || status === 503) {
         toast.error(fallbackMsg);
       }
     } finally {
@@ -917,6 +944,21 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
   const handleUploadSupportingDoc = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size === 0) {
+      const msg = `"${file.name}" is empty (0 bytes). Please choose a valid file.`;
+      setDocUploadError(msg);
+      toast.error(msg);
+      e.target.value = '';
+      return;
+    }
+    if (file.size > MAX_RESUME_BYTES) {
+      const actualMb = (file.size / (1024 * 1024)).toFixed(2);
+      const msg = `File size (${actualMb} MB) exceeds the 10 MB maximum limit. Files larger than 10 MB are not accepted.`;
+      setDocUploadError(msg);
+      toast.error(msg);
+      e.target.value = '';
+      return;
+    }
     setUploadingDoc(true);
     setDocUploadError(null);
     try {
@@ -1133,11 +1175,11 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                   <p className="text-xs text-slate-600 mt-1">
                     {requireResumeUpload
                       ? isGuest
-                        ? `Required for this position. Upload your resume to continue (PDF or DOCX up to 5 MB${typeof guestAiRemaining === 'number' ? `, ${guestAiRemaining} analyses remaining` : ''}).`
-                        : 'Required for this position. Upload your own resume containing your registered account name and email address (PDF or DOCX up to 10 MB).'
+                        ? `Required for this position. Upload your resume/CV to continue (PDF or DOCX, multi-page CVs supported up to 10 MB max${typeof guestAiRemaining === 'number' ? `, ${guestAiRemaining} analyses remaining` : ''}).`
+                        : 'Required for this position. Upload your own resume/CV containing your registered account name and email address (PDF or DOCX, multi-page CVs supported up to 10 MB max).'
                       : isGuest
-                        ? `Upload your resume to help fill in this form (PDF or DOCX up to 5 MB${typeof guestAiRemaining === 'number' ? `, ${guestAiRemaining} analyses remaining` : ''}).`
-                        : 'Upload your resume to help fill in this form (PDF or DOCX up to 10 MB with your registered account name and email).'}
+                        ? `Upload your resume/CV to help fill in this form (PDF or DOCX, multi-page CVs supported up to 10 MB max${typeof guestAiRemaining === 'number' ? `, ${guestAiRemaining} analyses remaining` : ''}).`
+                        : 'Upload your resume/CV to help fill in this form (PDF or DOCX, multi-page CVs supported up to 10 MB max with your registered account name and email).'}
                   </p>
                 </div>
 

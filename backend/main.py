@@ -393,36 +393,47 @@ async def create_tables():
     try:
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
-            await ensure_application_analysis_columns(conn)
-            await ensure_archived_conversations_table(conn)
-            await ensure_interview_voice_columns(conn)
-            await ensure_physical_resumes_table(conn)
-            from migrations.add_recruitment_lifecycle_rules import upgrade as upgrade_lifecycle_rules
-            await upgrade_lifecycle_rules(conn)
-            from migrations.add_requirement_confirmations import upgrade as upgrade_requirement_confirmations
-            await upgrade_requirement_confirmations(conn)
-            from migrations.add_interview_details import upgrade as upgrade_interview_details
-            await upgrade_interview_details(conn)
-            from migrations.add_two_way_chat_threads import upgrade as upgrade_two_way_chat
-            await upgrade_two_way_chat(conn)
-            from migrations.add_applicant_profile_and_consent import upgrade as upgrade_applicant_profile
-            await upgrade_applicant_profile(conn)
-            from migrations.add_soft_eligibility_and_job_fields import upgrade as upgrade_soft_eligibility
-            await upgrade_soft_eligibility(conn)
-            from migrations.add_phase5_job_autoclose_fields import upgrade as upgrade_phase5_job_autoclose
-            await upgrade_phase5_job_autoclose(conn)
-            from migrations.add_phase6_google_forms_assessments import upgrade as upgrade_phase6_assessments
-            await upgrade_phase6_assessments(conn)
-            from migrations.add_phase7_interviews_scores_decisions_offers import upgrade as upgrade_phase7
-            await upgrade_phase7(conn)
-            from migrations.add_guest_application_drafts import upgrade as upgrade_guest_drafts
-            await upgrade_guest_drafts(conn)
-            from migrations.add_require_resume_upload import upgrade as upgrade_require_resume_upload
-            await upgrade_require_resume_upload(conn)
-            await ensure_cascade_delete_constraints(conn)
-            await ensure_performance_indexes(conn)
     except Exception as e:
-        logger.debug(f"Table creation notice (concurrent worker init): {e}")
+        logger.warning(f"Base table creation notice (may be concurrent worker init): {e}")
+
+    migration_steps = [
+        ("ensure_application_analysis_columns", ensure_application_analysis_columns),
+        ("ensure_archived_conversations_table", ensure_archived_conversations_table),
+        ("ensure_interview_voice_columns", ensure_interview_voice_columns),
+        ("ensure_physical_resumes_table", ensure_physical_resumes_table),
+    ]
+    migration_modules = [
+        "migrations.add_recruitment_lifecycle_rules",
+        "migrations.add_requirement_confirmations",
+        "migrations.add_interview_details",
+        "migrations.add_two_way_chat_threads",
+        "migrations.add_applicant_profile_and_consent",
+        "migrations.add_soft_eligibility_and_job_fields",
+        "migrations.add_phase5_job_autoclose_fields",
+        "migrations.add_phase6_google_forms_assessments",
+        "migrations.add_phase7_interviews_scores_decisions_offers",
+        "migrations.add_guest_application_drafts",
+        "migrations.add_require_resume_upload",
+    ]
+    import importlib
+    for mod_name in migration_modules:
+        try:
+            mod = importlib.import_module(mod_name)
+            migration_steps.append((mod_name, mod.upgrade))
+        except Exception as imp_err:
+            logger.error(f"Could not import migration {mod_name}: {imp_err}")
+
+    migration_steps.extend([
+        ("ensure_cascade_delete_constraints", ensure_cascade_delete_constraints),
+        ("ensure_performance_indexes", ensure_performance_indexes),
+    ])
+
+    for step_name, step_fn in migration_steps:
+        try:
+            async with engine.begin() as conn:
+                await step_fn(conn)
+        except Exception as e:
+            logger.warning(f"Startup migration step '{step_name}' notice: {e}")
 
 
 async def seed_demo_data_if_enabled():

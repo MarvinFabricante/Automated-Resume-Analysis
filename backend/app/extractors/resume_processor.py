@@ -129,7 +129,7 @@ def _merge_work_experiences(local_work: list, gemini_work: list) -> tuple[list, 
             extra_local.append(dict(lw))
 
     merged.extend(extra_local)
-    return merged[:25], True
+    return merged[:35], True
 
 
 def _merge_education_entries(local_edu: list, gemini_edu: list) -> tuple[list, bool]:
@@ -188,7 +188,7 @@ def _merge_education_entries(local_edu: list, gemini_edu: list) -> tuple[list, b
             extra_local.append(dict(le))
 
     merged.extend(extra_local)
-    return merged[:12], True
+    return merged[:15], True
 
 
 def _merge_str_lists(local_items: list, gemini_items: list, max_items: int = 15) -> tuple[list, bool]:
@@ -313,13 +313,47 @@ def _apply_gemini_verification_and_enrichment(
                 )
         return validation
 
-    gemini_res = gemini_verify_and_enhance_resume(
-        raw_text=raw_text,
-        local_validation=validation,
-        extracted_data=extracted_data,
-        page_count=file_signals.get("page_count"),
-        filename=os.path.basename(file_path),
-    )
+    # Attach native PDF bytes (<= 10 MB) for scanned, image-heavy, or complex multi-column PDFs
+    # so Gemini reads ALL pages directly (including >10-page scanned CVs) for maximum accuracy.
+    pdf_bytes_for_gemini = None
+    attach_native_pdf = False
+    if file_path and file_path.lower().endswith(".pdf") and os.path.isfile(file_path):
+        try:
+            from app.utils.file_validator import MAX_RESUME_FILE_BYTES
+            fsize = os.path.getsize(file_path)
+            if 0 < fsize <= MAX_RESUME_FILE_BYTES:
+                p_cnt = file_signals.get("page_count")
+                avg_chars_per_page = (len(raw_text) / max(1, p_cnt)) if isinstance(p_cnt, int) and p_cnt >= 1 else len(raw_text)
+                needs_native_pdf = bool(
+                    file_signals.get("has_images_only")
+                    or len(raw_text.strip()) < 250
+                    or avg_chars_per_page < 120
+                    or (
+                        file_signals.get("is_multi_column")
+                        and (
+                            not (extracted_data.get("fullname") or "").strip()
+                            or not (extracted_data.get("work_experiences") or [])
+                        )
+                    )
+                )
+                if needs_native_pdf:
+                    with open(file_path, "rb") as _pf:
+                        pdf_bytes_for_gemini = _pf.read()
+                    attach_native_pdf = True
+        except Exception as _pdf_err:
+            logger.debug("Could not attach native PDF for Gemini verification: %s", _pdf_err)
+
+    gemini_kwargs = {
+        "raw_text": raw_text,
+        "local_validation": validation,
+        "extracted_data": extracted_data,
+        "page_count": file_signals.get("page_count"),
+        "filename": os.path.basename(file_path),
+    }
+    if pdf_bytes_for_gemini is not None:
+        gemini_kwargs["pdf_bytes"] = pdf_bytes_for_gemini
+        gemini_kwargs["attach_native_pdf"] = attach_native_pdf
+    gemini_res = gemini_verify_and_enhance_resume(**gemini_kwargs)
     if not gemini_res:
         validation["gemini_decision"] = "fallback_local_unavailable"
         return validation
@@ -364,19 +398,24 @@ def _apply_gemini_verification_and_enrichment(
     # Case 2: Local rejected softly or with conflicting resume signals & Gemini strongly confirms valid resume
     local_is_resume = bool(validation.get("is_resume"))
     local_reason_code = str(validation.get("reason_code") or "")
+    used_native_pdf = bool(gemini_res.get("used_native_pdf"))
     can_gemini_rescue = (
         not local_is_resume
         and g_is_resume
         and g_conf >= 0.85
         and local_reason_code not in (
             "password_protected",
-            "unreadable_or_empty",
             "blank_form",
-            "document_too_long",
             "detected_thesis_manuscript",
         )
         and (
-            float(validation.get("negative_score") or 0.0) < 4.5
+            local_reason_code != "unreadable_or_empty"
+            or used_native_pdf
+        )
+        and (
+            used_native_pdf
+            or local_reason_code == "document_too_long"
+            or float(validation.get("negative_score") or 0.0) < 4.5
             or float(validation.get("score") or 0.0) > 0.0
             or (
                 float(validation.get("positive_score") or 0.0) >= 10.0
@@ -643,7 +682,7 @@ def _apply_gemini_verification_and_enrichment(
                 if seg:
                     exp_parts.append(seg)
             if exp_parts:
-                extracted_data["experience"] = " | ".join(exp_parts[:25])
+                extracted_data["experience"] = " | ".join(exp_parts[:35])
             if not (extracted_data.get("job_title") or "").strip() and merged_work[0].get("job_title"):
                 extracted_data["job_title"] = merged_work[0]["job_title"]
                 extracted_data["candidate_job_title"] = merged_work[0]["job_title"]
@@ -707,7 +746,7 @@ def _apply_gemini_verification_and_enrichment(
                 if seg:
                     edu_parts.append(seg)
             if edu_parts:
-                extracted_data["education"] = " | ".join(edu_parts[:12])
+                extracted_data["education"] = " | ".join(edu_parts[:15])
             if not (extracted_data.get("degree") or "").strip() and merged_edu[0].get("degree_or_course"):
                 extracted_data["degree"] = merged_edu[0]["degree_or_course"]
                 extracted_data["candidate_degree"] = merged_edu[0]["degree_or_course"]
@@ -725,7 +764,7 @@ def _apply_gemini_verification_and_enrichment(
         merged_projects, proj_changed = _merge_projects(
             extracted_data.get("projects") or [],
             gemini_res.get("projects") or [],
-            max_items=10,
+            max_items=20,
         )
         if merged_projects:
             extracted_data["projects"] = merged_projects
@@ -733,13 +772,13 @@ def _apply_gemini_verification_and_enrichment(
                 corrections_applied.append("projects")
 
         for field_name, cap in (
-            ("trainings_and_seminars", 15),
-            ("awards_and_honors", 12),
-            ("languages", 10),
-            ("publications", 12),
-            ("professional_affiliations", 10),
-            ("links_and_profiles", 8),
-            ("key_achievements", 8),
+            ("trainings_and_seminars", 35),
+            ("awards_and_honors", 20),
+            ("languages", 15),
+            ("publications", 30),
+            ("professional_affiliations", 20),
+            ("links_and_profiles", 12),
+            ("key_achievements", 15),
         ):
             merged_field, field_changed = _merge_str_lists(
                 extracted_data.get(field_name) or [],
@@ -864,6 +903,48 @@ def process_resume(file_path: str, file_extension: str) -> dict:
     NOTE: Resume extraction is entirely deterministic rule- and NLP-based (zero external LLM dependencies).
     """
     logger.info(f"Processing resume file at: {file_path}")
+
+    # Hard Size Gate: Strictly reject any file > 10 MB regardless of page count
+    from app.utils.file_validator import MAX_RESUME_FILE_BYTES, validate_resume_file_path_size
+    size_ok, size_err = validate_resume_file_path_size(file_path, MAX_RESUME_FILE_BYTES)
+    if not size_ok and os.path.isfile(file_path) and os.path.getsize(file_path) > MAX_RESUME_FILE_BYTES:
+        logger.warning(f"Rejected oversized resume (>10 MB): {file_path}")
+        oversized_validation = {
+            "is_resume": False,
+            "confidence": 1.0,
+            "score": -15.0,
+            "positive_score": 0.0,
+            "negative_score": 15.0,
+            "detected_document_type": "file_too_large",
+            "reason_code": "file_too_large",
+            "message": size_err,
+            "positive_signals": [],
+            "negative_signals": [f"file_size_exceeds_10mb({os.path.getsize(file_path)})"],
+            "metrics": {"word_count": 0, "page_count": None, "file_size_bytes": os.path.getsize(file_path)},
+        }
+        return {
+            "fullname": "",
+            "name": "",
+            "candidate_name": "",
+            "email": "",
+            "candidate_email": "",
+            "phone": "",
+            "candidate_phone": "",
+            "location": "",
+            "skills": [],
+            "skills_list": [],
+            "skills_array": [],
+            "work_experiences": [],
+            "education_entries": [],
+            "certifications": "",
+            "certifications_list": [],
+            "raw_text": "",
+            "is_incomplete": True,
+            "is_complete": False,
+            "completeness_status": "Incomplete",
+            "is_valid_resume": False,
+            "resume_validation": oversized_validation,
+        }
 
     # Security gate: reject disguised executables before any extraction
     try:
@@ -1012,6 +1093,165 @@ def process_resume(file_path: str, file_extension: str) -> dict:
     text = extract_file_content(file_path, file_extension)
     if not text or not text.strip():
         logger.warning(f"extract_file_content returned empty text for: {file_path}")
+        # For scanned/image-only PDFs (<= 10 MB, any page count), invoke Gemini's native PDF reader
+        # so multi-page scanned resumes/CVs are still accurately verified and extracted.
+        ext_norm = (file_extension or "").lower().strip(".")
+        if (
+            ext_norm == "pdf"
+            and file_signals.get("has_images_only")
+            and os.path.isfile(file_path)
+            and 0 < os.path.getsize(file_path) <= MAX_RESUME_FILE_BYTES
+        ):
+            try:
+                from app.services.gemini_service import gemini_verify_and_enhance_resume, is_gemini_enabled
+                if is_gemini_enabled():
+                    with open(file_path, "rb") as _sf:
+                        scanned_pdf_bytes = _sf.read()
+                    scanned_validation = validate_resume_document(
+                        raw_text="",
+                        extracted_data={},
+                        file_signals=file_signals,
+                        page_count=file_signals.get("page_count"),
+                        filename=os.path.basename(file_path),
+                    )
+                    detected_pages = file_signals.get("page_count")
+                    if not isinstance(detected_pages, int) or detected_pages < 1:
+                        detected_pages = 1
+                    scanned_extracted = {
+                        "fullname": "",
+                        "name": "",
+                        "candidate_name": "",
+                        "email": "",
+                        "candidate_email": "",
+                        "phone": "",
+                        "candidate_phone": "",
+                        "location": "",
+                        "job_title": "",
+                        "candidate_job_title": "",
+                        "company": "",
+                        "candidate_company": "",
+                        "years_experience": 0,
+                        "total_experience_months": 0,
+                        "degree": "",
+                        "candidate_degree": "",
+                        "institution": "",
+                        "college": "",
+                        "highest_educational_attainment": "Unknown",
+                        "education": "",
+                        "education_entries": [],
+                        "experience": "",
+                        "work_experiences": [],
+                        "skills": [],
+                        "skills_list": [],
+                        "skills_array": [],
+                        "certifications": "",
+                        "candidate_certifications": "",
+                        "certifications_list": [],
+                        "summary": "",
+                        "ai_summary": "",
+                        "raw_text": "",
+                        "page_count": detected_pages,
+                        "pages_parsed": detected_pages,
+                        "is_multi_page": detected_pages > 1,
+                        "is_incomplete": True,
+                        "is_complete": False,
+                        "completeness_status": "Incomplete",
+                    }
+                    gem_scan_res = gemini_verify_and_enhance_resume(
+                        raw_text="",
+                        local_validation=scanned_validation,
+                        extracted_data=scanned_extracted,
+                        page_count=detected_pages,
+                        filename=os.path.basename(file_path),
+                        pdf_bytes=scanned_pdf_bytes,
+                        attach_native_pdf=True,
+                    )
+                    if gem_scan_res and gem_scan_res.get("is_resume") and float(gem_scan_res.get("confidence") or 0.0) >= 0.80:
+                        scanned_validation["is_resume"] = True
+                        scanned_validation["verified_by"] = "gemini_native_pdf"
+                        scanned_validation["gemini_decision"] = "native_pdf_scanned_extraction"
+                        scanned_validation["detected_document_type"] = "resume"
+                        scanned_validation["document_subtype"] = (
+                            gem_scan_res.get("document_type")
+                            if gem_scan_res.get("document_type") in ("resume", "cv", "biodata")
+                            else "resume"
+                        )
+                        scanned_validation["reason_code"] = "gemini_verified_resume"
+                        scanned_validation["confidence"] = round(float(gem_scan_res.get("confidence") or 0.85), 2)
+                        scanned_validation["message"] = (
+                            "Valid CV document verified."
+                            if scanned_validation["document_subtype"] == "cv"
+                            else "Valid resume document verified."
+                        )
+                        if gem_scan_res.get("corrected_fullname"):
+                            scanned_extracted["fullname"] = gem_scan_res["corrected_fullname"]
+                            scanned_extracted["name"] = gem_scan_res["corrected_fullname"]
+                            scanned_extracted["candidate_name"] = gem_scan_res["corrected_fullname"]
+                        if gem_scan_res.get("corrected_email"):
+                            scanned_extracted["email"] = gem_scan_res["corrected_email"]
+                            scanned_extracted["candidate_email"] = gem_scan_res["corrected_email"]
+                        if gem_scan_res.get("corrected_phone"):
+                            scanned_extracted["phone"] = gem_scan_res["corrected_phone"]
+                            scanned_extracted["candidate_phone"] = gem_scan_res["corrected_phone"]
+                        if gem_scan_res.get("corrected_location"):
+                            scanned_extracted["location"] = gem_scan_res["corrected_location"]
+                        if gem_scan_res.get("corrected_job_title"):
+                            scanned_extracted["job_title"] = gem_scan_res["corrected_job_title"]
+                            scanned_extracted["candidate_job_title"] = gem_scan_res["corrected_job_title"]
+                        if gem_scan_res.get("corrected_company"):
+                            scanned_extracted["company"] = gem_scan_res["corrected_company"]
+                            scanned_extracted["candidate_company"] = gem_scan_res["corrected_company"]
+                        if isinstance(gem_scan_res.get("corrected_years_experience"), int):
+                            scanned_extracted["years_experience"] = gem_scan_res["corrected_years_experience"]
+                            scanned_extracted["total_experience_months"] = gem_scan_res["corrected_years_experience"] * 12
+                        if gem_scan_res.get("corrected_degree"):
+                            scanned_extracted["degree"] = gem_scan_res["corrected_degree"]
+                            scanned_extracted["candidate_degree"] = gem_scan_res["corrected_degree"]
+                        if gem_scan_res.get("corrected_institution"):
+                            scanned_extracted["institution"] = gem_scan_res["corrected_institution"]
+                            scanned_extracted["college"] = gem_scan_res["corrected_institution"]
+                        if gem_scan_res.get("corrected_highest_attainment"):
+                            scanned_extracted["highest_educational_attainment"] = gem_scan_res["corrected_highest_attainment"]
+                        all_sk = list(dict.fromkeys((gem_scan_res.get("extracted_skills") or []) + (gem_scan_res.get("inferred_skills") or [])))
+                        scanned_extracted["skills_list"] = all_sk
+                        scanned_extracted["skills_array"] = all_sk
+                        scanned_extracted["skills"] = all_sk
+                        certs_l = list(gem_scan_res.get("extracted_certifications") or [])
+                        scanned_extracted["certifications_list"] = certs_l
+                        scanned_extracted["certifications"] = " | ".join(certs_l)
+                        scanned_extracted["candidate_certifications"] = " | ".join(certs_l)
+                        scanned_extracted["work_experiences"] = list(gem_scan_res.get("work_experiences") or [])
+                        scanned_extracted["education_entries"] = list(gem_scan_res.get("education_entries") or [])
+                        scanned_extracted["projects"] = list(gem_scan_res.get("projects") or [])
+                        scanned_extracted["trainings_and_seminars"] = list(gem_scan_res.get("trainings_and_seminars") or [])
+                        scanned_extracted["awards_and_honors"] = list(gem_scan_res.get("awards_and_honors") or [])
+                        scanned_extracted["languages"] = list(gem_scan_res.get("languages") or [])
+                        scanned_extracted["publications"] = list(gem_scan_res.get("publications") or [])
+                        scanned_extracted["professional_affiliations"] = list(gem_scan_res.get("professional_affiliations") or [])
+                        scanned_extracted["links_and_profiles"] = list(gem_scan_res.get("links_and_profiles") or [])
+                        scanned_extracted["key_achievements"] = list(gem_scan_res.get("key_achievements") or [])
+                        scanned_extracted["ai_summary"] = gem_scan_res.get("ai_summary") or ""
+                        scanned_extracted["summary"] = gem_scan_res.get("ai_summary") or ""
+                        scanned_extracted["career_domain"] = gem_scan_res.get("career_domain") or ""
+                        scanned_extracted["seniority_level"] = gem_scan_res.get("seniority_level") or ""
+                        scanned_extracted["document_type"] = scanned_validation["document_subtype"]
+                        scanned_extracted["extraction_engine"] = "gemini_native_pdf"
+                        scanned_extracted["ai_extraction_enhanced"] = True
+                        scanned_extracted["ai_gemini_model"] = gem_scan_res.get("gemini_model")
+                        scanned_extracted["is_valid_resume"] = True
+                        scanned_extracted["resume_validation"] = scanned_validation
+                        _refresh_completeness_and_display(scanned_extracted)
+                        scanned_extracted["readability_check"] = evaluate_resume_readability(
+                            file_path=file_path,
+                            file_extension=file_extension,
+                            raw_text=scanned_extracted.get("formatted_display") or "",
+                            extracted_data=scanned_extracted,
+                            file_signals=file_signals,
+                        )
+                        return scanned_extracted
+            except Exception as _scan_exc:
+                logger.warning("Gemini native PDF extraction fallback notice for %s: %s", file_path, _scan_exc)
+
         readability = evaluate_resume_readability(
             file_path=file_path,
             file_extension=file_extension,

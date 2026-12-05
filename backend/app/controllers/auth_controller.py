@@ -23,10 +23,17 @@ from app.services.auth_service import DuplicateEmailError, DeactivatedAccountExi
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 logger = logging.getLogger(__name__)
 
+_GENERIC_LOGIN_ERROR_MESSAGE = "We couldn't sign you in right now. Please try again in a few minutes."
+
 _SAFE_LOGIN_ERROR_MESSAGES = {
     "Invalid credentials",
     "Account has been archived. Please contact administration.",
     "This account has been anonymized and cannot be accessed.",
+}
+
+_SAFE_OAUTH_ERROR_MESSAGES = _SAFE_LOGIN_ERROR_MESSAGES | {
+    "Google authentication was canceled or missing authorization code.",
+    "Failed to retrieve email from Google",
 }
 
 @router.get("/check-email-status")
@@ -196,7 +203,7 @@ async def login(request: Request, user: UserLogin, db: AsyncSession = Depends(ge
         logger.exception("Unexpected error during login for %s", user.email)
         raise HTTPException(
             status_code=503,
-            detail="We couldn't sign you in right now. Please try again in a few minutes.",
+            detail=_GENERIC_LOGIN_ERROR_MESSAGE,
         )
 
 
@@ -1004,8 +1011,6 @@ async def google_callback(
             )
         return resp
     except Exception as e:
-        import traceback
-        traceback.print_exc()
         if isinstance(e, DeactivatedAccountExistsError):
             return RedirectResponse(f"{base_url}/register?recovery=1&code=ACCOUNT_DEACTIVATED")
         if isinstance(e, AccountNotRegisteredError):
@@ -1016,7 +1021,13 @@ async def google_callback(
             if return_to and str(return_to).startswith("/") and not str(return_to).startswith("//"):
                 q["redirect"] = str(return_to)
             return RedirectResponse(f"{base_url}/login?{urlencode(q)}")
-        error_msg = urllib.parse.quote(str(e))
+        raw_msg = e.detail if isinstance(e, HTTPException) and isinstance(e.detail, str) else str(e)
+        if raw_msg in _SAFE_OAUTH_ERROR_MESSAGES:
+            safe_msg = raw_msg
+        else:
+            logger.exception("Unexpected error during Google OAuth callback (flow=%s)", flow_type)
+            safe_msg = _GENERIC_LOGIN_ERROR_MESSAGE
+        error_msg = urllib.parse.quote(safe_msg)
         target_path = "/register" if flow_type in ["candidate_register", "register"] else "/login"
         if return_to and str(return_to).startswith("/") and not str(return_to).startswith("//"):
             return RedirectResponse(f"{base_url}{target_path}?error={error_msg}&redirect={urllib.parse.quote(str(return_to))}")

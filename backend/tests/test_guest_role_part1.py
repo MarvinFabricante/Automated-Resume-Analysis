@@ -287,23 +287,23 @@ async def test_guest_upload_consent_file_validation_turnstile_and_ai_cap(client,
     assert disguised_exe.status_code == 400
     assert "executable" in disguised_exe.json()["detail"].lower()
 
-    # 4. Size limit (> 5 MB)
+    # 4. Size limit (> 10 MB strictly rejected with HTTP 413)
     monkeypatch.setattr(guest_session_service, "GUEST_MAX_FILE_BYTES", 100)
     too_big = await client.post(
         "/guest/upload",
         files={"file": ("big.pdf", pdf_bytes, "application/pdf")},
     )
     assert too_big.status_code == 413
-    monkeypatch.setattr(guest_session_service, "GUEST_MAX_FILE_BYTES", 5 * 1024 * 1024)
+    monkeypatch.setattr(guest_session_service, "GUEST_MAX_FILE_BYTES", 10 * 1024 * 1024)
 
-    # 5. PDF page limit (> 10 pages)
-    many_pages_pdf = _make_pdf_bytes(pages=12)
-    too_many_pages = await client.post(
+    # 5. Exact >10 MB payload rejected with 413 (no page-count cap for <= 10 MB resumes)
+    over_10mb_pdf = b"%PDF-1.4\n" + (b"0" * (10 * 1024 * 1024))
+    over_10mb_res = await client.post(
         "/guest/upload",
-        files={"file": ("long.pdf", many_pages_pdf, "application/pdf")},
+        files={"file": ("over10mb.pdf", over_10mb_pdf, "application/pdf")},
     )
-    assert too_many_pages.status_code == 400
-    assert "10 pages" in too_many_pages.json()["detail"]
+    assert over_10mb_res.status_code == 413
+    assert "10 mb" in over_10mb_res.json()["detail"].lower()
 
     # 6. Corrupted DOCX rejected
     bad_docx = await client.post(
@@ -346,9 +346,14 @@ async def test_guest_upload_consent_file_validation_turnstile_and_ai_cap(client,
          patch("app.services.gemini_service.extract_resume_to_form", return_value=mock_extract), \
          patch("app.services.gemini_service.normalize_profile_fields_with_gemini", return_value=mock_norm):
         for i in range(3):
+            file_tuple = (
+                (f"resume_{i}.docx", _make_docx_bytes(), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+                if i == 1
+                else (f"resume_{i}.pdf", _make_pdf_bytes(pages=51) if i == 0 else _make_pdf_bytes(pages=15), "application/pdf")
+            )
             ok_up = await client.post(
                 "/guest/upload",
-                files={"file": (f"resume_{i}.docx" if i == 1 else f"resume_{i}.pdf", _make_docx_bytes() if i == 1 else pdf_bytes, "application/pdf")},
+                files={"file": file_tuple},
                 data={"turnstile_token": "valid-ts-token"},
             )
             assert ok_up.status_code == 200

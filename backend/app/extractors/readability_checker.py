@@ -74,10 +74,12 @@ def inspect_file_readability_signals(file_path: str, file_extension: str) -> Dic
 
                 from app.extractors.file.pdf_extractor import _extract_page_layout_parts
 
-                # For oversized documents (>10 pages, e.g. 80-page thesis manuscripts or manuals),
-                # avoid running heavy layout geometry on every page — inspect first 5 + last 2 pages only.
+                # For multi-page documents (>10 pages), inspect first 5 + middle + last 2 pages
+                # for fast readability/layout signals (full text extraction still reads every page).
                 layout_page_limit = page_count if page_count <= 10 else 5
                 sample_indices = set(range(min(5, page_count)))
+                if page_count > 10:
+                    sample_indices.add(page_count // 2)
                 if page_count > 5:
                     sample_indices.update(range(max(5, page_count - 2), page_count))
 

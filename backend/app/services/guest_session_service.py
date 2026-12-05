@@ -54,7 +54,11 @@ from app.services.retention_service import is_application_active
 from app.services.status_management_service import is_withdrawn_status
 from app.services.system_config_service import get_matching_parameters, system_config_service
 from app.utils.cache import invalidate_application_dashboard_caches
-from app.utils.file_validator import validate_file_content
+from app.utils.file_validator import (
+    MAX_RESUME_FILE_BYTES,
+    validate_file_content,
+    validate_resume_file_size,
+)
 from app.utils.redis_client import get_async_redis
 
 logger = logging.getLogger(__name__)
@@ -62,10 +66,11 @@ logger = logging.getLogger(__name__)
 GUEST_COOKIE_NAME = "mariwasa_guest_sid"
 GUEST_TMP_UPLOAD_DIR = os.getenv("GUEST_TMP_UPLOAD_DIR", "/tmp/mariwasa_guest_uploads")
 GUEST_ALLOWED_EXTENSIONS = {"pdf", "docx"}
-GUEST_MAX_FILE_BYTES = int(os.getenv("GUEST_MAX_FILE_BYTES", str(5 * 1024 * 1024)))  # 5 MB
-GUEST_MAX_PDF_PAGES = int(os.getenv("GUEST_MAX_PDF_PAGES", "10"))
-GUEST_MAX_TEXT_CHARS = int(os.getenv("GUEST_MAX_TEXT_CHARS", "40000"))
-GUEST_MAX_DOCX_UNCOMPRESSED_BYTES = int(os.getenv("GUEST_MAX_DOCX_UNCOMPRESSED_BYTES", str(25 * 1024 * 1024)))
+GUEST_MAX_FILE_BYTES = int(os.getenv("GUEST_MAX_FILE_BYTES", str(MAX_RESUME_FILE_BYTES)))  # Strict 10 MB cap
+# No page-count rejection cap: multi-page resumes/CVs (>10 pages, 20+, 50+, etc.) are accepted as long as <= 10 MB.
+GUEST_MAX_PDF_PAGES = None
+GUEST_MAX_TEXT_CHARS = int(os.getenv("GUEST_MAX_TEXT_CHARS", "500000"))
+GUEST_MAX_DOCX_UNCOMPRESSED_BYTES = int(os.getenv("GUEST_MAX_DOCX_UNCOMPRESSED_BYTES", str(60 * 1024 * 1024)))
 
 # In-memory TTL fallback used only if Redis is unavailable (e.g. isolated test runs)
 _MEM_SESSIONS: Dict[str, Tuple[float, Dict[str, Any]]] = {}
@@ -536,36 +541,34 @@ async def validate_and_process_guest_upload(
             detail="Only PDF (.pdf) and Word (.docx) resumes are accepted for guest uploads.",
         )
 
-    if not file_bytes:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The uploaded file is empty.")
-    if len(file_bytes) > GUEST_MAX_FILE_BYTES:
-        mb = round(GUEST_MAX_FILE_BYTES / (1024 * 1024))
+    size_ok, size_err = validate_resume_file_size(file_bytes, GUEST_MAX_FILE_BYTES)
+    if not size_ok:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_LARGE
-            if hasattr(status, "HTTP_413_REQUEST_ENTITY_LARGE")
-            else status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"Guest resume uploads must be {mb} MB or smaller.",
+            status_code=(
+                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
+                if len(file_bytes) > GUEST_MAX_FILE_BYTES
+                else status.HTTP_400_BAD_REQUEST
+            ),
+            detail=size_err,
         )
 
     is_valid, err = validate_file_content(file_bytes, orig_name)
     if not is_valid:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err)
 
+    page_count: Optional[int] = None
     if ext == "docx":
         _validate_docx_archive(file_bytes)
     elif ext == "pdf":
+        # Validate PDF structure & record page_count metadata (no page limit as long as file <= 10 MB)
         page_count = await asyncio.to_thread(_count_pdf_pages, file_bytes)
-        if page_count > GUEST_MAX_PDF_PAGES:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Guest resume PDFs are limited to {GUEST_MAX_PDF_PAGES} pages.",
-            )
 
     # Extract text safely in an isolated temp path
     tmp_extract_dir = tempfile.mkdtemp()
     tmp_extract_path = os.path.join(tmp_extract_dir, f"extract.{ext}")
     raw_text = ""
     page_images: List[str] = []
+    attach_pdf_bytes: Optional[bytes] = None
     try:
         with open(tmp_extract_path, "wb") as fh:
             fh.write(file_bytes)
@@ -574,12 +577,16 @@ async def validate_and_process_guest_upload(
             tmp_extract_path,
             ext,
         )
-        if ext == "pdf" and len(raw_text) < 40:
-            page_images = await asyncio.to_thread(
-                structured_profile_service._render_pdf_pages_as_base64_jpegs,
-                file_bytes,
-                3,
-            )
+        if ext == "pdf":
+            avg_chars_per_page = (len(raw_text) / max(1, page_count)) if page_count else len(raw_text)
+            if len(raw_text) < 250 or avg_chars_per_page < 120:
+                attach_pdf_bytes = file_bytes
+                if len(raw_text) < 40:
+                    page_images = await asyncio.to_thread(
+                        structured_profile_service._render_pdf_pages_as_base64_jpegs,
+                        file_bytes,
+                        5,
+                    )
     finally:
         try:
             if os.path.exists(tmp_extract_path):
@@ -603,6 +610,7 @@ async def validate_and_process_guest_upload(
         "filename": orig_name,
         "ext": ext,
         "size_bytes": len(file_bytes),
+        "page_count": page_count,
         "temp_path": saved_tmp_path,
         "uploaded_at": datetime.utcnow().isoformat() + "Z",
     }
@@ -623,6 +631,8 @@ async def validate_and_process_guest_upload(
         consent_at=consent_dt,
         filename=orig_name,
         page_images_b64=page_images or None,
+        pdf_bytes=attach_pdf_bytes,
+        page_count=page_count,
     )
 
     if not task_res.ok or not isinstance(task_res.data, dict):

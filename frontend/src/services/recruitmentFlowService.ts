@@ -312,7 +312,7 @@ const recruitmentFlowService = {
     }
     return api.post<ResumeAutofillResponse>('/applicant-profile/autofill-from-resume', fd, {
       headers: { 'Content-Type': 'multipart/form-data' },
-      timeout: 60000,
+      timeout: 90000,
     });
   },
 

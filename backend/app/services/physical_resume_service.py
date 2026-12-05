@@ -250,14 +250,19 @@ async def store_physical_resume(
     file_bytes = await file.read()
     file_size = len(file_bytes)
 
-    if file_size > 10 * 1024 * 1024:
+    from app.utils.file_validator import (
+        MAX_RESUME_FILE_BYTES,
+        validate_file_content,
+        validate_resume_file_size,
+    )
+    size_ok, size_err = validate_resume_file_size(file_bytes, MAX_RESUME_FILE_BYTES)
+    if not size_ok:
         raise HTTPException(
-            status_code=413,
-            detail="File size exceeds the 10MB maximum limit. Please upload a smaller resume document."
+            status_code=413 if file_size > MAX_RESUME_FILE_BYTES else 400,
+            detail=size_err,
         )
 
     # Security: Content check (magic bytes) to reject disguised executables (.exe renamed to .pdf, etc.)
-    from app.utils.file_validator import validate_file_content
     is_valid, validation_err = validate_file_content(file_bytes, orig_filename)
     if not is_valid:
         raise HTTPException(status_code=400, detail=validation_err)

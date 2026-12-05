@@ -39,7 +39,9 @@ def get_database_url():
         url = f"postgresql+asyncpg://{user}:{password}@{host}:{port}/{db_name}"
 
     if url.startswith("postgresql") and any(h in url for h in ("@localhost", "@127.0.0.1")):
-        port = int(os.getenv("DB_PORT", "5432"))
+        from urllib.parse import urlparse
+        parsed = urlparse(url)
+        port = parsed.port or int(os.getenv("DB_PORT", "5432"))
         if not _is_tcp_reachable("127.0.0.1", port):
             backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
             sqlite_path = os.path.join(backend_dir, "automated_resume.db").replace("\\", "/")

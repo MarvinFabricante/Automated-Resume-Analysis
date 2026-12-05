@@ -69,6 +69,7 @@ services:
       - uploads_data:/app/uploads
       - ./backend/app:/app/app
       - ./backend/main.py:/app/main.py
+      - ./backend/migrations:/app/migrations
       - ./backend/data:/app/data
       - ./backend/scripts:/app/scripts
       - ./backend/tests:/app/tests
@@ -109,6 +110,7 @@ services:
       - uploads_data:/app/uploads
       - ./backend/app:/app/app
       - ./backend/main.py:/app/main.py
+      - ./backend/migrations:/app/migrations
       - ./backend/data:/app/data
     networks:
       - app-network

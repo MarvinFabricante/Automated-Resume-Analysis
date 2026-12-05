@@ -34,6 +34,27 @@ interface ModalState {
   message: string;
 }
 
+const GENERIC_LOGIN_ERROR_MESSAGE = "We couldn't sign you in right now. Please try again in a few minutes.";
+
+const TECHNICAL_ERROR_PATTERN =
+  /sql|sqlalchemy|asyncpg|psycopg|postgres|sqlite|undefinedtable|undefinedcolumn|programmingerror|operationalerror|interfaceerror|integrityerror|relation\s+"|column\s+"|does\s+not\s+exist|syntax\s+error|traceback|exception|select\s+.*\s+from|insert\s+into|update\s+.*\s+set|delete\s+from|connection\s+refused|econnrefused|etimedout|socket|network\s+error|internal\s+server\s+error|bad\s+gateway|service\s+unavailable|invalid_grant|code\s+verifier|oauthlib|http\s*5\d\d|database\s+error/i;
+
+const sanitizeLoginErrorMessage = (rawMessage: string, status?: number, hasResponse = true): string => {
+  const trimmed = (rawMessage || '').trim();
+  const looksTechnical =
+    !hasResponse ||
+    (typeof status === 'number' && status >= 500) ||
+    TECHNICAL_ERROR_PATTERN.test(trimmed);
+
+  if (looksTechnical) {
+    return GENERIC_LOGIN_ERROR_MESSAGE;
+  }
+  if (trimmed) {
+    return trimmed;
+  }
+  return status === 401 ? 'Invalid email or password' : GENERIC_LOGIN_ERROR_MESSAGE;
+};
+
 const getSafeCandidateRedirect = (raw?: string | null): string => {
   const val = (raw || '').trim();
   return val.startsWith('/candidate/') && !val.startsWith('//') ? val : '';
@@ -103,11 +124,17 @@ const Login: React.FC = () => {
       return;
     }
     if (errorParam) {
+      let decodedError = errorParam;
+      try {
+        decodedError = decodeURIComponent(errorParam);
+      } catch {
+        decodedError = errorParam;
+      }
       setModalState({
         isOpen: true,
         type: 'error',
         title: 'Authentication Error',
-        message: decodeURIComponent(errorParam)
+        message: sanitizeLoginErrorMessage(decodedError)
       });
       window.history.replaceState({}, document.title, nextUrl);
     }
@@ -309,7 +336,6 @@ const Login: React.FC = () => {
       handleRedirect(verifiedRole);
 
     } catch (err: any) {
-      const fallbackMessage = "We couldn't sign you in right now. Please try again in a few minutes.";
       const status = err?.response?.status;
       const detail = err?.response?.data?.detail;
       if (isDeactivatedAccount(detail)) { setRecoveryOpen(true); return; }
@@ -320,14 +346,7 @@ const Login: React.FC = () => {
             ? detail.message
             : '';
 
-      const looksTechnical =
-        !err?.response ||
-        (typeof status === 'number' && status >= 500) ||
-        /sql|sqlalchemy|asyncpg|psycopg|undefinedtable|relation\s+"|column\s+"|syntax\s+error|traceback|exception|select\s+.*\s+from|insert\s+into|update\s+.*\s+set|delete\s+from|connection\s+refused|econnrefused/i.test(rawMessage);
-
-      const message = looksTechnical
-        ? fallbackMessage
-        : rawMessage || (status === 401 ? "Invalid email or password" : fallbackMessage);
+      const message = sanitizeLoginErrorMessage(rawMessage, status, Boolean(err?.response));
 
       setModalState({
         isOpen: true,

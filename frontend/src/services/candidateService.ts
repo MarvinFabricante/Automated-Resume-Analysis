@@ -7,7 +7,7 @@ const candidateService = {
     formData.append('file', file);
     return api.post('/candidate/parse-resume', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
-      timeout: 30000,
+      timeout: 90000,
       ...options
     });
   },

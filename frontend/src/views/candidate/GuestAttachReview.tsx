@@ -193,6 +193,17 @@ const GuestAttachReview: React.FC = () => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || !draft) return;
+    if (file.size === 0) {
+      toast.error(`"${file.name}" is empty (0 bytes). Please choose a valid resume or CV.`);
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      const actualMb = (file.size / (1024 * 1024)).toFixed(2);
+      toast.error(
+        `File size (${actualMb} MB) exceeds the 10 MB maximum limit. Resumes or CVs larger than 10 MB are not accepted.`
+      );
+      return;
+    }
     setUploadingRequiredResume(true);
     try {
       const res = await recruitmentFlowService.autofillFromResume(file, { extractOnly: true });
@@ -670,7 +681,7 @@ const GuestAttachReview: React.FC = () => {
                             Resume/CV upload required <span className="text-red-600">*</span>
                           </p>
                           <p className="mt-0.5">
-                            This position requires a resume/CV file before you can send your application.
+                            This position requires a resume/CV file before you can send your application (PDF or DOCX, multi-page CVs supported up to 10 MB max).
                           </p>
                         </div>
                         <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-red-300 text-slate-900 font-medium hover:bg-red-100/50 cursor-pointer shrink-0">

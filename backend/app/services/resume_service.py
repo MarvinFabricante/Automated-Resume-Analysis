@@ -11,7 +11,11 @@ from app.schemas.resume_schema import ResumeCreate, ResumeUpdate
 from app.services.notification_service import create_notification
 from app.services import resume_ownership_service
 from app.repositories.resume_repository import ResumeRepository
-from app.utils.file_validator import validate_file_content
+from app.utils.file_validator import (
+    MAX_RESUME_FILE_BYTES,
+    validate_file_content,
+    validate_resume_file_size,
+)
 
 import logging
 logger = logging.getLogger(__name__)
@@ -34,10 +38,15 @@ async def parse_resume_file(
     file_bytes = await file.read()
     await file.seek(0)  # Reset file pointer for potential local processing
 
-    if len(file_bytes) > 10 * 1024 * 1024:
+    size_ok, size_err = validate_resume_file_size(file_bytes, MAX_RESUME_FILE_BYTES)
+    if not size_ok:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="File size exceeds the 10MB maximum limit. Please upload a smaller PDF, Word (.docx/.doc), or text (.txt) document."
+            status_code=(
+                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
+                if len(file_bytes) > MAX_RESUME_FILE_BYTES
+                else status.HTTP_400_BAD_REQUEST
+            ),
+            detail=size_err,
         )
 
     # Security: Content check (magic bytes) to reject disguised executables (.exe renamed to .pdf, etc.)

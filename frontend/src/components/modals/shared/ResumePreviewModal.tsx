@@ -115,8 +115,15 @@ const ResumePreviewModal: React.FC<ResumePreviewModalProps> = ({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0];
-    if (selected && onReplaceFile) {
-      onReplaceFile(selected);
+    if (selected) {
+      if (selected.size > 10 * 1024 * 1024) {
+        const actualMb = (selected.size / (1024 * 1024)).toFixed(2);
+        alert(
+          `File size (${actualMb} MB) exceeds the 10 MB maximum limit. Resumes or CVs larger than 10 MB cannot be accepted.`
+        );
+      } else if (onReplaceFile) {
+        onReplaceFile(selected);
+      }
     }
     // Reset file input value so selecting the same file triggers change
     if (fileInputRef.current) {
