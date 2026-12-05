@@ -181,7 +181,7 @@ function getDisplaySkills(applicant: GroupedApplicant, primaryPos?: ApplicantPos
   return merged;
 }
 
-const ApplicantAvatar: React.FC<{ name: string; profileImage?: string; size?: 'sm' | 'md' }> = ({
+export const ApplicantAvatar: React.FC<{ name: string; profileImage?: string; size?: 'sm' | 'md' }> = ({
   name,
   profileImage,
   size = 'md',
@@ -196,7 +196,7 @@ const ApplicantAvatar: React.FC<{ name: string; profileImage?: string; size?: 's
       >
         <img
           src={getAssetUrl(profileImage)}
-          alt={name}
+          alt=""
           onError={() => setImgError(true)}
           className="w-full h-full object-cover"
         />

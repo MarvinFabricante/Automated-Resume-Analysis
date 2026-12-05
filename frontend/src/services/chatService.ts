@@ -47,6 +47,27 @@ export interface ThreadMessageItem {
   client_id?: string;
 }
 
+export interface ThreadCandidateProfile {
+  current_job_title?: string | null;
+  current_company?: string | null;
+  phone?: string | null;
+  location?: string | null;
+  bio?: string | null;
+}
+
+interface ApplicationThreadDetail {
+  exists: boolean;
+  thread: ApplicationThreadItem | null;
+  candidate_profile?: ThreadCandidateProfile | null;
+  messages: ThreadMessageItem[];
+  thread_status: {
+    is_closed: boolean;
+    can_reply: boolean;
+    reason?: string | null;
+    closes_at?: string | null;
+  };
+}
+
 export interface HRMessageTemplate {
   key: string;
   label: string;
@@ -121,7 +142,7 @@ const chatService = {
     token?: string | null,
     markRead = true
   ) =>
-    api.get(`/chat/threads/${threadId}/messages`, {
+    api.get<ApplicationThreadDetail>(`/chat/threads/${threadId}/messages`, {
       params: { mark_read: markRead },
       headers: authHeader(token),
     }),

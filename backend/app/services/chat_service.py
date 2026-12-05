@@ -14,6 +14,7 @@ from sqlalchemy import and_, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.models.candidate import Candidate
 from app.models.job_application import JobApplication
 from app.models.message import ApplicationThread, Message
 from app.models.user import User
@@ -630,6 +631,10 @@ async def _build_thread_summary(
     cand = thread.candidate
     if cand is None and thread.candidate_id:
         cand = await ChatRepository.get_user_by_id(db, thread.candidate_id)
+    if cand is None and app:
+        applicant = await _resolve_application_candidate(db, app)
+        if applicant and (applicant.role or "").upper() == "CANDIDATE":
+            cand = applicant
 
     started_by = thread.started_by
     if started_by is None and thread.started_by_id:
@@ -676,14 +681,18 @@ async def _build_thread_summary(
         "job_id": getattr(app, "job_id", None) if app else None,
         "job_title": _get_job_title_for_app(app),
         "application_status": getattr(app, "status", "Submitted") if app else "Unknown",
-        "candidate_id": thread.candidate_id,
+        "candidate_id": getattr(cand, "id", None) or thread.candidate_id,
         "candidate_name": (
             (getattr(cand, "fullname", None) or "").strip()
             or (getattr(app, "candidate_name", None) if app else None)
             or "Applicant"
         ),
-        "candidate_email": getattr(cand, "email", None) or (getattr(app, "candidate_email", None) if app else None),
-        "candidate_profile_image_url": getattr(cand, "profile_image_url", None) or (getattr(app, "profile_image_url", None) if app else None),
+        "candidate_email": (
+            cand.email if cand else (app.contact_email or app.candidate_email or app.resume_email) if app else None
+        ),
+        "candidate_profile_image_url": (
+            cand.profile_image_url if cand else (app.profile_image_url if app else None)
+        ),
         "started_by_id": thread.started_by_id,
         "started_by_name": (getattr(started_by, "fullname", None) or "").strip() if started_by else None,
         "last_message": last_preview,
@@ -748,6 +757,7 @@ async def list_application_threads(
     raw_threads = list(res.scalars().all())
 
     summaries: List[Dict[str, Any]] = []
+    total_unread = 0
     q_lower = (search or "").strip().lower()
     for thr in raw_threads:
         if is_cand:
@@ -756,6 +766,7 @@ async def list_application_threads(
                 continue
 
         summary = await _build_thread_summary(db, thr, current_user, archived_ids)
+        total_unread += summary["unread_count"]
         if q_lower:
             haystack = " ".join([
                 str(summary.get("job_title") or ""),
@@ -771,7 +782,6 @@ async def list_application_threads(
         key=lambda t: t["last_message_time"].timestamp() if t.get("last_message_time") else 0,
         reverse=True,
     )
-    total_unread = sum(int(t.get("unread_count") or 0) for t in summaries)
     return {"threads": summaries, "total_unread": total_unread}
 
 
@@ -880,9 +890,24 @@ async def get_application_thread_detail(
 
     archived_ids = set(await ChatRepository.get_archived_thread_ids(db, current_user.id))
     summary = await _build_thread_summary(db, thread, current_user, archived_ids)
+    candidate_profile = None
+    if _is_hr_or_admin(current_user.role) and summary["candidate_id"]:
+        profile_result = await db.execute(
+            select(
+                Candidate.current_job_title,
+                Candidate.current_company,
+                Candidate.phone,
+                Candidate.location,
+                Candidate.bio,
+            ).where(Candidate.id == summary["candidate_id"])
+        )
+        profile = profile_result.mappings().one_or_none()
+        if profile is not None:
+            candidate_profile = dict(profile)
     return {
         "exists": True,
         "thread": summary,
+        "candidate_profile": candidate_profile,
         "messages": [serialize_message(m) for m in messages],
         "thread_status": {
             "is_closed": summary["is_closed"],

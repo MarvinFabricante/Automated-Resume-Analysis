@@ -80,9 +80,18 @@ class ApplicationThreadListResponse(BaseModel):
     total_unread: int = 0
 
 
+class ThreadCandidateProfile(BaseModel):
+    current_job_title: Optional[str] = None
+    current_company: Optional[str] = None
+    phone: Optional[str] = None
+    location: Optional[str] = None
+    bio: Optional[str] = None
+
+
 class ApplicationThreadDetailResponse(BaseModel):
     exists: bool
     thread: Optional[ApplicationThreadSummary] = None
+    candidate_profile: Optional[ThreadCandidateProfile] = None
     messages: List[MessageResponse] = []
     thread_status: ThreadStatusResponse
 

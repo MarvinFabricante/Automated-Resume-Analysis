@@ -312,6 +312,62 @@ async def test_two_way_chat_server_enforcement_isolation_and_closing_rules(clien
 
 
 @pytest.mark.asyncio
+async def test_hr_conversation_uses_current_candidate_profile(client, db_session):
+    _, hr, _, cand, _, _, _, application, _ = await _seed_users_and_apps(db_session)
+    application.profile_image_url = "/uploads/profile_images/application-snapshot.jpg"
+    await db_session.commit()
+
+    with patch("app.services.chat_service.manager.send_personal_message", new_callable=AsyncMock):
+        start = await client.post(
+            "/chat/threads",
+            json={"application_id": application.id, "content": "Please confirm your availability."},
+            headers=_auth_headers(hr),
+        )
+    assert start.status_code == 200
+    thread_id = start.json()["thread"]["id"]
+
+    # The inbox and open conversation use the current account profile, not the application snapshot.
+    cand.fullname = "Juan Dela Cruz Santos"
+    cand.profile_image_url = "/uploads/profile_images/current.jpg"
+    cand.phone = "09171234567"
+    cand.location = "Batangas"
+    cand.current_job_title = "Production Engineer"
+    cand.current_company = "Example Manufacturing"
+    cand.bio = "Production and quality control experience."
+    await db_session.commit()
+
+    hr_inbox = await client.get("/chat/threads", headers=_auth_headers(hr))
+    assert hr_inbox.status_code == 200
+    hr_thread = hr_inbox.json()["threads"][0]
+    assert hr_thread["candidate_name"] == cand.fullname
+    assert hr_thread["candidate_profile_image_url"] == cand.profile_image_url
+    assert "candidate_profile" not in hr_thread
+
+    hr_detail = await client.get(f"/chat/threads/{thread_id}/messages", headers=_auth_headers(hr))
+    assert hr_detail.status_code == 200
+    assert hr_detail.json()["candidate_profile"] == {
+        "current_job_title": "Production Engineer",
+        "current_company": "Example Manufacturing",
+        "phone": "09171234567",
+        "location": "Batangas",
+        "bio": "Production and quality control experience.",
+    }
+
+    candidate_detail = await client.get(
+        f"/chat/threads/{thread_id}/messages",
+        headers=_auth_headers(cand),
+    )
+    assert candidate_detail.status_code == 200
+    assert candidate_detail.json()["candidate_profile"] is None
+
+    cand.profile_image_url = None
+    await db_session.commit()
+    hr_inbox = await client.get("/chat/threads", headers=_auth_headers(hr))
+    assert hr_inbox.status_code == 200
+    assert hr_inbox.json()["threads"][0]["candidate_profile_image_url"] is None
+
+
+@pytest.mark.asyncio
 async def test_chat_anti_abuse_attachments_digest_and_retention(client, db_session):
     admin, hr1, hr2, cand, other_cand, job1, job2, app1, app2 = await _seed_users_and_apps(db_session)
 

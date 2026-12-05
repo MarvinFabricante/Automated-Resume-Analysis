@@ -7,7 +7,6 @@ import {
   Lock,
   CheckCheck,
   Check,
-  Clock,
   MessageSquare,
   Archive,
   ArchiveRestore,
@@ -19,28 +18,40 @@ import {
   Flag,
   Briefcase,
   Users,
-  Sparkles,
+  UserRound,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import chatService, {
   ApplicationThreadItem,
   HRMessageTemplate,
+  ThreadCandidateProfile,
   ThreadMessageItem,
 } from '../../services/chatService';
-import { useSelector, useDispatch } from 'react-redux';
+import { useDispatch } from 'react-redux';
 import { WS_BASE_URL } from '../../services/api';
-import { RootState } from '../../redux/store';
 import { setUnreadMessagesCount } from '../../redux/slices/notificationSlice';
 import { ChatContactItem, ChatMessageItem } from '../layout/ChatWidget';
 import { decodeToken } from '../../utils/token';
+import { getStatusBadgeMeta } from '../../utils/applicationTracker';
+import { ApplicantAvatar } from '../hr/applicants/ApplicantDirectoryItems';
+import ApplicantConversationProfile from './ApplicantConversationProfile';
 
 interface ChatLayoutProps {
-  isFullPage?: boolean;
+  showApplicantProfiles?: boolean;
 }
 
 const MAX_MSG_LEN = 2000;
 const MAX_ATT_BYTES = 5 * 1024 * 1024;
 const ALLOWED_EXTS = ['pdf', 'png', 'jpg', 'jpeg'];
+
+const formatStaffRole = (role?: string) => {
+  switch (role?.toUpperCase()) {
+    case 'HR': return 'Human Resources';
+    case 'ADMIN': return 'Administrator';
+    case 'SUPERADMIN': return 'Super Administrator';
+    default: return 'Team member';
+  }
+};
 
 const formatMessageTime = (dateStr?: string | null) => {
   if (!dateStr) return '';
@@ -89,9 +100,8 @@ const getMessageDateGroup = (dateStr?: string | null) => {
   }
 };
 
-const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
+const ChatLayout: React.FC<ChatLayoutProps> = ({ showApplicantProfiles = false }) => {
   const dispatch = useDispatch();
-  const { profileImageUrl: myProfileImage } = useSelector((state: RootState) => state.auth);
 
   const token = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
   const decodedToken = decodeToken(token);
@@ -113,10 +123,14 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
   const [view, setView] = useState<'list' | 'chat'>('list');
   const [activeTab, setActiveTab] = useState<'all' | 'archived'>('all');
   const [search, setSearch] = useState('');
+  const [threadsState, setThreadsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [teamState, setTeamState] = useState<'loading' | 'ready' | 'error'>('loading');
 
   // Application threads state
   const [threads, setThreads] = useState<ApplicationThreadItem[]>([]);
   const [activeThread, setActiveThread] = useState<ApplicationThreadItem | null>(null);
+  const [candidateProfile, setCandidateProfile] = useState<ThreadCandidateProfile | null>(null);
+  const [isProfileExpanded, setIsProfileExpanded] = useState(false);
   const [threadMessages, setThreadMessages] = useState<ThreadMessageItem[]>([]);
   const [threadStatus, setThreadStatus] = useState<{
     is_closed: boolean;
@@ -138,6 +152,7 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [messageLoadError, setMessageLoadError] = useState(false);
 
   // Report modal (for applicants)
   const [reportTarget, setReportTarget] = useState<ThreadMessageItem | null>(null);
@@ -146,38 +161,33 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
 
   const wsRef = useRef<WebSocket | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messageListRef = useRef<HTMLDivElement>(null);
   const activeThreadRef = useRef<ApplicationThreadItem | null>(null);
   const activeContactRef = useRef<ChatContactItem | null>(null);
   const autoOpenedKeyRef = useRef<string | null>(null);
+  const conversationRequestRef = useRef(0);
+  const threadsRequestRef = useRef(0);
+  const contactsRequestRef = useRef(0);
 
   useEffect(() => {
-    activeThreadRef.current = activeThread;
-  }, [activeThread]);
-
-  useEffect(() => {
-    activeContactRef.current = activeContact;
-  }, [activeContact]);
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [threadMessages.length, teamMessages.length]);
+    const messageList = messageListRef.current;
+    if (view === 'chat' && messageList) messageList.scrollTop = messageList.scrollHeight;
+  }, [loading, threadMessages.length, teamMessages.length, view]);
 
   const fetchThreads = useCallback(async () => {
     if (!token) return;
+    const request = ++threadsRequestRef.current;
     try {
       const res = await chatService.getThreads(token, search);
+      if (request !== threadsRequestRef.current) return;
       const list: ApplicationThreadItem[] = res.data?.threads || [];
       setThreads(list);
+      setThreadsState('ready');
       const totalUnread = Number(res.data?.total_unread ?? list.reduce((a, t) => a + (t.unread_count || 0), 0));
       dispatch(setUnreadMessagesCount(totalUnread));
 
       // Auto-open thread if navigated with ?thread=<id> or ?application=<appId>
-      if (typeof window !== 'undefined' && !activeThreadRef.current) {
+      if (typeof window !== 'undefined' && !activeThreadRef.current && !activeContactRef.current) {
         const params = new URLSearchParams(window.location.search);
         const threadParam = (params.get('thread') || '').trim();
         const appParam = (params.get('application') || '').trim();
@@ -193,7 +203,7 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
             autoOpenedKeyRef.current = lookupKey;
             try {
               const detailRes = await chatService.getApplicationThread(appParam, token, true);
-              if (detailRes.data?.thread) {
+              if (detailRes.data?.thread && !activeThreadRef.current && !activeContactRef.current) {
                 openThread(detailRes.data.thread);
               }
             } catch {
@@ -203,19 +213,24 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
         }
       }
     } catch (error) {
+      if (request === threadsRequestRef.current) setThreadsState('error');
       console.error('Failed to fetch application threads:', error);
     }
   }, [token, search, dispatch, isStaff]);
 
   const fetchTeamContacts = useCallback(async () => {
     if (!token || !isStaff) return;
+    const request = ++contactsRequestRef.current;
     try {
       const res = await chatService.getContacts(token, search);
+      if (request !== contactsRequestRef.current) return;
       const users: ChatContactItem[] = (res.data?.users || []).filter(
         (u: ChatContactItem) => (u.role || '').toUpperCase() !== 'CANDIDATE'
       );
       setTeamContacts(users);
+      setTeamState('ready');
     } catch (error) {
+      if (request === contactsRequestRef.current) setTeamState('error');
       console.error('Failed to fetch team contacts:', error);
     }
   }, [token, isStaff, search]);
@@ -228,12 +243,14 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
   // Load templates for HR when active thread changes
   useEffect(() => {
     if (!isStaff || !token || !activeThread) return;
+    let active = true;
     chatService
       .getTemplates(activeThread.candidate_name, activeThread.job_title, token)
       .then((res) => {
-        if (Array.isArray(res.data)) setTemplates(res.data);
+        if (active && Array.isArray(res.data)) setTemplates(res.data);
       })
       .catch(() => {});
+    return () => { active = false; };
   }, [isStaff, token, activeThread?.id, activeThread?.candidate_name, activeThread?.job_title]);
 
   // Keep latest fetch helpers in refs so typing in search never tears down & reconnects the WebSocket
@@ -330,18 +347,49 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
     };
   }, [token, isStaff]);
 
+  const switchInbox = (mode: 'threads' | 'team') => {
+    if (inboxMode === mode) return;
+    ++conversationRequestRef.current;
+    activeThreadRef.current = null;
+    activeContactRef.current = null;
+    setActiveThread(null);
+    setActiveContact(null);
+    setInboxMode(mode);
+    setView('list');
+  };
+
   const openThread = async (thread: ApplicationThreadItem) => {
+    const request = ++conversationRequestRef.current;
+    const changedThread = activeThreadRef.current?.id !== thread.id;
+    activeThreadRef.current = thread;
+    activeContactRef.current = null;
     setInboxMode('threads');
     setActiveContact(null);
     setActiveThread(thread);
     setView('chat');
     setLoading(true);
-    setSelectedFile(null);
+    setMessageLoadError(false);
+    if (changedThread) {
+      setThreadMessages([]);
+      setCandidateProfile(null);
+      setTemplates([]);
+      setIsProfileExpanded(false);
+      setInputMessage('');
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
     try {
       const res = await chatService.getThreadMessages(thread.id, token, true);
+      if (request !== conversationRequestRef.current) return;
       const data = res.data;
-      if (data?.thread) setActiveThread(data.thread);
-      setThreadMessages(Array.isArray(data?.messages) ? data.messages : []);
+      if (data?.thread) {
+        activeThreadRef.current = data.thread;
+        setActiveThread(data.thread);
+      }
+      setCandidateProfile(data?.candidate_profile ?? null);
+      const messages: ThreadMessageItem[] = Array.isArray(data?.messages) ? data.messages : [];
+      const loadedIds = new Set(messages.map((message) => message.id));
+      setThreadMessages((current) => [...messages, ...current.filter((message) => !loadedIds.has(message.id))]);
       if (data?.thread_status) {
         setThreadStatus(data.thread_status);
       } else {
@@ -352,40 +400,51 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
           closes_at: thread.closes_at,
         });
       }
-      setThreads((prev) => {
-        const updated = prev.map((t) => (t.id === thread.id ? { ...t, unread_count: 0 } : t));
-        const total = updated.reduce((a, t) => a + (t.unread_count || 0), 0);
-        dispatch(setUnreadMessagesCount(total));
-        return updated;
-      });
+      setThreads((prev) => prev.map((t) => (t.id === thread.id ? { ...t, unread_count: 0 } : t)));
+      fetchThreadsRef.current();
     } catch (error) {
+      if (request !== conversationRequestRef.current) return;
       console.error('Failed to load thread messages:', error);
-      toast.error('Could not load conversation.');
+      setMessageLoadError(true);
     } finally {
-      setLoading(false);
+      if (request === conversationRequestRef.current) setLoading(false);
     }
   };
 
   const openTeamChat = async (contact: ChatContactItem) => {
+    const request = ++conversationRequestRef.current;
+    const changedContact = activeContactRef.current?.id !== contact.id;
+    activeThreadRef.current = null;
+    activeContactRef.current = contact;
     setActiveThread(null);
     setActiveContact(contact);
     setView('chat');
     setLoading(true);
+    setMessageLoadError(false);
+    if (changedContact) {
+      setTeamMessages([]);
+      setInputMessage('');
+      setSelectedFile(null);
+    }
     try {
       const res = await chatService.getMessages(contact.id, token);
-      setTeamMessages(res.data || []);
+      if (request !== conversationRequestRef.current) return;
+      const messages: ChatMessageItem[] = Array.isArray(res.data) ? res.data : [];
+      const loadedIds = new Set(messages.map((message) => message.id));
+      setTeamMessages((current) => [...messages, ...current.filter((message) => !loadedIds.has(message.id))]);
       setTeamContacts((prev) =>
         prev.map((c) => (c.id === contact.id ? { ...c, unread_count: 0 } : c))
       );
     } catch (error) {
+      if (request !== conversationRequestRef.current) return;
       console.error('Failed to fetch team messages:', error);
+      setMessageLoadError(true);
     } finally {
-      setLoading(false);
+      if (request === conversationRequestRef.current) setLoading(false);
     }
   };
 
-  const handleToggleArchiveThread = async (thread: ApplicationThreadItem, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
+  const handleToggleArchiveThread = async (thread: ApplicationThreadItem) => {
     const nextArchived = !thread.is_archived;
     setThreads((prev) =>
       prev.map((t) => (t.id === thread.id ? { ...t, is_archived: nextArchived } : t))
@@ -402,8 +461,14 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
         toast.success('Conversation moved to Inbox');
       }
     } catch {
+      setThreads((prev) =>
+        prev.map((t) => t.id === thread.id ? { ...t, is_archived: thread.is_archived } : t)
+      );
+      setActiveThread((prev) =>
+        prev?.id === thread.id ? { ...prev, is_archived: thread.is_archived } : prev
+      );
       toast.error('Could not update archive status');
-      fetchThreads();
+      fetchThreadsRef.current();
     }
   };
 
@@ -426,7 +491,7 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
 
   const handleSend = async () => {
     const trimmed = inputMessage.trim();
-    if (isSending) return;
+    if (isSending || loading || messageLoadError) return;
 
     if (inboxMode === 'threads' && activeThread) {
       if (!trimmed && !selectedFile) return;
@@ -444,17 +509,19 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
           token
         );
         const created: ThreadMessageItem = res.data;
-        setThreadMessages((prev) =>
-          prev.some((m) => String(m.id) === String(created.id)) ? prev : [...prev, created]
-        );
-        setInputMessage('');
-        setSelectedFile(null);
-        if (fileInputRef.current) fileInputRef.current.value = '';
-        fetchThreads();
+        if (activeThreadRef.current?.id === activeThread.id) {
+          setThreadMessages((prev) =>
+            prev.some((m) => String(m.id) === String(created.id)) ? prev : [...prev, created]
+          );
+          setInputMessage('');
+          setSelectedFile(null);
+          if (fileInputRef.current) fileInputRef.current.value = '';
+        }
+        fetchThreadsRef.current();
       } catch (err: any) {
         const detail = err?.response?.data?.detail || 'Could not send message.';
         toast.error(detail);
-        if (err?.response?.status === 403 && detail.toLowerCase().includes('closed')) {
+        if (activeThreadRef.current?.id === activeThread.id && err?.response?.status === 403 && detail.toLowerCase().includes('closed')) {
           setThreadStatus({ is_closed: true, can_reply: false, reason: detail, closes_at: null });
         }
       } finally {
@@ -465,11 +532,13 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
       setIsSending(true);
       try {
         const res = await chatService.sendMessage(activeContact.id, trimmed, token);
-        setTeamMessages((prev) =>
-          prev.some((m) => String(m.id) === String(res.data?.id)) ? prev : [...prev, res.data]
-        );
-        setInputMessage('');
-        fetchTeamContacts();
+        if (activeContactRef.current?.id === activeContact.id) {
+          setTeamMessages((prev) =>
+            prev.some((m) => String(m.id) === String(res.data?.id)) ? prev : [...prev, res.data]
+          );
+          setInputMessage('');
+        }
+        fetchTeamContactsRef.current();
       } catch (err: any) {
         toast.error(err?.response?.data?.detail || 'Could not send message.');
       } finally {
@@ -533,108 +602,61 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
     }
   };
 
-  const filteredThreads = threads.filter((t) =>
-    activeTab === 'archived' ? t.is_archived : !t.is_archived
+  const filteredThreads = threads.filter((thread) =>
+    activeTab === 'archived' ? thread.is_archived : !thread.is_archived
   );
-  const activeThreadCount = threads.filter((t) => !t.is_archived).length;
-  const archivedThreadCount = threads.filter((t) => t.is_archived).length;
-  const totalUnread = threads.reduce((sum, t) => sum + (t.unread_count || 0), 0);
+  const listState = inboxMode === 'threads' ? threadsState : teamState;
+  const status = activeThread ? getStatusBadgeMeta(activeThread.application_status) : null;
+  const tabClass = 'inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[#D10043]';
+  const actionClass = 'inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#D10043]';
 
   return (
-    <div
-      className={`flex bg-white rounded-2xl sm:rounded-3xl md:rounded-[32px] border border-gray-100 shadow-xs overflow-hidden font-['Inter'] w-full relative ${
-        isFullPage
-          ? 'h-[calc(100dvh-175px)] sm:h-[calc(100dvh-200px)] md:h-[calc(100vh-210px)] min-h-[460px] max-h-full'
-          : 'h-[600px]'
-      }`}
-    >
-      {/* Left Sidebar: Combined Inbox */}
-      <div
-        className={`w-full md:w-[350px] lg:w-[390px] flex flex-col border-r border-gray-100 shrink-0 bg-white ${
-          view === 'chat' ? 'hidden md:flex' : 'flex'
-        }`}
+    <div className="flex h-[calc(100dvh-250px)] min-h-[32rem] w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm sm:h-[calc(100dvh-240px)]">
+      <aside
+        aria-label="Conversation list"
+        className={`w-full shrink-0 flex-col border-slate-200 md:w-64 md:border-r lg:w-72 2xl:w-80 ${view === 'chat' ? 'hidden md:flex' : 'flex'}`}
       >
-        <div className="p-3.5 sm:p-5 border-b border-gray-100 bg-white space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <h3 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight">
-                Messages
-              </h3>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
-                {inboxMode === 'threads' ? threads.length : teamContacts.length}
-              </span>
-            </div>
-            {totalUnread > 0 && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-[#D60041] border border-rose-100">
-                {totalUnread} unread
-              </span>
-            )}
-          </div>
+        <div className="space-y-3 border-b border-slate-200 p-4">
+          <h2 className="text-sm font-semibold text-slate-900">Conversations</h2>
 
-          {/* Staff mode switcher: Applicant Threads vs Team Chat */}
           {isStaff && (
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
+            <div role="group" aria-label="Conversation type" className="flex gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1">
               <button
                 type="button"
-                onClick={() => {
-                  setInboxMode('threads');
-                  setActiveContact(null);
-                  setView('list');
-                }}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  inboxMode === 'threads'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
+                aria-pressed={inboxMode === 'threads'}
+                onClick={() => switchInbox('threads')}
+                className={`${tabClass} ${inboxMode === 'threads' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}`}
               >
-                <Briefcase size={12} />
-                <span>Applicants</span>
-                {totalUnread > 0 && (
-                  <span className="px-1.5 rounded-full bg-[#D60041] text-white text-[10px]">
-                    {totalUnread}
-                  </span>
-                )}
+                <Briefcase size={14} aria-hidden="true" />
+                Applicants
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setInboxMode('team');
-                  setActiveThread(null);
-                  setView('list');
-                }}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  inboxMode === 'team'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
+                aria-pressed={inboxMode === 'team'}
+                onClick={() => switchInbox('team')}
+                className={`${tabClass} ${inboxMode === 'team' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}`}
               >
-                <Users size={12} />
-                <span>Team</span>
+                <Users size={14} aria-hidden="true" />
+                Team
               </button>
             </div>
           )}
 
-          {/* Search Bar */}
           <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 h-4 w-4 pointer-events-none" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <input
               type="text"
-              placeholder={
-                inboxMode === 'threads'
-                  ? isCandidate
-                    ? 'Search by position or message...'
-                    : 'Search applicant or position...'
-                  : 'Search team member...'
-              }
+              aria-label={inboxMode === 'team' ? 'Search team members' : 'Search applicant conversations'}
+              placeholder={inboxMode === 'team' ? 'Search team members' : isCandidate ? 'Search position or message' : 'Search applicant or position'}
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-gray-50 border border-gray-100 rounded-xl py-2 pl-10 pr-9 text-xs sm:text-sm focus:bg-white focus:border-[#D60041] focus:ring-2 focus:ring-pink-100 outline-none font-medium text-gray-800"
+              onChange={(event) => setSearch(event.target.value)}
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-8 text-sm text-slate-900 outline-none placeholder:text-slate-500 focus:border-[#D10043] focus:bg-white focus:ring-2 focus:ring-rose-100"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                className="absolute inset-y-0 right-1 grid w-8 place-items-center rounded-lg text-slate-500 hover:text-slate-900"
                 aria-label="Clear search"
               >
                 <X size={14} />
@@ -642,525 +664,515 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
             )}
           </div>
 
-          {/* Inbox vs Archived (for application threads) */}
           {inboxMode === 'threads' && (
-            <div className="flex items-center gap-1 p-1 bg-gray-100/80 rounded-xl">
-              <button
-                type="button"
-                onClick={() => setActiveTab('all')}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  activeTab === 'all'
-                    ? 'bg-white text-gray-900 shadow-2xs'
-                    : 'text-gray-500 hover:text-gray-800'
-                }`}
-              >
-                <span>Inbox</span>
-                <span className="text-[10px] px-1.5 rounded-full bg-gray-200/70 text-gray-600">
-                  {activeThreadCount}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('archived')}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  activeTab === 'archived'
-                    ? 'bg-white text-gray-900 shadow-2xs'
-                    : 'text-gray-500 hover:text-gray-800'
-                }`}
-              >
-                <Archive size={12} />
-                <span>Archived</span>
-                {archivedThreadCount > 0 && (
-                  <span className="text-[10px] px-1.5 rounded-full bg-amber-100 text-amber-800 font-bold">
-                    {archivedThreadCount}
-                  </span>
-                )}
-              </button>
+            <div role="group" aria-label="Conversation folder" className="flex gap-1">
+              {(['all', 'archived'] as const).map((folder) => (
+                <button
+                  key={folder}
+                  type="button"
+                  onClick={() => setActiveTab(folder)}
+                  aria-pressed={activeTab === folder}
+                  className={`${tabClass} ${activeTab === folder ? 'bg-rose-50 text-[#D10043]' : 'text-slate-600 hover:bg-slate-50'}`}
+                >
+                  {folder === 'all' ? 'Inbox' : 'Archived'}
+                </button>
+              ))}
             </div>
           )}
         </div>
 
-        {/* List Body */}
-        <div className="flex-1 overflow-y-auto divide-y divide-gray-50 bg-white">
-          {inboxMode === 'threads' ? (
-            filteredThreads.length > 0 ? (
-              filteredThreads.map((thr) => (
-                <div
-                  key={thr.id}
-                  onClick={() => openThread(thr)}
-                  className={`p-3.5 sm:p-4 flex items-start gap-3 cursor-pointer transition-all relative group ${
-                    activeThread?.id === thr.id
-                      ? 'bg-pink-50/50'
-                      : 'hover:bg-gray-50/80 active:bg-gray-100/60'
-                  }`}
-                >
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-pink-50 to-rose-100/60 border border-rose-100 flex items-center justify-center text-[#D60041] font-black text-sm shrink-0">
-                    {isCandidate ? (
-                      <Briefcase size={18} />
-                    ) : (
-                      (thr.candidate_name || 'A').charAt(0).toUpperCase()
-                    )}
-                  </div>
-
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2 mb-0.5">
-                      <h4 className="text-xs sm:text-sm font-black text-gray-900 truncate">
-                        {isCandidate ? thr.job_title : thr.candidate_name}
-                      </h4>
-                      {thr.last_message_time && (
-                        <span className="text-[10px] text-gray-400 font-semibold shrink-0">
-                          {formatContactDate(thr.last_message_time)}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {listState === 'loading' ? (
+            <p role="status" className="p-5 text-center text-sm text-slate-600">Loading conversations…</p>
+          ) : listState === 'error' ? (
+            <div className="space-y-3 p-5 text-center">
+              <p role="status" className="text-sm text-slate-600">Could not load conversations.</p>
+              <button type="button" className={actionClass} onClick={inboxMode === 'threads' ? fetchThreads : fetchTeamContacts}>Try again</button>
+            </div>
+          ) : inboxMode === 'threads' && filteredThreads.length > 0 ? (
+            <ul className="divide-y divide-slate-100">
+              {filteredThreads.map((thread) => {
+                const selected = activeThread?.id === thread.id;
+                const archiveLabel = thread.is_archived ? 'Move to inbox' : 'Archive conversation';
+                return (
+                  <li key={thread.id} className={`relative ${selected ? 'bg-rose-50/70' : 'hover:bg-slate-50'}`}>
+                    <button
+                      type="button"
+                      aria-current={selected || undefined}
+                      onClick={() => openThread(thread)}
+                      className={`flex w-full items-start gap-3 border-l-2 py-3.5 pl-3.5 pr-4 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#D10043] ${selected ? 'border-[#D10043]' : 'border-transparent'}`}
+                    >
+                      {isCandidate ? (
+                        <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600">
+                          <Briefcase size={17} aria-hidden="true" />
                         </span>
+                      ) : (
+                        <ApplicantAvatar key={thread.candidate_profile_image_url} name={thread.candidate_name} profileImage={thread.candidate_profile_image_url} />
                       )}
-                    </div>
-
-                    <div className="flex items-center gap-1.5 mb-1 flex-wrap">
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 truncate max-w-[180px]">
-                        {isCandidate ? 'Message from HR' : thr.job_title}
-                      </span>
-                      {thr.is_closed && (
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 uppercase">
-                          Closed
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2">
-                      <p
-                        className={`text-xs truncate ${
-                          thr.unread_count > 0
-                            ? 'text-gray-900 font-bold'
-                            : 'text-gray-500 font-normal'
-                        }`}
-                      >
-                        {thr.last_sender_name ? `${thr.last_sender_name}: ` : ''}
-                        {thr.last_message || 'Conversation started'}
-                      </p>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => handleToggleArchiveThread(thr, e)}
-                          className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-200/60 transition-all cursor-pointer"
-                          title={thr.is_archived ? 'Unarchive' : 'Archive'}
-                        >
-                          {thr.is_archived ? <ArchiveRestore size={13} /> : <Archive size={13} />}
-                        </button>
-                        {thr.unread_count > 0 && (
-                          <span className="min-w-[18px] h-[18px] bg-[#D60041] rounded-full flex items-center justify-center text-[10px] text-white font-black px-1.5">
-                            {thr.unread_count}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="truncate text-sm font-semibold text-slate-900">
+                            {isCandidate ? thread.job_title : thread.candidate_name}
                           </span>
-                        )}
+                          {thread.last_message_time && (
+                            <time dateTime={thread.last_message_time} className="shrink-0 text-xs text-slate-500">
+                              {formatContactDate(thread.last_message_time)}
+                            </time>
+                          )}
+                        </div>
+                        <p className="mt-0.5 truncate pr-7 text-xs text-slate-600">
+                          {isCandidate ? 'Recruitment team' : thread.job_title}{thread.is_closed && ' · Closed'}
+                        </p>
+                        <div className="mt-1.5 flex min-h-5 items-center gap-2 pr-7">
+                          <p className={`min-w-0 flex-1 truncate text-xs ${thread.unread_count > 0 ? 'font-semibold text-slate-900' : 'text-slate-500'}`}>
+                            {thread.last_sender_name && `${thread.last_sender_name}: `}
+                            {thread.last_message || 'No messages yet'}
+                          </p>
+                          {thread.unread_count > 0 && (
+                            <span aria-label={`${thread.unread_count} unread messages`} className="shrink-0 rounded-full bg-[#D10043] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white">
+                              {thread.unread_count}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </div>
-
-                  {activeThread?.id === thr.id && (
-                    <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-[#D60041] rounded-r-full hidden md:block" />
-                  )}
-                </div>
-              ))
-            ) : (
-              <div className="p-8 text-center space-y-2">
-                <div className="w-12 h-12 bg-gray-50 rounded-2xl flex items-center justify-center mx-auto text-gray-300">
-                  {activeTab === 'archived' ? <Archive size={22} /> : <MessageSquare size={22} />}
-                </div>
-                <p className="text-xs sm:text-sm font-bold text-gray-700">
-                  {activeTab === 'archived'
-                    ? 'No archived conversations'
-                    : isCandidate
-                    ? 'No messages from HR yet'
-                    : 'No applicant conversations yet'}
-                </p>
-                <p className="text-xs text-gray-500 leading-relaxed max-w-[260px] mx-auto">
-                  {activeTab === 'archived'
-                    ? 'Conversations you archive will appear here.'
-                    : isCandidate
-                    ? 'HR will message you here if they need anything. You will get a notification.'
-                    : 'Start a conversation from any applicant profile, application details, shortlist roster, or interview view using "Message applicant".'}
-                </p>
-              </div>
-            )
-          ) : teamContacts.length > 0 ? (
-            teamContacts.map((contact) => (
-              <div
-                key={contact.id}
-                onClick={() => openTeamChat(contact)}
-                className={`p-3.5 sm:p-4 flex items-center gap-3 cursor-pointer transition-all ${
-                  activeContact?.id === contact.id ? 'bg-pink-50/50' : 'hover:bg-gray-50/80'
-                }`}
-              >
-                <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D60041] font-black flex items-center justify-center shrink-0">
-                  {contact.fullname?.charAt(0).toUpperCase() || 'U'}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs sm:text-sm font-bold text-gray-900 truncate">
-                      {contact.fullname}
-                    </h4>
-                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                      {contact.role}
-                    </span>
-                  </div>
-                  <p className="text-xs text-gray-500 truncate mt-0.5">
-                    {contact.last_message || 'Team chat'}
-                  </p>
-                </div>
-              </div>
-            ))
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleArchiveThread(thread)}
+                      aria-label={`${archiveLabel} — ${isCandidate ? thread.job_title : thread.candidate_name}`}
+                      title={archiveLabel}
+                      className="absolute bottom-2.5 right-2 grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-[#D10043]"
+                    >
+                      {thread.is_archived ? <ArchiveRestore size={15} /> : <Archive size={15} />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : inboxMode === 'team' && teamContacts.length > 0 ? (
+            <ul className="divide-y divide-slate-100">
+              {teamContacts.map((contact) => {
+                const selected = activeContact?.id === contact.id;
+                return (
+                  <li key={contact.id}>
+                    <button
+                      type="button"
+                      aria-current={selected || undefined}
+                      onClick={() => openTeamChat(contact)}
+                      className={`flex w-full items-center gap-3 border-l-2 p-3.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#D10043] ${selected ? 'border-[#D10043] bg-rose-50/70' : 'border-transparent hover:bg-slate-50'}`}
+                    >
+                      <ApplicantAvatar key={contact.profile_image_url} name={contact.fullname} profileImage={contact.profile_image_url} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-slate-900">{contact.fullname}</p>
+                        <p className="mt-0.5 truncate text-xs text-slate-600">{contact.last_message || formatStaffRole(contact.role)}</p>
+                      </div>
+                      {contact.last_message_time && (
+                        <time dateTime={contact.last_message_time} className="shrink-0 text-xs text-slate-500">
+                          {formatContactDate(contact.last_message_time)}
+                        </time>
+                      )}
+                      {!!contact.unread_count && (
+                        <span aria-label={`${contact.unread_count} unread messages`} className="shrink-0 rounded-full bg-[#D10043] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white">
+                          {contact.unread_count}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           ) : (
-            <div className="p-8 text-center text-xs text-gray-500">No team members found.</div>
+            <div className="space-y-1.5 px-5 py-8 text-center">
+              <p role="status" className="text-sm font-semibold text-slate-800">
+                {search.trim()
+                  ? 'No results found'
+                  : inboxMode === 'team'
+                    ? 'No team members found'
+                    : activeTab === 'archived'
+                      ? 'No archived conversations'
+                      : isCandidate ? 'No messages from HR yet' : 'No applicant conversations'}
+              </p>
+              {!search.trim() && inboxMode === 'threads' && activeTab === 'all' && !isCandidate && (
+                <p className="text-sm leading-relaxed text-slate-600">
+                  Use <span className="font-medium">Message applicant</span> on an applicant record to start a conversation.
+                </p>
+              )}
+            </div>
           )}
         </div>
-      </div>
+      </aside>
 
       {/* Right Main Chat Area */}
       <div
-        className={`flex-1 flex flex-col bg-[#FDFDFD] min-w-0 ${
+        className={`min-h-0 min-w-0 flex-1 flex-col bg-slate-50/70 ${
           view === 'list' ? 'hidden md:flex' : 'flex'
         }`}
       >
         {inboxMode === 'threads' && activeThread ? (
           <>
-            {/* Thread Header */}
-            <div className="p-3.5 sm:p-4 md:p-5 border-b border-gray-100 bg-white flex justify-between items-center gap-3 shadow-2xs z-10">
-              <div className="flex items-center gap-3 min-w-0">
+            <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-5">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => setView('list')}
-                  className="md:hidden p-2 -ml-1 hover:bg-gray-100 rounded-xl text-gray-600 cursor-pointer"
-                  aria-label="Back to inbox"
+                  className={`${actionClass} md:hidden`}
+                  aria-label="Back to conversations"
                 >
-                  <ArrowLeft className="h-5 w-5" />
+                  <ArrowLeft size={17} />
                 </button>
+                {!isCandidate && (
+                  <ApplicantAvatar
+                    key={activeThread.candidate_profile_image_url}
+                    name={activeThread.candidate_name}
+                    profileImage={activeThread.candidate_profile_image_url}
+                  />
+                )}
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="text-sm sm:text-base font-black text-gray-900 truncate">
-                      {isCandidate ? activeThread.job_title : activeThread.candidate_name}
-                    </h4>
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-[#D60041] border border-rose-200/80">
-                      {isCandidate ? 'Message from HR' : activeThread.job_title}
-                    </span>
-                    {threadStatus.is_closed && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                        Closed
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Application #{activeThread.application_id} • {activeThread.application_status}
+                  <h2 className="truncate text-base font-semibold text-slate-950">
+                    {isCandidate ? activeThread.job_title : activeThread.candidate_name}
+                  </h2>
+                  <p className="mt-0.5 truncate text-sm text-slate-600">
+                    {isCandidate ? 'Recruitment team' : activeThread.job_title}
                   </p>
                 </div>
               </div>
-
-              <button
-                type="button"
-                onClick={(e) => handleToggleArchiveThread(activeThread, e)}
-                className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-semibold shrink-0"
-              >
-                {activeThread.is_archived ? (
-                  <>
-                    <ArchiveRestore size={16} />
-                    <span className="hidden sm:inline">Unarchive</span>
-                  </>
-                ) : (
-                  <>
-                    <Archive size={16} />
-                    <span className="hidden sm:inline">Archive</span>
-                  </>
+              <div className="flex shrink-0 items-center gap-2">
+                {showApplicantProfiles && isStaff && (
+                  <button
+                    type="button"
+                    onClick={() => setIsProfileExpanded((expanded) => !expanded)}
+                    aria-controls="conversation-applicant-profile"
+                    aria-expanded={isProfileExpanded}
+                    aria-label="Applicant profile"
+                    className={`${actionClass} xl:hidden`}
+                  >
+                    <UserRound size={16} />
+                    <span className="hidden sm:inline">Profile</span>
+                  </button>
                 )}
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => handleToggleArchiveThread(activeThread)}
+                  aria-label={activeThread.is_archived ? 'Move to inbox' : 'Archive conversation'}
+                  title={activeThread.is_archived ? 'Move to inbox' : 'Archive conversation'}
+                  className={actionClass}
+                >
+                  {activeThread.is_archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+                  <span className="hidden sm:inline">{activeThread.is_archived ? 'Move to inbox' : 'Archive'}</span>
+                </button>
+              </div>
+            </header>
 
-            {/* Thread Messages */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3 bg-gray-50/50">
-              {loading ? (
-                <div className="flex flex-col items-center justify-center h-full text-center">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#D60041] mb-2" />
-                  <p className="text-xs text-gray-500 font-semibold">Loading messages...</p>
+            <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
+              {showApplicantProfiles && isStaff && (
+                <ApplicantConversationProfile
+                  thread={activeThread}
+                  profile={candidateProfile}
+                  isExpanded={isProfileExpanded}
+                />
+              )}
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <div className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600 sm:px-5">
+                  <span>Application #{activeThread.application_id}</span>
+                  {status && (
+                    <span className={`rounded-md border px-2 py-0.5 font-semibold ${status.badgeClass}`}>
+                      {status.label}
+                    </span>
+                  )}
+                  {!loading && !messageLoadError && threadStatus.is_closed && (
+                    <span className="font-medium">Conversation closed</span>
+                  )}
                 </div>
-              ) : (
-                threadMessages.map((msg, idx) => {
-                  const isMe = msg.sender_id === currentUserId;
-                  const senderRole = (msg.sender_role || '').toUpperCase();
-                  const isFromHR = senderRole === 'HR' || senderRole === 'ADMIN' || senderRole === 'SUPERADMIN';
-                  const prev = idx > 0 ? threadMessages[idx - 1] : null;
-                  const currentGroup = getMessageDateGroup(msg.timestamp);
-                  const prevGroup = prev ? getMessageDateGroup(prev.timestamp) : null;
-                  const showDateDivider = !prev || currentGroup !== prevGroup;
+                <div ref={messageListRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-slate-50/70 p-4 sm:p-5">
+                  {loading ? (
+                    <p role="status" className="py-8 text-center text-sm text-slate-600">Loading messages…</p>
+                  ) : messageLoadError ? (
+                    <div className="space-y-3 py-8 text-center">
+                      <p role="status" className="text-sm text-slate-600">Could not load messages.</p>
+                      <button type="button" className={actionClass} onClick={() => openThread(activeThread)}>Try again</button>
+                    </div>
+                  ) : threadMessages.length === 0 ? (
+                    <p className="py-8 text-center text-sm text-slate-600">No messages in this conversation yet.</p>
+                  ) : (
+                    threadMessages.map((msg, idx) => {
+                      const isMe = msg.sender_id === currentUserId;
+                      const senderRole = (msg.sender_role || '').toUpperCase();
+                      const isFromHR = senderRole === 'HR' || senderRole === 'ADMIN' || senderRole === 'SUPERADMIN';
+                      const prev = idx > 0 ? threadMessages[idx - 1] : null;
+                      const currentGroup = getMessageDateGroup(msg.timestamp);
+                      const prevGroup = prev ? getMessageDateGroup(prev.timestamp) : null;
+                      const showDateDivider = !prev || currentGroup !== prevGroup;
 
-                  return (
-                    <React.Fragment key={msg.id || msg.client_id || idx}>
-                      {showDateDivider && (
-                        <div className="flex justify-center my-3">
-                          <span className="px-3 py-1 bg-white border border-gray-200 rounded-full text-[11px] font-semibold text-gray-500">
-                            {currentGroup}
-                          </span>
-                        </div>
-                      )}
-                      <div className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
-                        {(isFromHR || !isMe) && msg.sender_name && (
-                          <span className="text-[11px] font-bold text-slate-600 mb-1 px-1">
-                            {msg.sender_name}
-                            {isFromHR ? ' • HR' : ''}
-                          </span>
-                        )}
-                        <div
-                          className={`max-w-[85%] sm:max-w-[72%] px-4 py-2.5 rounded-2xl text-xs sm:text-sm leading-relaxed whitespace-pre-wrap break-words shadow-2xs ${
-                            isMe
-                              ? 'bg-[#D60041] text-white rounded-br-sm'
-                              : 'bg-white text-gray-800 border border-gray-200/80 rounded-bl-sm'
-                          }`}
-                        >
-                          {msg.content && <div>{msg.content}</div>}
-                          {msg.attachment_name && (
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadAttachment(msg)}
-                              className={`mt-2 flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
+                      return (
+                        <React.Fragment key={msg.id || msg.client_id || idx}>
+                          {showDateDivider && (
+                            <div className="flex justify-center my-3">
+                              <span className="px-3 py-1 bg-white border border-slate-200 rounded-full text-[11px] font-semibold text-slate-500">
+                                {currentGroup}
+                              </span>
+                            </div>
+                          )}
+                          <div className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
+                            {(isFromHR || !isMe) && msg.sender_name && (
+                              <span className="text-[11px] font-bold text-slate-600 mb-1 px-1">
+                                {msg.sender_name}
+                              </span>
+                            )}
+                            <div
+                              className={`max-w-[85%] sm:max-w-[72%] px-4 py-2.5 rounded-xl text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] ${
                                 isMe
-                                  ? 'bg-white/15 border-white/25 text-white hover:bg-white/25'
-                                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                  ? 'bg-[#D10043] text-white rounded-br-sm'
+                                  : 'bg-white text-slate-800 border border-slate-200/80 rounded-bl-sm'
                               }`}
                             >
-                              <FileText size={13} />
-                              <span className="truncate max-w-[200px]">{msg.attachment_name}</span>
-                              <Download size={12} />
-                            </button>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 mt-1 px-1 text-[10px] text-gray-400 font-medium">
-                          <span>{formatMessageTime(msg.timestamp)}</span>
-                          {isMe && (
-                            msg.is_read ? (
-                              <span className="inline-flex items-center gap-0.5 text-emerald-600 font-semibold">
-                                <CheckCheck size={12} /> Seen
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-0.5">
-                                <Check size={11} /> Sent
-                              </span>
-                            )
-                          )}
-                          {isCandidate && !isMe && msg.id && (
-                            msg.is_reported ? (
-                              <span className="text-amber-600 font-semibold">Reported</span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setReportTarget(msg);
-                                  setReportReason('');
-                                }}
-                                className="inline-flex items-center gap-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                              >
-                                <Flag size={10} />
-                                <span>Report</span>
-                              </button>
-                            )
-                          )}
-                        </div>
+                              {msg.content && <div>{msg.content}</div>}
+                              {msg.attachment_name && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadAttachment(msg)}
+                                  className={`mt-2 flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
+                                    isMe
+                                      ? 'bg-white/15 border-white/25 text-white hover:bg-white/25'
+                                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  <FileText size={13} />
+                                  <span className="truncate max-w-[200px]">{msg.attachment_name}</span>
+                                  <Download size={12} />
+                                </button>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 mt-1 px-1 text-[10px] text-slate-400 font-medium">
+                              <span>{formatMessageTime(msg.timestamp)}</span>
+                              {isMe && (
+                                msg.is_read ? (
+                                  <span className="inline-flex items-center gap-0.5 text-emerald-600 font-semibold">
+                                    <CheckCheck size={12} /> Seen
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-0.5">
+                                    <Check size={11} /> Sent
+                                  </span>
+                                )
+                              )}
+                              {isCandidate && !isMe && msg.id && (
+                                msg.is_reported ? (
+                                  <span className="text-amber-600 font-semibold">Reported</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setReportTarget(msg);
+                                      setReportReason('');
+                                    }}
+                                    className="inline-flex items-center gap-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                  >
+                                    <Flag size={10} />
+                                    <span>Report</span>
+                                  </button>
+                                )
+                              )}
+                            </div>
+                          </div>
+                        </React.Fragment>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Thread Composer or Closed Notice */}
+                {!loading && !messageLoadError && (!threadStatus.is_closed && threadStatus.can_reply ? (
+                  <div className="shrink-0 space-y-3 border-t border-slate-200 bg-white p-3 sm:p-4">
+                    {isStaff && templates.length > 0 && (
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="mr-1 text-xs font-medium text-slate-600">Message templates</span>
+                        {templates.map((tpl) => (
+                          <button
+                            key={tpl.key}
+                            type="button"
+                            onClick={() => setInputMessage(tpl.body)}
+                            className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-rose-50 text-slate-700 hover:text-[#D10043] border border-slate-200 transition-colors cursor-pointer"
+                          >
+                            {tpl.label}
+                          </button>
+                        ))}
                       </div>
-                    </React.Fragment>
-                  );
-                })
-              )}
-              <div ref={messagesEndRef} />
-            </div>
+                    )}
 
-            {/* Thread Composer or Closed Notice */}
-            {!threadStatus.is_closed && threadStatus.can_reply ? (
-              <div className="p-3 sm:p-4 bg-white border-t border-gray-100 space-y-2.5">
-                {isStaff && templates.length > 0 && (
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1 mr-1">
-                      <Sparkles size={11} /> Templates:
-                    </span>
-                    {templates.map((tpl) => (
+                    {threadStatus.closes_at && (
+                      <p className="text-[11px] text-slate-400">
+                        Messaging stays open until {new Date(threadStatus.closes_at).toLocaleDateString()}.
+                      </p>
+                    )}
+
+                    {selectedFile && (
+                      <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                        <span className="flex items-center gap-1.5 truncate">
+                          <FileText size={13} className="text-[#D10043]" />
+                          <span className="truncate font-semibold">{selectedFile.name}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedFile(null);
+                            if (fileInputRef.current) fileInputRef.current.value = '';
+                          }}
+                          aria-label="Remove attachment"
+                          className="text-slate-500 hover:text-slate-700 cursor-pointer"
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2 bg-slate-50 rounded-xl p-1.5 border border-slate-200/80 focus-within:bg-white focus-within:border-[#D10043] focus-within:ring-2 focus-within:ring-rose-100/50 transition-all">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg"
+                        className="hidden"
+                        onChange={handleFileSelect}
+                      />
                       <button
-                        key={tpl.key}
                         type="button"
-                        onClick={() => setInputMessage(tpl.body)}
-                        className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-rose-50 text-slate-700 hover:text-[#D60041] border border-slate-200 transition-colors cursor-pointer"
+                        onClick={() => fileInputRef.current?.click()}
+                        aria-label="Attach a file"
+                        title="Attach PDF, PNG, or JPG (max 5 MB)"
+                        className="p-2 text-slate-500 hover:text-slate-800 rounded-xl hover:bg-slate-100 cursor-pointer shrink-0"
                       >
-                        {tpl.label}
+                        <Paperclip size={16} />
                       </button>
-                    ))}
+                      <input
+                        type="text"
+                        value={inputMessage}
+                        maxLength={MAX_MSG_LEN}
+                        onChange={(e) => setInputMessage(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSend();
+                          }
+                        }}
+                        aria-label="Reply to conversation"
+                        placeholder="Write a reply…"
+                        className="flex-1 bg-transparent py-2 px-2 text-xs sm:text-sm outline-none font-medium text-slate-900 placeholder:text-slate-400 min-w-0"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSend}
+                        aria-label="Send message"
+                        disabled={isSending || (!inputMessage.trim() && !selectedFile)}
+                        className="p-2.5 bg-[#D10043] hover:bg-[#b5003a] text-white rounded-xl transition-all shadow-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                      >
+                        <Send size={16} />
+                      </button>
+                    </div>
                   </div>
-                )}
-
-                {threadStatus.closes_at && (
-                  <p className="text-[11px] text-slate-400">
-                    Messaging stays open until {new Date(threadStatus.closes_at).toLocaleDateString()}.
-                  </p>
-                )}
-
-                {selectedFile && (
-                  <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
-                    <span className="flex items-center gap-1.5 truncate">
-                      <FileText size={13} className="text-[#D60041]" />
-                      <span className="truncate font-semibold">{selectedFile.name}</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedFile(null);
-                        if (fileInputRef.current) fileInputRef.current.value = '';
-                      }}
-                      className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                    >
-                      <X size={13} />
-                    </button>
+                ) : (
+                  <div className="p-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-center">
+                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-600">
+                      <Lock size={14} className="text-[#D10043] shrink-0" />
+                      <span className="text-xs sm:text-sm font-semibold">
+                        {threadStatus.reason || 'This conversation is closed'}
+                      </span>
+                    </div>
                   </div>
-                )}
-
-                <div className="flex items-center gap-2 bg-gray-50 rounded-2xl p-1.5 border border-gray-200/80 focus-within:bg-white focus-within:border-[#D60041] focus-within:ring-2 focus-within:ring-pink-100/50 transition-all">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".pdf,.png,.jpg,.jpeg"
-                    className="hidden"
-                    onChange={handleFileSelect}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    title="Attach PDF, PNG, or JPG (max 5 MB)"
-                    className="p-2 text-slate-500 hover:text-slate-800 rounded-xl hover:bg-slate-100 cursor-pointer shrink-0"
-                  >
-                    <Paperclip size={16} />
-                  </button>
-                  <input
-                    type="text"
-                    value={inputMessage}
-                    maxLength={MAX_MSG_LEN}
-                    onChange={(e) => setInputMessage(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        handleSend();
-                      }
-                    }}
-                    placeholder="Write a reply..."
-                    className="flex-1 bg-transparent py-2 px-2 text-xs sm:text-sm outline-none font-medium text-gray-900 placeholder:text-gray-400 min-w-0"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSend}
-                    disabled={isSending || (!inputMessage.trim() && !selectedFile)}
-                    className="p-2.5 bg-[#D60041] hover:bg-[#b50037] text-white rounded-xl transition-all shadow-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
-                  >
-                    <Send size={16} />
-                  </button>
-                </div>
+                ))}
               </div>
-            ) : (
-              <div className="p-4 bg-gray-50/80 border-t border-gray-100 flex items-center justify-center">
-                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border border-gray-200 text-gray-600">
-                  <Lock size={14} className="text-[#D60041] shrink-0" />
-                  <span className="text-xs sm:text-sm font-semibold">
-                    {threadStatus.reason || 'This conversation is closed'}
-                  </span>
-                </div>
-              </div>
-            )}
+            </div>
           </>
         ) : inboxMode === 'team' && activeContact ? (
           <>
-            <div className="p-4 border-b border-gray-100 bg-white flex justify-between items-center">
-              <div className="flex items-center gap-3">
+            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-5">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => setView('list')}
-                  className="md:hidden p-2 -ml-1 hover:bg-gray-100 rounded-xl text-gray-600 cursor-pointer"
+                  className={`${actionClass} md:hidden`}
+                  aria-label="Back to conversations"
                 >
-                  <ArrowLeft className="h-5 w-5" />
+                  <ArrowLeft size={17} />
                 </button>
-                <div>
-                  <h4 className="text-sm sm:text-base font-black text-gray-900">
-                    {activeContact.fullname}
-                  </h4>
-                  <p className="text-xs text-slate-400">{activeContact.role}</p>
+                <ApplicantAvatar key={activeContact.profile_image_url} name={activeContact.fullname} profileImage={activeContact.profile_image_url} />
+                <div className="min-w-0">
+                  <h2 className="truncate text-base font-semibold text-slate-950">{activeContact.fullname}</h2>
+                  <p className="mt-0.5 text-sm text-slate-600">{formatStaffRole(activeContact.role)}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowDeleteModal(true)}
-                className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl cursor-pointer"
+                className={actionClass}
+                aria-label="Delete team conversation"
                 title="Delete team conversation"
               >
                 <Trash2 size={16} />
               </button>
-            </div>
+            </header>
 
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3 bg-gray-50/50">
-              {teamMessages.map((msg, idx) => {
-                const isMe = msg.sender_id === currentUserId;
+            <div ref={messageListRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+              {loading ? (
+                <p role="status" className="py-8 text-center text-sm text-slate-600">Loading messages…</p>
+              ) : messageLoadError ? (
+                <div className="space-y-3 py-8 text-center">
+                  <p role="status" className="text-sm text-slate-600">Could not load messages.</p>
+                  <button type="button" className={actionClass} onClick={() => openTeamChat(activeContact)}>Try again</button>
+                </div>
+              ) : teamMessages.length > 0 ? teamMessages.map((message, index) => {
+                const isMe = message.sender_id === currentUserId;
                 return (
-                  <div key={msg.id || idx} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
-                    <div
-                      className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-xs sm:text-sm ${
-                        isMe
-                          ? 'bg-[#D60041] text-white rounded-br-sm'
-                          : 'bg-white text-gray-800 border border-gray-200 rounded-bl-sm'
-                      }`}
-                    >
-                      {msg.content}
+                  <div key={message.id || index} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
+                    <div className={`max-w-[85%] whitespace-pre-wrap rounded-xl px-4 py-2.5 text-sm leading-relaxed [overflow-wrap:anywhere] sm:max-w-[72%] ${isMe ? 'rounded-br-sm bg-[#D10043] text-white' : 'rounded-bl-sm border border-slate-200 bg-white text-slate-800'}`}>
+                      {message.content}
                     </div>
-                    <span className="text-[10px] text-gray-400 mt-1 px-1">
-                      {formatMessageTime(msg.timestamp)}
-                    </span>
+                    <time dateTime={message.timestamp} className="mt-1 px-1 text-xs text-slate-500">
+                      {formatMessageTime(message.timestamp)}
+                    </time>
                   </div>
                 );
-              })}
-              <div ref={messagesEndRef} />
+              }) : (
+                <p className="py-8 text-center text-sm text-slate-600">No messages in this conversation yet.</p>
+              )}
             </div>
 
-            <div className="p-3.5 bg-white border-t border-gray-100">
-              <div className="flex items-center gap-2 bg-gray-50 rounded-2xl p-1.5 border border-gray-200">
-                <input
-                  type="text"
-                  value={inputMessage}
-                  maxLength={MAX_MSG_LEN}
-                  onChange={(e) => setInputMessage(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSend();
-                    }
-                  }}
-                  placeholder="Write a team message..."
-                  className="flex-1 bg-transparent py-2 px-3 text-xs sm:text-sm outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={handleSend}
-                  disabled={!inputMessage.trim() || isSending}
-                  className="p-2.5 bg-[#D60041] text-white rounded-xl disabled:opacity-40 cursor-pointer"
-                >
-                  <Send size={16} />
-                </button>
-              </div>
-            </div>
+            {!loading && !messageLoadError && (
+              <form
+                className="shrink-0 border-t border-slate-200 bg-white p-3 sm:p-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  handleSend();
+                }}
+              >
+                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5 focus-within:border-[#D10043] focus-within:bg-white focus-within:ring-2 focus-within:ring-rose-100">
+                  <input
+                    type="text"
+                    value={inputMessage}
+                    maxLength={MAX_MSG_LEN}
+                    onChange={(event) => setInputMessage(event.target.value)}
+                    placeholder="Write a message…"
+                    aria-label="Write a team message"
+                    className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-500"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!inputMessage.trim() || isSending}
+                    className="shrink-0 rounded-lg bg-[#D10043] p-2.5 text-white hover:bg-[#b5003a] disabled:cursor-not-allowed disabled:opacity-40"
+                    aria-label="Send message"
+                  >
+                    <Send size={16} />
+                  </button>
+                </div>
+              </form>
+            )}
           </>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-            <div className="w-16 h-16 bg-pink-50 rounded-3xl flex items-center justify-center border border-pink-100 mb-4 text-[#D60041]">
-              <MessageSquare size={28} />
+          <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+            <div className="mb-4 grid size-12 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500">
+              <MessageSquare size={22} aria-hidden="true" />
             </div>
-            <h3 className="text-lg sm:text-xl font-black text-gray-900 mb-2 tracking-tight">
-              {isCandidate
-                ? threads.length > 0
-                  ? 'Select a conversation'
-                  : 'No messages from HR yet'
-                : 'Select a conversation'}
-            </h3>
-            <p className="text-xs sm:text-sm text-gray-500 max-w-sm leading-relaxed">
-              {isCandidate
-                ? threads.length > 0
-                  ? 'Choose an application thread on the left to read messages from HR and reply.'
-                  : 'HR will message you here if they need anything. You will get a notification.'
-                : 'Choose an applicant thread on the left, or click "Message applicant" from any applicant profile, application, shortlist roster, or interview view.'}
+            <h2 className="text-base font-semibold text-slate-900">Select a conversation</h2>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">
+              {inboxMode === 'team' ? 'Choose a team member to open their messages.' : 'Choose a conversation to read and reply to messages.'}
             </p>
           </div>
         )}
@@ -1169,9 +1181,9 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
       {/* Report Message Modal (Applicants) */}
       {reportTarget && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
+              <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
                 <Flag size={15} className="text-rose-600" />
                 Report Message
               </h4>
@@ -1192,7 +1204,7 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
               value={reportReason}
               onChange={(e) => setReportReason(e.target.value)}
               placeholder="Briefly describe the issue..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-900 focus:bg-white focus:border-[#D60041] outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-900 focus:bg-white focus:border-[#D10043] outline-none"
             />
             <div className="flex justify-end gap-2">
               <button
@@ -1218,13 +1230,13 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
       {/* Delete Team Conversation Modal */}
       {showDeleteModal && activeContact && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-gray-100 text-center space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-red-50 flex items-center justify-center text-red-600 mx-auto">
+          <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 text-center space-y-4">
+            <div className="w-12 h-12 rounded-xl bg-red-50 flex items-center justify-center text-red-600 mx-auto">
               <AlertTriangle size={24} />
             </div>
             <div>
-              <h3 className="text-base font-black text-gray-900">Delete Team Conversation?</h3>
-              <p className="text-xs text-gray-500 mt-1">
+              <h3 className="text-base font-semibold text-slate-900">Delete Team Conversation?</h3>
+              <p className="text-xs text-slate-500 mt-1">
                 This will remove all team messages with {activeContact.fullname}.
               </p>
             </div>
@@ -1232,7 +1244,7 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ isFullPage = true }) => {
               <button
                 type="button"
                 onClick={() => setShowDeleteModal(false)}
-                className="flex-1 py-2 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 cursor-pointer"
+                className="flex-1 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
               >
                 Cancel
               </button>
