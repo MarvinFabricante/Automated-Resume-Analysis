@@ -458,16 +458,16 @@ const UniversalSearch: React.FC<UniversalSearchProps> = ({
     return groups;
   }, [results]);
 
-  const placeholderText = isHR 
-    ? "Search jobs, candidates, shortlists... (Press / or Ctrl+K)" 
-    : "Search jobs, departments, locations... (Press / or Ctrl+K)";
+  const placeholderText = isHR
+    ? 'Search jobs, candidates, or shortlists'
+    : 'Search jobs, departments, or locations';
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       {/* Search Input Bar */}
       <div className="relative flex items-center">
         <div className="absolute left-3.5 text-slate-400 pointer-events-none flex items-center">
-          {isFetchingHR ? <Loader2 size={16} className="animate-spin text-[#D60041]" /> : <Search size={16} />}
+          {isFetchingHR ? <Loader2 size={15} className="animate-spin text-[#D60041]" /> : <Search size={15} />}
         </div>
         <input
           ref={inputRef}
@@ -482,8 +482,8 @@ const UniversalSearch: React.FC<UniversalSearchProps> = ({
           onFocus={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
           placeholder={placeholderText}
-          aria-label="Universal search"
-          className="w-full pl-10 pr-16 py-2.5 bg-slate-50 hover:bg-slate-100/80 focus:bg-white text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 rounded-2xl border border-slate-200/90 focus:border-[#D60041] focus:ring-4 focus:ring-[#D60041]/10 transition-all outline-none"
+          aria-label={placeholderText}
+          className="w-full h-10 pl-10 pr-16 bg-slate-50/90 hover:bg-slate-100/80 focus:bg-white text-[13px] sm:text-sm text-slate-800 placeholder:text-slate-400 rounded-xl border border-slate-200/90 hover:border-slate-300/90 focus:border-[#D60041] focus:ring-4 focus:ring-[#D60041]/10 transition-all outline-none"
         />
 
         {query ? (
@@ -495,38 +495,46 @@ const UniversalSearch: React.FC<UniversalSearchProps> = ({
               syncPageJobSearch('');
               inputRef.current?.focus();
             }}
-            className="absolute right-3 p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+            className="absolute right-2.5 p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
             aria-label="Clear search"
           >
             <X size={14} />
           </button>
         ) : (
-          <div className="hidden sm:flex items-center gap-1 absolute right-3 pointer-events-none text-[11px] font-semibold text-slate-400 bg-white border border-slate-200 px-1.5 py-0.5 rounded-md shadow-2xs">
-            <span>/</span>
+          <div
+            className="hidden sm:flex items-center gap-1 absolute right-2.5 pointer-events-none select-none"
+            aria-hidden="true"
+          >
+            <kbd className="hidden xl:inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold font-mono text-slate-500 bg-white border border-slate-200/90 rounded-md shadow-2xs">
+              Ctrl K
+            </kbd>
+            <kbd className="inline-flex xl:hidden items-center px-1.5 py-0.5 text-[10px] font-semibold font-mono text-slate-500 bg-white border border-slate-200/90 rounded-md shadow-2xs">
+              /
+            </kbd>
           </div>
         )}
       </div>
 
       {/* Results Dropdown (suppressed on /candidate/findjobs and /admin/jobmanagement where matching jobs live-render directly on the page) */}
       {isOpen && debouncedQuery && !isOnLiveJobPage && (
-        <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-2xl border border-slate-200/90 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150 max-h-[460px] overflow-y-auto">
+        <div className="absolute top-full left-0 right-0 sm:min-w-[440px] mt-2 bg-white rounded-2xl shadow-xl border border-slate-200/90 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150 max-h-[460px] overflow-y-auto">
           {!isHR && isLoadingJobs && results.length === 0 ? (
             <div className="p-8 text-center flex flex-col items-center gap-2">
               <Loader2 size={20} className="animate-spin text-[#D60041]" />
-              <p className="text-xs font-semibold text-slate-500">Searching jobs...</p>
+              <p className="text-xs font-semibold text-slate-600">Searching available positions</p>
             </div>
           ) : results.length === 0 ? (
             <div className="p-8 text-center">
-              <p className="text-sm font-semibold text-slate-700">No results found</p>
-              <p className="text-xs text-slate-400 mt-1">
-                We couldn't find anything matching "{debouncedQuery}". Try a different name, job title, or keyword.
+              <p className="text-sm font-semibold text-slate-800">No matching results found</p>
+              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                No records matched &ldquo;{debouncedQuery}&rdquo;. Try a different name, position title, or keyword.
               </p>
             </div>
           ) : (
             <div className="py-2 divide-y divide-slate-100">
               {Object.entries(groupedResults).map(([category, items]) => (
                 <div key={category} className="py-2">
-                  <div className="px-4 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <div className="px-4 py-1 text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
                     {category === 'Jobs' && <Briefcase size={12} className="text-blue-500" />}
                     {(category === 'Candidates' || category === 'Applicants') && <Users size={12} className="text-[#D60041]" />}
                     {category === 'Shortlists' && <Layers size={12} className="text-emerald-500" />}
@@ -543,34 +551,34 @@ const UniversalSearch: React.FC<UniversalSearchProps> = ({
                           key={item.id}
                           onClick={() => handleSelectResult(item)}
                           onMouseEnter={() => setSelectedIndex(flatIndex)}
-                          className={`px-4 py-2.5 mx-1.5 rounded-xl cursor-pointer flex items-center justify-between gap-3 transition-colors ${
+                          className={`px-3.5 py-2.5 mx-1.5 rounded-xl cursor-pointer flex items-start justify-between gap-3 transition-colors ${
                             isHighlighted ? 'bg-rose-50/80 text-slate-900' : 'hover:bg-slate-50 text-slate-700'
                           }`}
                         >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200/60 flex items-center justify-center shrink-0">
+                          <div className="flex items-start gap-3 min-w-0 flex-1">
+                            <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200/70 flex items-center justify-center shrink-0 mt-0.5">
                               {(item.category === 'Candidates' || item.category === 'Applicants') && <User size={15} className="text-[#D60041]" />}
                               {item.category === 'Jobs' && <Briefcase size={15} className="text-blue-600" />}
                               {item.category === 'Shortlists' && <Layers size={15} className="text-emerald-600" />}
                               {item.category === 'My Applications' && <FileText size={15} className="text-[#D60041]" />}
                             </div>
-                            <div className="min-w-0">
-                              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs sm:text-[13px] font-semibold text-slate-900 leading-snug break-words">
                                 {item.title}
                               </p>
-                              <p className="text-[11px] text-slate-500 truncate">
+                              <p className="text-[11px] text-slate-500 leading-snug break-words mt-0.5">
                                 {item.subtitle}
                               </p>
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-2 shrink-0 mt-0.5">
                             {item.tag && (
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${item.tagColor || 'bg-slate-100 text-slate-600 border-slate-200'}`}>
+                              <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${item.tagColor || 'bg-slate-100 text-slate-600 border-slate-200'}`}>
                                 {item.tag}
                               </span>
                             )}
-                            <ArrowRight size={14} className="text-slate-300" />
+                            <ArrowRight size={14} className="text-slate-300 shrink-0" />
                           </div>
                         </div>
                       );

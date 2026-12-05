@@ -77,10 +77,10 @@
 }
 
 .sidebarRoot [data-slot='section-label'] {
-  color: #64748b;
-  font-size: 0.65rem;
+  color: #94a3b8;
+  font-size: 0.65625rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.11em;
 }
 
 .sidebarRoot [data-slot='section-divider'] {
@@ -156,7 +156,13 @@
 
 .sidebarRoot [data-slot='nav-label'] {
   font-size: 0.84375rem;
+  font-weight: 500;
   letter-spacing: -0.005em;
+  line-height: 1.3;
+}
+
+.sidebarRoot [data-slot='nav-item'][data-active='true'] [data-slot='nav-label'] {
+  font-weight: 600;
 }
 
 .sidebarRoot [data-slot='active-marker'] {

@@ -22,6 +22,7 @@ import {
 import { NotificationItem } from '../../types';
 import UniversalSearch from '../common/UniversalSearch';
 import NotificationDetailModal from '../modals/shared/NotificationDetailModal';
+import { buildCleanTextPreview } from '../../utils/textPreview';
 import styles from './Sidebar.module.css';
 
 export interface NavItem {
@@ -247,7 +248,7 @@ const Sidebar: React.FC = () => {
           /* Tablet and Desktop Docked Sticky Sidebar */
           md:sticky md:top-[73px] md:bottom-auto md:left-auto md:self-start md:h-[calc(100vh-73px)] md:z-40
           md:translate-x-0 md:shrink-0
-          ${isSidebarOpen ? 'md:w-64' : 'md:w-[72px]'}
+          ${isSidebarOpen ? 'md:w-[272px]' : 'md:w-[72px]'}
         `}
       >
         {/* FLOATING ANIMATED DESKTOP COLLAPSE / EXPAND BUTTON */}
@@ -336,16 +337,16 @@ const Sidebar: React.FC = () => {
                         data-slot="nav-item"
                         data-active={isActive ? 'true' : undefined}
                         aria-current={isActive ? 'page' : undefined}
-                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl transition-all duration-150 group relative cursor-pointer"
+                        className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl transition-all duration-150 group relative cursor-pointer text-left"
                       >
-                        <div className="flex items-center space-x-2.5 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           <span
                             data-slot="nav-icon"
                             className="shrink-0"
                           >
                             {item.icon}
                           </span>
-                          <span data-slot="nav-label" className="text-[13.5px] tracking-tight truncate leading-tight">
+                          <span data-slot="nav-label" className="text-[13.5px] tracking-tight leading-snug break-words">
                             {item.label}
                           </span>
                         </div>
@@ -356,7 +357,7 @@ const Sidebar: React.FC = () => {
                           {item.badge && (
                             <span
                               data-slot="nav-badge"
-                              className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full"
+                              className="text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-full"
                             >
                               {item.badge}
                             </span>
@@ -429,11 +430,11 @@ const Sidebar: React.FC = () => {
                 data-active={isMobileNotifsOpen ? 'true' : undefined}
                 className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl transition-all duration-150 cursor-pointer"
               >
-                <div className="flex items-center space-x-2.5 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <span data-slot="nav-icon" className="shrink-0">
                     <Bell size={18} />
                   </span>
-                  <span data-slot="nav-label" className="text-[13.5px] tracking-tight truncate leading-tight">
+                  <span data-slot="nav-label" className="text-[13.5px] tracking-tight leading-snug break-words">
                     Notifications
                   </span>
                 </div>
@@ -468,28 +469,36 @@ const Sidebar: React.FC = () => {
                     <p className="text-xs text-slate-400 text-center py-3">No notifications yet.</p>
                   ) : (
                     <div className="max-h-56 overflow-y-auto space-y-1 pr-0.5">
-                      {notifications.slice(0, 10).map((notif: NotificationItem) => (
-                        <button
-                          key={notif.id}
-                          type="button"
-                          onClick={() => handleNotificationClick(notif)}
-                          className={`w-full text-left p-2 rounded-lg transition-colors cursor-pointer border ${
-                            notif.read
-                              ? 'bg-transparent border-transparent text-slate-300 hover:bg-slate-800/80'
-                              : 'bg-rose-500/15 border-rose-500/30 text-white hover:bg-rose-500/20'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold truncate">{notif.title || 'Notification'}</span>
-                            {!notif.read && <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" />}
-                          </div>
-                          {(notif.desc || notif.message) && (
-                            <p className="text-[11px] text-slate-400 line-clamp-2 mt-0.5">
-                              {notif.desc || notif.message}
-                            </p>
-                          )}
-                        </button>
-                      ))}
+                      {notifications.slice(0, 10).map((notif: NotificationItem) => {
+                        const { preview: sidebarNotifPreview } = buildCleanTextPreview(
+                          notif.desc || notif.message,
+                          95
+                        );
+                        return (
+                          <button
+                            key={notif.id}
+                            type="button"
+                            onClick={() => handleNotificationClick(notif)}
+                            className={`w-full text-left p-2.5 rounded-lg transition-colors cursor-pointer border ${
+                              notif.read
+                                ? 'bg-transparent border-transparent text-slate-300 hover:bg-slate-800/80'
+                                : 'bg-rose-500/15 border-rose-500/30 text-white hover:bg-rose-500/20'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="text-xs font-semibold leading-snug break-words">
+                                {notif.title || 'Notification'}
+                              </span>
+                              {!notif.read && <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0 mt-1" />}
+                            </div>
+                            {sidebarNotifPreview && (
+                              <p className="text-[11px] text-slate-400 leading-relaxed break-words mt-0.5">
+                                {sidebarNotifPreview}
+                              </p>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -502,10 +511,10 @@ const Sidebar: React.FC = () => {
         <div data-slot="sidebar-footer" className="p-3 border-t border-slate-800/80 shrink-0">
           {isSidebarOpen ? (
             <div data-slot="footer-card" className="rounded-xl p-3 space-y-2.5">
-              <div className="flex items-center justify-between px-1">
-                <div className="flex items-center space-x-2 min-w-0">
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <div className="flex items-center gap-2 min-w-0">
                   <div data-slot="footer-dot" className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                  <span data-slot="footer-title" className="text-xs font-semibold truncate">
+                  <span data-slot="footer-title" className="text-xs font-semibold leading-snug break-words">
                     {isHR ? 'Recruitment Workspace' : isAdminRole ? 'Admin Control Center' : isCandidateRole ? 'Candidate Portal' : 'Recruitment System'}
                   </span>
                 </div>

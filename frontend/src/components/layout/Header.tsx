@@ -38,6 +38,7 @@ import { apiSlice } from '../../redux/api/apiSlice';
 import { getTagsForRealtimeEvent, subscribeAtsUpdates } from '../../utils/realtimeSync';
 import { clearAllAuthSessions, performUserLogout } from '../../utils/token';
 import UniversalSearch from '../common/UniversalSearch';
+import { buildCleanTextPreview } from '../../utils/textPreview';
 
 const BRAND_RED = "#D60041";
 
@@ -58,11 +59,6 @@ const Header: React.FC = () => {
 
   const toggleMobileExpand = (id: string | number) => {
     setMobileExpandedIds(prev => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const isLongMessage = (desc?: string) => {
-    if (!desc) return false;
-    return desc.length > 70 || desc.includes('\n');
   };
 
   const [pulse, setPulse] = useState(false);
@@ -138,6 +134,8 @@ const Header: React.FC = () => {
     seenNotificationIds.add(idKey);
 
     const isMsg = isMessageNotification(notif);
+    const toastBodyRaw = notif.desc || notif.message || '';
+    const { preview: toastBodyPreview } = buildCleanTextPreview(toastBodyRaw, 100);
     toast.custom(
       (t) => (
         <div
@@ -154,14 +152,14 @@ const Header: React.FC = () => {
               handleNotificationClick(notif);
             }
           }}
-          className={`${t.visible ? 'animate-in fade-in slide-in-from-top-3 duration-200' : 'opacity-0'} pointer-events-auto w-full max-w-sm bg-white border border-rose-200/90 shadow-2xl rounded-2xl p-3.5 cursor-pointer hover:border-[#D60041]/50 transition-all flex items-start gap-3`}
+          className={`${t.visible ? 'animate-in fade-in slide-in-from-top-3 duration-200' : 'opacity-0'} pointer-events-auto w-full max-w-sm bg-white border border-rose-200/90 shadow-xl rounded-2xl p-3.5 cursor-pointer hover:border-[#D60041]/50 transition-all flex items-start gap-3`}
         >
           <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border border-black/5 ${notif.bgColor || 'bg-rose-50'} ${notif.textColor || 'text-[#D60041]'}`}>
             {isMsg ? <MessageSquare size={17} /> : <Bell size={17} />}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-black uppercase tracking-wider text-[#D60041]">
+              <span className="text-[11px] font-semibold text-[#D60041]">
                 {notif.tag || (isMsg ? 'New Message' : 'New Notification')}
               </span>
               <button
@@ -176,10 +174,12 @@ const Header: React.FC = () => {
                 <X size={14} />
               </button>
             </div>
-            <p className="text-xs font-black text-slate-900 truncate mt-0.5">{notif.title || 'Notification'}</p>
-            <p className="text-[11px] text-slate-600 line-clamp-2 mt-0.5 leading-snug">{notif.desc || notif.message}</p>
-            <p className="text-[10px] font-bold text-[#D60041] mt-1.5 flex items-center gap-1">
-              <span>{isMsg ? 'Click to open message' : 'Click to view & mark read'}</span>
+            <p className="text-xs font-semibold text-slate-900 leading-snug break-words mt-0.5">{notif.title || 'Notification'}</p>
+            {toastBodyPreview && (
+              <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed break-words">{toastBodyPreview}</p>
+            )}
+            <p className="text-[11px] font-semibold text-[#D60041] mt-1.5 flex items-center gap-1">
+              <span>{isMsg ? 'Click to open message' : 'See full details'}</span>
               <ChevronRight size={11} />
             </p>
           </div>
@@ -457,10 +457,10 @@ const Header: React.FC = () => {
 
   return (
     <>
-      <header className="main-header w-full bg-white border-b border-gray-100 px-4 sm:px-6 md:px-10 h-[73px] flex items-center sticky top-0 z-50 font-sans shadow-sm transition-colors duration-200">
-        <div className={`w-full ${hasSidebar ? 'max-w-none' : 'max-w-[1400px] mx-auto'} flex items-center justify-between gap-2`}>
+      <header className="main-header w-full bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-4 sm:px-6 xl:px-8 h-[73px] flex items-center sticky top-0 z-50 font-sans shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors duration-200">
+        <div className={`w-full ${hasSidebar ? 'max-w-none' : 'max-w-[1400px] mx-auto'} flex items-center justify-between gap-3 sm:gap-4`}>
 
-          <div className="flex items-center space-x-2 sm:space-x-3 min-w-0 flex-1 lg:flex-initial">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 shrink-0">
             {/* Mobile Drawer Trigger (Mobile only < 768px when Sidebar is present) */}
             {hasSidebar ? (
               <button
@@ -500,7 +500,7 @@ const Header: React.FC = () => {
 
             <button
               type="button"
-              className="flex items-center space-x-2 sm:space-x-4 min-h-[44px] min-w-0 max-w-full overflow-hidden py-1 text-left bg-transparent border-0 cursor-pointer group touch-manipulation"
+              className="flex items-center gap-2.5 sm:gap-3 min-h-[44px] py-1 text-left bg-transparent border-0 cursor-pointer group touch-manipulation"
               onClick={() =>
                 navigate(
                   isGuest
@@ -513,11 +513,11 @@ const Header: React.FC = () => {
                 )
               }
             >
-              <div className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center overflow-hidden transition-all duration-300 shrink-0 ${!isGuest && 'group-hover:shadow-[0_0_15px_rgba(209,0,67,0.3)]'}`}>
-                <img src={(logo as any)?.src || logo} alt="logo" className="w-full h-full object-contain" />
+              <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center overflow-hidden transition-all duration-300 shrink-0 ${!isGuest && 'group-hover:shadow-[0_0_15px_rgba(209,0,67,0.28)]'}`}>
+                <img src={(logo as any)?.src || logo} alt="Mariwasa Logo" className="w-full h-full object-contain" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-sm sm:text-base font-black tracking-tight text-gray-900 leading-tight truncate">
+                <h1 className="text-sm sm:text-[15px] font-bold tracking-tight text-slate-950 leading-tight sm:whitespace-nowrap">
                   {isPublicSitePage
                     ? "Mariwasa"
                     : isAdminRole
@@ -527,21 +527,21 @@ const Header: React.FC = () => {
                         : "Mariwasa Recruitment"}
                 </h1>
                 {(isPublicSitePage || isGuest || (!isHRRole && !isAdminRole)) && (
-                  <p className={`text-[9px] sm:text-[10px] font-bold uppercase tracking-widest mt-0.5 truncate ${isGuest || isPublicSitePage ? 'text-gray-400' : 'text-[#D60041]'}`}>
-                    {isGuest || isPublicSitePage ? "Siam Ceramics Inc." : "Careers"}
+                  <p className={`text-[10px] font-semibold tracking-wide mt-0.5 sm:whitespace-nowrap ${isGuest || isPublicSitePage ? 'text-slate-500' : 'text-[#D60041]'}`}>
+                    {isGuest || isPublicSitePage ? "Siam Ceramics Inc." : "Careers Portal"}
                   </p>
                 )}
               </div>
             </button>
           </div>
 
-          <div className={`hidden lg:flex flex-1 items-center ${(isGuest || isPublicSitePage) || isApplicationPage ? 'justify-end pr-8' : 'justify-center'}`}>
+          <div className={`hidden lg:flex flex-1 min-w-0 items-center ${(isGuest || isPublicSitePage) || isApplicationPage ? 'justify-end pr-6' : 'justify-center'}`}>
             {(isCandidateRole || isCandidateRoute || isApplicationPage || isHRRole || isAdminRole || location.pathname.startsWith('/hr')) && (
-              <UniversalSearch className="w-full max-w-md mx-6" />
+              <UniversalSearch className="w-full max-w-[440px] xl:max-w-[500px] mx-3 xl:mx-6" />
             )}
 
             {!isApplicationPage && (isGuest || isPublicSitePage) && (
-              <nav className="desktop-nav flex items-center space-x-1 bg-white p-1 rounded-2xl border border-gray-200/80 shadow-xs">
+              <nav className="desktop-nav flex items-center space-x-1 bg-slate-50/90 p-1 rounded-xl border border-slate-200/90">
                 {navItems.map((item, index) => {
                   const isActive = location.pathname === item.path;
                   return (
@@ -549,15 +549,15 @@ const Header: React.FC = () => {
                       key={index}
                       type="button"
                       onClick={() => navigate(item.path)}
-                      className={`desktop-nav-item min-h-[44px] px-5 py-2.5 rounded-xl flex items-center space-x-2.5 transition-all duration-300 group cursor-pointer touch-manipulation ${isActive
-                        ? 'active-nav-item bg-red-50 text-[#D60041] shadow-xs font-bold ring-1 ring-red-100'
-                        : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900 font-semibold'
+                      className={`desktop-nav-item min-h-[40px] px-4 py-2 rounded-lg flex items-center space-x-2 transition-all duration-200 group cursor-pointer touch-manipulation ${isActive
+                        ? 'active-nav-item bg-white text-[#D60041] shadow-2xs font-semibold ring-1 ring-slate-200/80'
+                        : 'text-slate-600 hover:bg-white/70 hover:text-slate-900 font-medium'
                         }`}
                     >
-                      <span className={`transition-transform duration-300 ${isActive ? 'text-[#D60041]' : 'text-gray-400 group-hover:text-gray-600'} ${!isActive && 'group-hover:scale-110'}`}>
+                      <span className={`transition-colors duration-200 ${isActive ? 'text-[#D60041]' : 'text-slate-400 group-hover:text-slate-600'}`}>
                         {item.icon}
                       </span>
-                      <span className="text-sm font-bold tracking-tight">{item.label}</span>
+                      <span className="text-sm tracking-tight whitespace-nowrap">{item.label}</span>
                     </button>
                   );
                 })}
@@ -565,7 +565,7 @@ const Header: React.FC = () => {
             )}
           </div>
 
-          <div className="flex items-center space-x-1.5 sm:space-x-3 md:space-x-4 relative shrink-0" ref={dropdownRef}>
+          <div className="flex items-center gap-2 sm:gap-2.5 relative shrink-0" ref={dropdownRef}>
 
             {isGuest ? (
               <div className="hidden sm:block relative">
@@ -659,33 +659,33 @@ const Header: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setIsMobileSearchOpen(!isMobileSearchOpen)}
-                    className={`${hasSidebar ? 'hidden md:flex' : 'flex'} lg:hidden w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl sm:rounded-2xl items-center justify-center transition-all duration-300 border cursor-pointer touch-manipulation ${isMobileSearchOpen
-                      ? 'bg-slate-900 border-slate-900 text-white shadow-xl'
-                      : 'bg-white border-gray-200/80 text-gray-600 hover:bg-gray-50 hover:border-pink-200'
+                    className={`${hasSidebar ? 'hidden md:flex' : 'flex'} lg:hidden w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl items-center justify-center transition-all duration-200 border cursor-pointer touch-manipulation ${isMobileSearchOpen
+                      ? 'bg-slate-900 border-slate-900 text-white shadow-sm'
+                      : 'bg-white border-slate-200/90 text-slate-600 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900'
                       }`}
                     title="Universal Search"
                     aria-label="Universal Search"
                   >
-                    <Search size={18} />
+                    <Search size={17} />
                   </button>
                 )}
 
-                {/* Nav Bar Messages Button with Unread Red Dot (hidden on < md when Sidebar handles it) */}
+                {/* Nav Bar Messages Button with Unread Count Badge (hidden on < md when Sidebar handles it) */}
                 {(isCandidateRole || isHRRole || isAdminRole || isHRPage) && (
                   <button
                     type="button"
                     onClick={() => navigate(getMessagesPathForRole(userRole, location.pathname))}
-                    className={`relative desktop-icon-btn w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl sm:rounded-2xl ${hasSidebar ? 'hidden md:flex' : 'flex'} items-center justify-center transition-all duration-300 border cursor-pointer touch-manipulation ${location.pathname.endsWith('/messages')
-                      ? 'bg-slate-900 border-slate-900 text-white shadow-xl'
-                      : 'bg-white border-gray-200/80 text-gray-600 hover:bg-gray-50 hover:border-pink-200 hover:shadow-md hover:scale-105 active:scale-95'
+                    className={`relative desktop-icon-btn w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl ${hasSidebar ? 'hidden md:flex' : 'flex'} items-center justify-center transition-all duration-200 border cursor-pointer touch-manipulation ${location.pathname.endsWith('/messages')
+                      ? 'bg-slate-900 border-slate-900 text-white shadow-sm'
+                      : 'bg-white border-slate-200/90 text-slate-600 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900 active:scale-95'
                       }`}
                     title={unreadMessagesCount > 0 ? `Messages (${unreadMessagesCount} unread)` : 'Messages'}
                     aria-label="Messages"
                   >
-                    <MessageSquare size={18} />
+                    <MessageSquare size={17} />
                     {unreadMessagesCount > 0 && (
                       <span
-                        className="absolute -top-1 -right-1 min-w-[16px] h-4 sm:min-w-[20px] sm:h-5 px-1 bg-[#D60041] text-white text-[8px] sm:text-[9px] font-black rounded-full border-2 border-white flex items-center justify-center shadow-lg animate-pulse"
+                        className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 bg-[#D60041] text-white text-[10px] font-bold tabular-nums rounded-full border-2 border-white flex items-center justify-center shadow-xs"
                         aria-label={`${unreadMessagesCount} unread messages`}
                       >
                         {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
@@ -695,21 +695,21 @@ const Header: React.FC = () => {
                 )}
 
                 {/* Notifications Bell (hidden on < md when Sidebar handles it) */}
-                <div className={`relative mr-0 sm:mr-1 ${hasSidebar ? 'hidden md:block' : 'block'}`} ref={notificationsRef}>
+                <div className={`relative ${hasSidebar ? 'hidden md:block' : 'block'}`} ref={notificationsRef}>
                   <button
                     type="button"
                     onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
-                    className={`desktop-icon-btn w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl sm:rounded-2xl flex items-center justify-center transition-all duration-300 border cursor-pointer touch-manipulation ${pulse ? 'ring-4 ring-pink-100 scale-110' : ''} ${isNotificationsOpen
-                      ? 'bg-slate-900 border-slate-900 shadow-xl'
-                      : 'bg-white border-gray-200/80 hover:bg-gray-50 hover:border-pink-200 hover:shadow-md hover:scale-105 active:scale-95'
+                    className={`desktop-icon-btn w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center transition-all duration-200 border cursor-pointer touch-manipulation ${pulse ? 'ring-4 ring-rose-100 scale-105' : ''} ${isNotificationsOpen
+                      ? 'bg-slate-900 border-slate-900 shadow-sm'
+                      : 'bg-white border-slate-200/90 hover:bg-slate-50 hover:border-slate-300 active:scale-95'
                       }`}
-                    title="Notifications"
+                    title={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
                     aria-label="Notifications"
                   >
-                    <Bell size={18} className={`${pulse ? 'animate-bounce text-[#D60041]' : ''} ${isNotificationsOpen ? 'text-white' : 'text-gray-600'}`} />
+                    <Bell size={17} className={`${pulse ? 'animate-bounce text-[#D60041]' : ''} ${isNotificationsOpen ? 'text-white' : 'text-slate-600'}`} />
                     {unreadCount > 0 && (
-                      <span className="absolute -top-1 -right-1 w-4 h-4 sm:w-5 sm:h-5 bg-[#D60041] text-white text-[8px] sm:text-[9px] font-black rounded-full border-2 border-white flex items-center justify-center shadow-lg animate-in zoom-in duration-300">
-                        {unreadCount}
+                      <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 bg-[#D60041] text-white text-[10px] font-bold tabular-nums rounded-full border-2 border-white flex items-center justify-center shadow-xs animate-in zoom-in duration-200">
+                        {unreadCount > 99 ? '99+' : unreadCount}
                       </span>
                     )}
                   </button>
@@ -770,11 +770,11 @@ const Header: React.FC = () => {
                   onClick={() => setIsProfileOpen(!isProfileOpen)}
                   aria-haspopup="menu"
                   aria-expanded={isProfileOpen}
-                  className={`desktop-profile-pill min-h-[44px] min-w-[44px] ${hasSidebar ? 'hidden md:flex' : 'flex'} items-center sm:space-x-3 border p-1 sm:px-2 sm:py-2 sm:pr-4 rounded-full cursor-pointer touch-manipulation transition-all duration-300 group ${isProfileOpen ? 'bg-gray-50 border-gray-200 shadow-inner' : 'hover:border-pink-200 border-gray-200/80 hover:shadow-md hover:bg-gray-50 bg-white'}`}
+                  className={`desktop-profile-pill min-h-[42px] min-w-[42px] ${hasSidebar ? 'hidden md:flex' : 'flex'} items-center gap-2.5 border p-1 sm:pl-1.5 sm:pr-3.5 sm:py-1.5 rounded-full cursor-pointer touch-manipulation transition-all duration-200 group ${isProfileOpen ? 'bg-slate-50 border-slate-300 shadow-2xs' : 'bg-white border-slate-200/90 hover:border-slate-300 hover:bg-slate-50/80'}`}
                   title="Account menu"
                   aria-label="Account menu"
                 >
-                  <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center border transition-all duration-300 overflow-hidden shrink-0 ${isProfileOpen ? 'bg-[#D60041] border-[#D60041] shadow-md shadow-pink-200' : 'bg-white border-gray-200 group-hover:border-pink-200'}`}>
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center border transition-all duration-200 overflow-hidden shrink-0 ${isProfileOpen ? 'bg-[#D60041] border-[#D60041]' : 'bg-slate-50 border-slate-200 group-hover:border-rose-200'}`}>
                     {profileImageUrl ? (
                       <img
                         src={profileImageUrl}
@@ -790,42 +790,46 @@ const Header: React.FC = () => {
                       />
                     ) : null}
                     <div className={`items-center justify-center w-full h-full ${profileImageUrl ? 'hidden' : 'flex'}`}>
-                      {isAdminRole ? <ShieldCheck className={`h-4 w-4 ${isProfileOpen ? 'text-white' : 'text-gray-600 group-hover:text-[#D60041]'}`} /> : <User className={`h-4 w-4 ${isProfileOpen ? 'text-white' : 'text-gray-600 group-hover:text-[#D60041]'}`} />}
+                      {isAdminRole ? <ShieldCheck className={`h-4 w-4 ${isProfileOpen ? 'text-white' : 'text-slate-600 group-hover:text-[#D60041]'}`} /> : <User className={`h-4 w-4 ${isProfileOpen ? 'text-white' : 'text-slate-600 group-hover:text-[#D60041]'}`} />}
                     </div>
                   </div>
-                  <div className="hidden sm:flex flex-col items-start overflow-hidden">
-                    <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest leading-none mb-0.5">{userRole}</span>
-                    <span className="text-xs font-bold text-gray-900 truncate max-w-[100px] md:max-w-[130px]">{userEmail}</span>
+                  <div className="hidden sm:flex flex-col items-start">
+                    <span className="text-[10px] text-[#D60041] font-semibold uppercase tracking-wider leading-none mb-0.5">{userRole}</span>
+                    <span className="text-xs font-semibold text-slate-900 leading-tight whitespace-nowrap">{userEmail}</span>
                   </div>
-                  <ChevronDown size={14} className={`hidden sm:block text-gray-400 transition-transform duration-300 ml-1 ${isProfileOpen ? 'rotate-180 text-[#D60041]' : 'group-hover:text-gray-600'}`} />
+                  <ChevronDown size={14} className={`hidden sm:block text-slate-400 transition-transform duration-200 shrink-0 ${isProfileOpen ? 'rotate-180 text-[#D60041]' : 'group-hover:text-slate-600'}`} />
                 </button>
               </>
             )}
 
             {isProfileOpen && !isGuest && (
-              <div className="desktop-dropdown pointer-events-auto absolute right-0 top-[calc(100%+12px)] w-[calc(100vw-2rem)] sm:w-72 max-w-[288px] bg-white border border-gray-100 rounded-[24px] shadow-2xl py-3 z-[60] animate-in fade-in slide-in-from-top-4 duration-200">
-                <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-gray-50 mb-2 flex items-center gap-3 sm:gap-4">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl overflow-hidden border border-gray-100 shrink-0 bg-gray-50 flex items-center justify-center">
+              <div className="desktop-dropdown pointer-events-auto absolute right-0 top-[calc(100%+10px)] w-[calc(100vw-2rem)] sm:w-auto sm:min-w-[280px] sm:max-w-[340px] bg-white border border-slate-200/90 rounded-2xl shadow-xl py-2 z-[60] animate-in fade-in slide-in-from-top-3 duration-150">
+                <div className="px-4 py-3.5 border-b border-slate-100 mb-1 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl overflow-hidden border border-slate-200/80 shrink-0 bg-slate-50 flex items-center justify-center">
                     {profileImageUrl ? (
                       <img src={profileImageUrl} alt="Profile" className="w-full h-full object-cover" />
                     ) : (
-                      isAdminRole ? <ShieldCheck size={20} className="text-[#D60041]" /> : <User size={20} className="text-gray-400" />
+                      isAdminRole ? <ShieldCheck size={18} className="text-[#D60041]" /> : <User size={18} className="text-slate-500" />
                     )}
                   </div>
-                  <div className="min-w-0">
-                    <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest mb-0.5">{isAdminRole ? "Admin Session" : "Active Account"}</p>
-                    <p className="text-xs sm:text-sm font-bold text-gray-900 truncate">{userEmail}</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] text-slate-500 font-semibold leading-none mb-1">{isAdminRole ? "Admin Session" : "Active Account"}</p>
+                    <p className="text-xs sm:text-[13px] font-semibold text-slate-900 break-all leading-snug">{userEmail}</p>
                   </div>
                 </div>
-                <button type="button" onClick={() => { navigate(isAdminRole ? '/admin/profile' : isHRRole ? '/hr/profile' : '/candidate/profile'); setIsProfileOpen(false); }} className="w-full min-h-[44px] text-left px-4 sm:px-6 py-3 sm:py-3.5 text-sm font-bold text-gray-600 hover:bg-gray-50 hover:text-gray-900 flex items-center space-x-4 transition-all group cursor-pointer touch-manipulation">
-                  <User size={18} className="text-gray-400 group-hover:text-gray-600" /> <span>View Profile</span>
-                </button>
-                <button type="button" onClick={() => { navigate(isAdminRole ? '/admin/settings' : isHRRole ? '/hr/settings' : '/candidate/settings'); setIsProfileOpen(false); }} className="w-full min-h-[44px] text-left px-4 sm:px-6 py-3 sm:py-3.5 text-sm font-bold text-gray-600 hover:bg-gray-50 hover:text-gray-900 flex items-center space-x-4 transition-all group cursor-pointer touch-manipulation">
-                  <Settings size={18} className="text-gray-400 group-hover:text-gray-600" /> <span>Account Settings</span>
-                </button>
-                <button type="button" onClick={handleLogout} className="w-full min-h-[44px] text-left px-4 sm:px-6 py-3 sm:py-3.5 text-sm font-bold text-red-600 hover:bg-red-50 flex items-center space-x-4 transition-all cursor-pointer touch-manipulation">
-                  <LogOut size={18} /> <span>Secure Sign Out</span>
-                </button>
+                <div className="px-1.5 space-y-0.5">
+                  <button type="button" onClick={() => { navigate(isAdminRole ? '/admin/profile' : isHRRole ? '/hr/profile' : '/candidate/profile'); setIsProfileOpen(false); }} className="w-full min-h-[42px] text-left px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-950 flex items-center gap-3 transition-colors group cursor-pointer touch-manipulation">
+                    <User size={16} className="text-slate-400 group-hover:text-slate-700 shrink-0" /> <span>View Profile</span>
+                  </button>
+                  <button type="button" onClick={() => { navigate(isAdminRole ? '/admin/settings' : isHRRole ? '/hr/settings' : '/candidate/settings'); setIsProfileOpen(false); }} className="w-full min-h-[42px] text-left px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-950 flex items-center gap-3 transition-colors group cursor-pointer touch-manipulation">
+                    <Settings size={16} className="text-slate-400 group-hover:text-slate-700 shrink-0" /> <span>Account Settings</span>
+                  </button>
+                </div>
+                <div className="mt-1.5 pt-1.5 border-t border-slate-100 px-1.5">
+                  <button type="button" onClick={handleLogout} className="w-full min-h-[42px] text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-3 transition-colors cursor-pointer touch-manipulation">
+                    <LogOut size={16} className="shrink-0" /> <span>Secure Sign Out</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -951,7 +955,8 @@ const Header: React.FC = () => {
                         </div>
                       ) : (
                         notifications.slice(0, 8).map((n) => {
-                          const isLong = isLongMessage(n.desc);
+                          const rawMobileDesc = n.desc || n.message || '';
+                          const { preview: mobilePreview, isLong } = buildCleanTextPreview(rawMobileDesc, 95);
                           const isExpanded = !!mobileExpandedIds[n.id];
 
                           return (
@@ -972,12 +977,12 @@ const Header: React.FC = () => {
                                 } ${isExpanded ? 'ring-1 ring-[#D60041]/20 bg-rose-50/20' : ''}`}
                             >
                               <div className="flex items-start justify-between gap-1.5 mb-1">
-                                <p className={`text-xs ${isExpanded ? 'break-words' : 'truncate'} ${!n.read ? 'font-black text-gray-900' : 'font-bold text-gray-700'}`}>
+                                <p className={`text-xs leading-snug break-words ${!n.read ? 'font-semibold text-gray-900' : 'font-semibold text-gray-700'}`}>
                                   {n.title}
                                 </p>
                                 <div className="flex items-center gap-1 shrink-0 ml-1">
                                   {n.tag && (
-                                    <span className={`text-[8px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider ${n.tagColor}`}>
+                                    <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded ${n.tagColor}`}>
                                       {n.tag}
                                     </span>
                                   )}
@@ -999,51 +1004,30 @@ const Header: React.FC = () => {
                                   )}
                                 </div>
                               </div>
-                              <p className={`text-[11px] text-gray-600 leading-relaxed mb-1.5 ${isExpanded ? 'whitespace-pre-wrap break-words text-gray-900' : 'line-clamp-2'
-                                }`}>
-                                {n.desc}
-                              </p>
-                              {isLong && (
-                                <div className="flex items-center justify-between gap-2 mb-2 pt-1 border-t border-gray-100/80">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      toggleMobileExpand(n.id);
-                                    }}
-                                    className="inline-flex items-center gap-1 text-[10px] font-bold text-[#D60041] hover:underline cursor-pointer"
-                                  >
-                                    {isExpanded ? (
-                                      <>
-                                        <ChevronUp size={11} />
-                                        <span>Show less</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <ChevronDown size={11} />
-                                        <span>Show more</span>
-                                      </>
-                                    )}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setSelectedMobileNotif(n);
-                                    }}
-                                    className="inline-flex items-center gap-1 text-[9px] font-bold text-gray-600 hover:text-[#D60041] bg-gray-100 hover:bg-rose-50 border border-gray-200/60 px-1.5 py-0.5 rounded cursor-pointer"
-                                  >
-                                    <Maximize2 size={9} />
-                                    <span>Enlarge</span>
-                                  </button>
-                                </div>
+                              {rawMobileDesc && (
+                                <p className={`text-[11px] leading-relaxed mb-1.5 break-words whitespace-pre-line ${isExpanded ? 'text-gray-900' : 'text-gray-600'}`}>
+                                  {isExpanded || !isLong ? rawMobileDesc : mobilePreview}
+                                  {isLong && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        toggleMobileExpand(n.id);
+                                      }}
+                                      className="inline-flex items-center gap-0.5 ml-1.5 text-[11px] font-semibold text-[#D60041] hover:underline cursor-pointer align-baseline"
+                                    >
+                                      <span>{isExpanded ? 'Show less' : 'See more'}</span>
+                                      {isExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+                                    </button>
+                                  )}
+                                </p>
                               )}
-                              <div className="flex items-center justify-between gap-2 pt-1 border-t border-gray-100/80 text-[10px]">
-                                <div className="flex items-center gap-1 text-gray-600 font-semibold truncate" title={`Created: ${n.fullDateTime || n.displayDateTime}`}>
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-gray-100/80 text-[10px]">
+                                <div className="flex items-center gap-1 text-gray-600 font-medium" title={`Created: ${n.fullDateTime || n.displayDateTime}`}>
                                   <Clock size={10} className="text-[#D60041] shrink-0" />
-                                  <span className="truncate">{n.displayDateTime || n.time}</span>
+                                  <span>{n.displayDateTime || n.time}</span>
                                 </div>
-                                <span className="text-[9px] font-bold text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded-full shrink-0">
+                                <span className="text-[10px] font-semibold text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded-full shrink-0">
                                   {n.relativeTime || n.time}
                                 </span>
                               </div>
@@ -1125,8 +1109,8 @@ const Header: React.FC = () => {
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-[#D60041] block">{userRole} Portal</span>
-                      <p className="text-xs font-bold text-gray-900 truncate">{userEmail}</p>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#D60041] block">{userRole} Portal</span>
+                      <p className="text-xs font-semibold text-gray-900 break-all leading-snug">{userEmail}</p>
                     </div>
                   </div>
 
