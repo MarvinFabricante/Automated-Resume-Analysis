@@ -2,7 +2,7 @@ import InterviewVenueFields, { emptyInterviewVenue, getInterviewVenueError, vali
 import { useGetInterviewDefaultsQuery } from '../../../redux/api/apiSlice';
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useDrawerScrollLock } from '../../../hooks/useDrawerScrollLock';
+import { useDrawerScrollLock, useDrawerTransition } from '../../../hooks/useDrawerScrollLock';
 import {
   Calendar,
   Check,
@@ -41,10 +41,19 @@ interface FormDataState {
   selectedSlot: any;
 }
 
-const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen, onClose, candidate, onScheduled }) => {
+const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen, onClose, candidate: incomingCandidate, onScheduled }) => {
   const backdropRef = useRef<HTMLDivElement>(null);
+  const lastCandidateRef = useRef<any>(incomingCandidate);
+  if (incomingCandidate) {
+    lastCandidateRef.current = incomingCandidate;
+  }
+  const candidate = incomingCandidate || lastCandidateRef.current;
+  const isDrawerOpen = Boolean(isOpen && incomingCandidate);
+  const { shouldRender, isVisible } = useDrawerTransition(isDrawerOpen, 300);
+
   useDrawerScrollLock({
-    isOpen: isOpen && Boolean(candidate),
+    isOpen: isDrawerOpen,
+    isRendered: shouldRender,
     backdropRef,
     onEscape: onClose,
   });
@@ -162,6 +171,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
   const todayISO = toLocalDateString(new Date());
 
   useEffect(() => {
+    if (!isOpen) return;
     if (!formData.date || !isWeekday(formData.date)) {
       return;
     }
@@ -184,9 +194,9 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [formData.date, selectedInterviewerId, getSlots]);
+  }, [isOpen, formData.date, selectedInterviewerId, getSlots]);
 
-  if (!isOpen || !candidate) return null;
+  if (!shouldRender || !candidate) return null;
 
   const candidateEmail = (candidate?.candidate_email || candidate?.email || '').toLowerCase().trim();
   const candidateAppId = candidate?.id || candidate?.job_application_id || candidate?.application_id;
@@ -330,18 +340,26 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
   };
 
   const drawerMarkup = (
-    <div className="fixed inset-0 z-[60] flex justify-end overflow-hidden overscroll-none">
+    <div
+      className={`fixed inset-0 z-[60] flex justify-end overflow-hidden overscroll-none ${
+        isVisible ? 'pointer-events-auto' : 'pointer-events-none'
+      }`}
+    >
       <div
         ref={backdropRef}
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] transition-opacity touch-none overscroll-none"
+        className={`fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] transition-opacity duration-300 ease-out touch-none overscroll-none ${
+          isVisible ? 'opacity-100' : 'opacity-0'
+        }`}
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={`Schedule interview for ${candidate?.name || 'candidate'}`}
-        className="relative z-10 w-full max-w-[920px] h-full bg-white shadow-[-16px_0_48px_rgba(15,23,42,0.16)] border-l border-slate-200/90 flex flex-col overflow-hidden overscroll-contain animate-in slide-in-from-right duration-200"
+        className={`relative z-10 w-full max-w-[920px] h-full bg-white shadow-[-16px_0_48px_rgba(15,23,42,0.16)] border-l border-slate-200/90 flex flex-col overflow-hidden overscroll-contain transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+          isVisible ? 'translate-x-0' : 'translate-x-full'
+        }`}
       >
         <header className="px-5 sm:px-6 py-4 border-b border-slate-200/80 flex justify-between items-start gap-4 bg-white shrink-0">
           <div className="min-w-0">

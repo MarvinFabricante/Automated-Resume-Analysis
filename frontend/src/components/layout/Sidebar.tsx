@@ -239,7 +239,7 @@ const Sidebar: React.FC = () => {
         data-hr-theme="true"
         data-role-theme={isAdminRole ? 'admin' : isHR ? 'hr' : isCandidateRole ? 'candidate' : 'guest'}
         className={`
-          desktop-sidebar flex flex-col relative ${styles.sidebarRoot}
+          desktop-sidebar flex flex-col ${styles.sidebarRoot}
           transition-[width,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
           /* Mobile Drawer */
           fixed top-0 bottom-0 left-0 z-[60]
@@ -247,7 +247,7 @@ const Sidebar: React.FC = () => {
           /* Tablet and Desktop Docked Sticky Sidebar */
           md:sticky md:top-[73px] md:bottom-auto md:left-auto md:self-start md:h-[calc(100vh-73px)] md:z-40
           md:translate-x-0 md:shrink-0
-          ${isSidebarOpen ? 'md:w-64' : 'md:w-20'}
+          ${isSidebarOpen ? 'md:w-64' : 'md:w-[72px]'}
         `}
       >
         {/* FLOATING ANIMATED DESKTOP COLLAPSE / EXPAND BUTTON */}
@@ -304,7 +304,7 @@ const Sidebar: React.FC = () => {
             <div key={sIdx} className="space-y-1.5">
               {isSidebarOpen ? (
                 <div className="px-2.5 pt-1 pb-1">
-                  <p data-slot="section-label" className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                  <p data-slot="section-label" className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                     {section.title}
                   </p>
                 </div>
@@ -314,9 +314,15 @@ const Sidebar: React.FC = () => {
                 </div>
               )}
 
-              <nav className="space-y-1.5">
+              <nav className="space-y-1">
                 {section.items.map((item, index) => {
-                  const isActive = location.pathname === item.path;
+                  const pathname = location.pathname || '';
+                  const isActive =
+                    pathname === item.path ||
+                    (item.path === '/hr/screeningportal' && pathname.startsWith('/hr/screening')) ||
+                    (item.path === '/hr/applicants' && pathname.startsWith('/hr/applicant')) ||
+                    (item.path === '/hr/jobs' && pathname.startsWith('/hr/jobs/')) ||
+                    (item.path === '/admin/jobmanagement' && pathname.startsWith('/admin/jobmanagement'));
 
                   if (isSidebarOpen) {
                     return (
@@ -345,12 +351,12 @@ const Sidebar: React.FC = () => {
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           {item.hasUnreadDot && (
-                            <span data-slot="unread-dot" className="w-2 h-2 rounded-full animate-pulse" aria-label="Unread messages" />
+                            <span data-slot="unread-dot" className="w-2 h-2 rounded-full" aria-label="Unread messages" />
                           )}
                           {item.badge && (
                             <span
                               data-slot="nav-badge"
-                              className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
+                              className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full"
                             >
                               {item.badge}
                             </span>
@@ -376,7 +382,7 @@ const Sidebar: React.FC = () => {
                         data-collapsed-item="true"
                         data-active={isActive ? 'true' : undefined}
                         aria-current={isActive ? 'page' : undefined}
-                        className="w-11 h-11 flex items-center justify-center rounded-xl transition-all duration-150 relative cursor-pointer"
+                        className="w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-150 relative cursor-pointer"
                         aria-label={item.label}
                         title={item.label}
                       >
@@ -387,7 +393,7 @@ const Sidebar: React.FC = () => {
                           {item.icon}
                         </span>
                         {item.badge && (
-                          <span data-slot="unread-dot" className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#D10043] rounded-full border-2 border-[#0f172a] animate-pulse" />
+                          <span data-slot="unread-dot" className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#D10043] rounded-full border-2 border-[#0f172a]" />
                         )}
                       </button>
 
@@ -395,7 +401,7 @@ const Sidebar: React.FC = () => {
                       <div className="absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-xl whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none z-50 flex items-center gap-2 border border-slate-700/80">
                         <span>{item.label}</span>
                         {item.badge && (
-                          <span className="bg-[#D60041] text-white text-[9px] px-1.5 py-0.5 rounded-full font-black uppercase tracking-wider">
+                          <span className="bg-[#D10043] text-white text-[10px] px-1.5 py-0.5 rounded-full font-semibold uppercase tracking-wider">
                             {item.badge}
                           </span>
                         )}
@@ -495,15 +501,15 @@ const Sidebar: React.FC = () => {
         {/* FOOTER SECTION */}
         <div data-slot="sidebar-footer" className="p-3 border-t border-slate-800/80 shrink-0">
           {isSidebarOpen ? (
-            <div data-slot="footer-card" className="rounded-2xl p-3 space-y-2.5">
+            <div data-slot="footer-card" className="rounded-xl p-3 space-y-2.5">
               <div className="flex items-center justify-between px-1">
                 <div className="flex items-center space-x-2 min-w-0">
-                  <div data-slot="footer-dot" className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                  <span data-slot="footer-title" className="text-[11px] font-bold truncate">
+                  <div data-slot="footer-dot" className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                  <span data-slot="footer-title" className="text-xs font-semibold truncate">
                     {isHR ? 'Recruitment Workspace' : isAdminRole ? 'Admin Control Center' : isCandidateRole ? 'Candidate Portal' : 'Recruitment System'}
                   </span>
                 </div>
-                <span data-slot="footer-badge" className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border shrink-0">
+                <span data-slot="footer-badge" className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md border shrink-0">
                   {isHR ? 'HR' : isAdminRole ? 'ADMIN' : isCandidateRole ? 'CAREERS' : 'ONLINE'}
                 </span>
               </div>
@@ -528,7 +534,7 @@ const Sidebar: React.FC = () => {
                   type="button"
                   onClick={handleLogout}
                   data-slot="sign-out"
-                  className="w-full flex items-center justify-center space-x-2 py-2 px-3 rounded-xl text-xs font-bold cursor-pointer active:scale-98"
+                  className="w-full flex items-center justify-center space-x-2 py-2 px-3 rounded-xl text-xs font-semibold cursor-pointer active:scale-98"
                   title="Secure Sign Out"
                 >
                   <LogOut size={14} />
