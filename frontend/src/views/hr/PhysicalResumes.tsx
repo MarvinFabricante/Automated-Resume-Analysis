@@ -169,8 +169,10 @@ const PhysicalResumes: React.FC = () => {
   const statusColor = (status: string) => {
     switch ((status || '').toUpperCase()) {
       case 'RECEIVED':
+      case 'SUBMITTED':
         return 'bg-blue-50 text-blue-700 border-blue-200';
       case 'UNDER_REVIEW':
+      case 'UNDER REVIEW':
         return 'bg-amber-50 text-amber-700 border-amber-200';
       case 'SHORTLISTED':
         return 'bg-purple-50 text-purple-700 border-purple-200';
@@ -312,7 +314,7 @@ const PhysicalResumes: React.FC = () => {
                 </div>
                 <div className="min-w-0">
                   <p className="text-lg sm:text-2xl font-semibold text-slate-900 leading-tight">
-                    {(statsData?.status_counts?.SHORTLISTED ?? 0) + (statsData?.status_counts?.UNDER_REVIEW ?? 0)}
+                    {(statsData?.status_counts?.SHORTLISTED ?? 0) + (statsData?.status_counts?.UNDER_REVIEW ?? 0) + (statsData?.status_counts?.['UNDER REVIEW'] ?? 0)}
                   </p>
                   <p className="text-xs sm:text-xs font-semibold text-slate-400 uppercase tracking-wider mt-0.5 truncate">
                     In Review / Shortlist
@@ -326,7 +328,7 @@ const PhysicalResumes: React.FC = () => {
                 </div>
                 <div className="min-w-0">
                   <p className="text-lg sm:text-2xl font-semibold text-slate-900 leading-tight">
-                    {statsData?.status_counts?.RECEIVED ?? 0}
+                    {(statsData?.status_counts?.RECEIVED ?? 0) + (statsData?.status_counts?.SUBMITTED ?? 0)}
                   </p>
                   <p className="text-xs sm:text-xs font-semibold text-slate-400 uppercase tracking-wider mt-0.5 truncate">
                     Unreviewed / New

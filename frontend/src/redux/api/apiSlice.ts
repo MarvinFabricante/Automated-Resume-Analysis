@@ -1100,7 +1100,7 @@ export const apiSlice = createApi({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: ['PhysicalResumes', 'Applications', 'Candidates'],
+      invalidatesTags: ['PhysicalResumes', 'Applications', 'Candidates', 'Dashboard', 'Shortlists', 'Jobs'],
     }),
 
     deletePhysicalResume: builder.mutation<any, number | string>({

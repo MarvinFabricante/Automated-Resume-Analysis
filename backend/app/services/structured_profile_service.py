@@ -31,7 +31,11 @@ from app.models.applicant_profile import ApplicantProfile
 from app.models.candidate import Candidate
 from app.models.user import User
 from app.services import consent_service, gemini_service, resume_ownership_service
-from app.utils.file_validator import validate_file_content
+from app.utils.file_validator import (
+    MAX_RESUME_FILE_BYTES,
+    validate_file_content,
+    validate_resume_file_size,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -362,7 +366,7 @@ async def toggle_saved_job(db: AsyncSession, user_id: int, job_id: str, save: bo
     return current
 
 
-def _render_pdf_pages_as_base64_jpegs(file_bytes: bytes, max_pages: int = 3) -> List[str]:
+def _render_pdf_pages_as_base64_jpegs(file_bytes: bytes, max_pages: int = 5) -> List[str]:
     images: List[str] = []
     try:
         import fitz  # PyMuPDF
@@ -415,10 +419,16 @@ async def upload_supporting_document(
 ) -> Dict[str, Any]:
     file_bytes = await file.read()
     orig_name = file.filename or "document.pdf"
-    if len(file_bytes) == 0:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The uploaded file is empty.")
-    if len(file_bytes) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="File exceeds 10 MB limit.")
+    size_ok, size_err = validate_resume_file_size(file_bytes, MAX_RESUME_FILE_BYTES)
+    if not size_ok:
+        raise HTTPException(
+            status_code=(
+                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
+                if len(file_bytes) > MAX_RESUME_FILE_BYTES
+                else status.HTTP_400_BAD_REQUEST
+            ),
+            detail=size_err,
+        )
 
     is_valid, err = validate_file_content(file_bytes, orig_name)
     if not is_valid:
@@ -507,12 +517,15 @@ async def autofill_profile_from_resume(
         )
 
     file_bytes = await file.read()
-    if len(file_bytes) == 0:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The uploaded file appears empty.")
-    if len(file_bytes) > 10 * 1024 * 1024:
+    size_ok, size_err = validate_resume_file_size(file_bytes, MAX_RESUME_FILE_BYTES)
+    if not size_ok:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="Resume must be 10 MB or smaller.",
+            status_code=(
+                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
+                if len(file_bytes) > MAX_RESUME_FILE_BYTES
+                else status.HTTP_400_BAD_REQUEST
+            ),
+            detail=size_err,
         )
 
     is_valid, err = validate_file_content(file_bytes, orig_name)
@@ -521,16 +534,33 @@ async def autofill_profile_from_resume(
 
     # Extract raw text BEFORE storing the file so unverified or mismatched resumes
     # are never persisted to storage or attached to the candidate's HR-visible profile.
+    # For PDFs (<= 10 MB, ANY page count including >10 pages), detect page count and pass native
+    # PDF bytes directly to Gemini when text is sparse/scanned so Gemini reads ALL pages accurately!
     tmp_dir = tempfile.mkdtemp()
     tmp_path = os.path.join(tmp_dir, f"resume.{file_ext}")
     raw_text = ""
     page_images: List[str] = []
+    pdf_page_count: Optional[int] = None
+    attach_pdf_bytes: Optional[bytes] = None
     try:
         with open(tmp_path, "wb") as f:
             f.write(file_bytes)
+        if file_ext == "pdf":
+            try:
+                import fitz
+                _doc = fitz.open(stream=file_bytes, filetype="pdf")
+                pdf_page_count = len(_doc)
+                _doc.close()
+            except Exception:
+                pdf_page_count = None
         raw_text = await asyncio.to_thread(_extract_raw_text_safe, tmp_path, file_ext)
-        if file_ext == "pdf" and len(raw_text) < 40:
-            page_images = await asyncio.to_thread(_render_pdf_pages_as_base64_jpegs, file_bytes, 3)
+        if file_ext == "pdf":
+            avg_chars_per_page = (len(raw_text) / max(1, pdf_page_count)) if pdf_page_count else len(raw_text)
+            if len(raw_text) < 250 or avg_chars_per_page < 120:
+                # Native PDF inlineData lets Gemini inspect ALL pages (even >10-page scanned CVs)
+                attach_pdf_bytes = file_bytes
+                if len(raw_text) < 40:
+                    page_images = await asyncio.to_thread(_render_pdf_pages_as_base64_jpegs, file_bytes, 5)
     finally:
         try:
             if os.path.exists(tmp_path):
@@ -567,6 +597,8 @@ async def autofill_profile_from_resume(
         raw_text,
         filename=orig_name,
         page_images_b64=page_images or None,
+        pdf_bytes=attach_pdf_bytes,
+        page_count=pdf_page_count,
     )
 
     if not task_res.ok or not isinstance(task_res.data, dict):

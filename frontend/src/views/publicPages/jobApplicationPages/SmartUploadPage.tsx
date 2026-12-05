@@ -139,7 +139,8 @@ const SmartUploadPage: React.FC = () => {
       }
 
       if (selectedFile.size > 10 * 1024 * 1024) {
-        const msg = "File size exceeds 10MB limit. Please upload a smaller document.";
+        const actualMb = (selectedFile.size / (1024 * 1024)).toFixed(2);
+        const msg = `File size (${actualMb} MB) exceeds the 10 MB maximum limit. Resumes or CVs larger than 10 MB cannot be accepted.`;
         setUploadError(msg);
         alert(msg);
         return;
@@ -236,7 +237,7 @@ const SmartUploadPage: React.FC = () => {
       setUploadError(formattedMsg);
       alert(formattedMsg);
       const status = error?.response?.status;
-      if (status === 400 || status === 415 || status === 422) {
+      if (status === 400 || status === 413 || status === 415 || status === 422) {
         setFile(null);
         setExtractedData(null);
         setIsComplete(false);
@@ -371,7 +372,7 @@ const SmartUploadPage: React.FC = () => {
                 <button className="inline-flex items-center bg-slate-900 text-white px-10 py-4 rounded-2xl font-bold text-base hover:bg-[#D60041] transition-all shadow-xl shadow-slate-200 hover:shadow-pink-200 hover:-translate-y-1 active:scale-95">
                   Select Document
                 </button>
-                <p className="mt-8 text-xs text-slate-400 font-bold uppercase tracking-widest">Supported formats: PDF, DOCX, TXT (Max 10MB)</p>
+                <p className="mt-8 text-xs text-slate-400 font-bold uppercase tracking-widest">Supported formats: PDF, DOCX, DOC, TXT • Multi-page Resumes/CVs supported (Max 10 MB)</p>
               </div>
             ) : (
               <div className="max-w-3xl mx-auto space-y-8">

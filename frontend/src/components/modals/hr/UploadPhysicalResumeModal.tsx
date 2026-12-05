@@ -151,7 +151,9 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      setErrorMessage(`File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). The maximum allowed size is 10 MB.`);
+      setErrorMessage(
+        `File size (${(file.size / (1024 * 1024)).toFixed(2)} MB) exceeds the 10 MB maximum limit. Resumes or CVs larger than 10 MB cannot be accepted.`
+      );
       return;
     }
 
@@ -506,7 +508,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
               <div>
                 <h4 className="text-sm sm:text-base font-semibold text-slate-900">Step 1: Choose Resume File</h4>
                 <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  Attach a PDF, Word document (.docx), or plain text (.txt) file up to 10 MB.
+                  Attach a PDF, Word document (.docx/.doc), or plain text (.txt) resume/CV — multi-page CVs (&gt;10 pages) are supported up to 10 MB max.
                 </p>
               </div>
 
@@ -575,7 +577,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                         Drag and drop your resume here, or <span className="text-[#D10043] underline">browse files</span>
                       </p>
                       <p className="text-xs text-slate-400 font-medium mt-1">
-                        Supports PDF, DOCX, and TXT files up to 10 MB
+                        Supports PDF, DOCX, DOC, and TXT • Multi-page CVs supported (Max 10 MB)
                       </p>
                     </div>
                   </div>

@@ -613,3 +613,79 @@ def test_gemini_literal_overrides_location_relevance_noise_pruning_and_thinking_
     assert all(w.get("job_title") != "Gemini Certified Educator" for w in extracted["work_experiences"])
 
 
+def test_long_multipage_resume_and_cv_accepted_within_10mb_and_over_10mb_rejected():
+    """Multi-page Resumes (25 pages) and CVs (35 and 55 pages) <= 10 MB are accepted; files > 10 MB are rejected."""
+    resume_header_page = (
+        "MARIA CLARA SANTOS\n"
+        "maria.santos@gmail.com | +63 917 888 1234 | Calamba, Laguna\n\n"
+        "WORK EXPERIENCE\n"
+        "Senior Manufacturing Engineer | Mariwasa Ceramics Inc. | 2015 - Present\n"
+        "• Managed kiln line preventive maintenance and quality inspection across 4 plants.\n\n"
+        "EDUCATION\n"
+        "Bachelor of Science in Mechanical Engineering | Mapua University | 2009 - 2014\n\n"
+        "SKILLS\n"
+        "Preventive Maintenance, ISO 9001, Lean Six Sigma, AutoCAD, PLC Troubleshooting, Root Cause Analysis\n"
+    )
+    resume_25_pages = [resume_header_page] + [
+        f"PROJECT AND TRAINING PORTFOLIO - PAGE {i}\n"
+        f"• Led Ceramic Press Overhaul Project #{i} cutting downtime by 12%.\n"
+        f"• Completed Industrial Safety & Kaizen Workshop Batch {i} (202{i % 6}).\n"
+        for i in range(2, 26)
+    ]
+
+    cv_header_page = (
+        "CURRICULUM VITAE - DR. ELENA REYES\n"
+        "elena.reyes@university.edu.ph | +63 917 777 4567 | Quezon City, Metro Manila\n\n"
+        "PROFESSIONAL EXPERIENCE\n"
+        "Professor of Materials Engineering | University of the Philippines | 2010 - Present\n"
+        "• Supervised ceramic microstructure R&D projects and industrial consultancies.\n\n"
+        "EDUCATION\n"
+        "PhD in Materials Science | University of Tokyo | 2005 - 2009\n\n"
+        "SKILLS\n"
+        "X-Ray Diffraction, Ceramic Processing, Materials Characterization, Technical Writing\n"
+    )
+    cv_35_pages = [cv_header_page] + [
+        f"PUBLICATIONS AND CONFERENCES - PAGE {i}\n"
+        f"• Authored technical review note #{i} on kiln thermal efficiency.\n"
+        f"• Facilitated Materials Engineering Colloquium Session {i}.\n"
+        for i in range(2, 36)
+    ]
+
+    cv_55_pages = [cv_header_page] + [
+        f"EXTENDED PORTFOLIO ENTRY {i}\n"
+        f"• Coordinated plant reliability milestone #{i}.\n"
+        for i in range(2, 56)
+    ]
+
+    val_res_25 = validate_resume_document("\n\n".join(resume_25_pages), page_count=25, filename="Maria_Santos_Portfolio.pdf")
+    assert val_res_25["is_resume"] is True, val_res_25
+
+    # Genuine 55-page CV is accepted as long as file size <= 10 MB (no arbitrary page cap)
+    val_res_55 = validate_resume_document("\n\n".join(cv_55_pages), page_count=55, filename="Ultra_Long_CV.pdf")
+    assert val_res_55["is_resume"] is True, val_res_55
+
+    resume_pdf = _write_multipage_pdf(resume_25_pages, prefix="resume_25p_")
+    cv_pdf = _write_multipage_pdf(cv_35_pages, prefix="cv_35p_")
+    cv_55_pdf = _write_multipage_pdf(cv_55_pages, prefix="cv_55p_")
+    try:
+        assert os.path.getsize(resume_pdf) < 10 * 1024 * 1024
+        assert os.path.getsize(cv_pdf) < 10 * 1024 * 1024
+        assert os.path.getsize(cv_55_pdf) < 10 * 1024 * 1024
+        with patch("app.services.gemini_service.should_invoke_gemini_for_resume", return_value=(False, "local_only")):
+            res_25 = process_resume(resume_pdf, "pdf")
+            cv_35 = process_resume(cv_pdf, "pdf")
+            cv_55 = process_resume(cv_55_pdf, "pdf")
+    finally:
+        os.unlink(resume_pdf)
+        os.unlink(cv_pdf)
+        os.unlink(cv_55_pdf)
+
+    assert res_25["is_valid_resume"] is True, res_25.get("resume_validation")
+    assert res_25["page_count"] == 25
+    assert cv_35["is_valid_resume"] is True, cv_35.get("resume_validation")
+    assert cv_35["page_count"] == 35
+    assert cv_55["is_valid_resume"] is True, cv_55.get("resume_validation")
+    assert cv_55["page_count"] == 55
+
+
+

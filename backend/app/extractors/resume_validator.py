@@ -1303,32 +1303,50 @@ _ACADEMIC_CV_PROFILE_ID_RE = re.compile(
     re.IGNORECASE,
 )
 
+# No hard page-count ceiling for genuine resumes/CVs — any page count (>10 pages, 20+, 50+, etc.)
+# is accepted as long as the file size stays within the strict 10 MB limit (MAX_RESUME_FILE_BYTES)
+# and the content is verified as a genuine Resume / CV / Biodata (not a thesis, manual, or blank scan).
+MAX_RESUME_CV_PAGES = None
+MAX_RESUME_CV_WORDS = None
+
+_LONG_RESUME_SECTION_RE = re.compile(
+    r"^\s*(?:education(?:al\s+(?:background|attainment))?|work\s+experience|professional\s+experience|"
+    r"employment\s+history|experience|skills|technical\s+skills|core\s+competencies|"
+    r"certifications?(?:\s+and\s+(?:licenses?|trainings?))?|objective|career\s+objective|"
+    r"(?:professional\s+)?summary|qualifications|trainings?(?:\s+and\s+seminars?)?|seminars?|projects?|"
+    r"publications?|research(?:\s+experience)?|teaching(?:\s+experience)?|awards?(?:\s+and\s+honors?)?)\s*[:\-–—]?\s*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
 
 def _looks_like_explicit_long_cv(text: str, page_count: Optional[int], filename: Optional[str] = None) -> bool:
     """
-    Allow comprehensive genuine academic/executive CVs up to 20 pages while still
-    fast-rejecting blank scans, 15+ page thesis manuscripts, and user manuals.
+    Allow comprehensive genuine resumes and CVs of ANY page count (including >10, 25, 50+ pages
+    within the 10 MB file size limit) while still fast-rejecting blank scans, thesis manuscripts,
+    and user manuals.
     """
-    if not isinstance(page_count, int) or page_count > 20:
+    if not isinstance(page_count, int) or page_count < 1:
         return False
     stripped = (text or "").strip()
-    if len(stripped) < 150:
+    if len(stripped) < 120:
         return False
     if _THESIS_UNMISTAKABLE_BOILERPLATE_RE.search(stripped) or _CHAPTER_HEADING_RE.search(stripped):
         return False
-    top_chunk = stripped[:2400]
-    if re.search(r"\b(?:table\s+of\s+contents|user(?:'?s)?\s+manual|operations\s+manual|software\s+requirements?\s+specification)\b", top_chunk, re.IGNORECASE):
+    top_chunk = stripped[:12000]
+    if re.search(r"\b(?:table\s+of\s+contents|user(?:'?s)?\s+manual|operations\s+manual|software\s+requirements?\s+specification)\b", top_chunk[:4000], re.IGNORECASE):
         return False
+    heading_hits = {m.group(0).strip().lower() for m in _LONG_RESUME_SECTION_RE.finditer(top_chunk)}
     has_cv_marker = bool(
-        re.search(r"\b(?:curriculum\s+vitae|c\.?\s*v\.?|personal\s+data\s+sheet|csc\s+form\s+212)\b", top_chunk, re.IGNORECASE)
-        or (filename and re.search(r"\b(?:cv|curriculum[\s_\-]?vitae)\b", filename, re.IGNORECASE))
+        re.search(r"\b(?:curriculum\s+vitae|c\.?\s*v\.?|r[eé]sum[eé]|biodata|personal\s+data\s+sheet|csc\s+form\s+212)\b", top_chunk, re.IGNORECASE)
+        or (filename and re.search(r"\b(?:cv|curriculum[\s_\-]?vitae|r[eé]sum[eé]|biodata|pds)\b", filename, re.IGNORECASE))
+        or len(heading_hits) >= 2
         or (
             re.search(r"^\s*(?:education|work\s+experience|professional\s+experience|objective)\s*$", top_chunk, re.IGNORECASE | re.MULTILINE)
-            and (_ACADEMIC_CV_PROFILE_ID_RE.search(top_chunk) or re.search(r"^\s*(?:work\s+experience|professional\s+experience)\s*$", top_chunk, re.IGNORECASE | re.MULTILINE))
+            and _ACADEMIC_CV_PROFILE_ID_RE.search(top_chunk)
         )
     )
     has_contact = bool(_EMAIL_RE.search(top_chunk) or _PHONE_RE.search(top_chunk))
-    return has_cv_marker and has_contact
+    return has_cv_marker and (has_contact or len(heading_hits) >= 3)
 
 
 def validate_resume_document(
@@ -1384,23 +1402,37 @@ def validate_resume_document(
     if page_count is None and isinstance(signals.get("page_count"), int):
         page_count = signals["page_count"]
 
-    # ── Hard Gate 2: Extreme page count even before text length check (e.g. 50-page scanned thesis) ──
-    # Allow explicit genuine CVs up to 20 pages (academic/executive CVs with publications & seminars).
-    if isinstance(page_count, int) and page_count >= 15 and not _looks_like_explicit_long_cv(text, page_count, filename):
+    # ── Hard Gate 2: Long non-resume/blank manuscript pre-gate ──
+    # Genuine multi-page resumes and CVs of ANY page count (within the 10 MB file size limit)
+    # proceed to full structural scoring & Gemini verification. Only fast-reject unmistakable
+    # 15+ page thesis manuscripts or completely empty (textless, imageless) 15+ page PDFs here.
+    has_thesis_or_chapter_markers = bool(
+        _THESIS_UNMISTAKABLE_BOILERPLATE_RE.search(text) or _CHAPTER_HEADING_RE.search(text)
+    )
+    is_empty_long_doc_without_images = (
+        (alpha_word_count < 18 or len(text) < 90)
+        and not signals.get("has_images_only")
+    )
+    if (
+        isinstance(page_count, int)
+        and page_count >= 15
+        and not _looks_like_explicit_long_cv(text, page_count, filename)
+        and (has_thesis_or_chapter_markers or is_empty_long_doc_without_images)
+    ):
+        is_thesis = bool(_THESIS_UNMISTAKABLE_BOILERPLATE_RE.search(text))
+        det_type = "academic_paper" if has_thesis_or_chapter_markers else "manual_or_guide"
+        r_code = "detected_thesis_manuscript" if is_thesis else "document_too_long"
         return {
             "is_resume": False,
             "confidence": 0.99,
             "score": -12.0,
             "positive_score": 0.0,
             "negative_score": 12.0,
-            "detected_document_type": "academic_paper" if _THESIS_UNMISTAKABLE_BOILERPLATE_RE.search(text) or _CHAPTER_HEADING_RE.search(text) else "manual_or_guide",
-            "reason_code": "detected_thesis_manuscript" if _THESIS_UNMISTAKABLE_BOILERPLATE_RE.search(text) else "document_too_long",
-            "message": _build_rejection_message(
-                "academic_paper" if _THESIS_UNMISTAKABLE_BOILERPLATE_RE.search(text) else "manual_or_guide",
-                "detected_thesis_manuscript" if _THESIS_UNMISTAKABLE_BOILERPLATE_RE.search(text) else "document_too_long",
-            ),
+            "detected_document_type": det_type,
+            "reason_code": r_code,
+            "message": _build_rejection_message(det_type, r_code),
             "positive_signals": [],
-            "negative_signals": [f"excessive_pages_hard_limit({page_count})(+12.0)"],
+            "negative_signals": [f"excessive_pages_non_resume({page_count})(+12.0)"],
             "metrics": {"word_count": word_count, "alpha_word_count": alpha_word_count, "page_count": page_count},
         }
 
@@ -1611,12 +1643,11 @@ def validate_resume_document(
 
     # Strong resume / CV body indicator: prevents legitimate job-duty or publication mentions
     # inside Experience/Skills/Projects/Publications from triggering standalone non-resume vetoes.
+    # No arbitrary page-count or word-count cap: genuine >10-page CVs under 10 MB retain full protection.
     has_strong_resume_body = (
         len(core_headings) >= 2
         and (has_personal_email or has_phone or valid_name)
         and not academic_analysis["has_embedded_cv_appendix"]
-        and (page_count is None or page_count <= (20 if is_explicit_cv else 10))
-        and word_count < (9500 if is_explicit_cv else 5500)
     )
 
     # Academic bibliography / DOI citations should NOT penalize genuine academic/research CVs
@@ -1746,29 +1777,38 @@ def validate_resume_document(
             category_scores["misc_non_resume"] = category_scores.get("misc_non_resume", 0.0) + 7.5
             negative_signals.append(f"misc_non_resume:source_code_or_data({code_lines}/{len(lines)})(+7.5)")
 
-    # Excessive length / page count penalty (allow legitimate multi-page resumes 2-10 pages
-    # and comprehensive academic/executive CVs up to 20 pages!)
+    # Length / page-count penalty applies ONLY to documents that LACK genuine resume/CV structure.
+    # Genuine multi-page resumes and CVs (>10 pages, 20+, 50+, etc., as long as <= 10 MB) incur ZERO
+    # page-count or word-count penalties.
     has_strong_multipage_resume_structure = (
-        len(core_headings) >= 2
+        (
+            len(core_headings) >= 2
+            or (len(core_headings) >= 1 and (has_explicit_cv_title or len(supporting_headings) >= 2))
+        )
         and (valid_name or has_personal_email or has_phone)
         and (not academic_analysis["has_embedded_cv_appendix"])
     )
-    is_valid_long_cv = bool(is_explicit_cv and has_strong_multipage_resume_structure and not academic_analysis["hard_veto"])
+    is_valid_long_cv = bool(
+        (has_strong_multipage_resume_structure or is_explicit_cv)
+        and not academic_analysis["hard_veto"]
+        and not academic_analysis["has_embedded_cv_appendix"]
+    )
     length_penalty = 0.0
-    if page_count is not None:
-        if (page_count >= 21) or (page_count >= 14 and not is_valid_long_cv) or (page_count >= 11 and not is_explicit_cv and not has_strong_multipage_resume_structure):
-            length_penalty += 8.0
-            negative_signals.append(f"excessive_pages({page_count})(+8.0)")
-        elif page_count >= 9 and not is_explicit_cv and not has_strong_multipage_resume_structure:
-            length_penalty += 4.0
-            negative_signals.append(f"many_pages({page_count})(+4.0)")
+    if not is_valid_long_cv:
+        if page_count is not None:
+            if page_count >= 11:
+                length_penalty += 8.0
+                negative_signals.append(f"excessive_pages_without_cv_structure({page_count})(+8.0)")
+            elif page_count >= 9:
+                length_penalty += 4.0
+                negative_signals.append(f"many_pages_without_cv_structure({page_count})(+4.0)")
 
-    if (word_count >= 9500) or (word_count >= 5500 and not is_valid_long_cv):
-        length_penalty += 8.0
-        negative_signals.append(f"excessive_words({word_count})(+8.0)")
-    elif word_count >= 3800 and not is_explicit_cv and not has_strong_multipage_resume_structure:
-        length_penalty += 3.5
-        negative_signals.append(f"high_word_count({word_count})(+3.5)")
+        if word_count >= 5500:
+            length_penalty += 8.0
+            negative_signals.append(f"excessive_words_without_cv_structure({word_count})(+8.0)")
+        elif word_count >= 3800:
+            length_penalty += 3.5
+            negative_signals.append(f"high_word_count_without_cv_structure({word_count})(+3.5)")
 
     # Dense prose narrative check (articles, essays, stories, emails without resume structure)
     avg_line_len = (sum(len(ln) for ln in lines) / len(lines)) if lines else 0.0
@@ -1845,14 +1885,13 @@ def validate_resume_document(
         detected_type = top_neg_cat
         reason_code = f"detected_{top_neg_cat}"
     elif (
-        (isinstance(page_count, int) and page_count >= 15 and not is_valid_long_cv)
-        or (word_count >= 6000 and not is_valid_long_cv)
-        or word_count >= 9500
+        (not is_valid_long_cv and isinstance(page_count, int) and page_count >= 15)
+        or (not is_valid_long_cv and word_count >= 6000)
     ):
         is_resume = False
         detected_type = top_neg_cat if top_neg_cat_score >= 2.5 else "academic_paper"
         reason_code = "document_too_long"
-    elif length_penalty >= 8.0 and not (is_explicit_cv and len(core_headings) >= 2 and top_neg_cat_score < 2.5):
+    elif length_penalty >= 8.0 and not is_valid_long_cv:
         is_resume = False
         detected_type = top_neg_cat if top_neg_cat_score >= 2.5 else "manual_or_guide"
         reason_code = "document_too_long"
@@ -1944,9 +1983,19 @@ def fast_precheck_non_resume(
 
     text = (raw_text or "").strip()
 
-    # Immediate rejection for extremely long files (e.g. 15+ page scanned/text thesis manuscript or manual)
-    # even before running OCR/pdfminer across dozens of pages — EXCEPT genuine explicit CVs up to 20 pages.
-    if isinstance(p_cnt, int) and p_cnt >= 15 and not _looks_like_explicit_long_cv(text, p_cnt, filename):
+    # Fast-reject 15+ page documents ONLY if they are clearly thesis manuscripts or truly empty
+    # (textless & imageless) PDFs. Genuine >10-page resumes/CVs (including scanned PDFs with images)
+    # must proceed to full extraction and Gemini verification!
+    has_thesis_markers = bool(
+        _THESIS_UNMISTAKABLE_BOILERPLATE_RE.search(text) or _CHAPTER_HEADING_RE.search(text)
+    )
+    is_blank_long_doc = len(text) < 90 and not signals.get("has_images_only")
+    if (
+        isinstance(p_cnt, int)
+        and p_cnt >= 15
+        and not _looks_like_explicit_long_cv(text, p_cnt, filename)
+        and (has_thesis_markers or is_blank_long_doc)
+    ):
         return validate_resume_document(
             raw_text=text,
             extracted_data={},
@@ -1961,7 +2010,7 @@ def fast_precheck_non_resume(
 
     word_count = len(re.findall(r"[A-Za-zÀ-ÿ0-9]+", text))
 
-    # Fast check for huge documents or clear high-confidence non-resume types
+    # Fast check for clear high-confidence non-resume types
     quick = validate_resume_document(
         raw_text=text,
         extracted_data={},
@@ -1970,13 +2019,12 @@ def fast_precheck_non_resume(
         page_count=p_cnt,
         filename=filename,
     )
-    is_short_with_strong_positive = (
-        (p_cnt is None or p_cnt <= 20)
-        and word_count < 9000
-        and float(quick.get("score") or 0.0) > 0.0
-        and quick["reason_code"] not in ("blank_form", "document_too_long", "detected_thesis_manuscript")
+    looks_like_long_resume = _looks_like_explicit_long_cv(text, p_cnt, filename)
+    has_strong_positive = (
+        float(quick.get("score") or 0.0) > 0.0
+        and quick["reason_code"] not in ("blank_form", "detected_thesis_manuscript")
     )
-    if not quick["is_resume"] and not is_short_with_strong_positive and (
+    if not quick["is_resume"] and not has_strong_positive and not looks_like_long_resume and (
         quick["reason_code"] in (
             "blank_form",
             "document_too_long",
@@ -1989,7 +2037,6 @@ def fast_precheck_non_resume(
             "detected_job_posting",
             "detected_misc_non_resume",
         )
-        or (isinstance(p_cnt, int) and p_cnt >= 12)
         or (not is_partial_sample and word_count >= 4500)
     ):
         return quick

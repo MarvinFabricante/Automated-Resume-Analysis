@@ -134,14 +134,15 @@ async def upload_resume_file(
     file_bytes = await file.read()
     orig_filename = file.filename or ""
 
-    if len(file_bytes) > 10 * 1024 * 1024:
+    from app.utils.file_validator import validate_file_content, validate_resume_file_size, MAX_RESUME_FILE_BYTES
+    size_ok, size_err = validate_resume_file_size(file_bytes, MAX_RESUME_FILE_BYTES)
+    if not size_ok:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="File size exceeds the 10MB maximum limit. Please upload a smaller PDF, Word (.docx/.doc), or text (.txt) resume."
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE if len(file_bytes) > MAX_RESUME_FILE_BYTES else status.HTTP_400_BAD_REQUEST,
+            detail=size_err,
         )
 
     # Security: Content check (magic bytes) to reject disguised executables (.exe renamed to .pdf, etc.)
-    from app.utils.file_validator import validate_file_content
     is_valid, validation_err = validate_file_content(file_bytes, orig_filename)
     if not is_valid:
         raise HTTPException(

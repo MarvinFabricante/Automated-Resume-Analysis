@@ -75,7 +75,7 @@ const VALID_RESUME_EXTENSIONS = /\.(pdf|docx|doc|txt)$/i;
  */
 export function validateResumeFile(
   file: File | null | undefined,
-  maxSizeMb = 5
+  maxSizeMb = 10
 ): string | null {
   if (!file) {
     return 'No file was selected. Please choose a valid PDF, DOCX, DOC, or TXT resume file.';
@@ -92,7 +92,7 @@ export function validateResumeFile(
   const maxBytes = maxSizeMb * 1024 * 1024;
   if (file.size > maxBytes) {
     const actualMb = (file.size / (1024 * 1024)).toFixed(2);
-    return `File size (${actualMb} MB) exceeds the ${maxSizeMb} MB limit. Please compress or choose a smaller file.`;
+    return `File size (${actualMb} MB) exceeds the ${maxSizeMb} MB maximum limit. Files larger than ${maxSizeMb} MB cannot be accepted. Please compress or upload a smaller file.`;
   }
   return null;
 }
@@ -132,7 +132,7 @@ export function formatUploadOrParseError(
   if (status === 413) {
     return (
       formattedDetail ||
-      'The selected file exceeds the maximum allowed upload size (5 MB). Please choose a smaller file.'
+      'The selected file exceeds the maximum allowed upload size (10 MB). Please choose a smaller file.'
     );
   }
 
@@ -140,7 +140,7 @@ export function formatUploadOrParseError(
   if (status === 400 || status === 415 || status === 422) {
     return (
       formattedDetail ||
-      'The resume could not be validated. Please ensure the file is a readable, non-password-protected PDF, DOCX, DOC, or TXT document under 5 MB.'
+      'The resume could not be validated. Please ensure the file is a readable, non-password-protected PDF, DOCX, DOC, or TXT document under 10 MB.'
     );
   }
 
