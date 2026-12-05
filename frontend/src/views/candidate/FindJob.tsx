@@ -617,7 +617,7 @@ const FindJob: React.FC = () => {
 
             {/* LOADING STATE */}
             {isLoading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {[1, 2, 3, 4, 5, 6].map((i) => (
                   <div
                     key={i}
@@ -681,8 +681,8 @@ const FindJob: React.FC = () => {
                 </div>
               </div>
             ) : viewMode === 'grid' ? (
-              /* GRID VIEW — spacious 2-col on laptop, 3-col on wide desktop */
-              <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5">
+              /* GRID VIEW — spacious 2 cards per row */
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {paginatedJobs.map((job) => (
                   <JobOfferingCard
                     key={job.id}
@@ -692,6 +692,8 @@ const FindJob: React.FC = () => {
                     onToggleBookmark={handleToggleBookmark}
                     onOpenDetails={handleOpenDetails}
                     onApply={handleApply}
+                    maxDescriptionChars={175}
+                    initialSkillCount={4}
                   />
                 ))}
               </div>

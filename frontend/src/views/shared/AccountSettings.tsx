@@ -9,9 +9,9 @@ import {
   Bell,
   Camera,
   ChevronRight,
+  ChevronDown,
   Check,
   Save,
-  Zap,
   Shield,
   ShieldCheck,
   Eye,
@@ -25,18 +25,34 @@ import {
   KeyRound,
   Sparkles,
   Trash2,
-  ArrowLeft
+  ArrowLeft,
+  RotateCcw,
+  AlertTriangle,
+  Upload,
 } from 'lucide-react';
 import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
 import { updateProfileImage } from '../../redux/slices/authSlice';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import { RootState } from '../../redux/store';
 import { useLocation, useNavigate } from '@/utils/navigation';
 
 const POPULAR_SKILLS = [
-  'React', 'JavaScript', 'TypeScript', 'Node.js', 'Python',
-  'FastAPI', 'PostgreSQL', 'SQL', 'Docker', 'Git',
-  'Tailwind CSS', 'HTML5/CSS3', 'REST APIs', 'UI/UX Design', 'Agile'
+  'React',
+  'JavaScript',
+  'TypeScript',
+  'Node.js',
+  'Python',
+  'FastAPI',
+  'PostgreSQL',
+  'SQL',
+  'Docker',
+  'Git',
+  'Tailwind CSS',
+  'HTML5/CSS3',
+  'REST APIs',
+  'UI/UX Design',
+  'Agile',
 ];
 
 const getDeviceAndBrowser = () => {
@@ -45,7 +61,7 @@ const getDeviceAndBrowser = () => {
   }
   const ua = navigator.userAgent;
   let browser = 'Web Browser';
-  let device = 'Desktop Device';
+  let device = 'Desktop Computer';
 
   if (ua.includes('Firefox/')) {
     browser = 'Mozilla Firefox';
@@ -109,12 +125,22 @@ interface AccountFormData {
   governance_scope?: string;
 }
 
+const INPUT_CLASS =
+  'w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#D10043] focus:ring-4 focus:ring-[#D10043]/10 transition-all';
+
+const LABEL_CLASS = 'block text-xs font-semibold text-slate-700';
+
 const AccountSettings: React.FC = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
+  const { user: authEmail, role: authRole } = useSelector(
+    (state: RootState) => state.auth
+  );
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'notifications'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'notifications'>(
+    'profile'
+  );
 
   // Password state & mode
   const [passwordMode, setPasswordMode] = useState<'change' | 'set'>('change');
@@ -123,20 +149,29 @@ const AccountSettings: React.FC = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [passwordLoading, setPasswordLoading] = useState(false);
+
+  // Google disconnect inline confirmation
+  const [confirmDisconnectGoogle, setConfirmDisconnectGoogle] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  // Delete account modal (Candidate)
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
-  const [deleteVerifyMethod, setDeleteVerifyMethod] = useState<'password' | 'otp'>('password');
+  const [deleteVerifyMethod, setDeleteVerifyMethod] = useState<'password' | 'otp'>(
+    'password'
+  );
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteOtp, setDeleteOtp] = useState('');
   const [deleteReason, setDeleteReason] = useState('');
   const [deleteOtpSent, setDeleteOtpSent] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const [statusMessage, setStatusMessage] = useState<StatusMessage | null>(null);
 
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
     newPassword: '',
-    confirmPassword: ''
+    confirmPassword: '',
   });
 
   // Security / Google status state
@@ -145,13 +180,23 @@ const AccountSettings: React.FC = () => {
     google_email: null,
     has_calendar_sync: false,
     has_custom_password: true,
-    last_active: null
+    last_active: null,
   });
-  const [googleLoading, setGoogleLoading] = useState(false);
 
-  const userRole = (localStorage.getItem('role') || 'CANDIDATE').toUpperCase();
-  const userId = localStorage.getItem('user_id');
-  const userEmail = localStorage.getItem('saved_email') || 'user@system.com';
+  const storedRole =
+    typeof window !== 'undefined' ? localStorage.getItem('role') : null;
+  const userId =
+    typeof window !== 'undefined' ? localStorage.getItem('user_id') : null;
+  const storedEmail =
+    typeof window !== 'undefined' ? localStorage.getItem('saved_email') : null;
+
+  const userRole = (authRole || storedRole || 'CANDIDATE').toUpperCase();
+  const userEmail = authEmail || storedEmail || 'user@system.com';
+
+  const isCandidate = userRole === 'CANDIDATE';
+  const isHR = userRole === 'HR';
+  const isAdmin = userRole === 'ADMIN';
+  const roleLabel = isAdmin ? 'Admin' : isHR ? 'HR Staff' : 'Candidate';
 
   const [formData, setFormData] = useState<AccountFormData>({
     fullname: '',
@@ -170,7 +215,7 @@ const AccountSettings: React.FC = () => {
     department: '',
     managed_region: '',
     position: '',
-    company_name: ''
+    company_name: '',
   });
 
   const [initialData, setInitialData] = useState<AccountFormData | null>(null);
@@ -189,19 +234,29 @@ const AccountSettings: React.FC = () => {
     if (googleLinked === 'success') {
       setStatusMessage({
         type: 'success',
-        text: 'Google account has been successfully linked to your profile!'
+        text: 'Your Google account is now connected.',
       });
       setActiveTab('security');
       window.history.replaceState({}, document.title, window.location.pathname);
     } else if (googleLinked === 'error' || googleLinked === 'not_found') {
       setStatusMessage({
         type: 'error',
-        text: 'Failed to link Google account. Please ensure your account credentials match.'
+        text: 'Could not connect your Google account. Please check that your account email matches and try again.',
       });
       setActiveTab('security');
       window.history.replaceState({}, document.title, window.location.pathname);
     }
   }, [location.search]);
+
+  // Close delete account modal on Escape
+  useEffect(() => {
+    if (!showDeleteAccountModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowDeleteAccountModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showDeleteAccountModal]);
 
   // Fetch Profile data
   const fetchProfile = async () => {
@@ -220,14 +275,15 @@ const AccountSettings: React.FC = () => {
         bio: data.bio || '',
         highest_degree: data.highest_degree || '',
         university: data.university || '',
-        experience_years: data.experience_years !== undefined ? data.experience_years : 0,
+        experience_years:
+          data.experience_years !== undefined ? data.experience_years : 0,
         skills: Array.isArray(data.skills) ? data.skills : [],
         profile_image_url: data.profile_image_url || '',
         department: data.department || '',
         managed_region: data.managed_region || '',
         position: data.position || data.current_job_title || '',
         company_name: data.company_name || data.current_company || '',
-        governance_scope: data.governance_scope || ''
+        governance_scope: data.governance_scope || '',
       };
       setFormData(normalized);
       setInitialData(normalized);
@@ -235,7 +291,7 @@ const AccountSettings: React.FC = () => {
         setImagePreview(normalized.profile_image_url);
       }
     } catch (err) {
-      console.error("Failed to fetch profile:", err);
+      console.error('Failed to fetch profile:', err);
     }
   };
 
@@ -244,13 +300,16 @@ const AccountSettings: React.FC = () => {
     try {
       const res = await authService.getSecurityStatus(userId);
       if (res.data) {
-        const sec = {
+        const sec: SecurityStatus = {
           is_google_linked: !!res.data.is_google_linked,
           google_email: res.data.google_email || null,
           has_calendar_sync: !!res.data.has_calendar_sync,
           has_forms_sync: !!res.data.has_forms_sync,
-          has_custom_password: res.data.has_custom_password !== undefined ? !!res.data.has_custom_password : true,
-          last_active: res.data.last_active || null
+          has_custom_password:
+            res.data.has_custom_password !== undefined
+              ? !!res.data.has_custom_password
+              : true,
+          last_active: res.data.last_active || null,
         };
         setSecurityStatus(sec);
         if (sec.has_custom_password === false) {
@@ -258,7 +317,7 @@ const AccountSettings: React.FC = () => {
         }
       }
     } catch (err) {
-      console.error("Failed to fetch security status:", err);
+      console.error('Failed to fetch security status:', err);
     }
   };
 
@@ -273,41 +332,51 @@ const AccountSettings: React.FC = () => {
     }
   }, [formData.profile_image_url, selectedImage]);
 
+  const showBanner = (type: 'success' | 'error', text: string) => {
+    setStatusMessage({ type, text });
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 2 * 1024 * 1024) {
-        alert("Image file size exceeds 2MB limit. Please choose a smaller image.");
+        showBanner('error', 'Image is larger than 2 MB. Please choose a smaller photo.');
         return;
       }
+      setStatusMessage(null);
       setSelectedImage(file);
       setImagePreview(URL.createObjectURL(file));
     }
   };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+  const handleInputChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+  ) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleAddSkill = (skillToAdd?: string) => {
     const skill = (skillToAdd || newSkillInput).trim();
     if (!skill) return;
-    if (formData.skills.includes(skill)) {
+    if (formData.skills.some((s) => s.toLowerCase() === skill.toLowerCase())) {
       setNewSkillInput('');
       return;
     }
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      skills: [...prev.skills, skill]
+      skills: [...prev.skills, skill],
     }));
     setNewSkillInput('');
   };
 
   const handleRemoveSkill = (skillToRemove: string) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      skills: prev.skills.filter(s => s !== skillToRemove)
+      skills: prev.skills.filter((s) => s !== skillToRemove),
     }));
   };
 
@@ -316,17 +385,18 @@ const AccountSettings: React.FC = () => {
       setFormData({ ...initialData });
       setSelectedImage(null);
       setImagePreview(initialData.profile_image_url || null);
+      setStatusMessage(null);
     }
   };
 
   const handleSave = async () => {
     if (!userId) {
-      alert("User ID not found. Please log in again.");
+      showBanner('error', 'Your session expired. Please sign in again.');
       return;
     }
 
     if (!formData.fullname.trim()) {
-      alert("Full Name is required.");
+      showBanner('error', 'Please enter your full name before saving.');
       return;
     }
 
@@ -336,24 +406,26 @@ const AccountSettings: React.FC = () => {
     try {
       let currentImageUrl = formData.profile_image_url;
 
-      // Upload image if selected
       if (selectedImage) {
-        const uploadResponse = await profileService.uploadProfileImage(userRole, userId, selectedImage);
+        const uploadResponse = await profileService.uploadProfileImage(
+          userRole,
+          userId,
+          selectedImage
+        );
         currentImageUrl = uploadResponse.data.image_url;
         setSelectedImage(null);
       }
 
-      // Prepare payload tailored for role
       let updatePayload: any = {
         fullname: formData.fullname.trim(),
         email: formData.email.trim(),
         phone: formData.phone.trim(),
         location: formData.location.trim(),
         bio: formData.bio.trim(),
-        profile_image_url: currentImageUrl
+        profile_image_url: currentImageUrl,
       };
 
-      if (userRole === 'CANDIDATE') {
+      if (isCandidate) {
         updatePayload = {
           ...updatePayload,
           address: formData.address.trim(),
@@ -362,39 +434,51 @@ const AccountSettings: React.FC = () => {
           highest_degree: formData.highest_degree.trim(),
           university: formData.university.trim(),
           experience_years: parseInt(String(formData.experience_years), 10) || 0,
-          skills: formData.skills
+          skills: formData.skills,
         };
-      } else if (userRole === 'HR') {
+      } else if (isHR) {
         updatePayload = {
           ...updatePayload,
-          company_name: (formData.company_name || formData.current_company).trim() || 'Mariwasa Siam Ceramics, Inc.',
+          company_name:
+            (formData.company_name || formData.current_company).trim() ||
+            'Mariwasa Siam Ceramics, Inc.',
           department: formData.department.trim(),
-          position: (formData.position || formData.current_job_title).trim()
+          position: (formData.position || formData.current_job_title).trim(),
         };
-      } else if (userRole === 'ADMIN') {
+      } else if (isAdmin) {
         updatePayload = {
           ...updatePayload,
           managed_region: formData.managed_region.trim(),
           department: formData.department.trim(),
           position: (formData.position || formData.current_job_title).trim(),
-          governance_scope: (formData.governance_scope || '').trim()
+          governance_scope: (formData.governance_scope || '').trim(),
         };
       }
 
-      const response = await profileService.updateProfile(userRole, userId, updatePayload);
+      const response = await profileService.updateProfile(
+        userRole,
+        userId,
+        updatePayload
+      );
       const updatedData = response.data;
 
       const refreshed: AccountFormData = {
         ...formData,
         ...updatedData,
-        current_job_title: updatedData.current_job_title || updatedData.position || formData.current_job_title,
-        current_company: updatedData.current_company || updatedData.company_name || formData.current_company,
+        current_job_title:
+          updatedData.current_job_title ||
+          updatedData.position ||
+          formData.current_job_title,
+        current_company:
+          updatedData.current_company ||
+          updatedData.company_name ||
+          formData.current_company,
         position: updatedData.position || formData.position,
         department: updatedData.department || formData.department,
         managed_region: updatedData.managed_region || formData.managed_region,
         governance_scope: updatedData.governance_scope || formData.governance_scope,
         company_name: updatedData.company_name || formData.company_name,
-        profile_image_url: updatedData.profile_image_url || currentImageUrl
+        profile_image_url: updatedData.profile_image_url || currentImageUrl,
       };
 
       setFormData(refreshed);
@@ -411,17 +495,13 @@ const AccountSettings: React.FC = () => {
         localStorage.setItem('saved_email', refreshed.email);
       }
 
-      setStatusMessage({
-        type: 'success',
-        text: 'Profile details successfully updated!'
-      });
+      showBanner('success', 'Your profile changes have been saved.');
     } catch (err: any) {
-      console.error("Failed to update profile:", err);
-      const errDetail = err.response?.data?.detail || "Failed to update profile. Please check the fields and try again.";
-      setStatusMessage({
-        type: 'error',
-        text: errDetail
-      });
+      console.error('Failed to update profile:', err);
+      const errDetail =
+        err.response?.data?.detail ||
+        'Could not save your changes. Please check your details and try again.';
+      showBanner('error', errDetail);
     } finally {
       setLoading(false);
     }
@@ -429,30 +509,24 @@ const AccountSettings: React.FC = () => {
 
   const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-    setPasswordData(prev => ({ ...prev, [name]: value }));
+    setPasswordData((prev) => ({ ...prev, [name]: value }));
   };
 
-  // Change existing password (requires Current Password)
   const handleUpdatePassword = async () => {
-    if (!passwordData.currentPassword || !passwordData.newPassword || !passwordData.confirmPassword) {
-      setStatusMessage({
-        type: 'error',
-        text: "All password fields are required to change your existing password."
-      });
+    if (
+      !passwordData.currentPassword ||
+      !passwordData.newPassword ||
+      !passwordData.confirmPassword
+    ) {
+      showBanner('error', 'Please fill in all three password fields.');
       return;
     }
     if (passwordData.newPassword !== passwordData.confirmPassword) {
-      setStatusMessage({
-        type: 'error',
-        text: "New password and confirm password do not match."
-      });
+      showBanner('error', 'New password and confirmation do not match.');
       return;
     }
     if (passwordData.newPassword.length < 8) {
-      setStatusMessage({
-        type: 'error',
-        text: "New password must be at least 8 characters long."
-      });
+      showBanner('error', 'Your new password must be at least 8 characters long.');
       return;
     }
 
@@ -460,46 +534,38 @@ const AccountSettings: React.FC = () => {
     setStatusMessage(null);
 
     try {
-      await authService.changePassword(passwordData.currentPassword, passwordData.newPassword);
-      setStatusMessage({
-        type: 'success',
-        text: "Password successfully updated! Use your new password on your next login."
-      });
+      await authService.changePassword(
+        passwordData.currentPassword,
+        passwordData.newPassword
+      );
+      showBanner(
+        'success',
+        'Your password has been updated. Use your new password next time you sign in.'
+      );
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
       fetchSecurityStatus();
     } catch (err: any) {
-      console.error("Failed to update password:", err);
-      const errorMessage = err.response?.data?.detail || "Failed to update password. Please check your current password.";
-      setStatusMessage({
-        type: 'error',
-        text: errorMessage
-      });
+      console.error('Failed to update password:', err);
+      const errorMessage =
+        err.response?.data?.detail ||
+        'Could not update your password. Please check your current password.';
+      showBanner('error', errorMessage);
     } finally {
       setPasswordLoading(false);
     }
   };
 
-  // Set initial or direct account password (no current password needed)
   const handleSetPassword = async () => {
     if (!passwordData.newPassword || !passwordData.confirmPassword) {
-      setStatusMessage({
-        type: 'error',
-        text: "Please enter and confirm your new password."
-      });
+      showBanner('error', 'Please enter and confirm your new password.');
       return;
     }
     if (passwordData.newPassword !== passwordData.confirmPassword) {
-      setStatusMessage({
-        type: 'error',
-        text: "New password and confirm password do not match."
-      });
+      showBanner('error', 'New password and confirmation do not match.');
       return;
     }
     if (passwordData.newPassword.length < 8) {
-      setStatusMessage({
-        type: 'error',
-        text: "Password must be at least 8 characters long."
-      });
+      showBanner('error', 'Your password must be at least 8 characters long.');
       return;
     }
 
@@ -508,198 +574,209 @@ const AccountSettings: React.FC = () => {
 
     try {
       await authService.setPassword(passwordData.newPassword);
-      setStatusMessage({
-        type: 'success',
-        text: "Account password established successfully! You can now log in using this password."
-      });
+      showBanner(
+        'success',
+        'Your password has been created. You can now sign in with your email and password.'
+      );
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
       fetchSecurityStatus();
     } catch (err: any) {
-      console.error("Failed to establish password:", err);
-      const errorMessage = err.response?.data?.detail || "Failed to establish password. Please try again.";
-      setStatusMessage({
-        type: 'error',
-        text: errorMessage
-      });
+      console.error('Failed to create password:', err);
+      const errorMessage =
+        err.response?.data?.detail ||
+        'Could not create your password. Please try again.';
+      showBanner('error', errorMessage);
     } finally {
       setPasswordLoading(false);
     }
   };
 
   const handleConnectGoogle = () => {
-    const clientOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+    const clientOrigin =
+      typeof window !== 'undefined' ? window.location.origin : '';
     const flowRole = userRole.toLowerCase();
     const userIdParam = userId ? `&user_id=${encodeURIComponent(userId)}` : '';
-    window.location.href = `${API_BASE_URL}/auth/google/login?origin=${encodeURIComponent(clientOrigin)}&flow=link_account${userIdParam}&role=${flowRole}`;
+    window.location.href = `${API_BASE_URL}/auth/google/login?origin=${encodeURIComponent(
+      clientOrigin
+    )}&flow=link_account${userIdParam}&role=${flowRole}`;
   };
 
   const handleDisconnectGoogle = async () => {
-    const confirmed = window.confirm(
-      "Are you sure you want to disconnect your Google account? You will need to use your email and password to log in."
-    );
-    if (!confirmed) return;
-
     setGoogleLoading(true);
     setStatusMessage(null);
     try {
       await authService.disconnectGoogle(userId);
-      setSecurityStatus(prev => ({
+      setSecurityStatus((prev) => ({
         ...prev,
         is_google_linked: false,
         google_email: null,
-        has_calendar_sync: false
+        has_calendar_sync: false,
+        has_forms_sync: false,
       }));
-      setStatusMessage({
-        type: 'success',
-        text: 'Google account disconnected successfully.'
-      });
+      setConfirmDisconnectGoogle(false);
+      showBanner('success', 'Your Google account has been disconnected.');
     } catch (err) {
-      console.error("Failed to disconnect Google account:", err);
-      setStatusMessage({
-        type: 'error',
-        text: 'Failed to disconnect Google account. Please try again.'
-      });
+      console.error('Failed to disconnect Google account:', err);
+      showBanner('error', 'Could not disconnect your Google account. Please try again.');
     } finally {
       setGoogleLoading(false);
     }
   };
 
   const clientSession = getDeviceAndBrowser();
-  const profileViewPath = userRole === 'ADMIN' ? '/admin/profile' : userRole === 'HR' ? '/hr/profile' : '/candidate/profile';
+  const profileViewPath = isAdmin
+    ? '/admin/profile'
+    : isHR
+      ? '/hr/profile'
+      : '/candidate/profile';
 
-  const TABS: Array<{ id: 'profile' | 'security' | 'notifications'; label: string; icon: React.ReactNode }> = [
-    { id: 'profile', label: 'Profile Details', icon: <User size={17} /> },
-    { id: 'security', label: 'Password & Google Sign-In', icon: <Lock size={17} /> },
-    { id: 'notifications', label: 'Notifications', icon: <Bell size={17} /> },
+  const TABS: Array<{
+    id: 'profile' | 'security' | 'notifications';
+    label: string;
+    desc: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      id: 'profile',
+      label: 'Profile Details',
+      desc: 'Name, photo, and role info',
+      icon: <User size={16} />,
+    },
+    {
+      id: 'security',
+      label: 'Password & Sign-In',
+      desc: 'Password, Google, and device',
+      icon: <Lock size={16} />,
+    },
+    {
+      id: 'notifications',
+      label: 'Notifications',
+      desc: 'Email and portal alerts',
+      icon: <Bell size={16} />,
+    },
   ];
 
+  const notificationItems = isCandidate
+    ? [
+        {
+          title: 'Application Updates',
+          desc: 'Get notified when HR reviews or updates the status of your job applications.',
+        },
+        {
+          title: 'Interview Schedules',
+          desc: 'Receive alerts when an interview is scheduled, updated, or coming up soon.',
+        },
+        {
+          title: 'Account Security Alerts',
+          desc: 'Receive important notices when your password or sign-in method changes.',
+        },
+      ]
+    : isHR
+      ? [
+          {
+            title: 'New Applicants & Screening Updates',
+            desc: 'Get notified when candidates submit applications or finish assessments.',
+          },
+          {
+            title: 'Interview Schedules',
+            desc: 'Receive alerts for upcoming interviews and schedule changes.',
+          },
+          {
+            title: 'Account Security Alerts',
+            desc: 'Receive important notices when your password or Google connection changes.',
+          },
+        ]
+      : [
+          {
+            title: 'User & Role Changes',
+            desc: 'Get notified about new staff registrations and account status updates.',
+          },
+          {
+            title: 'Job Posting Updates',
+            desc: 'Receive alerts when job openings are published, updated, or closed.',
+          },
+          {
+            title: 'Account Security Alerts',
+            desc: 'Receive important notices when your password or sign-in method changes.',
+          },
+        ];
+
   return (
-    <div className="bg-[#F8FAFC] text-slate-900 antialiased min-h-screen font-['Inter',_sans-serif] flex flex-col">
+    <div className="bg-slate-50 text-slate-900 antialiased min-h-screen font-['Inter',_sans-serif] flex flex-col">
       <Helmet>
-        <title>Mariwasa - {userRole.charAt(0) + userRole.slice(1).toLowerCase()} Settings</title>
+        <title>Account Settings | Mariwasa Recruitment</title>
       </Helmet>
 
       <Header />
 
       <div className="flex flex-1">
         <Sidebar />
-        <main className="max-w-[1400px] mx-auto px-3.5 sm:px-6 md:px-8 py-5 sm:py-6 md:py-8 w-full flex-grow">
 
-          {/* Page Header */}
-          <div className="mb-5 sm:mb-8 animate-in fade-in slide-in-from-top-4 duration-700">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-2 sm:mb-3">
-              <div className="flex items-center gap-2 bg-[#D10043]/5 text-[#D10043] px-2.5 sm:px-3 py-1 rounded-md text-[10px] font-black uppercase tracking-[0.2em] border border-[#D10043]/10">
-                <Zap size={12} className="animate-pulse" />
-                {userRole === 'ADMIN' ? 'Admin' : userRole === 'HR' ? 'HR Staff' : 'Candidate'} Account
+        <main className="flex-grow min-w-0 w-full">
+          {/* Clean Page Header */}
+          <section className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+            <div className="max-w-[1280px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-[#D10043] border border-rose-100">
+                    {roleLabel} Account
+                  </span>
+                </div>
+                <h1 className="text-xl sm:text-2xl font-semibold text-slate-950 tracking-tight">
+                  Account Settings
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  Update your profile details, change your password, manage Google sign-in, and view your alerts.
+                </p>
               </div>
+
               <button
+                type="button"
                 onClick={() => navigate(profileViewPath)}
-                className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-500 hover:text-[#D10043] transition-colors cursor-pointer"
+                className="self-start sm:self-auto inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer shrink-0"
               >
-                <ArrowLeft size={14} /> View My Profile
+                <ArrowLeft size={14} />
+                <span>View My Profile</span>
               </button>
             </div>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-slate-900 leading-tight">
-              {userRole === 'HR' ? 'HR Staff' : userRole === 'ADMIN' ? 'Admin' : 'Candidate'} <span className="text-[#D10043]">Settings</span>
-            </h2>
-            <p className="text-slate-400 font-bold text-xs sm:text-sm mt-1 sm:mt-1.5 uppercase tracking-wider">
-              Update your personal details, password, Google sign-in, and notification preferences.
-            </p>
-          </div>
+          </section>
 
-          {/* Status Message Banner */}
-          {statusMessage && (
-            <div
-              className={`mb-5 sm:mb-7 p-3.5 sm:p-4 rounded-xl sm:rounded-2xl flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold transition-all shadow-sm ${
-                statusMessage.type === 'success'
-                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                  : 'bg-red-50 text-red-800 border border-red-200'
-              }`}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                {statusMessage.type === 'success' ? (
-                  <Check size={18} className="text-emerald-600 shrink-0" />
-                ) : (
-                  <Info size={18} className="text-red-600 shrink-0" />
-                )}
-                <span className="truncate">{statusMessage.text}</span>
-              </div>
-              <button
-                onClick={() => setStatusMessage(null)}
-                className="text-slate-400 hover:text-slate-700 p-1 rounded-lg transition-colors shrink-0 cursor-pointer"
+          {/* Main Settings Workspace */}
+          <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+            {/* Inline Status Message Banner */}
+            {statusMessage && (
+              <div
+                role="status"
+                className={`mb-6 p-4 rounded-xl flex items-start justify-between gap-3 text-sm font-medium border ${
+                  statusMessage.type === 'success'
+                    ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
+                    : 'bg-rose-50 text-rose-900 border-rose-200'
+                }`}
               >
-                <X size={16} />
-              </button>
-            </div>
-          )}
-
-          {/* Mobile Profile Summary & Horizontal Scrollable Tabs (Visible on < lg screens) */}
-          <div className="lg:hidden w-full mb-5 space-y-3">
-            <div className="bg-white border border-slate-100 rounded-2xl p-3 sm:p-4 shadow-sm flex items-center justify-between">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-slate-50 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
-                  {imagePreview ? (
-                    <img
-                      src={imagePreview}
-                      alt="Profile"
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).style.display = 'none';
-                        const next = (e.target as HTMLImageElement).nextSibling as HTMLElement;
-                        if (next) next.style.display = 'flex';
-                      }}
-                    />
-                  ) : null}
-                  <div className={`items-center justify-center w-full h-full ${imagePreview ? 'hidden' : 'flex'}`}>
-                    {userRole === 'CANDIDATE' ? <User size={20} className="text-slate-400" /> : <Shield size={20} className="text-slate-400" />}
-                  </div>
+                <div className="flex items-start gap-2.5 min-w-0">
+                  {statusMessage.type === 'success' ? (
+                    <Check size={18} className="text-emerald-600 shrink-0 mt-0.5" />
+                  ) : (
+                    <Info size={18} className="text-rose-600 shrink-0 mt-0.5" />
+                  )}
+                  <span className="leading-relaxed break-words">{statusMessage.text}</span>
                 </div>
-                <div className="min-w-0">
-                  <h3 className="text-xs sm:text-sm font-black text-slate-900 truncate">
-                    {formData.fullname || 'Your Name'}
-                  </h3>
-                  <p className="text-[10px] font-black text-[#D10043] uppercase tracking-wider">
-                    {userRole} • Active
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider shrink-0 border border-emerald-200">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span>Online</span>
-              </div>
-            </div>
-
-            {/* Horizontal Tabs for Mobile */}
-            <div className="flex overflow-x-auto no-scrollbar gap-2 pb-1">
-              {TABS.map((tab) => (
                 <button
-                  key={tab.id}
-                  onClick={() => {
-                    setActiveTab(tab.id);
-                    setStatusMessage(null);
-                  }}
-                  className={`flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shrink-0 transition-all cursor-pointer ${
-                    activeTab === tab.id
-                      ? 'bg-slate-900 text-white shadow-md'
-                      : 'bg-white text-slate-600 border border-slate-100 hover:bg-slate-50'
-                  }`}
+                  type="button"
+                  onClick={() => setStatusMessage(null)}
+                  aria-label="Close message"
+                  className="text-slate-400 hover:text-slate-700 p-1 rounded-lg transition-colors shrink-0 cursor-pointer"
                 >
-                  <div className={activeTab === tab.id ? 'text-[#D10043]' : 'text-slate-400'}>
-                    {tab.icon}
-                  </div>
-                  <span>{tab.label}</span>
+                  <X size={16} />
                 </button>
-              ))}
-            </div>
-          </div>
+              </div>
+            )}
 
-          <div className="flex flex-col lg:flex-row gap-5 lg:gap-8">
-
-            {/* Desktop Left Sidebar Navigation Card (Visible on lg+ screens) */}
-            <div className="hidden lg:block w-72 xl:w-80 shrink-0 animate-in fade-in slide-in-from-left-6 duration-700">
-              <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-xl shadow-slate-200/40 sticky top-28">
-                <div className="flex flex-col items-center mb-6 pb-6 border-b border-slate-50">
-                  <div className="w-20 h-20 xl:w-24 xl:h-24 rounded-2xl xl:rounded-3xl bg-slate-50 border-4 border-white shadow-lg overflow-hidden mb-3.5 flex items-center justify-center text-slate-200 relative">
+            {/* Mobile Tabs (< lg) */}
+            <div className="lg:hidden mb-6 space-y-3">
+              <div className="bg-white border border-slate-200/90 rounded-2xl p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
                     {imagePreview ? (
                       <img
                         src={imagePreview}
@@ -707,78 +784,176 @@ const AccountSettings: React.FC = () => {
                         className="w-full h-full object-cover"
                         onError={(e) => {
                           (e.target as HTMLImageElement).style.display = 'none';
-                          const next = (e.target as HTMLImageElement).nextSibling as HTMLElement;
+                          const next = (e.target as HTMLImageElement)
+                            .nextSibling as HTMLElement | null;
                           if (next) next.style.display = 'flex';
                         }}
                       />
                     ) : null}
-                    <div className={`items-center justify-center w-full h-full ${imagePreview ? 'hidden' : 'flex'}`}>
-                      {userRole === 'CANDIDATE' ? <User size={36} /> : <Shield size={36} />}
-                    </div>
-                  </div>
-                  <h3 className="text-sm font-black text-slate-900 truncate w-full text-center px-2">
-                    {formData.fullname || 'Your Name'}
-                  </h3>
-                  <p className="text-[10px] font-black text-[#D10043] uppercase tracking-[0.2em] mt-1">
-                    {userRole} Account
-                  </p>
-                </div>
-
-                <div className="space-y-1.5">
-                  {TABS.map((tab) => (
-                    <button
-                      key={tab.id}
-                      onClick={() => {
-                        setActiveTab(tab.id);
-                        setStatusMessage(null);
-                      }}
-                      className={`w-full flex items-center gap-3.5 px-4 xl:px-5 py-3.5 rounded-2xl transition-all duration-200 group cursor-pointer ${
-                        activeTab === tab.id
-                          ? 'bg-slate-900 text-white shadow-md'
-                          : 'bg-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+                    <div
+                      className={`items-center justify-center w-full h-full ${
+                        imagePreview ? 'hidden' : 'flex'
                       }`}
                     >
-                      <div className={`${activeTab === tab.id ? 'text-[#D10043]' : 'text-slate-400 group-hover:text-slate-600'} transition-colors`}>
-                        {tab.icon}
-                      </div>
-                      <span className="text-xs font-black uppercase tracking-wider">{tab.label}</span>
-                      {activeTab === tab.id && <ChevronRight size={14} className="ml-auto text-[#D10043]" />}
-                    </button>
-                  ))}
+                      {isCandidate ? (
+                        <User size={20} className="text-slate-400" />
+                      ) : (
+                        <Shield size={20} className="text-slate-400" />
+                      )}
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-950 break-words leading-snug">
+                      {formData.fullname || 'Your Name'}
+                    </p>
+                    <p className="text-xs text-slate-500 break-all leading-snug mt-0.5">
+                      {formData.email || userEmail}
+                    </p>
+                  </div>
                 </div>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  Active
+                </span>
+              </div>
 
-                <div className="mt-8 pt-6 border-t border-slate-50 px-2 text-center">
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Signed in as</p>
-                  <p className="text-xs font-black text-slate-900 truncate mt-0.5">
-                    {formData.email || userEmail}
-                  </p>
-                  <div className="mt-3 flex items-center justify-center gap-1.5">
-                    <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <span className="text-[9px] font-black text-slate-400 uppercase tracking-wider">
+              <div className="flex overflow-x-auto gap-2 pb-1">
+                {TABS.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(tab.id);
+                      setStatusMessage(null);
+                    }}
+                    className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold shrink-0 transition-colors cursor-pointer border ${
+                      activeTab === tab.id
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className={activeTab === tab.id ? 'text-rose-300' : 'text-slate-400'}>
+                      {tab.icon}
+                    </span>
+                    <span>{tab.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Desktop Left Settings Menu */}
+              <aside className="hidden lg:block lg:col-span-4 xl:col-span-3">
+                <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs sticky top-24 space-y-5">
+                  {/* Account Summary */}
+                  <div className="flex items-start gap-3 pb-5 border-b border-slate-100">
+                    <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                      {imagePreview ? (
+                        <img
+                          src={imagePreview}
+                          alt="Profile"
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).style.display = 'none';
+                            const next = (e.target as HTMLImageElement)
+                              .nextSibling as HTMLElement | null;
+                            if (next) next.style.display = 'flex';
+                          }}
+                        />
+                      ) : null}
+                      <div
+                        className={`items-center justify-center w-full h-full ${
+                          imagePreview ? 'hidden' : 'flex'
+                        }`}
+                      >
+                        {isCandidate ? (
+                          <User size={22} className="text-slate-400" />
+                        ) : (
+                          <Shield size={22} className="text-slate-400" />
+                        )}
+                      </div>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-slate-950 leading-snug break-words">
+                        {formData.fullname || 'Your Name'}
+                      </p>
+                      <p className="text-xs font-medium text-[#D10043] mt-0.5">
+                        {roleLabel}
+                      </p>
+                      <p className="text-xs text-slate-500 break-all leading-snug mt-1">
+                        {formData.email || userEmail}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Section Tabs */}
+                  <nav className="space-y-1.5" aria-label="Settings sections">
+                    {TABS.map((tab) => {
+                      const isActive = activeTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveTab(tab.id);
+                            setStatusMessage(null);
+                          }}
+                          className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-left transition-colors cursor-pointer border ${
+                            isActive
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white text-slate-700 border-transparent hover:bg-slate-50 hover:text-slate-950'
+                          }`}
+                        >
+                          <div
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                              isActive
+                                ? 'bg-white/15 text-white'
+                                : 'bg-slate-100 text-slate-500'
+                            }`}
+                          >
+                            {tab.icon}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <span className="block text-sm font-semibold leading-snug">
+                              {tab.label}
+                            </span>
+                            <span
+                              className={`block text-xs mt-0.5 leading-snug ${
+                                isActive ? 'text-slate-300' : 'text-slate-500'
+                              }`}
+                            >
+                              {tab.desc}
+                            </span>
+                          </div>
+                          {isActive && (
+                            <ChevronRight size={15} className="text-rose-300 shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </nav>
+
+                  {/* Account Status Footer */}
+                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+                    <span className="text-slate-500 font-medium">Session Status</span>
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                       Signed In
                     </span>
                   </div>
                 </div>
-              </div>
-            </div>
+              </aside>
 
-            {/* Right Content Area */}
-            <div className="flex-grow min-w-0 animate-in fade-in slide-in-from-right-6 duration-700">
-
-              {/* TAB 1: IDENTITY & PROFILE */}
-              {activeTab === 'profile' && (
-                <div className="space-y-6 sm:space-y-8">
-                  <div className="bg-white border border-slate-100 rounded-2xl sm:rounded-3xl p-5 sm:p-7 md:p-8 shadow-xl shadow-slate-200/40">
-                    <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight mb-5 sm:mb-7 flex items-center gap-2.5">
-                      {userRole === 'CANDIDATE' ? <User size={20} className="text-[#D10043]" /> : <Building2 size={20} className="text-[#D10043]" />}
-                      {userRole === 'CANDIDATE' ? 'Candidate Profile & Professional Details' : userRole === 'HR' ? 'HR Staff Profile & Department' : 'Admin Profile & Role Details'}
-                    </h3>
-
-                    <div className="space-y-5 sm:space-y-8">
-                      {/* Avatar Upload */}
-                      <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6 pb-5 sm:pb-8 border-b border-slate-50 text-center sm:text-left">
-                        <div className="relative group shrink-0">
-                          <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl sm:rounded-3xl bg-slate-50 border-4 border-white shadow-lg overflow-hidden flex items-center justify-center text-slate-200 mx-auto">
+              {/* Right Content Panels */}
+              <div className="lg:col-span-8 xl:col-span-9 min-w-0 space-y-6">
+                {/* ─── TAB 1: PROFILE DETAILS ─── */}
+                {activeTab === 'profile' && (
+                  <div className="space-y-6">
+                    {/* Profile Photo Card */}
+                    <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-2xs">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+                        <div className="relative shrink-0 self-start">
+                          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center">
                             {imagePreview ? (
                               <img
                                 src={imagePreview}
@@ -786,150 +961,222 @@ const AccountSettings: React.FC = () => {
                                 className="w-full h-full object-cover"
                                 onError={(e) => {
                                   (e.target as HTMLImageElement).style.display = 'none';
-                                  const next = (e.target as HTMLImageElement).nextSibling as HTMLElement;
+                                  const next = (e.target as HTMLImageElement)
+                                    .nextSibling as HTMLElement | null;
                                   if (next) next.style.display = 'flex';
                                 }}
                               />
                             ) : null}
-                            <div className={`items-center justify-center w-full h-full ${imagePreview ? 'hidden' : 'flex'}`}>
-                              <User size={36} className="text-slate-300" />
+                            <div
+                              className={`items-center justify-center w-full h-full ${
+                                imagePreview ? 'hidden' : 'flex'
+                              }`}
+                            >
+                              <User size={34} className="text-slate-400" />
                             </div>
                           </div>
-                          <label className="absolute -bottom-1 -right-1 p-2 sm:p-2.5 bg-slate-900 text-white rounded-xl shadow-lg hover:bg-[#D10043] transition-colors cursor-pointer">
+                          <label
+                            title="Change profile photo"
+                            className="absolute -bottom-1.5 -right-1.5 w-8 h-8 bg-slate-900 hover:bg-[#D10043] text-white rounded-xl border-2 border-white shadow-sm flex items-center justify-center transition-colors cursor-pointer"
+                          >
                             <Camera size={14} />
-                            <input type="file" className="hidden" accept="image/*" onChange={handleImageChange} />
+                            <input
+                              type="file"
+                              className="hidden"
+                              accept="image/*"
+                              onChange={handleImageChange}
+                            />
                           </label>
                         </div>
-                        <div className="text-center sm:text-left min-w-0">
-                          <h4 className="text-sm sm:text-base font-black text-slate-900 mb-0.5">
-                            Profile Photo
-                          </h4>
-                          <p className="text-[11px] sm:text-xs text-slate-400 font-bold uppercase tracking-wider leading-relaxed mb-2.5">
-                            JPG, PNG or GIF (Max file size: 2MB).
-                          </p>
-                          {selectedImage && (
-                            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-pink-50 border border-pink-200 rounded-lg text-[10px] text-[#D10043] font-black uppercase tracking-wider animate-pulse">
-                              <Sparkles size={12} /> New photo selected. Save Changes to apply.
-                            </div>
-                          )}
+
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div>
+                            <h2 className="text-base font-semibold text-slate-950">
+                              Profile Photo
+                            </h2>
+                            <p className="text-xs sm:text-sm text-slate-600 mt-0.5 leading-relaxed">
+                              Upload a clear photo for your account. Accepted formats: JPG, PNG, or GIF (maximum size 2 MB).
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-3 pt-1">
+                            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer">
+                              <Upload size={14} />
+                              <span>Choose Photo</span>
+                              <input
+                                type="file"
+                                className="hidden"
+                                accept="image/*"
+                                onChange={handleImageChange}
+                              />
+                            </label>
+
+                            {selectedImage && (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-xs font-semibold text-[#D10043]">
+                                <Check size={13} />
+                                New photo ready. Click Save Changes below to apply.
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
+                    </div>
 
-                      {/* Profile Inputs Grid */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                        {/* Full Name */}
-                        <div className="space-y-1.5 sm:space-y-2">
-                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
+                    {/* Basic Information Card */}
+                    <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-2xs space-y-5">
+                      <div className="pb-4 border-b border-slate-100">
+                        <h2 className="text-base font-semibold text-slate-950">
+                          Basic Information
+                        </h2>
+                        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                          Your name and contact details shown on your profile
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div className="space-y-1.5">
+                          <label htmlFor="settings-fullname" className={LABEL_CLASS}>
                             Full Name <span className="text-[#D10043]">*</span>
                           </label>
                           <input
+                            id="settings-fullname"
                             type="text"
                             name="fullname"
                             value={formData.fullname}
                             onChange={handleInputChange}
                             placeholder="Enter your full name"
-                            className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                            className={INPUT_CLASS}
                           />
                         </div>
 
-                        {/* Email Address */}
-                        <div className="space-y-1.5 sm:space-y-2">
-                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
+                        <div className="space-y-1.5">
+                          <label htmlFor="settings-email" className={LABEL_CLASS}>
                             Email Address <span className="text-[#D10043]">*</span>
                           </label>
                           <input
+                            id="settings-email"
                             type="email"
                             name="email"
                             value={formData.email}
                             onChange={handleInputChange}
-                            placeholder="user@example.com"
-                            className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                            placeholder="name@example.com"
+                            className={INPUT_CLASS}
                           />
                         </div>
 
-                        {/* Phone Number */}
-                        <div className="space-y-1.5 sm:space-y-2">
-                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
+                        <div className="space-y-1.5">
+                          <label htmlFor="settings-phone" className={LABEL_CLASS}>
                             Phone Number
                           </label>
                           <input
+                            id="settings-phone"
                             type="tel"
                             name="phone"
                             value={formData.phone}
                             onChange={handleInputChange}
                             placeholder="+63 912 345 6789"
-                            className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                            className={INPUT_CLASS}
                           />
                         </div>
 
-                        {/* Location */}
-                        <div className="space-y-1.5 sm:space-y-2">
-                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
+                        <div className="space-y-1.5">
+                          <label htmlFor="settings-location" className={LABEL_CLASS}>
                             City / Province
                           </label>
                           <input
+                            id="settings-location"
                             type="text"
                             name="location"
                             value={formData.location}
                             onChange={handleInputChange}
                             placeholder="e.g. Sto. Tomas, Batangas"
-                            className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                            className={INPUT_CLASS}
                           />
                         </div>
 
-                        {/* Complete Address (Candidate) */}
-                        {userRole === 'CANDIDATE' && (
-                          <div className="space-y-1.5 sm:space-y-2 sm:col-span-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
+                        {isCandidate && (
+                          <div className="space-y-1.5 md:col-span-2">
+                            <label htmlFor="settings-address" className={LABEL_CLASS}>
                               Complete Address
                             </label>
                             <input
+                              id="settings-address"
                               type="text"
                               name="address"
                               value={formData.address}
                               onChange={handleInputChange}
-                              placeholder="House/Unit No., Street, Barangay, City/Municipality, Province"
-                              className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                              placeholder="House or unit number, street, barangay, city, province"
+                              className={INPUT_CLASS}
                             />
                           </div>
                         )}
+                      </div>
+                    </div>
 
-                        {/* ROLE-SPECIFIC FIELDS: CANDIDATE */}
-                        {userRole === 'CANDIDATE' && (
+                    {/* Work & Role Details Card */}
+                    <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-2xs space-y-5">
+                      <div className="pb-4 border-b border-slate-100 flex items-start gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0 mt-0.5">
+                          {isCandidate ? <User size={17} /> : <Building2 size={17} />}
+                        </div>
+                        <div>
+                          <h2 className="text-base font-semibold text-slate-950">
+                            {isCandidate
+                              ? 'Work Background & Skills'
+                              : isHR
+                                ? 'Work & Department Details'
+                                : 'Admin Role & Office Details'}
+                          </h2>
+                          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                            {isCandidate
+                              ? 'Keep your experience, education, and skills up to date for better job matches'
+                              : isHR
+                                ? 'Details about your position and team in Mariwasa'
+                                : 'Details about your office location and main admin duties'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        {/* CANDIDATE FIELDS */}
+                        {isCandidate && (
                           <>
-                            <div className="space-y-1.5 sm:space-y-2">
-                              <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
-                                Professional Title / Desired Role
+                            <div className="space-y-1.5">
+                              <label htmlFor="settings-job-title" className={LABEL_CLASS}>
+                                Job Title
                               </label>
                               <input
+                                id="settings-job-title"
                                 type="text"
                                 name="current_job_title"
                                 value={formData.current_job_title}
                                 onChange={handleInputChange}
-                                placeholder="e.g. Production Supervisor, Frontend Engineer"
-                                className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                                placeholder="e.g. Production Supervisor or Software Developer"
+                                className={INPUT_CLASS}
                               />
                             </div>
 
-                            <div className="space-y-1.5 sm:space-y-2">
-                              <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
-                                Current / Previous Employer
+                            <div className="space-y-1.5">
+                              <label htmlFor="settings-company" className={LABEL_CLASS}>
+                                Current or Previous Company
                               </label>
                               <input
+                                id="settings-company"
                                 type="text"
                                 name="current_company"
                                 value={formData.current_company}
                                 onChange={handleInputChange}
-                                placeholder="e.g. Tech Solutions Inc."
-                                className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                                placeholder="e.g. Mariwasa Siam Ceramics"
+                                className={INPUT_CLASS}
                               />
                             </div>
 
-                            <div className="space-y-1.5 sm:space-y-2">
-                              <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
-                                Years of Experience
+                            <div className="space-y-1.5">
+                              <label htmlFor="settings-exp-years" className={LABEL_CLASS}>
+                                Years of Work Experience
                               </label>
                               <input
+                                id="settings-exp-years"
                                 type="number"
                                 name="experience_years"
                                 min="0"
@@ -937,52 +1184,58 @@ const AccountSettings: React.FC = () => {
                                 value={formData.experience_years}
                                 onChange={handleInputChange}
                                 placeholder="0"
-                                className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                                className={INPUT_CLASS}
                               />
                             </div>
 
-                            <div className="space-y-1.5 sm:space-y-2">
-                              <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
-                                Highest Educational Degree
+                            <div className="space-y-1.5">
+                              <label htmlFor="settings-degree" className={LABEL_CLASS}>
+                                Highest Education
                               </label>
                               <input
+                                id="settings-degree"
                                 type="text"
                                 name="highest_degree"
                                 value={formData.highest_degree}
                                 onChange={handleInputChange}
-                                placeholder="e.g. BS in Ceramic Engineering, Computer Science"
-                                className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                                placeholder="e.g. Bachelor of Science in Engineering"
+                                className={INPUT_CLASS}
                               />
                             </div>
 
-                            <div className="space-y-1.5 sm:space-y-2 md:col-span-2">
-                              <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
-                                University / College Attended
+                            <div className="space-y-1.5 md:col-span-2">
+                              <label htmlFor="settings-university" className={LABEL_CLASS}>
+                                School / University
                               </label>
                               <input
+                                id="settings-university"
                                 type="text"
                                 name="university"
                                 value={formData.university}
                                 onChange={handleInputChange}
-                                placeholder="e.g. University of the Philippines"
-                                className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                                placeholder="e.g. Batangas State University"
+                                className={INPUT_CLASS}
                               />
                             </div>
 
-                            {/* Skills Interactive Manager */}
-                            <div className="col-span-full space-y-2.5 pt-1">
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1 flex items-center gap-1.5">
+                            {/* Skills Manager */}
+                            <div className="md:col-span-2 space-y-3 pt-1">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <label
+                                  htmlFor="settings-skill-input"
+                                  className="text-xs font-semibold text-slate-700 flex items-center gap-1.5"
+                                >
                                   <Sparkles size={14} className="text-[#D10043]" />
-                                  Core Skills & Technologies ({formData.skills.length})
+                                  <span>Your Skills ({formData.skills.length})</span>
                                 </label>
-                                <span className="text-[10px] font-bold text-slate-400">
-                                  Press Enter to add skill
+                                <span className="text-xs text-slate-500">
+                                  Press Enter or click Add Skill
                                 </span>
                               </div>
 
-                              <div className="flex flex-col sm:flex-row gap-2">
+                              <div className="flex flex-col sm:flex-row gap-2.5">
                                 <input
+                                  id="settings-skill-input"
                                   type="text"
                                   value={newSkillInput}
                                   onChange={(e) => setNewSkillInput(e.target.value)}
@@ -992,33 +1245,35 @@ const AccountSettings: React.FC = () => {
                                       handleAddSkill();
                                     }
                                   }}
-                                  placeholder="Type a skill (e.g. CAD, Lean Manufacturing, Python)..."
-                                  className="flex-grow px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                                  placeholder="Type a skill such as Quality Control, AutoCAD, or Excel"
+                                  className={`${INPUT_CLASS} flex-1`}
                                 />
                                 <button
                                   type="button"
                                   onClick={() => handleAddSkill()}
-                                  className="px-5 py-3 bg-slate-900 hover:bg-[#D10043] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shrink-0 min-h-[44px] cursor-pointer"
+                                  className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
                                 >
-                                  <Plus size={15} /> Add
+                                  <Plus size={15} />
+                                  <span>Add Skill</span>
                                 </button>
                               </div>
 
-                              {/* Skills chips */}
-                              <div className="flex flex-wrap gap-1.5 min-h-[40px] p-2.5 sm:p-3 bg-slate-50/70 rounded-xl border border-slate-100">
+                              {/* Current Skills */}
+                              <div className="flex flex-wrap gap-2 min-h-[48px] p-3.5 bg-slate-50/90 rounded-xl border border-slate-200/80">
                                 {formData.skills.length === 0 ? (
-                                  <p className="text-xs text-slate-400 italic py-1">
-                                    No skills added yet. Add your key skills above to improve job matching accuracy.
+                                  <p className="text-xs text-slate-500 py-0.5">
+                                    No skills added yet. Add your main skills above to help match your profile with open jobs.
                                   </p>
                                 ) : (
                                   formData.skills.map((skill, index) => (
                                     <span
-                                      key={index}
-                                      className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 shadow-xs"
+                                      key={`${skill}-${index}`}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-800"
                                     >
                                       <span>{skill}</span>
                                       <button
                                         type="button"
+                                        aria-label={`Remove ${skill}`}
                                         onClick={() => handleRemoveSkill(skill)}
                                         className="text-slate-400 hover:text-[#D10043] transition-colors p-0.5 cursor-pointer"
                                       >
@@ -1029,412 +1284,498 @@ const AccountSettings: React.FC = () => {
                                 )}
                               </div>
 
-                              {/* Quick Suggestions */}
-                              <div className="pt-1">
-                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">
-                                  Quick Suggestions:
+                              {/* Suggested Skills */}
+                              <div className="space-y-1.5">
+                                <p className="text-xs font-medium text-slate-500">
+                                  Quick suggestions:
                                 </p>
                                 <div className="flex flex-wrap gap-1.5">
-                                  {POPULAR_SKILLS.filter(s => !formData.skills.includes(s)).slice(0, 8).map((s) => (
-                                    <button
-                                      key={s}
-                                      type="button"
-                                      onClick={() => handleAddSkill(s)}
-                                      className="text-[10px] sm:text-[11px] font-bold px-2.5 py-1 bg-white hover:bg-[#D10043] hover:text-white text-slate-600 rounded-lg border border-slate-200 transition-all cursor-pointer"
-                                    >
-                                      + {s}
-                                    </button>
-                                  ))}
+                                  {POPULAR_SKILLS.filter(
+                                    (s) =>
+                                      !formData.skills.some(
+                                        (existing) =>
+                                          existing.toLowerCase() === s.toLowerCase()
+                                      )
+                                  )
+                                    .slice(0, 8)
+                                    .map((s) => (
+                                      <button
+                                        key={s}
+                                        type="button"
+                                        onClick={() => handleAddSkill(s)}
+                                        className="text-xs font-medium px-2.5 py-1 bg-white hover:bg-rose-50 hover:text-[#D10043] hover:border-rose-200 text-slate-600 rounded-lg border border-slate-200 transition-colors cursor-pointer"
+                                      >
+                                        + {s}
+                                      </button>
+                                    ))}
                                 </div>
                               </div>
                             </div>
                           </>
                         )}
 
-                        {/* ROLE-SPECIFIC FIELDS: HR */}
-                        {userRole === 'HR' && (
+                        {/* HR FIELDS */}
+                        {isHR && (
                           <>
-                            <div className="space-y-1.5 sm:space-y-2">
-                              <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
-                                Position / Title
+                            <div className="space-y-1.5">
+                              <label htmlFor="settings-hr-position" className={LABEL_CLASS}>
+                                Job Title
                               </label>
                               <input
+                                id="settings-hr-position"
                                 type="text"
                                 name="position"
                                 value={formData.position}
                                 onChange={handleInputChange}
-                                placeholder="e.g. Talent Acquisition Officer"
-                                className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                                placeholder="e.g. HR Recruiter"
+                                className={INPUT_CLASS}
                               />
                             </div>
 
-                            <div className="space-y-1.5 sm:space-y-2">
-                              <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
+                            <div className="space-y-1.5">
+                              <label htmlFor="settings-hr-company" className={LABEL_CLASS}>
                                 Company Name
                               </label>
                               <input
+                                id="settings-hr-company"
                                 type="text"
                                 name="company_name"
                                 value={formData.company_name}
                                 onChange={handleInputChange}
                                 placeholder="Mariwasa Siam Ceramics, Inc."
-                                className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                                className={INPUT_CLASS}
                               />
                             </div>
 
-                            <div className="space-y-1.5 sm:space-y-2 md:col-span-2">
-                              <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
-                                Department / Division
+                            <div className="space-y-1.5 md:col-span-2">
+                              <label htmlFor="settings-hr-department" className={LABEL_CLASS}>
+                                Department
                               </label>
                               <input
+                                id="settings-hr-department"
                                 type="text"
                                 name="department"
                                 value={formData.department}
                                 onChange={handleInputChange}
-                                placeholder="e.g. Human Resources & Talent Management"
-                                className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                                placeholder="e.g. Human Resources"
+                                className={INPUT_CLASS}
                               />
                             </div>
                           </>
                         )}
 
-                        {/* ROLE-SPECIFIC FIELDS: ADMIN */}
-                        {userRole === 'ADMIN' && (
+                        {/* ADMIN FIELDS */}
+                        {isAdmin && (
                           <>
-                            {/* System Role Title / Designation */}
-                            <div className="space-y-1.5 sm:space-y-2">
-                              <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
-                                Job Title / Position
+                            <div className="space-y-1.5">
+                              <label htmlFor="settings-admin-position" className={LABEL_CLASS}>
+                                Job Title
                               </label>
                               <input
+                                id="settings-admin-position"
                                 type="text"
                                 name="position"
                                 value={formData.position || formData.current_job_title}
-                                onChange={(e) => setFormData({ ...formData, position: e.target.value, current_job_title: e.target.value })}
-                                placeholder="e.g. Company Administrator / Operations Head"
-                                className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                                onChange={(e) =>
+                                  setFormData({
+                                    ...formData,
+                                    position: e.target.value,
+                                    current_job_title: e.target.value,
+                                  })
+                                }
+                                placeholder="e.g. Company Administrator"
+                                className={INPUT_CLASS}
                               />
                             </div>
 
-                            {/* Administrative Department */}
-                            <div className="space-y-1.5 sm:space-y-2">
-                              <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
+                            <div className="space-y-1.5">
+                              <label htmlFor="settings-admin-dept" className={LABEL_CLASS}>
                                 Department
                               </label>
                               <input
+                                id="settings-admin-dept"
                                 type="text"
                                 name="department"
                                 value={formData.department}
                                 onChange={handleInputChange}
-                                placeholder="e.g. Human Resources & Administration"
-                                className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                                placeholder="e.g. Administration"
+                                className={INPUT_CLASS}
                               />
                             </div>
 
-                            {/* Managed Region / Facility */}
-                            <div className="space-y-1.5 sm:space-y-2">
-                              <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
+                            <div className="space-y-1.5">
+                              <label htmlFor="settings-admin-office" className={LABEL_CLASS}>
                                 Office / Plant Location
                               </label>
                               <input
+                                id="settings-admin-office"
                                 type="text"
                                 name="managed_region"
                                 value={formData.managed_region}
                                 onChange={handleInputChange}
-                                placeholder="e.g. Sto. Tomas Plant & Head Office, Batangas"
-                                className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all"
+                                placeholder="e.g. Sto. Tomas Plant and Head Office, Batangas"
+                                className={INPUT_CLASS}
                               />
                             </div>
 
-                            {/* Governance Domain */}
-                            <div className="space-y-1.5 sm:space-y-2">
-                              <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
-                                Primary Responsibility
+                            <div className="space-y-1.5">
+                              <label htmlFor="settings-admin-scope" className={LABEL_CLASS}>
+                                Main Focus
                               </label>
                               <div className="relative">
                                 <select
+                                  id="settings-admin-scope"
                                   name="governance_scope"
-                                  value={formData.governance_scope || "All Admin Areas"}
+                                  value={formData.governance_scope || 'All Admin Areas'}
                                   onChange={handleInputChange}
-                                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all appearance-none cursor-pointer"
+                                  className={`${INPUT_CLASS} appearance-none pr-10 cursor-pointer`}
                                 >
                                   <option value="All Admin Areas">All Admin Areas</option>
-                                  <option value="Job Scoring & Qualification Settings">Job Scoring & Qualification Settings</option>
-                                  <option value="Staff & Candidate Accounts">Staff & Candidate Accounts</option>
-                                  <option value="Job Postings & Hiring">Job Postings & Hiring</option>
-                                  <option value="Reports & Activity History">Reports & Activity History</option>
+                                  <option value="Job Scoring & Qualification Settings">
+                                    Job Scoring &amp; Qualification Settings
+                                  </option>
+                                  <option value="Staff & Candidate Accounts">
+                                    Staff &amp; Candidate Accounts
+                                  </option>
+                                  <option value="Job Postings & Hiring">
+                                    Job Postings &amp; Hiring
+                                  </option>
+                                  <option value="Reports & Activity History">
+                                    Reports &amp; Activity History
+                                  </option>
                                 </select>
-                                <ChevronRight className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 rotate-90 pointer-events-none" size={16} />
+                                <ChevronDown
+                                  size={16}
+                                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                                />
                               </div>
                             </div>
                           </>
                         )}
 
-                        {/* Bio / Operational Summary */}
-                        <div className="col-span-full space-y-1.5 sm:space-y-2">
-                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
-                            {userRole === 'CANDIDATE' ? 'Professional Bio & Career Objective' : userRole === 'HR' ? 'Role Focus & Responsibilities' : 'Role Summary & Notes'}
+                        {/* Short Summary / Bio */}
+                        <div className="md:col-span-2 space-y-1.5">
+                          <label htmlFor="settings-bio" className={LABEL_CLASS}>
+                            {isCandidate ? 'About You' : 'About Your Role'}
                           </label>
                           <textarea
+                            id="settings-bio"
                             rows={3}
                             name="bio"
                             value={formData.bio}
                             onChange={handleInputChange}
                             placeholder={
-                              userRole === 'CANDIDATE'
-                                ? "Describe your background, technical expertise, and career aspirations..."
-                                : userRole === 'HR'
-                                ? "Describe your recruitment focus, department initiatives, and team oversight..."
-                                : "Describe your main duties, departments you oversee, or brief role notes..."
+                              isCandidate
+                                ? 'Write a short summary of your background, work experience, and career goals'
+                                : isHR
+                                  ? 'Write a short note about the roles, departments, or hiring tasks you handle'
+                                  : 'Write a short note about your main responsibilities or departments you oversee'
                             }
-                            className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all resize-none"
+                            className={`${INPUT_CLASS} resize-y min-h-[92px]`}
                           />
                         </div>
                       </div>
 
-                      {/* Action Buttons */}
-                      <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-4 border-t border-slate-50">
+                      {/* Save / Reset Bar */}
+                      <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
                         <button
                           type="button"
                           onClick={handleReset}
-                          className="w-full sm:w-auto px-6 py-3 bg-slate-50 text-slate-500 rounded-xl text-xs font-black uppercase tracking-wider hover:bg-slate-100 transition-all text-center min-h-[44px] cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition-colors cursor-pointer"
                         >
-                          Reset
+                          <RotateCcw size={14} />
+                          <span>Reset Changes</span>
                         </button>
                         <button
                           type="button"
                           onClick={handleSave}
                           disabled={loading}
-                          className="w-full sm:w-auto px-7 py-3 bg-[#D10043] text-white rounded-xl text-xs font-black uppercase tracking-wider hover:bg-slate-900 transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50 min-h-[44px] cursor-pointer"
+                          className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-sm font-semibold transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
                         >
-                          <Save size={15} /> {loading ? 'Saving Changes...' : 'Save Changes'}
+                          <Save size={15} />
+                          <span>{loading ? 'Saving Changes' : 'Save Changes'}</span>
                         </button>
                       </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* TAB 2: SECURITY & CREDENTIALS */}
-              {activeTab === 'security' && (
-                <div className="space-y-6 sm:space-y-8">
+                {/* ─── TAB 2: PASSWORD & SIGN-IN ─── */}
+                {activeTab === 'security' && (
+                  <div className="space-y-6">
+                    {/* Google Account Sign-In Card */}
+                    <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-2xs space-y-5">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center shrink-0">
+                            <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+                              <path
+                                fill="#4285F4"
+                                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                              />
+                              <path
+                                fill="#34A853"
+                                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                              />
+                              <path
+                                fill="#FBBC05"
+                                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                              />
+                              <path
+                                fill="#EA4335"
+                                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                              />
+                            </svg>
+                          </div>
+                          <div>
+                            <h2 className="text-base font-semibold text-slate-950">
+                              Google Sign-In
+                            </h2>
+                            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                              Connect your Google account so you can sign in with one click
+                            </p>
+                          </div>
+                        </div>
 
-                  {/* GOOGLE ACCOUNT INTEGRATION CARD */}
-                  <div className="bg-white border border-slate-100 rounded-2xl sm:rounded-3xl p-5 sm:p-7 md:p-8 shadow-xl shadow-slate-200/40">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 sm:mb-7">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center border border-slate-100 shadow-xs shrink-0">
-                          {/* Official Google 'G' icon */}
-                          <svg className="w-5 h-5" viewBox="0 0 24 24">
-                            <path
-                              fill="#4285F4"
-                              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                            />
-                            <path
-                              fill="#34A853"
-                              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                            />
-                            <path
-                              fill="#FBBC05"
-                              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                            />
-                            <path
-                              fill="#EA4335"
-                              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                            />
-                          </svg>
-                        </div>
-                        <div>
-                          <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight leading-tight">
-                            Google Account Sign-In
-                          </h3>
-                          <p className="text-[10px] sm:text-xs text-slate-400 font-bold uppercase tracking-wider mt-0.5">
-                            Link your Google account so you can sign in with one click
-                          </p>
-                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border w-fit ${
+                            securityStatus.is_google_linked
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-slate-100 text-slate-600 border-slate-200'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              securityStatus.is_google_linked
+                                ? 'bg-emerald-500'
+                                : 'bg-slate-400'
+                            }`}
+                          />
+                          {securityStatus.is_google_linked ? 'Connected' : 'Not Connected'}
+                        </span>
                       </div>
 
-                      <span
-                        className={`text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border w-fit ${
-                          securityStatus.is_google_linked
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-slate-50 text-slate-500 border-slate-200'
-                        }`}
-                      >
-                        {securityStatus.is_google_linked ? '● Google Connected' : '○ Not Connected'}
-                      </span>
-                    </div>
-
-                    <div className="p-4 sm:p-6 bg-slate-50/70 rounded-xl sm:rounded-2xl border border-slate-100 mb-5">
-                      {securityStatus.is_google_linked ? (
-                        <div className="space-y-3">
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                            <div>
-                              <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                                Registered Google Account
-                              </p>
-                              <p className="text-xs sm:text-sm font-black text-slate-900 mt-0.5 truncate">
-                                {securityStatus.google_email || formData.email || userEmail}
-                              </p>
+                      <div className="p-4 sm:p-5 bg-slate-50/90 rounded-xl border border-slate-200/80">
+                        {securityStatus.is_google_linked ? (
+                          <div className="space-y-3">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-xs font-medium text-slate-500">
+                                  Connected Google Email
+                                </p>
+                                <p className="text-sm font-semibold text-slate-900 mt-0.5 break-all">
+                                  {securityStatus.google_email || formData.email || userEmail}
+                                </p>
+                              </div>
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-semibold w-fit shrink-0">
+                                <Check size={13} />
+                                Ready for 1-click sign-in
+                              </span>
                             </div>
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-100/70 text-emerald-800 rounded-lg text-xs font-bold w-fit">
-                              <Check size={14} className="text-emerald-600" />
-                              Google Account Linked
+
+                            <div className="pt-3 border-t border-slate-200/80 text-xs text-slate-600 space-y-1.5 leading-relaxed">
+                              <p>
+                                • You can sign in to your {roleLabel.toLowerCase()} account with Google.
+                              </p>
+                              {isHR && (
+                                <>
+                                  {securityStatus.has_calendar_sync ? (
+                                    <p>
+                                      • Google Calendar sync is active for booking candidate interviews.
+                                    </p>
+                                  ) : (
+                                    <p className="text-amber-800 font-medium">
+                                      • Google Calendar sync needs to be refreshed. Click Connect Google Calendar &amp; Forms below to turn it back on.
+                                    </p>
+                                  )}
+                                  {securityStatus.has_forms_sync ? (
+                                    <p>
+                                      • Google Forms sync is active for checking candidate assessment answers.
+                                    </p>
+                                  ) : (
+                                    <p className="text-amber-800 font-medium">
+                                      • Google Forms sync needs to be refreshed. Click Connect Google Calendar &amp; Forms below to turn it back on.
+                                    </p>
+                                  )}
+                                </>
+                              )}
                             </div>
                           </div>
+                        ) : (
+                          <div className="space-y-1.5">
+                            <p className="text-sm font-semibold text-slate-900">
+                              No Google account connected yet
+                            </p>
+                            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                              Link your Google account to sign in faster without typing your password every time.
+                              {isHR &&
+                                ' For HR staff, connecting Google also turns on Google Calendar and Google Forms syncing.'}
+                            </p>
+                          </div>
+                        )}
+                      </div>
 
-                          <div className="pt-2.5 border-t border-slate-200/60 text-xs text-slate-500 font-medium space-y-1">
-                            <p>• This {userRole === 'ADMIN' ? 'Admin' : userRole === 'HR' ? 'HR' : 'Candidate'} account is registered to a Google account for 1-click Google Sign-In.</p>
-                            {userRole === 'HR' && (
-                              <>
-                                {securityStatus.has_calendar_sync ? (
-                                  <p>• Google Calendar scheduling integration active for automated interview bookings.</p>
-                                ) : (
-                                  <p className="text-amber-700 font-semibold">• Google Calendar sync is currently inactive or expired. Click &ldquo;Connect Google Calendar &amp; Forms&rdquo; below to enable live sync.</p>
-                                )}
-                                {securityStatus.has_forms_sync ? (
-                                  <p>• Google Forms API integration active for automated assessment response syncing.</p>
-                                ) : (
-                                  <p className="text-amber-700 font-semibold">• Google Forms API sync is currently inactive or expired. Click &ldquo;Connect Google Calendar &amp; Forms&rdquo; below to enable live sync.</p>
-                                )}
-                              </>
-                            )}
+                      {confirmDisconnectGoogle ? (
+                        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="text-xs sm:text-sm text-rose-900 leading-relaxed">
+                            <span className="font-semibold block">Disconnect Google account?</span>
+                            <span>
+                              After disconnecting, you will sign in using your email and password.
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDisconnectGoogle(false)}
+                              className="px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleDisconnectGoogle}
+                              disabled={googleLoading}
+                              className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                            >
+                              {googleLoading ? 'Disconnecting' : 'Yes, Disconnect'}
+                            </button>
                           </div>
                         </div>
                       ) : (
-                        <div className="space-y-2">
-                          <p className="text-xs sm:text-sm font-bold text-slate-800">
-                            Your account is not currently linked to a Google account.
-                          </p>
-                          <p className="text-xs text-slate-500 font-medium leading-relaxed">
-                            Connecting your Google account lets you sign in with one click instead of entering your password.
-                            {userRole === 'HR' && ' For HR staff, connecting also enables Google Calendar scheduling for candidate interviews.'}
-                          </p>
+                        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-end gap-2.5">
+                          {securityStatus.is_google_linked ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={handleConnectGoogle}
+                                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                              >
+                                <RefreshCw size={14} />
+                                <span>
+                                  {isHR &&
+                                  (!securityStatus.has_calendar_sync ||
+                                    !securityStatus.has_forms_sync)
+                                    ? 'Connect Google Calendar & Forms'
+                                    : 'Switch Google Account'}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDisconnectGoogle(true)}
+                                disabled={googleLoading}
+                                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                              >
+                                <Trash2 size={14} />
+                                <span>Disconnect Google</span>
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={handleConnectGoogle}
+                              className="inline-flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                            >
+                              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                                <path
+                                  fill="#4285F4"
+                                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                                />
+                                <path
+                                  fill="#34A853"
+                                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                                />
+                                <path
+                                  fill="#FBBC05"
+                                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                                />
+                                <path
+                                  fill="#EA4335"
+                                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                                />
+                              </svg>
+                              <span>Connect Google Account</span>
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
 
-                    {/* Google Action Buttons */}
-                    <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-end gap-2.5">
-                      {securityStatus.is_google_linked ? (
-                        <>
+                    {/* Password Card */}
+                    <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-2xs space-y-5">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                        <div className="flex items-start gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0">
+                            <KeyRound size={17} />
+                          </div>
+                          <div>
+                            <h2 className="text-base font-semibold text-slate-950">
+                              Password
+                            </h2>
+                            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                              {passwordMode === 'change'
+                                ? 'Update your current account password'
+                                : 'Create a password so you can sign in with email'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="inline-flex bg-slate-100 p-1 rounded-xl w-fit border border-slate-200/80">
                           <button
                             type="button"
-                            onClick={handleConnectGoogle}
-                            className="w-full sm:w-auto px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 min-h-[44px] cursor-pointer"
+                            onClick={() => {
+                              setPasswordMode('change');
+                              setStatusMessage(null);
+                            }}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                              passwordMode === 'change'
+                                ? 'bg-white text-slate-950 shadow-2xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
                           >
-                            <RefreshCw size={14} />{' '}
-                            {userRole === 'HR' && (!securityStatus.has_calendar_sync || !securityStatus.has_forms_sync)
-                              ? 'Connect Google Calendar & Forms'
-                              : 'Reconnect / Switch Account'}
+                            Change Password
                           </button>
                           <button
                             type="button"
-                            onClick={handleDisconnectGoogle}
-                            disabled={googleLoading}
-                            className="w-full sm:w-auto px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 disabled:opacity-50 min-h-[44px] cursor-pointer"
+                            onClick={() => {
+                              setPasswordMode('set');
+                              setStatusMessage(null);
+                            }}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                              passwordMode === 'set'
+                                ? 'bg-white text-slate-950 shadow-2xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
                           >
-                            <Trash2 size={14} /> {googleLoading ? 'Disconnecting...' : 'Disconnect Google'}
+                            Create Password
                           </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={handleConnectGoogle}
-                          className="w-full sm:w-auto px-6 py-3 bg-slate-900 hover:bg-[#D10043] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2.5 min-h-[44px] cursor-pointer"
-                        >
-                          <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                            <path
-                              fill="#4285F4"
-                              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                            />
-                            <path
-                              fill="#34A853"
-                              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                            />
-                            <path
-                              fill="#FBBC05"
-                              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                            />
-                            <path
-                              fill="#EA4335"
-                              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                            />
-                          </svg>
-                          Connect Google Account
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* STREAMLINED PASSWORD MANAGEMENT CARD */}
-                  <div className="bg-white border border-slate-100 rounded-2xl sm:rounded-3xl p-5 sm:p-7 md:p-8 shadow-xl shadow-slate-200/40">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 sm:mb-7">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-pink-50 flex items-center justify-center text-[#D10043] border border-pink-100 shadow-xs shrink-0">
-                          <KeyRound size={18} />
-                        </div>
-                        <div>
-                          <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight leading-tight">
-                            Password
-                          </h3>
-                          <p className="text-[10px] sm:text-xs text-slate-400 font-bold uppercase tracking-wider mt-0.5">
-                            {passwordMode === 'change' ? 'Change your current password' : 'Create a password for your account'}
-                          </p>
                         </div>
                       </div>
 
-                      {/* Clean Mode Switcher Tabs */}
-                      <div className="flex bg-slate-100 p-1 rounded-xl w-fit">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPasswordMode('change');
-                            setStatusMessage(null);
-                          }}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
-                            passwordMode === 'change' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
-                          }`}
-                        >
-                          Change Password
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPasswordMode('set');
-                            setStatusMessage(null);
-                          }}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
-                            passwordMode === 'set' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
-                          }`}
-                        >
-                          Set / Establish Password
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="space-y-4 sm:space-y-6">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-
-                        {/* Current Password (ONLY needed in Change mode) */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         {passwordMode === 'change' && (
-                          <div className="space-y-1.5 sm:space-y-2 md:col-span-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
+                          <div className="space-y-1.5 md:col-span-2">
+                            <label htmlFor="settings-current-pw" className={LABEL_CLASS}>
                               Current Password <span className="text-[#D10043]">*</span>
                             </label>
-                            <div className="relative group">
+                            <div className="relative">
                               <input
+                                id="settings-current-pw"
                                 type={showCurrentPassword ? 'text' : 'password'}
                                 name="currentPassword"
                                 value={passwordData.currentPassword}
                                 onChange={handlePasswordChange}
-                                className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all pr-12"
-                                placeholder="Enter current password"
+                                className={`${INPUT_CLASS} pr-11`}
+                                placeholder="Enter your current password"
                               />
                               <button
                                 type="button"
+                                aria-label={
+                                  showCurrentPassword
+                                    ? 'Hide current password'
+                                    : 'Show current password'
+                                }
                                 onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition-colors p-1 cursor-pointer"
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
                               >
                                 {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                               </button>
@@ -1442,48 +1783,56 @@ const AccountSettings: React.FC = () => {
                           </div>
                         )}
 
-                        {/* New Password */}
-                        <div className="space-y-1.5 sm:space-y-2">
-                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
+                        <div className="space-y-1.5">
+                          <label htmlFor="settings-new-pw" className={LABEL_CLASS}>
                             New Password <span className="text-[#D10043]">*</span>
                           </label>
-                          <div className="relative group">
+                          <div className="relative">
                             <input
+                              id="settings-new-pw"
                               type={showNewPassword ? 'text' : 'password'}
                               name="newPassword"
                               value={passwordData.newPassword}
                               onChange={handlePasswordChange}
-                              className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all pr-12"
-                              placeholder="Minimum 8 characters"
+                              className={`${INPUT_CLASS} pr-11`}
+                              placeholder="At least 8 characters"
                             />
                             <button
                               type="button"
+                              aria-label={
+                                showNewPassword ? 'Hide new password' : 'Show new password'
+                              }
                               onClick={() => setShowNewPassword(!showNewPassword)}
-                              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition-colors p-1 cursor-pointer"
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
                             >
                               {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                             </button>
                           </div>
                         </div>
 
-                        {/* Confirm New Password */}
-                        <div className="space-y-1.5 sm:space-y-2">
-                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">
+                        <div className="space-y-1.5">
+                          <label htmlFor="settings-confirm-pw" className={LABEL_CLASS}>
                             Confirm New Password <span className="text-[#D10043]">*</span>
                           </label>
-                          <div className="relative group">
+                          <div className="relative">
                             <input
+                              id="settings-confirm-pw"
                               type={showConfirmPassword ? 'text' : 'password'}
                               name="confirmPassword"
                               value={passwordData.confirmPassword}
                               onChange={handlePasswordChange}
-                              className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#D10043]/10 focus:border-[#D10043] transition-all pr-12"
-                              placeholder="Repeat new password"
+                              className={`${INPUT_CLASS} pr-11`}
+                              placeholder="Type your new password again"
                             />
                             <button
                               type="button"
+                              aria-label={
+                                showConfirmPassword
+                                  ? 'Hide confirm password'
+                                  : 'Show confirm password'
+                              }
                               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition-colors p-1 cursor-pointer"
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
                             >
                               {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                             </button>
@@ -1491,148 +1840,271 @@ const AccountSettings: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Password Requirements Hint */}
-                      <div className="flex items-center gap-2 text-xs text-slate-500 font-medium bg-slate-50 p-3 rounded-xl border border-slate-100">
-                        <Info size={15} className="text-slate-400 shrink-0" />
-                        <span>Password must contain at least 8 characters. Must match confirmation.</span>
+                      <div className="flex items-start gap-2.5 text-xs text-slate-600 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+                        <Info size={15} className="text-slate-400 shrink-0 mt-0.5" />
+                        <span>
+                          Use at least 8 characters. Both new password fields must match.
+                        </span>
                       </div>
 
-                      {/* Submit Button */}
-                      <div className="flex justify-end pt-3 border-t border-slate-50">
+                      <div className="flex justify-end pt-3 border-t border-slate-100">
                         <button
                           type="button"
-                          onClick={passwordMode === 'change' ? handleUpdatePassword : handleSetPassword}
+                          onClick={
+                            passwordMode === 'change'
+                              ? handleUpdatePassword
+                              : handleSetPassword
+                          }
                           disabled={passwordLoading}
-                          className="w-full sm:w-auto px-7 py-3 bg-slate-900 text-white rounded-xl text-xs font-black uppercase tracking-wider hover:bg-[#D10043] transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50 min-h-[44px] cursor-pointer"
+                          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-[#D10043] text-white text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer"
                         >
-                          <ShieldCheck size={15} />{' '}
-                          {passwordLoading
-                            ? 'Processing...'
-                            : passwordMode === 'change'
-                            ? 'Update Password'
-                            : 'Set New Password'}
+                          <ShieldCheck size={15} />
+                          <span>
+                            {passwordLoading
+                              ? 'Saving Password'
+                              : passwordMode === 'change'
+                                ? 'Update Password'
+                                : 'Save Password'}
+                          </span>
                         </button>
                       </div>
                     </div>
-                  </div>
 
-                  {/* ACTIVE SESSION & DEVICE CARD */}
-                  <div className="bg-white border border-slate-100 rounded-2xl sm:rounded-3xl p-5 sm:p-7 md:p-8 shadow-xl shadow-slate-200/40">
-                    <div className="flex items-center gap-3 mb-4 sm:mb-6">
-                      <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 border border-emerald-100 shadow-xs shrink-0">
-                        <Laptop size={18} />
-                      </div>
-                      <div>
-                        <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight leading-tight">
-                          Current Signed-In Device
-                        </h3>
-                        <p className="text-[10px] sm:text-xs text-slate-400 font-bold uppercase tracking-wider mt-0.5">
-                          Device and browser currently logged into this account
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="p-4 sm:p-6 rounded-xl sm:rounded-2xl border border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-11 h-11 bg-white rounded-xl flex items-center justify-center text-slate-600 shadow-xs border border-slate-100 shrink-0">
-                          <Laptop size={20} />
+                    {/* Current Signed-In Device Card */}
+                    <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-2xs space-y-4">
+                      <div className="flex items-start gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+                          <Laptop size={18} />
                         </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h4 className="text-xs sm:text-sm font-black text-slate-900 truncate">
-                              {clientSession.device}
-                            </h4>
-                            <span className="inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100/70 text-emerald-800 border border-emerald-200">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Active Now
-                            </span>
+                        <div>
+                          <h2 className="text-base font-semibold text-slate-950">
+                            Current Device
+                          </h2>
+                          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                            The device and browser currently signed in to your account
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center text-slate-600 border border-slate-200/80 shrink-0 mt-0.5">
+                            <Laptop size={18} />
                           </div>
-                          <p className="text-[11px] sm:text-xs text-slate-500 font-bold mt-0.5 truncate">
-                            {clientSession.browser} • Signed in as {formData.email || userEmail}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="text-sm font-semibold text-slate-900 break-words">
+                                {clientSession.device}
+                              </h3>
+                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                Active Now
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-600 mt-1 break-all leading-relaxed">
+                              {clientSession.browser} • Signed in as {formData.email || userEmail}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="text-left sm:text-right shrink-0">
+                          <p className="text-xs font-medium text-slate-500">Sign-In Method</p>
+                          <p className="text-xs sm:text-sm font-semibold text-slate-800 mt-0.5">
+                            {securityStatus.is_google_linked
+                              ? 'Email or Google Sign-In'
+                              : 'Email and Password'}
                           </p>
                         </div>
                       </div>
-
-                      <div className="text-left sm:text-right shrink-0">
-                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                          Sign-In Method
-                        </p>
-                        <p className="text-xs font-black text-slate-700 mt-0.5">
-                          Standard Secure Login
-                        </p>
-                      </div>
                     </div>
-                  </div>
 
-                  {/* APPLICANT SELF-SERVICE ACCOUNT DELETION */}
-                  {userRole.toUpperCase() === 'CANDIDATE' && (
-                    <div className="bg-white border border-rose-200/80 rounded-2xl sm:rounded-3xl p-5 sm:p-7 md:p-8 shadow-xl shadow-rose-100/30">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="space-y-1">
-                          <h3 className="text-base sm:text-lg font-black text-rose-900 tracking-tight">
-                            Delete Account
-                          </h3>
-                          <p className="text-xs text-slate-600 leading-relaxed max-w-xl">
-                            Requesting account deletion immediately deactivates your account, signs you out on all devices, withdraws all active applications, cancels scheduled interviews, and notifies HR. You may reactivate via email OTP before the retention window ends.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDeleteError(null);
-                            setDeletePassword('');
-                            setDeleteOtp('');
-                            setDeleteOtpSent(false);
-                            setShowDeleteAccountModal(true);
-                          }}
-                          className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black uppercase tracking-wider shrink-0 cursor-pointer"
-                        >
-                          Request Account Deletion
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {showDeleteAccountModal && (
-                    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-                      <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-                        <h3 className="text-lg font-black text-rose-900">Confirm Account Deletion</h3>
-                        <p className="text-xs text-slate-600 leading-relaxed">
-                          Confirm using your password or a 6-digit email verification code. All active applications will be set to <strong>Withdrawn by applicant</strong> and scheduled interviews will be cancelled.
-                        </p>
-
-                        <div className="flex gap-2 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+                    {/* Candidate Self-Service Account Deletion */}
+                    {isCandidate && (
+                      <div className="bg-white border border-rose-200 rounded-2xl p-6 shadow-2xs">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                          <div className="flex items-start gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0 mt-0.5">
+                              <AlertTriangle size={18} />
+                            </div>
+                            <div className="space-y-1">
+                              <h2 className="text-base font-semibold text-rose-950">
+                                Delete Account
+                              </h2>
+                              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-xl">
+                                Deleting your account signs you out on all devices, withdraws any active job applications, cancels scheduled interviews, and notifies HR. You can sign back in with an email code before your account is permanently removed.
+                              </p>
+                            </div>
+                          </div>
                           <button
                             type="button"
                             onClick={() => {
-                              setDeleteVerifyMethod('password');
                               setDeleteError(null);
+                              setDeletePassword('');
+                              setDeleteOtp('');
+                              setDeleteOtpSent(false);
+                              setShowDeleteAccountModal(true);
                             }}
-                            className={`flex-1 py-1.5 rounded-lg cursor-pointer ${deleteVerifyMethod === 'password' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'}`}
+                            className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold shrink-0 transition-colors cursor-pointer"
                           >
-                            Confirm with Password
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDeleteVerifyMethod('otp');
-                              setDeleteError(null);
-                            }}
-                            className={`flex-1 py-1.5 rounded-lg cursor-pointer ${deleteVerifyMethod === 'otp' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'}`}
-                          >
-                            Confirm with Email OTP
+                            Delete My Account
                           </button>
                         </div>
+                      </div>
+                    )}
 
-                        {deleteVerifyMethod === 'password' ? (
-                          <input
-                            type="password"
-                            value={deletePassword}
-                            onChange={(e) => setDeletePassword(e.target.value)}
-                            placeholder="Enter your account password"
-                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-rose-500"
-                          />
-                        ) : (
-                          <div className="space-y-2">
+                    {/* Confirm Account Deletion Modal */}
+                    {showDeleteAccountModal && (
+                      <div
+                        className="fixed inset-0 z-[70] bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="delete-account-modal-title"
+                      >
+                        <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <h3
+                                id="delete-account-modal-title"
+                                className="text-base sm:text-lg font-semibold text-rose-950"
+                              >
+                                Confirm Account Deletion
+                              </h3>
+                              <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+                                Verify with your password or a 6-digit email code. Active applications will be marked as{' '}
+                                <strong className="font-semibold text-slate-900">
+                                  Withdrawn by applicant
+                                </strong>{' '}
+                                and scheduled interviews will be cancelled.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              aria-label="Close modal"
+                              onClick={() => setShowDeleteAccountModal(false)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0"
+                            >
+                              <X size={16} />
+                            </button>
+                          </div>
+
+                          <div className="flex gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-semibold border border-slate-200/80">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeleteVerifyMethod('password');
+                                setDeleteError(null);
+                              }}
+                              className={`flex-1 py-2 rounded-lg transition-colors cursor-pointer ${
+                                deleteVerifyMethod === 'password'
+                                  ? 'bg-white text-slate-950 shadow-2xs'
+                                  : 'text-slate-600'
+                              }`}
+                            >
+                              Use Password
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeleteVerifyMethod('otp');
+                                setDeleteError(null);
+                              }}
+                              className={`flex-1 py-2 rounded-lg transition-colors cursor-pointer ${
+                                deleteVerifyMethod === 'otp'
+                                  ? 'bg-white text-slate-950 shadow-2xs'
+                                  : 'text-slate-600'
+                              }`}
+                            >
+                              Use Email Code
+                            </button>
+                          </div>
+
+                          {deleteVerifyMethod === 'password' ? (
+                            <div className="space-y-1.5">
+                              <label htmlFor="delete-account-pw" className={LABEL_CLASS}>
+                                Account Password
+                              </label>
+                              <input
+                                id="delete-account-pw"
+                                type="password"
+                                value={deletePassword}
+                                onChange={(e) => setDeletePassword(e.target.value)}
+                                placeholder="Enter your account password"
+                                className={INPUT_CLASS}
+                              />
+                            </div>
+                          ) : (
+                            <div className="space-y-3">
+                              <button
+                                type="button"
+                                disabled={deleteLoading}
+                                onClick={async () => {
+                                  setDeleteLoading(true);
+                                  setDeleteError(null);
+                                  try {
+                                    await api.post('/auth/account/request-delete-otp');
+                                    setDeleteOtpSent(true);
+                                  } catch (err: any) {
+                                    setDeleteError(
+                                      err?.response?.data?.detail ||
+                                        'Could not send the verification code.'
+                                    );
+                                  } finally {
+                                    setDeleteLoading(false);
+                                  }
+                                }}
+                                className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50"
+                              >
+                                {deleteOtpSent
+                                  ? 'Resend 6-Digit Email Code'
+                                  : 'Send 6-Digit Code to My Email'}
+                              </button>
+                              <div className="space-y-1.5">
+                                <label htmlFor="delete-account-otp" className={LABEL_CLASS}>
+                                  6-Digit Email Code
+                                </label>
+                                <input
+                                  id="delete-account-otp"
+                                  type="text"
+                                  maxLength={6}
+                                  value={deleteOtp}
+                                  onChange={(e) =>
+                                    setDeleteOtp(e.target.value.replace(/\D/g, ''))
+                                  }
+                                  placeholder="Enter 6-digit code"
+                                  className={`${INPUT_CLASS} font-mono font-semibold tracking-widest text-center`}
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="space-y-1.5">
+                            <label htmlFor="delete-account-reason" className={LABEL_CLASS}>
+                              Reason (Optional)
+                            </label>
+                            <textarea
+                              id="delete-account-reason"
+                              value={deleteReason}
+                              onChange={(e) => setDeleteReason(e.target.value)}
+                              placeholder="Tell us why you are closing your account (optional)"
+                              rows={2}
+                              className={INPUT_CLASS}
+                            />
+                          </div>
+
+                          {deleteError && (
+                            <p className="text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                              {deleteError}
+                            </p>
+                          )}
+
+                          <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-100">
+                            <button
+                              type="button"
+                              onClick={() => setShowDeleteAccountModal(false)}
+                              className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                            >
+                              Cancel
+                            </button>
                             <button
                               type="button"
                               disabled={deleteLoading}
@@ -1640,149 +2112,99 @@ const AccountSettings: React.FC = () => {
                                 setDeleteLoading(true);
                                 setDeleteError(null);
                                 try {
-                                  await api.post('/auth/account/request-delete-otp');
-                                  setDeleteOtpSent(true);
+                                  await api.post('/auth/account/delete', {
+                                    password:
+                                      deleteVerifyMethod === 'password'
+                                        ? deletePassword
+                                        : undefined,
+                                    otp_code:
+                                      deleteVerifyMethod === 'otp'
+                                        ? deleteOtp
+                                        : undefined,
+                                    reason: deleteReason.trim() || undefined,
+                                  });
+                                  localStorage.clear();
+                                  window.location.href = '/login';
                                 } catch (err: any) {
-                                  setDeleteError(err?.response?.data?.detail || 'Failed to send verification code.');
+                                  setDeleteError(
+                                    err?.response?.data?.detail ||
+                                      'Could not confirm account deletion.'
+                                  );
                                 } finally {
                                   setDeleteLoading(false);
                                 }
                               }}
-                              className="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold disabled:opacity-50 cursor-pointer"
                             >
-                              {deleteOtpSent ? 'Resend 6-Digit OTP to Email' : 'Send 6-Digit OTP to Email'}
+                              {deleteLoading ? 'Deleting Account' : 'Confirm Delete Account'}
                             </button>
-                            <input
-                              type="text"
-                              maxLength={6}
-                              value={deleteOtp}
-                              onChange={(e) => setDeleteOtp(e.target.value.replace(/\D/g, ''))}
-                              placeholder="Enter 6-digit email OTP"
-                              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold tracking-widest text-center outline-none focus:border-rose-500"
-                            />
                           </div>
-                        )}
-
-                        <textarea
-                          value={deleteReason}
-                          onChange={(e) => setDeleteReason(e.target.value)}
-                          placeholder="Optional reason..."
-                          rows={2}
-                          className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-rose-500"
-                        />
-
-                        {deleteError && (
-                          <p className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-2.5">
-                            {deleteError}
-                          </p>
-                        )}
-
-                        <div className="flex justify-end gap-2 pt-2">
-                          <button
-                            type="button"
-                            onClick={() => setShowDeleteAccountModal(false)}
-                            className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            disabled={deleteLoading}
-                            onClick={async () => {
-                              setDeleteLoading(true);
-                              setDeleteError(null);
-                              try {
-                                await api.post('/auth/account/delete', {
-                                  password: deleteVerifyMethod === 'password' ? deletePassword : undefined,
-                                  otp_code: deleteVerifyMethod === 'otp' ? deleteOtp : undefined,
-                                  reason: deleteReason.trim() || undefined,
-                                });
-                                localStorage.clear();
-                                window.location.href = '/login';
-                              } catch (err: any) {
-                                setDeleteError(err?.response?.data?.detail || 'Could not confirm account deletion.');
-                              } finally {
-                                setDeleteLoading(false);
-                              }
-                            }}
-                            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
-                          >
-                            {deleteLoading ? 'Deactivating...' : 'Confirm & Delete Account'}
-                          </button>
                         </div>
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
+                )}
 
-                </div>
-              )}
-
-              {/* TAB 3: NOTIFICATIONS */}
-              {activeTab === 'notifications' && (
-                <div className="space-y-6">
-                  <div className="bg-white border border-slate-100 rounded-2xl sm:rounded-3xl p-5 sm:p-7 md:p-8 shadow-xl shadow-slate-200/40">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-                      <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-                        <Bell size={20} className="text-[#D10043]" />
-                        System Notification Preferences
-                      </h3>
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-black uppercase tracking-wider w-fit">
-                        <Info size={12} className="text-slate-500" />
-                        Managed by System
+                {/* ─── TAB 3: NOTIFICATIONS ─── */}
+                {activeTab === 'notifications' && (
+                  <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-2xs space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                      <div className="flex items-start gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0">
+                          <Bell size={18} />
+                        </div>
+                        <div>
+                          <h2 className="text-base font-semibold text-slate-950">
+                            Notifications
+                          </h2>
+                          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                            Updates sent to your portal bell and email address
+                          </p>
+                        </div>
                       </div>
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold w-fit">
+                        <Check size={12} />
+                        Always On
+                      </span>
                     </div>
 
-                    <div className="p-3.5 mb-5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center gap-3 text-slate-700">
-                      <Info size={16} className="text-slate-500 shrink-0" />
-                      <p className="text-xs font-semibold leading-relaxed">
-                        System notifications and alerts are delivered directly to your application dashboard header and registered email address.
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-start gap-3 text-slate-700">
+                      <Info size={16} className="text-slate-500 shrink-0 mt-0.5" />
+                      <p className="text-xs sm:text-sm leading-relaxed">
+                        Important updates are always turned on so you do not miss messages, interview schedules, or account security notices. They appear in the top notification bell and are sent to{' '}
+                        <span className="font-semibold text-slate-900 break-all">
+                          {formData.email || userEmail}
+                        </span>
+                        .
                       </p>
                     </div>
 
                     <div className="space-y-3">
-                      {[
-                        {
-                          title: userRole === 'CANDIDATE' ? "Application Progress & Status Updates" : "Applicant Screening Alerts",
-                          desc: userRole === 'CANDIDATE'
-                            ? "Get notified when recruiters review or update your submitted job applications."
-                            : "Instant notifications when candidates apply or complete screening.",
-                          active: true
-                        },
-                        {
-                          title: "Interview Schedules & Calendars",
-                          desc: "Real-time alerts for scheduled interviews and calendar meeting bookings.",
-                          active: true
-                        },
-                        {
-                          title: "System Alerts & Security Notices",
-                          desc: "Security alerts when password changes or logins occur.",
-                          active: true
-                        }
-                      ].map((item, i) => (
+                      {notificationItems.map((item, i) => (
                         <div
                           key={i}
-                          className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 p-4 bg-slate-50/70 hover:bg-slate-50 rounded-xl transition-all border border-slate-100"
+                          className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 p-4 bg-slate-50/80 rounded-xl border border-slate-200/80"
                         >
-                          <div>
-                            <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-tight">
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-semibold text-slate-900 leading-snug">
                               {item.title}
-                            </h4>
-                            <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
+                            </h3>
+                            <p className="text-xs sm:text-[13px] text-slate-600 mt-0.5 leading-relaxed">
                               {item.desc}
                             </p>
                           </div>
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0">
-                            <Check size={12} /> Active
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-xs font-semibold shrink-0">
+                            <Check size={12} />
+                            On
                           </span>
                         </div>
                       ))}
                     </div>
                   </div>
-                </div>
-              )}
-
+                )}
+              </div>
             </div>
-          </div>
+          </section>
         </main>
       </div>
     </div>

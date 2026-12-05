@@ -69,7 +69,7 @@ const RecommendedJobs: React.FC<RecommendedJobsProps> = ({ onBookmarkChange }) =
     }
   };
 
-  // Normalize active jobs, limit to top 3 featured openings
+  // Normalize active jobs, limit to top 4 featured openings (2 balanced rows of 2 cards)
   const activeJobs: (JobOfferingItem & Job)[] = (jobs || [])
     .filter((j: any) => j.is_active !== false)
     .map((j: any) => ({
@@ -82,7 +82,7 @@ const RecommendedJobs: React.FC<RecommendedJobsProps> = ({ onBookmarkChange }) =
       salary_range: j.salary_range || 'Competitive',
     }));
 
-  const displayJobs = activeJobs.slice(0, 3);
+  const displayJobs = activeJobs.slice(0, 4);
 
   return (
     <>
@@ -121,8 +121,8 @@ const RecommendedJobs: React.FC<RecommendedJobsProps> = ({ onBookmarkChange }) =
 
         {/* LOADING SKELETON */}
         {isLoading ? (
-          <div className="space-y-4">
-            {[1, 2, 3].map((n) => (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {[1, 2, 3, 4].map((n) => (
               <div
                 key={n}
                 className="p-5 rounded-2xl border border-slate-200 bg-slate-50/70 animate-pulse space-y-3"
@@ -151,7 +151,7 @@ const RecommendedJobs: React.FC<RecommendedJobsProps> = ({ onBookmarkChange }) =
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {displayJobs.map((job) => {
               const jobId = job.id ?? job.job_id;
               return (
@@ -163,7 +163,7 @@ const RecommendedJobs: React.FC<RecommendedJobsProps> = ({ onBookmarkChange }) =
                   onToggleBookmark={handleToggleBookmark}
                   onOpenDetails={handleOpenDetails}
                   onApply={handleApply}
-                  maxDescriptionChars={160}
+                  maxDescriptionChars={175}
                   initialSkillCount={4}
                 />
               );

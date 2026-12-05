@@ -11,20 +11,23 @@ import {
   Edit3,
   ArrowLeft,
   Calendar,
-  Zap,
   CheckCircle2,
   TrendingUp,
   Globe,
   Award,
-  Link as LinkIcon,
   Clock,
   FileText,
   Users,
   Building2,
   Phone,
+  ChevronRight,
+  ChevronDown,
+  ChevronUp,
+  Lock,
+  MessageSquare,
+  Sliders,
+  FileUp,
   Sparkles,
-  ExternalLink,
-  ChevronRight
 } from 'lucide-react';
 import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
@@ -39,6 +42,7 @@ interface UserProfileData {
   current_job_title?: string;
   position?: string;
   location?: string;
+  address?: string;
   bio?: string;
   phone?: string;
   profile_image_url?: string;
@@ -66,16 +70,30 @@ interface UserProfileData {
   active_candidates_count?: number | string;
 }
 
+const INITIAL_VISIBLE_SKILLS = 10;
+
 const ViewProfile: React.FC = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const {
+    user: authEmail,
+    role: authRole,
+    profileImageUrl: reduxProfileImageUrl,
+  } = useSelector((state: RootState) => state.auth);
+
   const [profile, setProfile] = useState<UserProfileData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [skillsExpanded, setSkillsExpanded] = useState<boolean>(false);
 
-  const userEmail = localStorage.getItem('saved_email') || 'user@system.com';
-  const userRole = (localStorage.getItem('role') || 'CANDIDATE').toUpperCase();
-  const userId = localStorage.getItem('user_id');
-  const dispatch = useDispatch();
-  const { profileImageUrl } = useSelector((state: RootState) => state.auth);
+  const storedEmail =
+    typeof window !== 'undefined' ? localStorage.getItem('saved_email') : null;
+  const storedRole =
+    typeof window !== 'undefined' ? localStorage.getItem('role') : null;
+  const userId =
+    typeof window !== 'undefined' ? localStorage.getItem('user_id') : null;
+
+  const userEmail = profile?.email || authEmail || storedEmail || 'Not added yet';
+  const userRole = (authRole || storedRole || 'CANDIDATE').toUpperCase();
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -86,12 +104,12 @@ const ViewProfile: React.FC = () => {
       try {
         const response = await profileService.getProfile(userRole, userId);
         const data = response.data;
-        if (data.id === parseInt(userId) && data.profile_image_url) {
+        if (data.id === parseInt(userId, 10) && data.profile_image_url) {
           dispatch(updateProfileImage(data.profile_image_url));
         }
         setProfile(data);
       } catch (err) {
-        console.error("Failed to fetch profile:", err);
+        console.error('Failed to fetch profile:', err);
       } finally {
         setLoading(false);
       }
@@ -103,587 +121,732 @@ const ViewProfile: React.FC = () => {
   const isHR = userRole === 'HR';
   const isAdmin = userRole === 'ADMIN';
 
-  const settingsPath = isAdmin ? '/admin/settings' : isHR ? '/hr/settings' : '/candidate/settings';
+  const roleLabel = isAdmin ? 'Admin' : isHR ? 'HR Staff' : 'Candidate';
+  const portalLabel = isAdmin
+    ? 'Admin Portal'
+    : isHR
+      ? 'HR Portal'
+      : 'Candidate Portal';
+  const settingsPath = isAdmin
+    ? '/admin/settings'
+    : isHR
+      ? '/hr/settings'
+      : '/candidate/settings';
+  const displayAvatar = profile?.profile_image_url || reduxProfileImageUrl || '';
 
-  const profileData = {
-    name: profile?.fullname || (isCandidate ? "Candidate User" : isHR ? "HR Recruiter" : "Company Administrator"),
-    title: profile?.position || profile?.current_job_title || (isCandidate ? "Job Seeker" : isHR ? "Talent Acquisition Officer" : "Company Administrator"),
-    department: profile?.department || (isAdmin ? "Administration & Operations" : isHR ? "Human Resources" : ""),
-    location: profile?.location || (isAdmin ? "Sto. Tomas Plant & Head Office, Batangas" : "Location not set"),
-    phone: profile?.phone || "",
-    bio: profile?.bio || (isCandidate
-      ? "Welcome to your Mariwasa candidate profile. Add your professional summary and core skills in settings to maximize your job match score."
+  const displayName =
+    profile?.fullname ||
+    (isCandidate ? 'Candidate Account' : isHR ? 'HR Recruiter' : 'Company Administrator');
+  const displayTitle =
+    profile?.position ||
+    profile?.current_job_title ||
+    (isCandidate ? 'Applicant' : isHR ? 'HR Recruiter' : 'Company Administrator');
+  const displayLocation =
+    profile?.location ||
+    (isAdmin ? 'Sto. Tomas Plant and Head Office, Batangas' : 'Not added yet');
+  const displayBio =
+    profile?.bio ||
+    (isCandidate
+      ? 'No summary added yet. Go to Account Settings to add a short introduction, your work background, and your skills.'
       : isHR
-        ? "HR Recruitment Specialist managing talent pipelines, automated resume screening, and candidate interview schedules at Mariwasa."
-        : "Company Administrator overseeing user accounts, job postings, and recruitment scoring settings across Mariwasa Siam Ceramics."),
-    since: isCandidate ? "Joined Career Portal" : isAdmin ? "Admin Portal" : "Active Member",
-    stats: isCandidate ? [
-      { label: "Applications", value: profile?.applications_count ?? 0, icon: <FileText size={18} /> },
-      { label: "Interviews", value: profile?.interviews_count ?? 0, icon: <Calendar size={18} /> },
-      { label: "Job Offers", value: profile?.offers_count ?? 0, icon: <Award size={18} /> }
-    ] : isHR ? [
-      { label: "Screened", value: profile?.screened_count ?? 0, icon: <Users size={18} /> },
-      { label: "Job Openings", value: profile?.job_posts_count ?? 0, icon: <Briefcase size={18} /> },
-      { label: "Interviews", value: profile?.reports_count ?? 0, icon: <Calendar size={18} /> }
-    ] : [
-      { label: "User Accounts", value: profile?.users_count ?? 0, icon: <Users size={18} /> },
-      { label: "Job Postings", value: profile?.jobs_count ?? 0, icon: <Briefcase size={18} /> },
-      { label: "Resumes Received", value: profile?.resumes_count ?? 0, icon: <FileText size={18} /> }
-    ]
-  };
+        ? 'Manages open job postings, reviews candidate resumes, and schedules interviews for Mariwasa Siam Ceramics.'
+        : 'Manages staff and candidate accounts, job postings, and resume scoring settings for Mariwasa Siam Ceramics.');
 
-  // Highlights connected to real features
-  const highlights = isCandidate ? [
-    {
-      label: "Experience",
-      value: profile?.experience_years !== undefined ? `${profile.experience_years} Years Exp` : "Entry Level",
-      icon: <Clock size={16} />
-    },
-    {
-      label: "Education",
-      value: profile?.highest_degree || "Degree Pending",
-      icon: <Award size={16} />
-    },
-    {
-      label: "Organization",
-      value: profile?.current_company || "Open to Opportunities",
-      icon: <Briefcase size={16} />
-    }
-  ] : isHR ? [
-    {
-      label: "Department",
-      value: profile?.department || "Talent Acquisition",
-      icon: <Briefcase size={16} />
-    },
-    {
-      label: "Organization",
-      value: profile?.company_name || "Mariwasa Siam Ceramics",
-      icon: <Building2 size={16} />
-    },
-    {
-      label: "Portal Role",
-      value: profile?.position || "Recruitment Lead",
-      icon: <ShieldCheck size={16} />
-    }
-  ] : [
-    {
-      label: "Office / Branch",
-      value: profile?.managed_region || "Main Plant & Head Office",
-      icon: <Building2 size={16} />
-    },
-    {
-      label: "Department",
-      value: profile?.department || "Administration",
-      icon: <Briefcase size={16} />
-    },
-    {
-      label: "Responsibility",
-      value: profile?.governance_scope || "All Admin Features",
-      icon: <ShieldCheck size={16} />
-    }
-  ];
+  const stats = isCandidate
+    ? [
+        {
+          label: 'Applications',
+          value: profile?.applications_count ?? 0,
+          icon: <FileText size={18} />,
+          iconBg: 'bg-rose-50 text-[#D10043] border-rose-100',
+        },
+        {
+          label: 'Interviews',
+          value: profile?.interviews_count ?? 0,
+          icon: <Calendar size={18} />,
+          iconBg: 'bg-violet-50 text-violet-600 border-violet-100',
+        },
+        {
+          label: 'Job Offers',
+          value: profile?.offers_count ?? 0,
+          icon: <Award size={18} />,
+          iconBg: 'bg-emerald-50 text-emerald-600 border-emerald-100',
+        },
+      ]
+    : isHR
+      ? [
+          {
+            label: 'Applicants Screened',
+            value: profile?.screened_count ?? 0,
+            icon: <Users size={18} />,
+            iconBg: 'bg-rose-50 text-[#D10043] border-rose-100',
+          },
+          {
+            label: 'Job Postings',
+            value: profile?.job_posts_count ?? 0,
+            icon: <Briefcase size={18} />,
+            iconBg: 'bg-blue-50 text-blue-600 border-blue-100',
+          },
+          {
+            label: 'Interviews Scheduled',
+            value: profile?.reports_count ?? 0,
+            icon: <Calendar size={18} />,
+            iconBg: 'bg-emerald-50 text-emerald-600 border-emerald-100',
+          },
+        ]
+      : [
+          {
+            label: 'User Accounts',
+            value: profile?.users_count ?? 0,
+            icon: <Users size={18} />,
+            iconBg: 'bg-rose-50 text-[#D10043] border-rose-100',
+          },
+          {
+            label: 'Job Postings',
+            value: profile?.jobs_count ?? 0,
+            icon: <Briefcase size={18} />,
+            iconBg: 'bg-blue-50 text-blue-600 border-blue-100',
+          },
+          {
+            label: 'Resumes Received',
+            value: profile?.resumes_count ?? 0,
+            icon: <FileText size={18} />,
+            iconBg: 'bg-emerald-50 text-emerald-600 border-emerald-100',
+          },
+        ];
+
+  const experienceDisplay =
+    profile?.experience_years !== undefined && profile?.experience_years !== null
+      ? profile.experience_years === 0
+        ? 'Entry level (0 years)'
+        : `${profile.experience_years} ${profile.experience_years === 1 ? 'year' : 'years'}`
+      : 'Not added yet';
+
+  const educationDisplay = profile?.highest_degree
+    ? profile?.university
+      ? `${profile.highest_degree} — ${profile.university}`
+      : profile.highest_degree
+    : profile?.university || 'Not added yet';
+
+  const detailsGrid = isCandidate
+    ? [
+        {
+          label: 'Work Experience',
+          value: experienceDisplay,
+          icon: <Clock size={15} />,
+        },
+        {
+          label: 'Education',
+          value: educationDisplay,
+          icon: <Award size={15} />,
+        },
+        {
+          label: 'Current or Previous Company',
+          value: profile?.current_company || 'Not added yet',
+          icon: <Building2 size={15} />,
+        },
+      ]
+    : isHR
+      ? [
+          {
+            label: 'Department',
+            value: profile?.department || 'Human Resources',
+            icon: <Briefcase size={15} />,
+          },
+          {
+            label: 'Company',
+            value: profile?.company_name || 'Mariwasa Siam Ceramics',
+            icon: <Building2 size={15} />,
+          },
+          {
+            label: 'Job Title',
+            value: profile?.position || 'HR Recruiter',
+            icon: <ShieldCheck size={15} />,
+          },
+        ]
+      : [
+          {
+            label: 'Office / Branch',
+            value: profile?.managed_region || 'Main Plant and Head Office',
+            icon: <Building2 size={15} />,
+          },
+          {
+            label: 'Department',
+            value: profile?.department || 'Administration',
+            icon: <Briefcase size={15} />,
+          },
+          {
+            label: 'Main Focus',
+            value: profile?.governance_scope || 'All Admin Areas',
+            icon: <ShieldCheck size={15} />,
+          },
+        ];
+
+  const quickLinks = isCandidate
+    ? [
+        {
+          title: 'Open Positions',
+          desc: 'Browse active jobs and read full role details.',
+          path: '/candidate/findjobs',
+          icon: <Briefcase size={17} />,
+        },
+        {
+          title: 'My Applications',
+          desc: 'Check your application status and interview dates.',
+          path: '/candidate/applicationtracking',
+          icon: <FileText size={17} />,
+        },
+        {
+          title: 'Find Job Suggestions',
+          desc: 'Upload your resume to see jobs that match your skills.',
+          path: '/candidate/apply',
+          icon: <FileUp size={17} />,
+        },
+        {
+          title: 'Messages',
+          desc: 'Read and reply to messages from the hiring team.',
+          path: '/candidate/messages',
+          icon: <MessageSquare size={17} />,
+        },
+      ]
+    : isHR
+      ? [
+          {
+            title: 'Screening Portal',
+            desc: 'Review applicants, match scores, and shortlists.',
+            path: '/hr/screeningportal',
+            icon: <Users size={17} />,
+          },
+          {
+            title: 'Interview Scheduling',
+            desc: 'Set interview times and manage your schedule.',
+            path: '/hr/scheduling',
+            icon: <Calendar size={17} />,
+          },
+          {
+            title: 'Job Postings',
+            desc: 'Create, update, and close open job positions.',
+            path: '/hr/jobs',
+            icon: <Briefcase size={17} />,
+          },
+          {
+            title: 'Applicants',
+            desc: 'View all candidates who submitted applications.',
+            path: '/hr/applicants',
+            icon: <FileText size={17} />,
+          },
+        ]
+      : [
+          {
+            title: 'User Directory',
+            desc: 'Manage HR staff and candidate accounts.',
+            path: '/admin/users',
+            icon: <Users size={17} />,
+          },
+          {
+            title: 'Job Oversight',
+            desc: 'Review and manage job postings across departments.',
+            path: '/admin/jobmanagement',
+            icon: <Briefcase size={17} />,
+          },
+          {
+            title: 'System Config',
+            desc: 'Update resume scoring rules and hiring settings.',
+            path: '/admin/system-config',
+            icon: <Sliders size={17} />,
+          },
+          {
+            title: 'Admin Dashboard',
+            desc: 'Check hiring numbers and recent activity.',
+            path: '/admin/dashboard',
+            icon: <TrendingUp size={17} />,
+          },
+        ];
+
+  const candidateSkills = Array.isArray(profile?.skills)
+    ? profile.skills.filter((s) => typeof s === 'string' && s.trim() !== '')
+    : [];
+  const hasMoreSkills = candidateSkills.length > INITIAL_VISIBLE_SKILLS;
+  const visibleSkills = skillsExpanded
+    ? candidateSkills
+    : candidateSkills.slice(0, INITIAL_VISIBLE_SKILLS);
+  const hiddenSkillCount = Math.max(0, candidateSkills.length - INITIAL_VISIBLE_SKILLS);
 
   return (
-    <div className="bg-[#F8FAFC] text-slate-900 antialiased min-h-screen font-['Inter',_sans-serif] flex flex-col">
+    <div className="bg-slate-50 text-slate-900 antialiased min-h-screen font-['Inter',_sans-serif] flex flex-col">
       <Helmet>
-        <title>Mariwasa - {userRole.charAt(0) + userRole.slice(1).toLowerCase()} Profile</title>
+        <title>My Profile | Mariwasa Recruitment</title>
       </Helmet>
 
       <Header />
 
       <div className="flex flex-1">
         <Sidebar />
-        <main className="flex-grow min-w-0 w-full overflow-x-hidden">
 
-          {/* Hero Banner Header */}
-          <div className="relative h-40 sm:h-52 md:h-64 lg:h-72 w-full bg-slate-900 overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-[#D10043]/45 via-slate-900/90 to-slate-950 opacity-90" />
-            <div className="absolute inset-0 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:16px_16px] opacity-10" />
+        <main className="flex-grow min-w-0 w-full">
+          {/* Clean Executive Page Header */}
+          <section className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+            <div className="max-w-[1280px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => navigate(-1)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 text-xs font-medium transition-colors cursor-pointer"
+                  >
+                    <ArrowLeft size={13} />
+                    <span>Back</span>
+                  </button>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-[#D10043] border border-rose-100">
+                    {roleLabel} Profile
+                  </span>
+                </div>
+                <h1 className="text-xl sm:text-2xl font-semibold text-slate-950 tracking-tight pt-0.5">
+                  My Profile
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  Review your personal details, contact information, and account overview.
+                </p>
+              </div>
 
-            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 md:px-8 h-full relative flex items-start justify-between pt-4 sm:pt-6 md:pt-8">
-              <button
-                onClick={() => navigate(-1)}
-                className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-black/40 hover:bg-black/60 backdrop-blur-md border border-white/15 text-white/90 hover:text-white text-[11px] sm:text-xs font-black uppercase tracking-wider transition-all shadow-md group active:scale-95 cursor-pointer"
-              >
-                <ArrowLeft size={14} className="group-hover:-translate-x-1 transition-transform" />
-                <span>Back</span>
-              </button>
-
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-white text-[10px] sm:text-xs font-black uppercase tracking-widest shadow-sm">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#D10043] animate-pulse" />
-                <span>{userRole} Profile</span>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => navigate(`${settingsPath}?tab=security`)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  <Lock size={14} className="text-slate-500" />
+                  <span>Password &amp; Sign-In</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(settingsPath)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer"
+                >
+                  <Edit3 size={14} />
+                  <span>Edit Profile</span>
+                </button>
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* Profile Body Container */}
-          <div className="max-w-[1400px] mx-auto px-3.5 sm:px-6 md:px-8 -mt-14 sm:-mt-20 md:-mt-24 lg:-mt-28 relative z-10 pb-12 sm:pb-20">
-            <div className="flex flex-col lg:flex-row gap-5 sm:gap-6 lg:gap-8">
-
-              {/* Left Column: Avatar, Profile Details & Contact Info */}
-              <div className="w-full lg:w-[360px] xl:w-[390px] shrink-0">
-                <div className="bg-white border border-slate-100 rounded-2xl sm:rounded-3xl lg:rounded-[36px] p-5 sm:p-7 lg:p-8 shadow-xl shadow-slate-200/50 text-center animate-in fade-in slide-in-from-bottom-6 duration-700">
-
-                  {/* Avatar */}
-                  <div className="relative inline-block mb-3.5 sm:mb-6">
-                    <div className="w-24 h-24 sm:w-32 sm:h-32 md:w-36 md:h-36 rounded-2xl sm:rounded-3xl md:rounded-[32px] bg-slate-50 border-4 border-white shadow-xl overflow-hidden flex items-center justify-center text-slate-300 mx-auto">
-                      {profileImageUrl ? (
-                        <img
-                          src={profileImageUrl}
-                          alt="Profile"
-                          className="w-full h-full object-cover"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).style.display = 'none';
-                            const next = (e.target as HTMLImageElement).nextSibling as HTMLElement;
-                            if (next) next.style.display = 'flex';
-                          }}
-                        />
-                      ) : null}
-                      <div className={`fallback-icon items-center justify-center w-full h-full ${profileImageUrl ? 'hidden' : 'flex'}`}>
-                        {isCandidate ? <User size={44} className="sm:w-16 sm:h-16" /> : <ShieldCheck size={44} className="sm:w-16 sm:h-16" />}
-                      </div>
-                    </div>
-                    <div className="absolute -bottom-1 -right-1 sm:-bottom-1.5 sm:-right-1.5 w-7 h-7 sm:w-8 sm:h-8 bg-green-500 rounded-lg sm:rounded-xl border-2 sm:border-3 border-white flex items-center justify-center shadow-md">
-                      <CheckCircle2 size={14} className="text-white" strokeWidth={3} />
-                    </div>
+          {/* Main Content Container */}
+          <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+            {loading ? (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-pulse">
+                <div className="lg:col-span-4 space-y-6">
+                  <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+                    <div className="w-20 h-20 rounded-2xl bg-slate-200 mx-auto" />
+                    <div className="h-5 bg-slate-200 rounded w-1/2 mx-auto" />
+                    <div className="h-4 bg-slate-100 rounded w-2/3 mx-auto" />
+                    <div className="h-10 bg-slate-100 rounded-xl" />
                   </div>
-
-                  {/* Name and Title */}
-                  <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mb-1 break-words">
-                    {profileData.name}
-                  </h2>
-                  <p className="text-[#D10043] font-black text-xs uppercase tracking-wider sm:tracking-widest mb-3 sm:mb-5 break-words">
-                    {profileData.title}
-                  </p>
-
-                  {/* Location Badge */}
-                  <div className="flex items-center justify-center gap-1.5 mb-4 sm:mb-6 bg-slate-50 py-1.5 px-3 rounded-xl border border-slate-100 w-fit max-w-full mx-auto">
-                    <MapPin size={13} className="text-slate-400 shrink-0" />
-                    <span className="text-[10px] sm:text-[11px] font-black text-slate-500 uppercase tracking-wider truncate">
-                      {profileData.location}
-                    </span>
-                  </div>
-
-                  {/* Edit Profile CTA Button */}
-                  <button
-                    onClick={() => navigate(settingsPath)}
-                    className="w-full py-3 sm:py-3.5 bg-slate-900 text-white rounded-xl sm:rounded-2xl font-black uppercase tracking-wider text-xs hover:bg-[#D10043] transition-all shadow-md active:scale-[0.98] flex items-center justify-center gap-2 mb-4 min-h-[44px] cursor-pointer"
-                  >
-                    <Edit3 size={15} /> <span>Edit Profile & Password</span>
-                  </button>
-
-                  {/* Quick Meta Details */}
-                  <div className="pt-4 sm:pt-6 mt-4 sm:mt-6 border-t border-slate-100 space-y-2.5 sm:space-y-3">
-                    <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider">
-                      <span>Access Level</span>
-                      <span className="text-slate-900 font-extrabold">{isAdmin ? "Full Company Access" : userRole}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider">
-                      <span>Status</span>
-                      <span className="text-green-600 font-extrabold flex items-center gap-1">
-                        <CheckCircle2 size={13} className="text-green-500" />
-                        {isAdmin ? "Active Administrator" : "Verified Account"}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider">
-                      <span>Portal</span>
-                      <span className="text-slate-900 font-extrabold">{profileData.since}</span>
-                    </div>
+                  <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-3">
+                    <div className="h-4 bg-slate-200 rounded w-1/3" />
+                    <div className="h-10 bg-slate-100 rounded-xl" />
+                    <div className="h-10 bg-slate-100 rounded-xl" />
                   </div>
                 </div>
-
-                {/* Contact Information Card */}
-                <div className="mt-4 sm:mt-6 bg-white border border-slate-100 rounded-2xl sm:rounded-3xl p-5 sm:p-7 shadow-lg shadow-slate-200/40 animate-in fade-in slide-in-from-bottom-6 duration-700 delay-100">
-                  <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-wider uppercase mb-4 sm:mb-6 flex items-center gap-2">
-                    <Mail size={16} className="text-[#D10043]" />
-                    <span>Contact Details</span>
-                  </h3>
-                  <div className="space-y-3.5 sm:space-y-5">
-                    {/* Email */}
-                    <div className="flex items-start gap-3">
-                      <div className="w-9 h-9 bg-slate-50 rounded-xl flex items-center justify-center text-[#D10043] shrink-0 border border-slate-100 mt-0.5">
-                        <Mail size={15} />
+                <div className="lg:col-span-8 space-y-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {[1, 2, 3].map((n) => (
+                      <div key={n} className="bg-white border border-slate-200 rounded-2xl p-5 h-24" />
+                    ))}
+                  </div>
+                  <div className="bg-white border border-slate-200 rounded-2xl p-6 h-56" />
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* LEFT COLUMN: Identity Card + Contact Details */}
+                <div className="lg:col-span-4 space-y-6">
+                  {/* Profile Identity Card */}
+                  <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-2xs">
+                    <div className="flex flex-col items-center text-center">
+                      <div className="relative mb-4">
+                        <div className="w-24 h-24 rounded-2xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center text-slate-400">
+                          {displayAvatar ? (
+                            <img
+                              src={displayAvatar}
+                              alt={displayName}
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).style.display = 'none';
+                                const next = (e.target as HTMLImageElement)
+                                  .nextSibling as HTMLElement | null;
+                                if (next) next.style.display = 'flex';
+                              }}
+                            />
+                          ) : null}
+                          <div
+                            className={`items-center justify-center w-full h-full ${
+                              displayAvatar ? 'hidden' : 'flex'
+                            }`}
+                          >
+                            {isCandidate ? (
+                              <User size={38} className="text-slate-400" />
+                            ) : (
+                              <ShieldCheck size={38} className="text-slate-400" />
+                            )}
+                          </div>
+                        </div>
+                        <span
+                          title="Active Account"
+                          className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-xl bg-emerald-500 border-2 border-white flex items-center justify-center shadow-xs"
+                        >
+                          <CheckCircle2 size={14} className="text-white" strokeWidth={2.5} />
+                        </span>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-0.5">Email Address</p>
-                        <p className="text-xs sm:text-sm font-bold text-slate-900 break-all" title={userEmail}>
-                          {userEmail}
-                        </p>
+
+                      <h2 className="text-lg sm:text-xl font-semibold text-slate-950 tracking-tight break-words">
+                        {displayName}
+                      </h2>
+                      <p className="text-sm font-medium text-[#D10043] mt-0.5 break-words">
+                        {displayTitle}
+                      </p>
+
+                      <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-600 max-w-full">
+                        <MapPin size={13} className="text-slate-400 shrink-0" />
+                        <span className="break-words text-left">{displayLocation}</span>
                       </div>
                     </div>
 
-                    {/* Phone */}
-                    {profileData.phone && (
+                    <div className="mt-5 pt-5 border-t border-slate-100 space-y-3">
+                      <div className="flex items-center justify-between gap-3 text-xs sm:text-[13px]">
+                        <span className="text-slate-500 font-medium">Account Type</span>
+                        <span className="font-semibold text-slate-900 text-right">{roleLabel}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 text-xs sm:text-[13px]">
+                        <span className="text-slate-500 font-medium">Account Status</span>
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          Active
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 text-xs sm:text-[13px]">
+                        <span className="text-slate-500 font-medium">Portal</span>
+                        <span className="font-semibold text-slate-900 text-right">{portalLabel}</span>
+                      </div>
+                    </div>
+
+                    <div className="mt-5 pt-5 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => navigate(settingsPath)}
+                        className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <Edit3 size={14} />
+                        <span>Update Profile Details</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Contact Information Card */}
+                  <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-2xs space-y-4">
+                    <div>
+                      <h3 className="text-sm sm:text-base font-semibold text-slate-950">
+                        Contact Information
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Details linked to your account
+                      </p>
+                    </div>
+
+                    <div className="space-y-3.5 pt-1">
                       <div className="flex items-start gap-3">
-                        <div className="w-9 h-9 bg-slate-50 rounded-xl flex items-center justify-center text-[#D10043] shrink-0 border border-slate-100 mt-0.5">
-                          <Phone size={15} />
+                        <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-600 flex items-center justify-center shrink-0 mt-0.5">
+                          <Mail size={15} />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-0.5">Phone Number</p>
-                          <p className="text-xs sm:text-sm font-bold text-slate-900 break-words">
-                            {profileData.phone}
+                          <p className="text-xs font-medium text-slate-500">Email Address</p>
+                          <p className="text-xs sm:text-sm font-semibold text-slate-900 break-all mt-0.5 leading-snug">
+                            {userEmail}
                           </p>
                         </div>
                       </div>
-                    )}
 
-                    {/* Timezone */}
-                    <div className="flex items-start gap-3">
-                      <div className="w-9 h-9 bg-slate-50 rounded-xl flex items-center justify-center text-[#D10043] shrink-0 border border-slate-100 mt-0.5">
-                        <Globe size={15} />
+                      <div className="flex items-start gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-600 flex items-center justify-center shrink-0 mt-0.5">
+                          <Phone size={15} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-medium text-slate-500">Phone Number</p>
+                          <p className="text-xs sm:text-sm font-semibold text-slate-900 break-words mt-0.5 leading-snug">
+                            {profile?.phone || 'Not added yet'}
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-0.5">Time Zone</p>
-                        <p className="text-xs sm:text-sm font-bold text-slate-900">GMT+8 (Philippine Standard Time)</p>
+
+                      {isCandidate && profile?.address && (
+                        <div className="flex items-start gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-600 flex items-center justify-center shrink-0 mt-0.5">
+                            <MapPin size={15} />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-medium text-slate-500">Complete Address</p>
+                            <p className="text-xs sm:text-sm font-semibold text-slate-900 break-words mt-0.5 leading-snug">
+                              {profile.address}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex items-start gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-600 flex items-center justify-center shrink-0 mt-0.5">
+                          <Globe size={15} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-medium text-slate-500">Time Zone</p>
+                          <p className="text-xs sm:text-sm font-semibold text-slate-900 mt-0.5 leading-snug">
+                            Philippine Time (GMT+8)
+                          </p>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Right Column: Key Metrics, Professional Bio & Application Feature Hub */}
-              <div className="flex-grow space-y-4 sm:space-y-6 lg:space-y-8 min-w-0 w-full">
-
-                {/* Role Key Metrics */}
-                <div className="grid grid-cols-3 gap-2 sm:gap-4 lg:gap-5 animate-in fade-in slide-in-from-right-6 duration-700">
-                  {profileData.stats.map((stat, idx) => (
-                    <div
-                      key={idx}
-                      className="bg-white border border-slate-100 rounded-2xl sm:rounded-3xl p-3 sm:p-5 shadow-sm hover:shadow-md transition-all flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-1.5 sm:gap-3.5"
-                    >
-                      <div className="p-2 sm:p-2.5 rounded-xl bg-pink-50 text-[#D10043] shrink-0">
-                        {stat.icon}
-                      </div>
-                      <div className="min-w-0 flex-1 w-full">
-                        <p className="text-lg sm:text-2xl font-black text-slate-900 leading-tight">
-                          {stat.value}
-                        </p>
-                        <p className="text-[9px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider truncate mt-0.5">
-                          {stat.label}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Professional Bio & Profile Highlights Card */}
-                <div className="bg-white border border-slate-100 rounded-2xl sm:rounded-3xl lg:rounded-[36px] p-5 sm:p-7 lg:p-9 shadow-lg shadow-slate-200/40 animate-in fade-in slide-in-from-right-6 duration-700">
-                  <div className="flex items-center gap-2.5 mb-4 sm:mb-6">
-                    <div className="p-2 sm:p-2.5 bg-pink-50 rounded-xl text-[#D10043] shrink-0">
-                      <Zap size={18} />
-                    </div>
-                    <div>
-                      <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
-                        {isCandidate ? 'Candidate Professional Overview' : isHR ? 'Talent Operations Focus' : 'Admin Overview & Responsibilities'}
-                      </h3>
-                      <p className="text-[10px] sm:text-xs text-slate-400 font-bold uppercase tracking-wider">
-                        {isAdmin ? 'Your role, office details, and main admin responsibilities' : 'Personal profile summary & account details'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <p className="text-slate-600 text-xs sm:text-sm lg:text-base leading-relaxed font-medium">
-                    {profileData.bio}
-                  </p>
-
-                  {/* Role Specific Dynamic Highlights */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3.5 mt-5 sm:mt-7">
-                    {highlights.map((item, i) => (
-                      <div key={i} className="bg-slate-50/80 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-100 text-left">
-                        <div className="text-[#D10043] mb-1.5">{item.icon}</div>
-                        <p className="text-[9px] sm:text-[10px] font-black text-slate-400 uppercase tracking-wider truncate mb-0.5">{item.label}</p>
-                        <p className="text-xs sm:text-sm font-black text-slate-900 truncate">{item.value}</p>
+                {/* RIGHT COLUMN: Stats, About & Role Details, Skills / Duties, Quick Links */}
+                <div className="lg:col-span-8 space-y-6">
+                  {/* Activity Metrics */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {stats.map((stat, idx) => (
+                      <div
+                        key={idx}
+                        className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs flex items-center gap-4"
+                      >
+                        <div
+                          className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 ${stat.iconBg}`}
+                        >
+                          {stat.icon}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-2xl font-semibold text-slate-950 tabular-nums leading-tight">
+                            {stat.value}
+                          </p>
+                          <p className="text-xs font-medium text-slate-600 mt-0.5 leading-snug break-words">
+                            {stat.label}
+                          </p>
+                        </div>
                       </div>
                     ))}
                   </div>
 
-                  {/* Administrator Operational Pillars */}
-                  {isAdmin && (
-                    <div className="mt-5 sm:mt-7 pt-5 sm:pt-7 border-t border-slate-100">
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-[10px] sm:text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                          <ShieldCheck size={14} className="text-[#D10043]" />
-                          What You Manage
-                        </span>
-                        <button
-                          onClick={() => navigate(settingsPath)}
-                          className="text-[10px] font-black text-[#D10043] hover:underline cursor-pointer"
-                        >
-                          Edit Profile Details
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl flex items-start gap-2.5">
-                          <div className="p-1.5 rounded-lg bg-pink-100/50 text-[#D10043] shrink-0 mt-0.5">
-                            <Users size={14} />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-xs font-black text-slate-800">Staff & Candidate Accounts</p>
-                            <p className="text-[11px] text-slate-500 font-medium">Create accounts, assign roles, and activate or suspend users</p>
-                          </div>
-                        </div>
-
-                        <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl flex items-start gap-2.5">
-                          <div className="p-1.5 rounded-lg bg-indigo-100/50 text-indigo-600 shrink-0 mt-0.5">
-                            <Zap size={14} />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-xs font-black text-slate-800">Resume Scoring Settings</p>
-                            <p className="text-[11px] text-slate-500 font-medium">Adjust how candidate resumes are scored and matched to jobs</p>
-                          </div>
-                        </div>
-
-                        <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl flex items-start gap-2.5">
-                          <div className="p-1.5 rounded-lg bg-emerald-100/50 text-emerald-600 shrink-0 mt-0.5">
-                            <Briefcase size={14} />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-xs font-black text-slate-800">Job Postings</p>
-                            <p className="text-[11px] text-slate-500 font-medium">Publish open positions, department details, and job weights</p>
-                          </div>
-                        </div>
-
-                        <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl flex items-start gap-2.5">
-                          <div className="p-1.5 rounded-lg bg-amber-100/50 text-amber-600 shrink-0 mt-0.5">
-                            <TrendingUp size={14} />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-xs font-black text-slate-800">Activity History</p>
-                            <p className="text-[11px] text-slate-500 font-medium">Review hiring reports and recent account or score changes</p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Application Feature Hub - Meaningful, functional connection to Mariwasa features */}
-                <div className="bg-slate-900 rounded-2xl sm:rounded-3xl lg:rounded-[36px] p-5 sm:p-7 lg:p-9 text-white relative overflow-hidden group animate-in fade-in slide-in-from-right-6 duration-700 delay-100">
-                  <div className="absolute top-0 right-0 w-64 h-64 bg-[#D10043]/15 rounded-full blur-3xl -mr-32 -mt-32 pointer-events-none" />
-
-                  <div className="relative z-10">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 sm:mb-6 gap-2">
+                  {/* About & Role Details Card */}
+                  <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-2xs space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
                       <div>
-                        <h3 className="text-base sm:text-lg font-black tracking-tight">
-                          {isCandidate ? "Mariwasa Recruitment Features" : isHR ? "Talent Operations Hub" : "Quick Admin Shortcuts"}
+                        <h3 className="text-base font-semibold text-slate-950">
+                          {isCandidate ? 'About Me' : 'Role Summary'}
                         </h3>
-                        <p className="text-[10px] sm:text-xs text-slate-400 font-bold uppercase tracking-wider mt-0.5">
-                          {isAdmin ? "Jump directly to the main admin pages" : "Quick access to system workflows and modules"}
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {isCandidate
+                            ? 'Your personal summary and background details'
+                            : 'Your role, department, and office information'}
                         </p>
                       </div>
-                      <Award className="text-[#D10043] shrink-0 hidden sm:block" size={24} />
+                      <button
+                        type="button"
+                        onClick={() => navigate(settingsPath)}
+                        className="self-start sm:self-auto text-xs font-semibold text-[#D10043] hover:text-[#a80036] hover:underline cursor-pointer"
+                      >
+                        Edit details
+                      </button>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                    <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line break-words">
+                      {displayBio}
+                    </p>
 
-                      {/* Candidate Feature 1: AI Resume Matching */}
-                      {isCandidate && (
-                        <>
-                          <div
-                            onClick={() => navigate('/candidate/smart-matches')}
-                            className="p-4 sm:p-5 bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl hover:bg-white/10 transition-all cursor-pointer group/item flex flex-col justify-between"
-                          >
-                            <div>
-                              <div className="flex justify-between items-start mb-2.5">
-                                <div className="w-8 h-8 sm:w-9 sm:h-9 bg-[#D10043]/20 rounded-xl flex items-center justify-center text-[#D10043]">
-                                  <FileText size={16} />
-                                </div>
-                                <ChevronRight size={15} className="text-white/30 group-hover/item:text-white transition-colors group-hover/item:translate-x-0.5" />
-                              </div>
-                              <h4 className="font-black text-xs sm:text-sm uppercase tracking-wider mb-1 text-white">
-                                Resume Matching
-                              </h4>
-                              <p className="text-[11px] sm:text-xs text-white/60 font-medium leading-relaxed">
-                                {profile?.resume_url
-                                  ? "Resume uploaded. View positions that match your experience."
-                                  : "Upload your resume to see which open positions fit you best."}
-                              </p>
-                            </div>
-                            <span className="text-[10px] font-black uppercase tracking-wider text-[#D10043] mt-3 inline-flex items-center gap-1">
-                              View Matching Jobs <ChevronRight size={11} />
+                    {/* Structured Key Details */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
+                      {detailsGrid.map((item, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-xl bg-slate-50/90 border border-slate-200/80 p-4 space-y-1.5"
+                        >
+                          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                            <span className="text-[#D10043] shrink-0">{item.icon}</span>
+                            <span>{item.label}</span>
+                          </div>
+                          <p className="text-sm font-semibold text-slate-900 leading-snug break-words">
+                            {item.value}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Candidate Skills Section */}
+                    {isCandidate && (
+                      <div className="pt-5 border-t border-slate-100 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Sparkles size={15} className="text-[#D10043]" />
+                            <h4 className="text-sm font-semibold text-slate-900">
+                              My Skills
+                            </h4>
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-xs font-semibold text-slate-700 tabular-nums">
+                              {candidateSkills.length}
                             </span>
                           </div>
-
-                          <div
-                            onClick={() => navigate('/candidate/applications')}
-                            className="p-4 sm:p-5 bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl hover:bg-white/10 transition-all cursor-pointer group/item flex flex-col justify-between"
+                          <button
+                            type="button"
+                            onClick={() => navigate(settingsPath)}
+                            className="text-xs font-semibold text-[#D10043] hover:underline cursor-pointer"
                           >
-                            <div>
-                              <div className="flex justify-between items-start mb-2.5">
-                                <div className="w-8 h-8 sm:w-9 sm:h-9 bg-[#D10043]/20 rounded-xl flex items-center justify-center text-[#D10043]">
-                                  <Briefcase size={16} />
-                                </div>
-                                <ChevronRight size={15} className="text-white/30 group-hover/item:text-white transition-colors group-hover/item:translate-x-0.5" />
-                              </div>
-                              <h4 className="font-black text-xs sm:text-sm uppercase tracking-wider mb-1 text-white">
-                                Application Tracking
-                              </h4>
-                              <p className="text-[11px] sm:text-xs text-white/60 font-medium leading-relaxed">
-                                Monitor your active submissions, screening scores, and interview schedules in real-time.
-                              </p>
-                            </div>
-                            <span className="text-[10px] font-black uppercase tracking-wider text-[#D10043] mt-3 inline-flex items-center gap-1">
-                              View Submissions <ChevronRight size={11} />
-                            </span>
+                            Manage skills
+                          </button>
+                        </div>
+
+                        {candidateSkills.length === 0 ? (
+                          <p className="text-xs sm:text-sm text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-3">
+                            No skills added yet. Add your skills in Account Settings to get better job suggestions.
+                          </p>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-2">
+                            {visibleSkills.map((skill) => (
+                              <span
+                                key={skill}
+                                className="px-3 py-1.5 rounded-lg text-xs sm:text-[13px] font-medium bg-slate-50 border border-slate-200 text-slate-800 break-words"
+                              >
+                                {skill}
+                              </span>
+                            ))}
+                            {hasMoreSkills && (
+                              <button
+                                type="button"
+                                aria-expanded={skillsExpanded}
+                                onClick={() => setSkillsExpanded((prev) => !prev)}
+                                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                                  skillsExpanded
+                                    ? 'bg-slate-900 text-white border-slate-900 hover:bg-slate-800'
+                                    : 'bg-rose-50 text-[#D10043] border-rose-200 hover:bg-rose-100'
+                                }`}
+                              >
+                                <span>
+                                  {skillsExpanded ? 'Show less' : `+${hiddenSkillCount} more`}
+                                </span>
+                                {skillsExpanded ? (
+                                  <ChevronUp size={13} />
+                                ) : (
+                                  <ChevronDown size={13} />
+                                )}
+                              </button>
+                            )}
                           </div>
-                        </>
-                      )}
+                        )}
+                      </div>
+                    )}
 
-                      {/* HR Features */}
-                      {isHR && (
-                        <>
-                          <div
-                            onClick={() => navigate('/hr/dashboard')}
-                            className="p-4 sm:p-5 bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl hover:bg-white/10 transition-all cursor-pointer group/item flex flex-col justify-between"
-                          >
-                            <div>
-                              <div className="flex justify-between items-start mb-2.5">
-                                <div className="w-8 h-8 sm:w-9 sm:h-9 bg-[#D10043]/20 rounded-xl flex items-center justify-center text-[#D10043]">
-                                  <Users size={16} />
-                                </div>
-                                <ChevronRight size={15} className="text-white/30 group-hover/item:text-white transition-colors group-hover/item:translate-x-0.5" />
-                              </div>
-                              <h4 className="font-black text-xs sm:text-sm uppercase tracking-wider mb-1 text-white">
-                                Screening Portal
-                              </h4>
-                              <p className="text-[11px] sm:text-xs text-white/60 font-medium leading-relaxed">
-                                Review applicants, analyze candidate skills breakdowns, and compare candidates side-by-side.
-                              </p>
+                    {/* Admin Main Duties */}
+                    {isAdmin && (
+                      <div className="pt-5 border-t border-slate-100 space-y-3">
+                        <h4 className="text-sm font-semibold text-slate-900">
+                          Main Admin Duties
+                        </h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="p-3.5 bg-slate-50/90 border border-slate-200/80 rounded-xl flex items-start gap-3">
+                            <div className="w-8 h-8 rounded-lg bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0 mt-0.5">
+                              <Users size={15} />
                             </div>
-                            <span className="text-[10px] font-black uppercase tracking-wider text-[#D10043] mt-3 inline-flex items-center gap-1">
-                              Open Screening <ChevronRight size={11} />
-                            </span>
-                          </div>
-
-                          <div
-                            onClick={() => navigate('/hr/scheduling')}
-                            className="p-4 sm:p-5 bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl hover:bg-white/10 transition-all cursor-pointer group/item flex flex-col justify-between"
-                          >
-                            <div>
-                              <div className="flex justify-between items-start mb-2.5">
-                                <div className="w-8 h-8 sm:w-9 sm:h-9 bg-[#D10043]/20 rounded-xl flex items-center justify-center text-[#D10043]">
-                                  <Calendar size={16} />
-                                </div>
-                                <ChevronRight size={15} className="text-white/30 group-hover/item:text-white transition-colors group-hover/item:translate-x-0.5" />
-                              </div>
-                              <h4 className="font-black text-xs sm:text-sm uppercase tracking-wider mb-1 text-white">
-                                Interview Schedules & Calendar
-                              </h4>
-                              <p className="text-[11px] sm:text-xs text-white/60 font-medium leading-relaxed">
-                                Schedule candidate rounds, assign interviewers, and sync meetings directly with Google Calendar.
-                              </p>
-                            </div>
-                            <span className="text-[10px] font-black uppercase tracking-wider text-[#D10043] mt-3 inline-flex items-center gap-1">
-                              Manage Schedules <ChevronRight size={11} />
-                            </span>
-                          </div>
-                        </>
-                      )}
-
-                      {/* Admin Features */}
-                      {isAdmin && (
-                        <>
-                          <div
-                            onClick={() => navigate('/admin/users')}
-                            className="p-4 sm:p-5 bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl hover:bg-white/10 transition-all cursor-pointer group/item flex flex-col justify-between"
-                          >
-                            <div>
-                              <div className="flex justify-between items-start mb-2.5">
-                                <div className="w-8 h-8 sm:w-9 sm:h-9 bg-[#D10043]/20 rounded-xl flex items-center justify-center text-[#D10043]">
-                                  <Users size={16} />
-                                </div>
-                                <ChevronRight size={15} className="text-white/30 group-hover/item:text-white transition-colors group-hover/item:translate-x-0.5" />
-                              </div>
-                              <h4 className="font-black text-xs sm:text-sm uppercase tracking-wider mb-1 text-white">
+                            <div className="min-w-0">
+                              <p className="text-xs sm:text-sm font-semibold text-slate-900">
                                 User Accounts
-                              </h4>
-                              <p className="text-[11px] sm:text-xs text-white/60 font-medium leading-relaxed">
-                                View HR staff and candidate accounts, update roles, or activate and suspend access.
+                              </p>
+                              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                                Add accounts, assign roles, and turn access on or off.
                               </p>
                             </div>
-                            <span className="text-[10px] font-black uppercase tracking-wider text-[#D10043] mt-3 inline-flex items-center gap-1">
-                              Manage Accounts <ChevronRight size={11} />
-                            </span>
                           </div>
 
-                          <div
-                            onClick={() => navigate('/admin/system-config')}
-                            className="p-4 sm:p-5 bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl hover:bg-white/10 transition-all cursor-pointer group/item flex flex-col justify-between"
-                          >
-                            <div>
-                              <div className="flex justify-between items-start mb-2.5">
-                                <div className="w-8 h-8 sm:w-9 sm:h-9 bg-[#D10043]/20 rounded-xl flex items-center justify-center text-[#D10043]">
-                                  <Zap size={16} />
-                                </div>
-                                <ChevronRight size={15} className="text-white/30 group-hover/item:text-white transition-colors group-hover/item:translate-x-0.5" />
-                              </div>
-                              <h4 className="font-black text-xs sm:text-sm uppercase tracking-wider mb-1 text-white">
-                                Scoring Settings
-                              </h4>
-                              <p className="text-[11px] sm:text-xs text-white/60 font-medium leading-relaxed">
-                                Adjust default resume scoring percentages and qualification cutoffs for job matches.
-                              </p>
+                          <div className="p-3.5 bg-slate-50/90 border border-slate-200/80 rounded-xl flex items-start gap-3">
+                            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0 mt-0.5">
+                              <Briefcase size={15} />
                             </div>
-                            <span className="text-[10px] font-black uppercase tracking-wider text-[#D10043] mt-3 inline-flex items-center gap-1">
-                              Open Settings <ChevronRight size={11} />
-                            </span>
-                          </div>
-
-                          <div
-                            onClick={() => navigate('/admin/jobmanagement')}
-                            className="p-4 sm:p-5 bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl hover:bg-white/10 transition-all cursor-pointer group/item flex flex-col justify-between"
-                          >
-                            <div>
-                              <div className="flex justify-between items-start mb-2.5">
-                                <div className="w-8 h-8 sm:w-9 sm:h-9 bg-[#D10043]/20 rounded-xl flex items-center justify-center text-[#D10043]">
-                                  <Briefcase size={16} />
-                                </div>
-                                <ChevronRight size={15} className="text-white/30 group-hover/item:text-white transition-colors group-hover/item:translate-x-0.5" />
-                              </div>
-                              <h4 className="font-black text-xs sm:text-sm uppercase tracking-wider mb-1 text-white">
+                            <div className="min-w-0">
+                              <p className="text-xs sm:text-sm font-semibold text-slate-900">
                                 Job Postings
-                              </h4>
-                              <p className="text-[11px] sm:text-xs text-white/60 font-medium leading-relaxed">
-                                Create, update, publish, and manage open positions across company departments.
+                              </p>
+                              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                                Create, update, and close open job listings.
                               </p>
                             </div>
-                            <span className="text-[10px] font-black uppercase tracking-wider text-[#D10043] mt-3 inline-flex items-center gap-1">
-                              Manage Openings <ChevronRight size={11} />
-                            </span>
                           </div>
 
-                          <div
-                            onClick={() => navigate('/admin/dashboard')}
-                            className="p-4 sm:p-5 bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl hover:bg-white/10 transition-all cursor-pointer group/item flex flex-col justify-between"
-                          >
-                            <div>
-                              <div className="flex justify-between items-start mb-2.5">
-                                <div className="w-8 h-8 sm:w-9 sm:h-9 bg-[#D10043]/20 rounded-xl flex items-center justify-center text-[#D10043]">
-                                  <TrendingUp size={16} />
-                                </div>
-                                <ChevronRight size={15} className="text-white/30 group-hover/item:text-white transition-colors group-hover/item:translate-x-0.5" />
-                              </div>
-                              <h4 className="font-black text-xs sm:text-sm uppercase tracking-wider mb-1 text-white">
-                                Dashboard & Activity Logs
-                              </h4>
-                              <p className="text-[11px] sm:text-xs text-white/60 font-medium leading-relaxed">
-                                View hiring reports, applicant counts, and recent changes made in the portal.
+                          <div className="p-3.5 bg-slate-50/90 border border-slate-200/80 rounded-xl flex items-start gap-3">
+                            <div className="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 border border-violet-100 flex items-center justify-center shrink-0 mt-0.5">
+                              <Sliders size={15} />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs sm:text-sm font-semibold text-slate-900">
+                                Resume Scoring
+                              </p>
+                              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                                Set how candidate resumes are scored and matched to jobs.
                               </p>
                             </div>
-                            <span className="text-[10px] font-black uppercase tracking-wider text-[#D10043] mt-3 inline-flex items-center gap-1">
-                              View Admin Dashboard <ChevronRight size={11} />
-                            </span>
                           </div>
-                        </>
-                      )}
 
+                          <div className="p-3.5 bg-slate-50/90 border border-slate-200/80 rounded-xl flex items-start gap-3">
+                            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0 mt-0.5">
+                              <TrendingUp size={15} />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs sm:text-sm font-semibold text-slate-900">
+                                Reports &amp; History
+                              </p>
+                              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                                Check hiring counts and recent changes made in the portal.
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Quick Links Card */}
+                  <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-2xs space-y-4">
+                    <div>
+                      <h3 className="text-base font-semibold text-slate-950">Quick Links</h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Open the main pages for your {roleLabel.toLowerCase()} account
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {quickLinks.map((link) => (
+                        <button
+                          key={link.path}
+                          type="button"
+                          onClick={() => navigate(link.path)}
+                          className="group text-left p-4 rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-slate-300 hover:shadow-xs transition-all flex items-start justify-between gap-3 cursor-pointer"
+                        >
+                          <div className="flex items-start gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-lg bg-white group-hover:bg-rose-50 border border-slate-200/90 group-hover:border-rose-200 text-slate-600 group-hover:text-[#D10043] flex items-center justify-center shrink-0 transition-colors">
+                              {link.icon}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-slate-900 group-hover:text-[#D10043] transition-colors">
+                                {link.title}
+                              </p>
+                              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                                {link.desc}
+                              </p>
+                            </div>
+                          </div>
+                          <ChevronRight
+                            size={16}
+                            className="text-slate-400 group-hover:text-[#D10043] group-hover:translate-x-0.5 transition-all shrink-0 mt-1"
+                          />
+                        </button>
+                      ))}
                     </div>
                   </div>
                 </div>
-
               </div>
-            </div>
-          </div>
+            )}
+          </section>
         </main>
       </div>
     </div>
