@@ -43,9 +43,10 @@ export function useDrawerTransition(isOpen: boolean, durationMs = 300) {
 }
 
 /**
- * Locks root <html> and <body> scrolling while a right-side drawer is open
- * (overriding global `html { overflow-y: scroll }` rules), blocks wheel/touch
- * scroll chaining on the dimmed backdrop, and handles Escape to close.
+ * Locks root <html> scrolling while a right-side drawer is open without setting
+ * `overflow: hidden` on <body> (which would break `position: sticky` on the top
+ * header and docked left sidebar). Also blocks wheel/touch scrolling on the dimmed
+ * backdrop and handles Escape to close.
  */
 export function useDrawerScrollLock({
   isOpen,
@@ -54,27 +55,20 @@ export function useDrawerScrollLock({
   onEscape,
   disableEscape = false,
 }: UseDrawerScrollLockOptions) {
-  // Lock html + body scroll
+  // Lock root <html> scroll ONLY (leaving <body> overflow: visible so sticky Header & Sidebar stay pinned!)
   useEffect(() => {
     if (!isOpen || typeof document === 'undefined') return;
     const html = document.documentElement;
-    const body = document.body;
 
     const prevHtmlOverflow = html.style.getPropertyValue('overflow');
     const prevHtmlOverflowPriority = html.style.getPropertyPriority('overflow');
     const prevHtmlOverflowY = html.style.getPropertyValue('overflow-y');
     const prevHtmlOverflowYPriority = html.style.getPropertyPriority('overflow-y');
     const prevHtmlOverscroll = html.style.getPropertyValue('overscroll-behavior');
-    const prevBodyOverflow = body.style.getPropertyValue('overflow');
-    const prevBodyOverflowY = body.style.getPropertyValue('overflow-y');
-    const prevBodyOverscroll = body.style.getPropertyValue('overscroll-behavior');
 
     html.style.setProperty('overflow', 'hidden', 'important');
     html.style.setProperty('overflow-y', 'hidden', 'important');
     html.style.setProperty('overscroll-behavior', 'none');
-    body.style.setProperty('overflow', 'hidden', 'important');
-    body.style.setProperty('overflow-y', 'hidden', 'important');
-    body.style.setProperty('overscroll-behavior', 'none');
 
     return () => {
       if (prevHtmlOverflow) {
@@ -91,21 +85,6 @@ export function useDrawerScrollLock({
         html.style.setProperty('overscroll-behavior', prevHtmlOverscroll);
       } else {
         html.style.removeProperty('overscroll-behavior');
-      }
-      if (prevBodyOverflow) {
-        body.style.setProperty('overflow', prevBodyOverflow);
-      } else {
-        body.style.removeProperty('overflow');
-      }
-      if (prevBodyOverflowY) {
-        body.style.setProperty('overflow-y', prevBodyOverflowY);
-      } else {
-        body.style.removeProperty('overflow-y');
-      }
-      if (prevBodyOverscroll) {
-        body.style.setProperty('overscroll-behavior', prevBodyOverscroll);
-      } else {
-        body.style.removeProperty('overscroll-behavior');
       }
     };
   }, [isOpen]);

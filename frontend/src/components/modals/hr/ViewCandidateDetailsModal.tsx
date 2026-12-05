@@ -619,10 +619,10 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
       icon: Calendar,
     },
     { id: 'assessment', label: 'Assessment', icon: CheckCircle },
-    { id: 'evaluation', label: 'Decision & Offer', icon: BarChart3 },
+    { id: 'evaluation', label: 'Decision', icon: BarChart3 },
     {
       id: 'recommendations',
-      label: 'Recommendations',
+      label: 'Insights',
       count: recommendations.length + recommendedPositions.length || undefined,
       icon: Lightbulb,
     },
@@ -1377,7 +1377,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
 
             {/* Compact Score Ring + Fit Tier */}
             <div className="flex items-center gap-3.5 bg-white px-4 py-2.5 rounded-2xl border border-slate-200/80 shadow-2xs shrink-0 self-start sm:self-center">
-              <CompactScoreRing score={matchScore} size={68} />
+              <CompactScoreRing score={matchScore} size={74} />
               <div>
                 <span
                   className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${fitTier.badgeBg} ${fitTier.badgeText} ${fitTier.badgeBorder}`}
@@ -1486,7 +1486,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
         {/* ═══════ 3. STICKY NAVIGATION TABS ═══════ */}
         <nav
           aria-label="Application detail sections"
-          className="px-5 sm:px-6 bg-white border-b border-slate-200/80 flex items-center gap-1 overflow-x-auto scrollbar-none shrink-0"
+          className="px-5 sm:px-6 bg-white border-b border-slate-200/80 flex flex-wrap items-center gap-x-1 gap-y-0.5 shrink-0"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -1499,13 +1499,13 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
                   setActiveTab(tab.id);
                   handleUserEngagement();
                 }}
-                className={`py-3 px-3 text-xs font-semibold inline-flex items-center gap-1.5 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                className={`py-2.5 px-2.5 text-xs font-semibold inline-flex items-center gap-1.5 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                   isActive
                     ? 'border-[#D10043] text-[#D10043]'
                     : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
                 }`}
               >
-                <Icon size={14} />
+                <Icon size={13} />
                 <span>{tab.label}</span>
                 {tab.count !== undefined && (
                   <span

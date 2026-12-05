@@ -1,31 +1,33 @@
-import React from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Helmet } from 'react-helmet-async';
 import {
-  X, Briefcase, MapPin, Building2, DollarSign,
-  ListChecks, FileText, Clock, CheckCircle2,
-  AlertCircle, Globe, Wallet, GraduationCap, Trophy, Award, Sliders, Edit3, LucideIcon
+  X,
+  Briefcase,
+  MapPin,
+  Building2,
+  ListChecks,
+  FileText,
+  Wallet,
+  GraduationCap,
+  Trophy,
+  Award,
+  Sliders,
+  Edit3,
+  Users,
+  CalendarClock,
+  FileCheck2,
+  ClipboardList,
+  ShieldCheck,
+  ExternalLink,
+  Calendar,
 } from 'lucide-react';
 import { Job, DEFAULT_JOB_SCORING_WEIGHTS } from '../../../types';
-import { WEIGHT_FIELDS } from './JobScoringWeightsEditor';
-
-interface DetailCardProps {
-  icon: LucideIcon;
-  label: string;
-  value?: string | number | null;
-  colorClass?: string;
-}
-
-const DetailCard: React.FC<DetailCardProps> = ({ icon: Icon, label, value, colorClass = "text-slate-400" }) => (
-  <div className="group p-4 rounded-xl bg-slate-50/70 border border-slate-200/70 hover:bg-white hover:border-slate-300 hover:shadow-sm transition-all duration-200 flex items-center gap-3.5">
-    <div className={`w-11 h-11 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center shadow-2xs shrink-0 ${colorClass}`}>
-      <Icon className="w-5 h-5" />
-    </div>
-    <div className="min-w-0">
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-0.5">{label}</p>
-      <p className="text-sm sm:text-base font-semibold text-slate-900 truncate">{value || 'N/A'}</p>
-    </div>
-  </div>
-);
+import { WEIGHT_FIELDS, areWeightsEqual } from './JobScoringWeightsEditor';
+import { ExpandableSkillChips } from './candidateDetailsHelpers';
+import { useDrawerScrollLock, useDrawerTransition } from '../../../hooks/useDrawerScrollLock';
+import { formatClosedReasonLabel, isJobClosingSoon } from '../../../utils/phase5JobAutoCloseHelpers';
+import { isNoValueRequirement } from '../../../utils/criterionStatus';
 
 interface ViewJobDetailsModalProps {
   isOpen: boolean;
@@ -34,254 +36,650 @@ interface ViewJobDetailsModalProps {
   job: (Job & { [key: string]: any }) | null;
 }
 
-const ViewJobDetailsModal: React.FC<ViewJobDetailsModalProps> = ({ isOpen, onClose, onEdit, job }) => {
-  if (!isOpen || !job) return null;
+const formatDisplayDate = (dateStr?: string | null, includeTime = false): string | null => {
+  if (!dateStr) return null;
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    ...(includeTime ? { hour: 'numeric', minute: '2-digit' } : {}),
+  });
+};
 
-  const skillsArray = typeof job.skills_requirements === 'string'
-    ? job.skills_requirements.split(',').map((s: string) => s.trim())
-    : Array.isArray(job.skills_requirements) ? job.skills_requirements : [];
+const formatCriterionValue = (val?: string | null): string => {
+  if (!val || isNoValueRequirement(val)) return 'Not required';
+  return String(val).trim();
+};
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-md transition-opacity duration-300">
-      <Helmet>
-        <title>{job.job_title || job.title} | Job Details</title>
-      </Helmet>
-      <div className="bg-white w-full max-w-6xl rounded-xl sm:rounded-xl shadow-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200 max-h-[92vh] sm:max-h-[90vh] flex flex-col relative border border-slate-200/80">
+const ViewJobDetailsModal: React.FC<ViewJobDetailsModalProps> = ({
+  isOpen,
+  onClose,
+  onEdit,
+  job,
+}) => {
+  const backdropRef = useRef<HTMLDivElement | null>(null);
+  const scrollBodyRef = useRef<HTMLDivElement | null>(null);
+  const lastJobRef = useRef<(Job & { [key: string]: any }) | null>(null);
 
-        {/* Modal Header */}
-        <div className="px-4 sm:px-8 md:px-10 py-4 sm:py-6 md:py-8 border-b border-slate-50 flex justify-between items-center bg-white/80 backdrop-blur-md sticky top-0 z-10">
-          <div className="min-w-0 pr-2">
-            <div className="flex items-center gap-2 mb-1 sm:mb-1.5 flex-wrap">
-              <div className="w-6 sm:w-8 h-1 sm:h-1.5 bg-[#D10043] rounded-full" />
-              <span className="text-xs sm:text-xs font-semibold uppercase tracking-[0.2em] text-[#D10043]">Job Portal</span>
-              <span className="mx-1 sm:mx-2 w-1 h-1 rounded-full bg-slate-300" />
-              <span className="text-xs sm:text-xs font-semibold text-slate-400 uppercase tracking-widest">Preview Mode</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              <h2 className="text-xl sm:text-2xl md:text-2xl font-semibold text-slate-900 tracking-tight truncate">{job.job_title || job.title}</h2>
-              <span className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-xs sm:text-xs font-semibold uppercase border tracking-tighter shrink-0 ${job.is_active
-                  ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
-                  : 'bg-slate-50 text-slate-400 border-slate-100'
-                }`}>
-                <div className={`w-1.5 h-1.5 rounded-full ${job.is_active ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`} />
-                {job.is_active ? 'Active Posting' : 'Inactive'}
+  if (job) {
+    lastJobRef.current = job;
+  }
+
+  const displayJob = job || lastJobRef.current;
+  const activeOpen = Boolean(isOpen && job);
+
+  const { shouldRender, isVisible } = useDrawerTransition(activeOpen, 300);
+
+  useDrawerScrollLock({
+    isOpen: activeOpen,
+    isRendered: shouldRender,
+    backdropRef,
+    onEscape: onClose,
+  });
+
+  useEffect(() => {
+    if (activeOpen && scrollBodyRef.current) {
+      scrollBodyRef.current.scrollTop = 0;
+    }
+  }, [activeOpen, displayJob?.job_id, displayJob?.id]);
+
+  const uniqueSkills = useMemo(() => {
+    const raw = displayJob?.skills_requirements;
+    const list =
+      typeof raw === 'string'
+        ? raw
+            .split(/[,\n]/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : Array.isArray(raw)
+          ? raw.map((s) => String(s || '').trim()).filter(Boolean)
+          : [];
+    const seen = new Set<string>();
+    const deduped: string[] = [];
+    for (const item of list) {
+      const lower = item.toLowerCase();
+      if (!seen.has(lower)) {
+        seen.add(lower);
+        deduped.push(item);
+      }
+    }
+    return deduped;
+  }, [displayJob?.skills_requirements]);
+
+  if (!shouldRender || !displayJob || typeof document === 'undefined') {
+    return null;
+  }
+
+  const jobTitle = displayJob.job_title || displayJob.title || 'Untitled Position';
+  const employmentType = displayJob.job_type || displayJob.employment_type || 'Full-Time';
+  const lifecycleStatus = (
+    displayJob.status || (displayJob.is_active ? 'ACTIVE' : 'ARCHIVED')
+  ).toUpperCase();
+
+  const statusMeta =
+    lifecycleStatus === 'ACTIVE'
+      ? {
+          label: 'Active',
+          badgeCls: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+          dotCls: 'bg-emerald-500',
+          footerNote: 'Live on Careers Portal · Accepting applications',
+        }
+      : lifecycleStatus === 'CLOSED'
+        ? {
+            label: 'Closed',
+            badgeCls: 'bg-amber-50 text-amber-800 border-amber-200/90',
+            dotCls: 'bg-amber-500',
+            footerNote: 'Position closed · Not accepting new applications',
+          }
+        : lifecycleStatus === 'DRAFT'
+          ? {
+              label: 'Draft',
+              badgeCls: 'bg-slate-100 text-slate-700 border-slate-200',
+              dotCls: 'bg-slate-400',
+              footerNote: 'Saved as draft · Hidden from applicants',
+            }
+          : {
+              label: 'Archived',
+              badgeCls: 'bg-slate-100 text-slate-600 border-slate-200',
+              dotCls: 'bg-slate-400',
+              footerNote: 'Archived position · Read-only record',
+            };
+
+  const closedReasonLabel =
+    lifecycleStatus === 'CLOSED' ? formatClosedReasonLabel(displayJob.closed_reason) : null;
+  const closingSoon = isJobClosingSoon(displayJob);
+
+  const applicantCount =
+    displayJob.applicant_count ?? displayJob.submitted_applications_count ?? 0;
+  const hasCap =
+    displayJob.max_applications !== undefined &&
+    displayJob.max_applications !== null &&
+    displayJob.max_applications > 0;
+
+  const closingLabel = displayJob.closing_at
+    ? formatDisplayDate(displayJob.closing_at, true) || 'Scheduled'
+    : displayJob.close_after_days
+      ? `Closes after ${displayJob.close_after_days} day${displayJob.close_after_days === 1 ? '' : 's'}`
+      : 'No closing deadline';
+
+  const postedDateLabel = formatDisplayDate(displayJob.posted_at || displayJob.created_at);
+
+  const activeWeights = displayJob.scoring_weights || DEFAULT_JOB_SCORING_WEIGHTS;
+  const isCustomWeights =
+    Boolean(displayJob.scoring_weights) &&
+    !areWeightsEqual(activeWeights, DEFAULT_JOB_SCORING_WEIGHTS);
+
+  const educationText = formatCriterionValue(
+    displayJob.education_requirements ?? displayJob.education_required
+  );
+  const experienceText = formatCriterionValue(
+    displayJob.experience_requirements ?? displayJob.experience_required
+  );
+  const certificationsText = formatCriterionValue(displayJob.certifications_requirements);
+
+  const hasAssessment = Boolean(displayJob.assessment_form_url || displayJob.job_has_assessment);
+  const eligibilityCutoff =
+    displayJob.eligibility_threshold !== undefined && displayJob.eligibility_threshold !== null
+      ? `${displayJob.eligibility_threshold}% (Custom)`
+      : '80% (Global default)';
+
+  return createPortal(
+    <div
+      className={`fixed inset-0 flex justify-end ${
+        isVisible ? 'z-[61]' : 'z-[60] pointer-events-none'
+      }`}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="job-preview-drawer-title"
+    >
+      {activeOpen && (
+        <Helmet>
+          <title>{jobTitle} | Job Details</title>
+        </Helmet>
+      )}
+
+      {/* Dimmed Backdrop */}
+      <div
+        ref={backdropRef}
+        onClick={onClose}
+        aria-hidden="true"
+        className={`fixed inset-0 bg-slate-950/45 backdrop-blur-[2px] transition-opacity duration-300 ease-out ${
+          isVisible ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+
+      {/* Right-Side Slide-Over Drawer */}
+      <aside
+        className={`relative z-10 w-full max-w-[820px] xl:max-w-[860px] bg-white h-full shadow-2xl border-l border-slate-200/90 flex flex-col overflow-hidden transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isVisible ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
+        {/* Top Utility Bar */}
+        <div className="shrink-0 px-6 py-3 border-b border-slate-200/80 bg-white flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200/80 text-[11px] font-mono font-semibold text-slate-700">
+              {displayJob.job_id || `JOB-${displayJob.id}`}
+            </span>
+
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusMeta.badgeCls}`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotCls}`} />
+              <span>{statusMeta.label}</span>
+            </span>
+
+            {closingSoon && lifecycleStatus === 'ACTIVE' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
+                <CalendarClock size={12} />
+                Closing soon
               </span>
-            </div>
+            )}
+
+            {closedReasonLabel && (
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200/80">
+                {closedReasonLabel}
+              </span>
+            )}
           </div>
+
           <div className="flex items-center gap-2 shrink-0">
             {onEdit && (
               <button
                 type="button"
-                onClick={() => onEdit(job)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold transition-all active:scale-95 cursor-pointer"
+                onClick={() => onEdit(displayJob)}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
               >
-                <Edit3 size={14} />
-                <span className="hidden sm:inline">Edit Position</span>
+                <Edit3 size={13} />
+                <span>Edit Position</span>
               </button>
             )}
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close job preview"
-              className="group p-2 sm:p-3 hover:bg-red-50 rounded-lg sm:rounded-lg transition-all duration-300 text-slate-400 hover:text-red-500 shrink-0 cursor-pointer"
+              aria-label="Close position preview"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
             >
-              <X size={20} className="sm:w-6 sm:h-6 group-hover:rotate-90 transition-transform duration-300" />
+              <X size={18} />
             </button>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto custom-scrollbar">
-          <div className="p-4 sm:p-6 md:p-10 space-y-6 sm:space-y-10">
+        {/* Executive Position Summary Header */}
+        <div className="shrink-0 px-6 py-5 border-b border-slate-200/80 bg-white">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <h2
+                id="job-preview-drawer-title"
+                className="text-xl sm:text-[22px] font-bold text-slate-950 tracking-tight leading-snug"
+              >
+                {jobTitle}
+              </h2>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                  <Building2 size={13} className="text-slate-400" />
+                  {displayJob.department || 'General'}
+                </span>
+                <span className="text-slate-300" aria-hidden="true">•</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin size={13} className="text-slate-400" />
+                  {displayJob.location || 'Location not specified'}
+                </span>
+                {postedDateLabel && (
+                  <>
+                    <span className="text-slate-300" aria-hidden="true">•</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar size={13} className="text-slate-400" />
+                      Posted {postedDateLabel}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
 
-            {/* Quick Stats Grid - 2x2 Layout for prominence */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-6">
-              <DetailCard icon={Building2} label="Department" value={job.department} colorClass="text-blue-500" />
-              <DetailCard icon={Clock} label="Job Type" value={job.job_type} colorClass="text-orange-500" />
-              <DetailCard icon={MapPin} label="Location" value={job.location} colorClass="text-emerald-500" />
-              <DetailCard icon={Wallet} label="Salary" value={job.salary_range} colorClass="text-[#D10043]" />
+          {/* 4-Tile Core Metadata Grid */}
+          <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="rounded-xl bg-slate-50/85 border border-slate-200/80 px-3.5 py-2.5 min-w-0">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                <Building2 size={12} className="text-slate-400 shrink-0" />
+                <span className="truncate">Department</span>
+              </div>
+              <p
+                className="mt-1 text-[13px] font-semibold text-slate-900 truncate"
+                title={displayJob.department || 'Not specified'}
+              >
+                {displayJob.department || 'Not specified'}
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-10">
-              {/* Left Column: Main Content */}
-              <div className="lg:col-span-2 space-y-8 sm:space-y-12">
-                <section>
-                  <div className="flex items-center gap-2.5 sm:gap-3 mb-3 sm:mb-4">
-                    <div className="p-2 sm:p-2.5 rounded-xl bg-rose-50 text-[#D10043]">
-                      <FileText size={18} />
-                    </div>
-                    <h3 className="text-base sm:text-lg font-semibold text-slate-900">Position Description</h3>
-                  </div>
-                  <div className="relative">
-                    <div className="hidden sm:block absolute -left-6 top-0 bottom-0 w-1 bg-slate-50 rounded-full" />
-                    <p className="text-sm sm:text-base text-slate-600 leading-relaxed whitespace-pre-line sm:pl-2">
-                      {job.description || "No description provided for this position."}
-                    </p>
-                  </div>
-                </section>
-
-                <section className="p-5 sm:p-8 rounded-xl sm:rounded-xl bg-slate-900 text-white shadow-sm relative overflow-hidden group">
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-[#D10043]/10 rounded-full blur-3xl -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-700" />
-                  <div className="relative z-10">
-                    <div className="flex items-center gap-2.5 sm:gap-3 mb-4 sm:mb-6">
-                      <ListChecks size={20} className="text-[#D10043]" />
-                      <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-widest">Key Requirements</h3>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {skillsArray.length > 0 ? (
-                        skillsArray.map((skill: string, idx: number) => (
-                          <span
-                            key={idx}
-                            className="px-2.5 sm:px-3 py-1 sm:py-1.5 bg-white/10 border border-white/10 text-white text-xs font-semibold rounded-lg hover:bg-[#D10043] hover:border-[#D10043] transition-colors cursor-default"
-                          >
-                            {skill}
-                          </span>
-                        ))
-                      ) : (
-                        <p className="text-xs text-slate-500 italic">No specific skills listed.</p>
-                      )}
-                    </div>
-                  </div>
-                </section>
+            <div className="rounded-xl bg-slate-50/85 border border-slate-200/80 px-3.5 py-2.5 min-w-0">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                <Briefcase size={12} className="text-slate-400 shrink-0" />
+                <span className="truncate">Employment Type</span>
               </div>
+              <p
+                className="mt-1 text-[13px] font-semibold text-slate-900 truncate"
+                title={employmentType}
+              >
+                {employmentType}
+              </p>
+            </div>
 
-              {/* Right Column: Sidebar Info */}
-              <div className="space-y-4 sm:space-y-8">
-                <div className="p-4 sm:p-6 rounded-xl sm:rounded-xl border-2 border-dashed border-slate-100 text-center">
-                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Internal Reference</p>
-                  <code className="text-xs sm:text-sm font-mono font-semibold text-slate-800">{job.job_id}</code>
-                </div>
-
-                <div className="p-4 sm:p-6 rounded-xl sm:rounded-xl bg-blue-50/50 border border-blue-100/50">
-                  <div className="flex items-center gap-2 mb-2 text-blue-700">
-                    <GraduationCap size={16} />
-                    <span className="text-xs font-semibold uppercase tracking-wider">Education Needed</span>
-                  </div>
-                  <p className="text-xs sm:text-sm text-slate-800 font-semibold leading-normal">
-                    {!job.education_requirements || /^(?:none|n\/?a|not required|not applicable|wala|-+)$/i.test(String(job.education_requirements).trim())
-                      ? 'Not required'
-                      : job.education_requirements}
-                  </p>
-                </div>
-
-                <div className="p-4 sm:p-6 rounded-xl sm:rounded-xl bg-orange-50/50 border border-orange-100/50">
-                  <div className="flex items-center gap-2 mb-2 text-orange-700">
-                    <Trophy size={16} />
-                    <span className="text-xs font-semibold uppercase tracking-wider">Experience Needed</span>
-                  </div>
-                  <p className="text-xs sm:text-sm text-slate-800 font-semibold leading-normal">
-                    {!job.experience_requirements || /^(?:none|n\/?a|not required|not applicable|wala|-+)$/i.test(String(job.experience_requirements).trim())
-                      ? 'Not required'
-                      : job.experience_requirements}
-                  </p>
-                </div>
-
-                <div className="p-4 sm:p-6 rounded-xl sm:rounded-xl bg-purple-50/50 border border-purple-100/50">
-                  <div className="flex items-center gap-2 mb-2 text-purple-700">
-                    <Award size={16} />
-                    <span className="text-xs font-semibold uppercase tracking-wider">Certifications</span>
-                  </div>
-                  <p className="text-xs sm:text-sm text-slate-800 font-semibold leading-normal">
-                    {!job.certifications_requirements || /^(?:none|n\/?a|not required|not applicable|wala|-+)$/i.test(String(job.certifications_requirements).trim())
-                      ? 'Not required'
-                      : job.certifications_requirements}
-                  </p>
-                </div>
-
-                {(() => {
-                  const activeWeights = job.scoring_weights || DEFAULT_JOB_SCORING_WEIGHTS;
-                  return (
-                    <div className="p-4 sm:p-6 rounded-xl sm:rounded-xl bg-slate-50 border border-slate-200/70">
-                      <div className="flex items-center justify-between gap-2 mb-3">
-                        <div className="flex items-center gap-2 text-slate-700">
-                          <Sliders size={16} className="text-[#D10043]" />
-                          <span className="text-xs font-semibold uppercase tracking-wider">Scoring Priorities</span>
-                        </div>
-                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">
-                          {job.scoring_weights ? 'Job-Specific' : 'Global Default'}
-                        </span>
-                      </div>
-                      <div className="bg-slate-200/80 h-2 rounded-full overflow-hidden flex mb-3" aria-hidden="true">
-                        {WEIGHT_FIELDS.map((field) => {
-                          const pct = Math.round((activeWeights[field.key] ?? 0) * 100);
-                          return (
-                            <div
-                              key={field.key}
-                              style={{ width: `${pct}%` }}
-                              className={`${field.color} h-full`}
-                              title={`${field.label}: ${pct}%`}
-                            />
-                          );
-                        })}
-                      </div>
-                      <div className="space-y-2">
-                        {WEIGHT_FIELDS.map((field) => {
-                          const pct = Math.round((activeWeights[field.key] ?? 0) * 100);
-                          return (
-                            <div key={field.key} className="flex items-center justify-between text-xs">
-                              <span className="text-slate-600 font-medium flex items-center gap-1.5">
-                                <span className={`w-2 h-2 rounded-full ${field.color}`} />
-                                {field.label}
-                              </span>
-                              <span className="font-semibold text-slate-900">{pct}%</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                    <div className="p-4 sm:p-6 rounded-xl sm:rounded-xl bg-rose-50 border border-rose-100/50">
-                      <div className="flex items-center gap-2 mb-2 text-[#D10043]">
-                        <FileText size={16} />
-                        <span className="text-xs font-semibold uppercase tracking-wider">Resume / CV Upload</span>
-                      </div>
-                      <p className="text-xs sm:text-sm text-slate-800 font-semibold leading-normal">
-                        {job.require_resume_upload ? 'Required for applicants' : 'Not required'}
-                      </p>
-                    </div>
-
-                <div className="p-4 sm:p-6 rounded-xl sm:rounded-xl bg-rose-50 border border-rose-100/50">
-                  <div className="flex items-center gap-2 mb-2 sm:mb-3 text-[#D10043]">
-                    <CheckCircle2 size={16} />
-                    <span className="text-xs font-semibold uppercase tracking-wider">Verified Role</span>
-                  </div>
-                  <p className="text-xs text-slate-600 font-medium leading-relaxed">
-                    This position has been verified by the HR department and is currently open for applications.
-                  </p>
-                </div>
+            <div className="rounded-xl bg-slate-50/85 border border-slate-200/80 px-3.5 py-2.5 min-w-0">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                <MapPin size={12} className="text-slate-400 shrink-0" />
+                <span className="truncate">Work Location</span>
               </div>
+              <p
+                className="mt-1 text-[13px] font-semibold text-slate-900 truncate"
+                title={displayJob.location || 'Not specified'}
+              >
+                {displayJob.location || 'Not specified'}
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-slate-50/85 border border-slate-200/80 px-3.5 py-2.5 min-w-0">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                <Wallet size={12} className="text-[#D10043] shrink-0" />
+                <span className="truncate">Monthly Salary</span>
+              </div>
+              <p
+                className="mt-1 text-[13px] font-semibold text-slate-900 truncate"
+                title={displayJob.salary_range || 'Not specified'}
+              >
+                {displayJob.salary_range || 'Not specified'}
+              </p>
             </div>
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="px-4 sm:px-8 md:px-10 py-3.5 sm:py-6 md:py-8 border-t border-slate-50 bg-slate-50/30 flex justify-end items-center sticky bottom-0 z-10 backdrop-blur-md">
-          <button
-            onClick={onClose}
-            className="w-full sm:w-auto px-6 sm:px-10 py-3 sm:py-4 bg-slate-900 text-white rounded-lg sm:rounded-lg text-xs sm:text-sm font-semibold hover:bg-black transition-all shadow-lg active:scale-95 cursor-pointer text-center"
-          >
-            Close Preview
-          </button>
-        </div>
-      </div>
+        {/* Scrollable Content Area */}
+        <div
+          ref={scrollBodyRef}
+          className="flex-1 overflow-y-auto overscroll-contain bg-[#F8FAFC] px-6 py-5 space-y-5"
+        >
+          {/* Application Controls & Pipeline Rules */}
+          <section className="rounded-xl bg-white border border-slate-200/85 p-5 shadow-2xs">
+            <div className="flex items-center justify-between gap-2 mb-3.5">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Posting Controls &amp; Intake Rules
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Application volume, closing schedule, and candidate submission requirements.
+                </p>
+              </div>
+            </div>
 
-      <style>{`
-        .custom-scrollbar::-webkit-scrollbar {
-          width: 6px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-          background: transparent;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: #f1f1f1;
-          border-radius: 10px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: #e5e5e5;
-        }
-      `}</style>
-    </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="rounded-lg bg-slate-50/80 border border-slate-200/75 p-3">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                  <Users size={12} className="text-slate-400" />
+                  <span>Applications</span>
+                </div>
+                <p className="mt-1 text-sm font-semibold text-slate-900 tabular-nums">
+                  {applicantCount}
+                  {hasCap && (
+                    <span className="text-xs font-medium text-slate-500">
+                      {' '}
+                      / {displayJob.max_applications} cap
+                    </span>
+                  )}
+                </p>
+              </div>
+
+              <div className="rounded-lg bg-slate-50/80 border border-slate-200/75 p-3">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                  <CalendarClock size={12} className="text-slate-400" />
+                  <span>Closing Rule</span>
+                </div>
+                <p
+                  className="mt-1 text-xs font-semibold text-slate-900 leading-snug truncate"
+                  title={closingLabel}
+                >
+                  {closingLabel}
+                </p>
+              </div>
+
+              <div className="rounded-lg bg-slate-50/80 border border-slate-200/75 p-3">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                  <FileCheck2 size={12} className="text-slate-400" />
+                  <span>Resume / CV Upload</span>
+                </div>
+                <p className="mt-1">
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
+                      displayJob.require_resume_upload
+                        ? 'bg-rose-50 text-[#D10043] border-rose-200/80'
+                        : 'bg-white text-slate-600 border-slate-200'
+                    }`}
+                  >
+                    {displayJob.require_resume_upload ? 'Required' : 'Optional'}
+                  </span>
+                </p>
+              </div>
+
+              <div className="rounded-lg bg-slate-50/80 border border-slate-200/75 p-3">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                  <ShieldCheck size={12} className="text-slate-400" />
+                  <span>Soft Eligibility Cutoff</span>
+                </div>
+                <p className="mt-1 text-xs font-semibold text-slate-900 tabular-nums">
+                  {eligibilityCutoff}
+                </p>
+              </div>
+            </div>
+
+            {hasAssessment && (
+              <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-slate-700">
+                  <ClipboardList size={14} className="text-[#D10043] shrink-0" />
+                  <span className="font-semibold text-slate-900">Google Form Assessment</span>
+                  <span className="text-slate-500">
+                    {displayJob.assessment_auto_send
+                      ? '· Auto-sent after passing Initial Interview'
+                      : '· Manual assignment by HR'}
+                  </span>
+                  {displayJob.assessment_deadline_days && (
+                    <span className="text-slate-500">
+                      · {displayJob.assessment_deadline_days}-day deadline
+                    </span>
+                  )}
+                </div>
+                {displayJob.assessment_form_url && (
+                  <a
+                    href={displayJob.assessment_form_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-[#D10043] hover:underline"
+                  >
+                    <span>Open form</span>
+                    <ExternalLink size={12} />
+                  </a>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Position Description */}
+          <section className="rounded-xl bg-white border border-slate-200/85 p-5 shadow-2xs">
+            <div className="flex items-center gap-2 mb-3">
+              <FileText size={16} className="text-slate-400 shrink-0" />
+              <h3 className="text-sm font-semibold text-slate-900">Position Description</h3>
+            </div>
+            <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+              {displayJob.description || 'No description provided for this position.'}
+            </p>
+          </section>
+
+          {/* Required Skills */}
+          <section className="rounded-xl bg-white border border-slate-200/85 p-5 shadow-2xs">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <ListChecks size={16} className="text-slate-400 shrink-0" />
+                <h3 className="text-sm font-semibold text-slate-900">Required Skills</h3>
+              </div>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 tabular-nums">
+                {uniqueSkills.length} {uniqueSkills.length === 1 ? 'skill' : 'skills'}
+              </span>
+            </div>
+
+            <ExpandableSkillChips
+              skills={uniqueSkills}
+              variant="neutral"
+              initialCount={10}
+              emptyText="No specific skills listed for this position."
+            />
+          </section>
+
+          {/* Qualification Criteria */}
+          <section className="rounded-xl bg-white border border-slate-200/85 p-5 shadow-2xs">
+            <div className="mb-3.5">
+              <h3 className="text-sm font-semibold text-slate-900">Qualification Criteria</h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Minimum education, work experience, and credentials evaluated by automated screening.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-lg bg-slate-50/80 border border-slate-200/75 p-3.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  <GraduationCap size={13} className="text-slate-400 shrink-0" />
+                  <span>Education</span>
+                </div>
+                <p
+                  className={`text-xs sm:text-[13px] leading-snug ${
+                    educationText === 'Not required'
+                      ? 'text-slate-500 font-medium'
+                      : 'text-slate-900 font-semibold'
+                  }`}
+                >
+                  {educationText}
+                </p>
+              </div>
+
+              <div className="rounded-lg bg-slate-50/80 border border-slate-200/75 p-3.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  <Trophy size={13} className="text-slate-400 shrink-0" />
+                  <span>Work Experience</span>
+                </div>
+                <p
+                  className={`text-xs sm:text-[13px] leading-snug ${
+                    experienceText === 'Not required'
+                      ? 'text-slate-500 font-medium'
+                      : 'text-slate-900 font-semibold'
+                  }`}
+                >
+                  {experienceText}
+                </p>
+              </div>
+
+              <div className="rounded-lg bg-slate-50/80 border border-slate-200/75 p-3.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  <Award size={13} className="text-slate-400 shrink-0" />
+                  <span>Certifications</span>
+                </div>
+                <p
+                  className={`text-xs sm:text-[13px] leading-snug ${
+                    certificationsText === 'Not required'
+                      ? 'text-slate-500 font-medium'
+                      : 'text-slate-900 font-semibold'
+                  }`}
+                >
+                  {certificationsText}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* AI Matching & Evaluation Weights */}
+          <section className="rounded-xl bg-white border border-slate-200/85 p-5 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-2">
+                <Sliders size={16} className="text-[#D10043] shrink-0" />
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">AI Matching Weights</h3>
+                  <p className="text-xs text-slate-500">
+                    Weighted scoring distribution applied to incoming applications.
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                  isCustomWeights
+                    ? 'bg-rose-50 text-[#D10043] border-rose-200/80'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                }`}
+              >
+                {isCustomWeights ? 'Custom for this role' : 'Global Default'}
+              </span>
+            </div>
+
+            {/* Stacked Progress Distribution */}
+            <div
+              className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex gap-0.5 mb-4"
+              aria-hidden="true"
+            >
+              {WEIGHT_FIELDS.map((field) => {
+                const pct = Math.round((activeWeights[field.key] ?? 0) * 100);
+                if (pct <= 0) return null;
+                return (
+                  <div
+                    key={field.key}
+                    style={{ width: `${pct}%` }}
+                    className={`${field.color} h-full first:rounded-l-full last:rounded-r-full`}
+                    title={`${field.label}: ${pct}%`}
+                  />
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5">
+              {WEIGHT_FIELDS.map((field) => {
+                const pct = Math.round((activeWeights[field.key] ?? 0) * 100);
+                return (
+                  <div
+                    key={field.key}
+                    className="flex items-center justify-between py-1.5 border-b border-slate-100 last:border-b-0 sm:border-b-0"
+                  >
+                    <span className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                      <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${field.color}`} />
+                      <span>{field.label}</span>
+                    </span>
+                    <span className="text-xs font-bold text-slate-900 tabular-nums">{pct}%</span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {displayJob.final_score_weights && (
+              <div className="mt-4 pt-4 border-t border-slate-100">
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="text-xs font-semibold text-slate-800">
+                    Final HR Evaluation Weights
+                  </span>
+                  <span className="text-[11px] font-medium text-slate-500">Custom override</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[
+                    { label: 'Job Match', value: displayJob.final_score_weights.job_match },
+                    { label: 'Assessment', value: displayJob.final_score_weights.assessment },
+                    {
+                      label: 'Initial Interview',
+                      value: displayJob.final_score_weights.initial_interview,
+                    },
+                    {
+                      label: 'Final Interview',
+                      value: displayJob.final_score_weights.final_interview,
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.label}
+                      className="rounded-lg bg-slate-50 border border-slate-200/75 px-3 py-2 flex items-center justify-between gap-2"
+                    >
+                      <span className="text-[11px] font-medium text-slate-600 truncate">
+                        {item.label}
+                      </span>
+                      <span className="text-xs font-bold text-slate-900 tabular-nums">
+                        {item.value}%
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Pinned Drawer Footer */}
+        <footer className="shrink-0 px-6 py-3.5 border-t border-slate-200/85 bg-white flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-slate-500 font-medium">{statusMeta.footerNote}</p>
+
+          <div className="flex items-center gap-2.5 ml-auto">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-9 px-4 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Close
+            </button>
+            {onEdit && (
+              <button
+                type="button"
+                onClick={() => onEdit(displayJob)}
+                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#D10043] hover:bg-[#b5003a] text-white text-xs font-semibold transition-colors shadow-xs cursor-pointer"
+              >
+                <Edit3 size={13} />
+                <span>Edit Position</span>
+              </button>
+            )}
+          </div>
+        </footer>
+      </aside>
+    </div>,
+    document.body
   );
 };
 

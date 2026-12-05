@@ -129,25 +129,25 @@
 /* Active Navigation Button */
 .sidebarRoot [data-slot='nav-item'][data-active='true'] {
   color: #ffffff;
-  background: linear-gradient(135deg, #d10043 0%, #a80036 100%);
-  border-color: rgba(255, 255, 255, 0.16);
+  background: #d10043;
+  border-color: rgba(255, 255, 255, 0.14);
   font-weight: 600;
-  box-shadow: 0 8px 20px -6px rgba(209, 0, 67, 0.55);
+  box-shadow: 0 4px 12px -4px rgba(209, 0, 67, 0.45);
 }
 
 .sidebarRoot [data-slot='nav-item'][data-active='true'] [data-slot='nav-icon'] {
   color: #ffffff;
   background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.18);
   box-shadow: none;
 }
 
 /* Collapsed Active Item keeps high-contrast icon */
 .sidebarRoot [data-slot='nav-item'][data-collapsed-item='true'][data-active='true'] {
   color: #ffffff;
-  background: linear-gradient(135deg, #d10043 0%, #a80036 100%);
-  border-color: rgba(255, 255, 255, 0.16);
-  box-shadow: 0 8px 18px -4px rgba(209, 0, 67, 0.55);
+  background: #d10043;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 12px -4px rgba(209, 0, 67, 0.45);
 }
 
 .sidebarRoot [data-slot='nav-item'][data-collapsed-item='true'][data-active='true'] [data-slot='nav-icon'] {

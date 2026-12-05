@@ -250,10 +250,11 @@ export const CompactScoreRing: React.FC<{ score: number; size?: number }> = ({
   score,
   size = 76,
 }) => {
-  const strokeWidth = 6.5;
+  const strokeWidth = 5.5;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.max(0, Math.min(100, score));
+  const rounded = Math.round(clamped);
   const offset = circumference - (clamped / 100) * circumference;
   const tier = getFitTier(clamped);
 
@@ -285,9 +286,13 @@ export const CompactScoreRing: React.FC<{ score: number; size?: number }> = ({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-lg font-bold text-slate-950 tabular-nums leading-none">
-          {Math.round(clamped)}
-          <span className="text-xs font-semibold text-slate-400">%</span>
+        <span
+          className={`${
+            rounded >= 100 ? 'text-[15px]' : 'text-[17px]'
+          } font-bold text-slate-950 tabular-nums leading-none`}
+        >
+          {rounded}
+          <span className="text-[11px] font-semibold text-slate-400">%</span>
         </span>
         <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-400 mt-0.5">
           Match

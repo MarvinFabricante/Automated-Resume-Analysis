@@ -238,31 +238,37 @@ const ApplicationStageTracker: React.FC<ApplicationStageTrackerProps> = ({
           return (
             <div
               key={stage.key}
-              className={`rounded-2xl border p-3 transition-colors ${cardClass}`}
+              className={`rounded-xl border p-3 transition-colors flex flex-col justify-between ${cardClass}`}
             >
               <div className="flex items-start gap-2.5">
                 <StageCircle stage={stage} isOnHold={tracker.isOnHold && isActive} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span
-                      className={`text-xs sm:text-sm font-black leading-tight ${
-                        isNA ? 'text-slate-400' : 'text-slate-900'
-                      }`}
-                    >
-                      {stage.label}
-                    </span>
+                  <span
+                    className={`block text-xs font-semibold leading-snug ${
+                      isNA ? 'text-slate-400' : 'text-slate-900'
+                    }`}
+                  >
+                    {stage.label}
+                  </span>
+
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                     {stage.badgeText && (
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shrink-0 ${badgeClass}`}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide shrink-0 ${badgeClass}`}
                       >
                         {stage.badgeText}
+                      </span>
+                    )}
+                    {stage.dateLabel && !isNA && (
+                      <span className="text-[11px] font-medium text-slate-500 tabular-nums whitespace-nowrap">
+                        {stage.dateLabel}
                       </span>
                     )}
                   </div>
 
                   {stage.skipped && stage.skippedNote && (
-                    <div className="mt-1">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                    <div className="mt-1.5">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
                         {stage.skippedNote}
                       </span>
                     </div>
@@ -270,17 +276,11 @@ const ApplicationStageTracker: React.FC<ApplicationStageTrackerProps> = ({
 
                   {!compact && (
                     <p
-                      className={`text-xs mt-1 leading-relaxed ${
+                      className={`text-xs mt-1.5 leading-relaxed ${
                         isNA ? 'text-slate-400' : 'text-slate-600'
                       }`}
                     >
                       {stage.subtitle}
-                    </p>
-                  )}
-
-                  {stage.dateLabel && !isNA && (
-                    <p className="text-[10px] font-semibold text-slate-400 mt-1">
-                      {stage.dateLabel}
                     </p>
                   )}
                 </div>
