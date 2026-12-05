@@ -18,6 +18,7 @@ import {
   isMessageNotification,
   getMessagesPathForRole,
   extractMessageSenderHint,
+  stripSenderPrefix,
 } from '../../utils/notificationUtils';
 import { NotificationItem } from '../../types';
 import UniversalSearch from '../common/UniversalSearch';
@@ -68,17 +69,22 @@ const Sidebar: React.FC = () => {
     dispatch(markAllReadAction());
   };
 
+  const handleMarkOneRead = async (notif: NotificationItem) => {
+    if (!notif || notif.read) return;
+    dispatch(markNotificationRead(notif.id));
+    if (notif.id !== undefined && notif.id !== null) {
+      try {
+        await notificationService.markAsRead(notif.id);
+      } catch (err) {
+        console.error('Failed to mark notification as read:', err);
+      }
+    }
+  };
+
   const handleNotificationClick = async (notif: NotificationItem) => {
     if (!notif) return;
     if (!notif.read) {
-      dispatch(markNotificationRead(notif.id));
-      if (notif.id !== undefined && notif.id !== null) {
-        try {
-          await notificationService.markAsRead(notif.id);
-        } catch (err) {
-          console.error('Failed to mark notification as read:', err);
-        }
-      }
+      await handleMarkOneRead(notif);
     }
 
     if (isMessageNotification(notif)) {
@@ -468,12 +474,10 @@ const Sidebar: React.FC = () => {
                   {notifications.length === 0 ? (
                     <p className="text-xs text-slate-400 text-center py-3">No notifications yet.</p>
                   ) : (
-                    <div className="max-h-56 overflow-y-auto space-y-1 pr-0.5">
+                    <div className="max-h-60 overflow-y-auto space-y-1.5 pr-0.5">
                       {notifications.slice(0, 10).map((notif: NotificationItem) => {
-                        const { preview: sidebarNotifPreview } = buildCleanTextPreview(
-                          notif.desc || notif.message,
-                          95
-                        );
+                        const cleanText = stripSenderPrefix(notif.desc || notif.message);
+                        const { preview: sidebarNotifPreview } = buildCleanTextPreview(cleanText, 95);
                         return (
                           <button
                             key={notif.id}
@@ -481,10 +485,18 @@ const Sidebar: React.FC = () => {
                             onClick={() => handleNotificationClick(notif)}
                             className={`w-full text-left p-2.5 rounded-lg transition-colors cursor-pointer border ${
                               notif.read
-                                ? 'bg-transparent border-transparent text-slate-300 hover:bg-slate-800/80'
+                                ? 'bg-slate-800/40 border-slate-800/80 text-slate-300 hover:bg-slate-800/80'
                                 : 'bg-rose-500/15 border-rose-500/30 text-white hover:bg-rose-500/20'
                             }`}
                           >
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/10 text-slate-200">
+                                {notif.tag || 'Update'}
+                              </span>
+                              <span className="text-[10px] text-slate-400 shrink-0">
+                                {notif.relativeTime || notif.time}
+                              </span>
+                            </div>
                             <div className="flex items-start justify-between gap-2">
                               <span className="text-xs font-semibold leading-snug break-words">
                                 {notif.title || 'Notification'}
@@ -596,9 +608,26 @@ const Sidebar: React.FC = () => {
         onClose={() => setSelectedNotif(null)}
         notification={selectedNotif}
         userRole={userRole}
+        notifications={notifications}
+        onSelectNotification={(nextNotif) => {
+          if (!nextNotif.read) {
+            handleMarkOneRead(nextNotif);
+          }
+          setSelectedNotif({ ...nextNotif, read: true });
+        }}
+        onReturnToList={() => {
+          setSelectedNotif(null);
+          setIsMobileNotifsOpen(true);
+        }}
+        onMarkOneRead={handleMarkOneRead}
         onOpenMessages={(notif) => {
           setSelectedNotif(null);
           handleNotificationClick(notif);
+        }}
+        onNavigate={(path) => {
+          setSelectedNotif(null);
+          navigate(path);
+          if (window.innerWidth < 768) dispatch(closeSidebar());
         }}
       />
     </>
