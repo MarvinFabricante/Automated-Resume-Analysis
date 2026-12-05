@@ -97,7 +97,7 @@ const getRelativeTime = (dStr?: string) => {
   }
 };
 
-const INITIAL_VISIBLE_SKILLS = 4;
+const INITIAL_VISIBLE_SKILLS = 3;
 
 const SubmissionRow: React.FC<SubmissionRowProps> = ({
   candidate,
@@ -153,24 +153,31 @@ const SubmissionRow: React.FC<SubmissionRowProps> = ({
   const scoreTextColor =
     score >= 80 ? 'text-emerald-700' : score >= 60 ? 'text-amber-700' : 'text-slate-700';
 
+  const scoreTierColor =
+    score >= 80 ? 'text-emerald-600' : score >= 60 ? 'text-amber-600' : 'text-slate-500';
+
   const scoreBarColor =
     score >= 80 ? 'bg-emerald-500' : score >= 60 ? 'bg-amber-400' : 'bg-slate-400';
 
-  const scoreTierText = score >= 80 ? 'High' : score >= 60 ? 'Moderate' : 'Basic';
+  const scoreTierText = score >= 80 ? 'Strong' : score >= 60 ? 'Moderate' : 'Basic';
 
   const canSchedule = !isWithdrawnStatus(status) && !isResolvedStatus(status);
 
   return (
     <tr
       onClick={() => onQuickView(candidate)}
-      className={`group transition-colors cursor-pointer align-top ${
-        isActive ? 'bg-rose-50/45' : 'bg-white hover:bg-slate-50/80'
+      className={`group transition-colors cursor-pointer ${
+        skillsExpanded ? 'align-top' : 'align-middle'
+      } ${
+        isActive
+          ? 'bg-rose-50/45 shadow-[inset_3px_0_0_#D10043]'
+          : 'bg-white hover:bg-slate-50/75'
       }`}
     >
       {/* Column 1: Applicant Identity */}
-      <td className="py-4 px-5 min-w-[235px]">
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-50 to-slate-100 border border-rose-200/70 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+      <td className="py-[18px] pl-5 sm:pl-6 pr-4">
+        <div className={`flex gap-3.5 min-w-0 ${skillsExpanded ? 'items-start' : 'items-center'}`}>
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-50 to-slate-100 border border-rose-200/75 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
             {profileImage && !imgError ? (
               <img
                 src={getAssetUrl(profileImage)}
@@ -179,45 +186,68 @@ const SubmissionRow: React.FC<SubmissionRowProps> = ({
                 className="w-full h-full object-cover"
               />
             ) : (
-              <span className="text-xs font-semibold text-[#D10043]">{getInitials(name)}</span>
+              <span className="text-[13px] font-semibold text-[#D10043] tracking-tight">
+                {getInitials(name)}
+              </span>
             )}
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="font-semibold text-sm text-slate-950 group-hover:text-[#D10043] transition-colors leading-snug break-words">
+            <p
+              title={name}
+              className="text-[14px] font-semibold text-slate-950 group-hover:text-[#D10043] transition-colors leading-snug truncate"
+            >
               {name}
             </p>
             {email && (
-              <p className="text-xs text-slate-500 mt-0.5 break-all leading-relaxed">{email}</p>
+              <p
+                title={email}
+                className="text-[12.5px] text-slate-500 mt-0.5 leading-snug truncate"
+              >
+                {email}
+              </p>
             )}
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-1 text-[11px] text-slate-400">
+            <div className="flex items-center gap-x-2 gap-y-0.5 mt-1.5 text-xs text-slate-500 min-w-0">
               <span
                 title={dateStr ? parseNotificationDate(dateStr).toLocaleString() : undefined}
-                className="inline-flex items-center gap-1 whitespace-nowrap"
+                className="inline-flex items-center gap-1 whitespace-nowrap shrink-0"
               >
-                <Clock size={11} className="shrink-0" />
+                <Clock size={12} className="text-slate-400 shrink-0" />
                 <span>{getRelativeTime(dateStr)}</span>
               </span>
               {location && location !== 'N/A' && (
-                <span className="inline-flex items-center gap-1">
-                  <MapPin size={11} className="shrink-0" />
-                  <span>{location}</span>
-                </span>
+                <>
+                  <span className="text-slate-300 shrink-0" aria-hidden="true">
+                    ·
+                  </span>
+                  <span title={location} className="inline-flex items-center gap-1 min-w-0">
+                    <MapPin size={12} className="text-slate-400 shrink-0" />
+                    <span className="truncate">{location}</span>
+                  </span>
+                </>
               )}
             </div>
           </div>
         </div>
       </td>
 
-      {/* Column 2: Applied Role & Expandable Skills */}
-      <td className="py-4 px-5 min-w-[280px]">
-        <div className="space-y-2">
-          <div>
-            <p className="text-sm font-semibold text-slate-900 leading-snug">{preferredJob}</p>
+      {/* Column 2: Applied Position & Expandable Skills */}
+      <td className="py-[18px] px-4">
+        <div className="space-y-2.5 min-w-0">
+          <div className="min-w-0">
+            <p
+              title={preferredJob}
+              className="text-[14px] font-semibold text-slate-900 leading-snug truncate"
+            >
+              {preferredJob}
+            </p>
             {department && department !== 'N/A' && (
-              <p className="inline-flex items-center gap-1 text-xs text-slate-500 mt-0.5">
-                <Building2 size={11} className="text-slate-400 shrink-0" />
-                <span>{department}</span>
+              <p
+                title={department}
+                className="inline-flex items-center gap-1.5 text-xs text-slate-500 mt-1 max-w-full"
+              >
+                <Building2 size={12} className="text-slate-400 shrink-0" />
+                <span className="truncate">{department}</span>
               </p>
             )}
           </div>
@@ -229,7 +259,7 @@ const SubmissionRow: React.FC<SubmissionRowProps> = ({
               }}
               className={
                 skillsExpanded
-                  ? 'p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 max-h-36 overflow-y-auto overscroll-contain'
+                  ? 'p-2.5 rounded-xl bg-slate-50/90 border border-slate-200/80 max-h-36 overflow-y-auto overscroll-contain'
                   : ''
               }
             >
@@ -237,7 +267,8 @@ const SubmissionRow: React.FC<SubmissionRowProps> = ({
                 {visibleSkills.map((skill: string, i: number) => (
                   <span
                     key={`${skill}-${i}`}
-                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-white border border-slate-200/90 text-[11px] font-medium text-slate-700 leading-snug"
+                    title={skill}
+                    className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-slate-50 border border-slate-200/85 text-xs font-medium text-slate-700 leading-5 max-w-[155px] truncate"
                   >
                     {skill}
                   </span>
@@ -252,14 +283,14 @@ const SubmissionRow: React.FC<SubmissionRowProps> = ({
                     }}
                     aria-expanded={skillsExpanded}
                     data-testid="toggle-candidate-skills"
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold leading-5 border transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30 ${
                       skillsExpanded
                         ? 'bg-slate-800 text-white border-slate-800 hover:bg-slate-900'
-                        : 'bg-rose-50 hover:bg-rose-100 text-[#D10043] border-rose-200/80'
+                        : 'bg-rose-50/90 hover:bg-rose-100 text-[#D10043] border-rose-200/90'
                     }`}
                   >
                     <span>{skillsExpanded ? 'Show less' : `+${hiddenSkillsCount} more`}</span>
-                    {skillsExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+                    {skillsExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                   </button>
                 )}
               </div>
@@ -268,18 +299,18 @@ const SubmissionRow: React.FC<SubmissionRowProps> = ({
         </div>
       </td>
 
-      {/* Column 3: ATS Match */}
-      <td className="py-4 px-5 w-[140px]">
-        <div className="space-y-1.5">
+      {/* Column 3: Match Score */}
+      <td className="py-[18px] px-4">
+        <div className="w-[116px] space-y-2">
           <div className="flex items-baseline justify-between gap-2">
-            <span className={`text-sm font-bold tabular-nums leading-none ${scoreTextColor}`}>
+            <span className={`text-[15px] font-bold tabular-nums tracking-tight leading-none ${scoreTextColor}`}>
               {score}%
             </span>
-            <span className="text-[11px] font-medium text-slate-500 whitespace-nowrap">
+            <span className={`text-xs font-semibold whitespace-nowrap leading-none ${scoreTierColor}`}>
               {scoreTierText}
             </span>
           </div>
-          <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden ring-1 ring-inset ring-slate-200/60">
             <div
               className={`h-full rounded-full transition-all duration-500 ${scoreBarColor}`}
               style={{ width: `${score}%` }}
@@ -288,8 +319,8 @@ const SubmissionRow: React.FC<SubmissionRowProps> = ({
         </div>
       </td>
 
-      {/* Column 4: Status */}
-      <td className="py-4 px-5 w-[165px]">
+      {/* Column 4: Stage */}
+      <td className="py-[18px] px-4">
         <span
           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap ${statusInfo.badgeClass}`}
         >
@@ -299,7 +330,7 @@ const SubmissionRow: React.FC<SubmissionRowProps> = ({
       </td>
 
       {/* Column 5: Actions */}
-      <td className="py-4 px-5 text-right w-[230px]">
+      <td className="py-[18px] pl-4 pr-5 sm:pr-6 text-right whitespace-nowrap">
         <div
           className="inline-flex items-center justify-end gap-1.5"
           onClick={(e) => e.stopPropagation()}
@@ -307,10 +338,10 @@ const SubmissionRow: React.FC<SubmissionRowProps> = ({
           <button
             type="button"
             onClick={() => onQuickView(candidate)}
-            className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+            className={`h-[34px] inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold border shadow-2xs transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30 ${
               isActive
                 ? 'bg-[#D10043] text-white border-[#D10043]'
-                : 'bg-white hover:bg-slate-50 text-slate-700 hover:text-[#D10043] border-slate-200 hover:border-rose-200'
+                : 'bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-950 border-slate-200 hover:border-slate-300'
             }`}
             title="Open application details side panel"
           >
@@ -322,7 +353,7 @@ const SubmissionRow: React.FC<SubmissionRowProps> = ({
             <button
               type="button"
               onClick={() => onSchedule(candidate)}
-              className="h-8 inline-flex items-center gap-1.5 px-3 bg-rose-50/80 hover:bg-rose-100 text-[#D10043] border border-rose-200/80 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="h-[34px] inline-flex items-center gap-1.5 px-2.5 bg-rose-50/90 hover:bg-rose-100 text-[#D10043] border border-rose-200/90 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30"
               title="Open interview scheduling side panel"
             >
               <Calendar size={13} />
@@ -333,11 +364,11 @@ const SubmissionRow: React.FC<SubmissionRowProps> = ({
           <button
             type="button"
             onClick={() => onScreen(candidate)}
-            className="h-8 w-8 inline-flex items-center justify-center bg-slate-900 hover:bg-[#D10043] text-white rounded-lg transition-colors cursor-pointer shrink-0"
+            className="h-[34px] w-[34px] inline-flex items-center justify-center bg-slate-50 hover:bg-slate-900 text-slate-600 hover:text-white border border-slate-200 hover:border-slate-900 rounded-lg transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30"
             title="Open in Screening Portal"
             aria-label={`Open ${name} in Screening Portal`}
           >
-            <ChevronRight size={14} />
+            <ChevronRight size={15} />
           </button>
         </div>
       </td>
@@ -482,25 +513,30 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
       )}
 
       {/* Executive Section Header */}
-      <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h3 className="text-lg font-semibold text-slate-950 tracking-tight">
-              Recent Submissions
-            </h3>
-            <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/80 text-xs font-semibold tabular-nums">
-              {candidates.length} {candidates.length === 1 ? 'applicant' : 'applicants'}
-            </span>
+      <div className="px-5 sm:px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100/90 flex items-center justify-center shrink-0 mt-0.5">
+            <Users size={18} />
           </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Select any applicant row to inspect their full profile or schedule an interview in the side panel.
-          </p>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h3 className="text-base sm:text-lg font-semibold text-slate-950 tracking-tight leading-snug">
+                Recent Submissions
+              </h3>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/80 text-xs font-semibold tabular-nums">
+                {candidates.length} {candidates.length === 1 ? 'applicant' : 'applicants'}
+              </span>
+            </div>
+            <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">
+              Select any applicant row to inspect their profile or schedule an interview in the side panel.
+            </p>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={() => navigate('/hr/screeningportal')}
-          className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-[#D10043] border border-slate-200 hover:border-rose-200 text-xs font-semibold transition-colors cursor-pointer shrink-0 self-start sm:self-auto whitespace-nowrap"
+          className="group inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-[#D10043] border border-slate-200 hover:border-rose-200 text-[13px] font-semibold shadow-2xs transition-all cursor-pointer shrink-0 self-start sm:self-auto whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30"
         >
           <span>Open Screening Portal</span>
           <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -508,13 +544,13 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
       </div>
 
       {/* 2-Tier Clean Filter & Search Toolbar */}
-      <div className="px-5 sm:px-6 py-4 bg-slate-50/50 border-b border-slate-100 space-y-3.5">
+      <div className="px-5 sm:px-6 py-[18px] bg-slate-50/50 border-b border-slate-200/70 space-y-4">
         {/* Tier 1: Pipeline Segmented Tabs + Reset */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div
             role="tablist"
             aria-label="Filter recent submissions by stage"
-            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/70 rounded-xl"
+            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/75 rounded-xl"
           >
             {[
               { id: 'ALL', label: 'All Submissions', count: candidates.length },
@@ -532,10 +568,10 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setSelectedFilter(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12.5px] whitespace-nowrap transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30 ${
                     isActive
-                      ? 'bg-white text-slate-950 shadow-2xs ring-1 ring-slate-200/80'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-slate-950 font-semibold shadow-2xs ring-1 ring-slate-200/80'
+                      : 'text-slate-600 font-medium hover:text-slate-900 hover:bg-white/50'
                   }`}
                 >
                   <span>{tab.label}</span>
@@ -557,23 +593,23 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
             <button
               type="button"
               onClick={resetAll}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-[#D10043] border border-slate-200 hover:border-rose-200 text-xs font-semibold transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-[#D10043] border border-slate-200 hover:border-rose-200 text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30"
               title="Reset filters and sorting"
             >
               <RotateCcw size={12} />
-              <span>Reset Filters</span>
+              <span>Reset filters</span>
             </button>
           )}
         </div>
 
         {/* Tier 2: Search + Clean Labeled Position & Sort Selects */}
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(220px,0.85fr)_minmax(195px,0.75fr)] gap-3">
-          <div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(230px,0.9fr)_minmax(200px,0.75fr)] gap-3.5 lg:gap-4">
+          <div className="md:col-span-2 lg:col-span-1">
             <label
               htmlFor="dashboard-recent-search"
-              className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1"
+              className="block text-xs font-semibold text-slate-600 mb-1.5"
             >
-              Search Applicants
+              Search applicants
             </label>
             <div className="relative">
               <Search
@@ -586,7 +622,7 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search by name, email, role, department, or skill..."
-                className="w-full h-10 pl-10 pr-9 bg-white border border-slate-200 rounded-xl text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#D10043] focus:ring-3 focus:ring-[#D10043]/10 transition-all"
+                className="w-full h-10 pl-10 pr-9 bg-white border border-slate-200/90 rounded-xl text-[13.5px] text-slate-800 placeholder:text-slate-400 shadow-2xs hover:border-slate-300 focus:outline-none focus:border-[#D10043] focus:ring-3 focus:ring-[#D10043]/10 transition-all"
               />
               {searchTerm && (
                 <button
@@ -604,14 +640,14 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
           <div>
             <label
               htmlFor="dashboard-position-filter"
-              className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1"
+              className="block text-xs font-semibold text-slate-600 mb-1.5"
             >
               Position
             </label>
             <div className="relative">
               <Filter
                 size={14}
-                className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${
+                className={`absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
                   positionFilter !== 'ALL' ? 'text-[#D10043]' : 'text-slate-400'
                 }`}
               />
@@ -621,10 +657,10 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
                 aria-label="Filter by position"
                 value={positionFilter}
                 onChange={(e) => setPositionFilter(e.target.value)}
-                className={`w-full h-10 pl-9 pr-9 border rounded-xl text-sm font-medium focus:outline-none focus:border-[#D10043] focus:ring-3 focus:ring-[#D10043]/10 cursor-pointer appearance-none transition-all ${
+                className={`w-full h-10 pl-9 pr-9 border rounded-xl text-[13.5px] font-medium shadow-2xs focus:outline-none focus:border-[#D10043] focus:ring-3 focus:ring-[#D10043]/10 cursor-pointer appearance-none transition-all ${
                   positionFilter !== 'ALL'
                     ? 'bg-rose-50/40 border-rose-200 text-[#D10043]'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                    : 'bg-white border-slate-200/90 text-slate-700 hover:border-slate-300'
                 }`}
               >
                 <option value="ALL">All Positions ({candidates.length})</option>
@@ -644,14 +680,14 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
           <div>
             <label
               htmlFor="dashboard-sort-select"
-              className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1"
+              className="block text-xs font-semibold text-slate-600 mb-1.5"
             >
-              Sort Order
+              Sort by
             </label>
             <div className="relative">
               <ArrowUpDown
                 size={14}
-                className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${
+                className={`absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
                   sortBy !== 'date_desc' ? 'text-violet-600' : 'text-slate-400'
                 }`}
               />
@@ -661,10 +697,10 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
                 aria-label="Sort submissions"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className={`w-full h-10 pl-9 pr-9 border rounded-xl text-sm font-medium focus:outline-none focus:border-[#D10043] focus:ring-3 focus:ring-[#D10043]/10 cursor-pointer appearance-none transition-all ${
+                className={`w-full h-10 pl-9 pr-9 border rounded-xl text-[13.5px] font-medium shadow-2xs focus:outline-none focus:border-[#D10043] focus:ring-3 focus:ring-[#D10043]/10 cursor-pointer appearance-none transition-all ${
                   sortBy !== 'date_desc'
                     ? 'bg-violet-50/40 border-violet-200 text-violet-800'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                    : 'bg-white border-slate-200/90 text-slate-700 hover:border-slate-300'
                 }`}
               >
                 <option value="date_desc">Newest First</option>
@@ -683,12 +719,12 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
 
       {/* Candidate Table */}
       {displayedList.length === 0 ? (
-        <div className="py-14 px-6 text-center flex flex-col items-center justify-center bg-white">
-          <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
+        <div className="py-16 px-6 text-center flex flex-col items-center justify-center bg-white">
+          <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3.5">
             <Users size={22} />
           </div>
           <h4 className="text-base font-semibold text-slate-900">No applicants found</h4>
-          <p className="text-sm text-slate-500 mt-1 max-w-sm">
+          <p className="text-sm text-slate-500 mt-1 max-w-sm leading-relaxed">
             {searchTerm
               ? `No submissions match "${searchTerm}".`
               : 'No candidates match the selected stage or position filter.'}
@@ -697,7 +733,7 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
             <button
               type="button"
               onClick={resetAll}
-              className="mt-4 inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[#D10043] hover:bg-[#b5003a] text-white text-xs font-semibold transition-colors cursor-pointer"
+              className="mt-4 inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[#D10043] hover:bg-[#b5003a] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
             >
               <RotateCcw size={13} />
               <span>Reset All Filters</span>
@@ -706,17 +742,34 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[920px]">
+          <table className="w-full text-left border-collapse min-w-[1100px] table-fixed">
+            <colgroup>
+              <col />
+              <col />
+              <col className="w-[148px]" />
+              <col className="w-[184px]" />
+              <col className="w-[276px]" />
+            </colgroup>
             <thead>
-              <tr className="bg-slate-50/90 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                <th className="py-3.5 px-5">Applicant</th>
-                <th className="py-3.5 px-5">Role &amp; Skills</th>
-                <th className="py-3.5 px-5">ATS Match</th>
-                <th className="py-3.5 px-5">Status</th>
-                <th className="py-3.5 px-5 text-right">Actions</th>
+              <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                <th scope="col" className="py-3.5 pl-5 sm:pl-6 pr-4">
+                  Applicant
+                </th>
+                <th scope="col" className="py-3.5 px-4">
+                  Position &amp; Skills
+                </th>
+                <th scope="col" className="py-3.5 px-4">
+                  Match Score
+                </th>
+                <th scope="col" className="py-3.5 px-4">
+                  Stage
+                </th>
+                <th scope="col" className="py-3.5 pl-4 pr-5 sm:pr-6 text-right">
+                  Actions
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100/90">
               {displayedList.map((can) => (
                 <SubmissionRow
                   key={can.id}
@@ -742,7 +795,7 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
 
       {/* Footer Pagination Bar */}
       {filteredCandidates.length > 0 && (
-        <div className="px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 font-medium">
+        <div className="px-5 sm:px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-[13px] text-slate-500 font-medium">
           <span>
             Showing{' '}
             <strong className="font-semibold text-slate-900 tabular-nums">
@@ -768,7 +821,7 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
                       setVisibleLimit((prev) => prev + 20);
                     }
                   }}
-                  className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700 hover:text-[#D10043] transition-colors cursor-pointer"
+                  className="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#D10043] shadow-2xs transition-colors cursor-pointer"
                 >
                   {!hasActiveControls && !showAllFiltered
                     ? `Show more (${Math.min(20, filteredCandidates.length)} of ${filteredCandidates.length})`
@@ -782,7 +835,7 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
                     setShowAllFiltered(false);
                     setVisibleLimit(20);
                   }}
-                  className="font-semibold text-slate-500 hover:text-slate-900 cursor-pointer px-2 py-1"
+                  className="text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer px-2.5 py-1.5 rounded-lg hover:bg-slate-100 transition-colors"
                 >
                   Show compact (6)
                 </button>
