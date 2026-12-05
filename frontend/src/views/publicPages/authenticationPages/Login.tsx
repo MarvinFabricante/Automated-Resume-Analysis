@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import authService from '../../../services/authService';
 import AccountRecoveryDialog, { isDeactivatedAccount } from '../../../components/auth/AccountRecoveryDialog';
+import AuthLoadingScreen, { AuthLoadingStage } from '../../../components/auth/AuthLoadingScreen';
 import { API_BASE_URL } from '../../../services/api';
 import { useDispatch } from 'react-redux';
 import { setCredentials } from '../../../redux/slices/authSlice';
@@ -69,6 +70,12 @@ const Login: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [authTransition, setAuthTransition] = useState<{
+    stage: AuthLoadingStage;
+    role?: string | null;
+    userName?: string | null;
+    userEmail?: string | null;
+  } | null>(null);
   const [detectedRoleInfo, setDetectedRoleInfo] = useState<DetectedRoleInfo | null>(null);
   const [isDetectingRole, setIsDetectingRole] = useState(false);
   const [existingSession, setExistingSession] = useState<{
@@ -254,6 +261,11 @@ const Login: React.FC = () => {
       effectiveRedirect && detectedRoleInfo?.role !== 'hr'
         ? `&return_to=${encodeURIComponent(effectiveRedirect)}`
         : '';
+    setAuthTransition({
+      stage: 'google_redirect',
+      role: detectedRoleInfo?.roleName || null,
+      userEmail: email.trim() || null,
+    });
     window.location.href = `${API_BASE_URL}/auth/google/login?origin=${encodeURIComponent(clientOrigin)}${roleParam}${hintParam}${returnToParam}`;
   };
 
@@ -272,6 +284,12 @@ const Login: React.FC = () => {
     setLoading(true);
 
     const normalizedEmail = email.trim().toLowerCase();
+    setAuthTransition({
+      stage: 'authenticating',
+      role: detectedRoleInfo?.roleName || null,
+      userEmail: normalizedEmail,
+    });
+    let navigatingAway = false;
 
     try {
       const response = await authService.login(normalizedEmail, password);
@@ -321,6 +339,13 @@ const Login: React.FC = () => {
         (verifiedRole || '').toUpperCase() === 'HR' &&
         (google_connect_required || !has_calendar_sync || !has_forms_sync)
       ) {
+        navigatingAway = true;
+        setAuthTransition({
+          stage: 'workspace_link',
+          role: verifiedRole,
+          userName: fullname || null,
+          userEmail: normalizedEmail,
+        });
         const clientOrigin = typeof window !== 'undefined' ? window.location.origin : '';
         const hintParam = normalizedEmail.includes('@')
           ? `&login_hint=${encodeURIComponent(normalizedEmail)}`
@@ -333,9 +358,17 @@ const Login: React.FC = () => {
         return;
       }
 
+      navigatingAway = true;
+      setAuthTransition({
+        stage: 'opening_portal',
+        role: verifiedRole,
+        userName: fullname || null,
+        userEmail: normalizedEmail,
+      });
       handleRedirect(verifiedRole);
 
     } catch (err: any) {
+      setAuthTransition(null);
       const status = err?.response?.status;
       const detail = err?.response?.data?.detail;
       if (isDeactivatedAccount(detail)) { setRecoveryOpen(true); return; }
@@ -355,7 +388,9 @@ const Login: React.FC = () => {
         message,
       });
     } finally {
-      setLoading(false);
+      if (!navigatingAway) {
+        setLoading(false);
+      }
     }
   };
 
@@ -385,6 +420,22 @@ const Login: React.FC = () => {
       window.location.href = safeRedirect;
     }
   };
+
+  if (authTransition) {
+    return (
+      <>
+        <Helmet>
+          <title>Signing in - Mariwasa Recruitment</title>
+        </Helmet>
+        <AuthLoadingScreen
+          stage={authTransition.stage}
+          role={authTransition.role}
+          userName={authTransition.userName}
+          userEmail={authTransition.userEmail}
+        />
+      </>
+    );
+  }
 
   return (
     <div className="relative min-h-screen supports-[min-height:100dvh]:min-h-[100dvh] flex flex-col items-center justify-center px-4 pt-20 sm:pt-24 pb-8 bg-[#F0F4F9] font-sans antialiased text-gray-800">
@@ -531,7 +582,14 @@ const Login: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleRedirect(existingSession.role)}
+                  onClick={() => {
+                    setAuthTransition({
+                      stage: 'opening_portal',
+                      role: existingSession.role,
+                      userName: existingSession.fullname || null,
+                    });
+                    handleRedirect(existingSession.role);
+                  }}
                   className="px-3 py-1.5 min-h-[44px] inline-flex items-center text-[11px] font-semibold text-amber-900 bg-amber-200/70 hover:bg-amber-200 rounded-xl transition-colors whitespace-nowrap cursor-pointer touch-manipulation flex-shrink-0"
                 >
                   Dashboard →
