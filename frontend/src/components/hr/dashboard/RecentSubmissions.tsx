@@ -193,21 +193,15 @@ const SubmissionRow: React.FC<SubmissionRowProps> = ({
           </div>
 
           <div className="min-w-0 flex-1">
-            <p
-              title={name}
-              className="text-[14px] font-semibold text-slate-950 group-hover:text-[#D10043] transition-colors leading-snug truncate"
-            >
+            <p className="text-[14px] font-semibold text-slate-950 group-hover:text-[#D10043] transition-colors leading-snug break-words">
               {name}
             </p>
             {email && (
-              <p
-                title={email}
-                className="text-[12.5px] text-slate-500 mt-0.5 leading-snug truncate"
-              >
+              <p className="text-[12.5px] text-slate-500 mt-0.5 leading-snug [overflow-wrap:anywhere]">
                 {email}
               </p>
             )}
-            <div className="flex items-center gap-x-2 gap-y-0.5 mt-1.5 text-xs text-slate-500 min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-xs text-slate-500">
               <span
                 title={dateStr ? parseNotificationDate(dateStr).toLocaleString() : undefined}
                 className="inline-flex items-center gap-1 whitespace-nowrap shrink-0"
@@ -220,9 +214,9 @@ const SubmissionRow: React.FC<SubmissionRowProps> = ({
                   <span className="text-slate-300 shrink-0" aria-hidden="true">
                     ·
                   </span>
-                  <span title={location} className="inline-flex items-center gap-1 min-w-0">
-                    <MapPin size={12} className="text-slate-400 shrink-0" />
-                    <span className="truncate">{location}</span>
+                  <span className="inline-flex items-start gap-1 leading-snug break-words">
+                    <MapPin size={12} className="text-slate-400 shrink-0 mt-0.5" />
+                    <span>{location}</span>
                   </span>
                 </>
               )}
@@ -235,19 +229,13 @@ const SubmissionRow: React.FC<SubmissionRowProps> = ({
       <td className="py-[18px] px-4">
         <div className="space-y-2.5 min-w-0">
           <div className="min-w-0">
-            <p
-              title={preferredJob}
-              className="text-[14px] font-semibold text-slate-900 leading-snug truncate"
-            >
+            <p className="text-[14px] font-semibold text-slate-900 leading-snug break-words">
               {preferredJob}
             </p>
             {department && department !== 'N/A' && (
-              <p
-                title={department}
-                className="inline-flex items-center gap-1.5 text-xs text-slate-500 mt-1 max-w-full"
-              >
-                <Building2 size={12} className="text-slate-400 shrink-0" />
-                <span className="truncate">{department}</span>
+              <p className="inline-flex items-start gap-1.5 text-xs text-slate-500 mt-1 leading-snug break-words">
+                <Building2 size={12} className="text-slate-400 shrink-0 mt-0.5" />
+                <span>{department}</span>
               </p>
             )}
           </div>
@@ -267,8 +255,7 @@ const SubmissionRow: React.FC<SubmissionRowProps> = ({
                 {visibleSkills.map((skill: string, i: number) => (
                   <span
                     key={`${skill}-${i}`}
-                    title={skill}
-                    className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-slate-50 border border-slate-200/85 text-xs font-medium text-slate-700 leading-5 max-w-[155px] truncate"
+                    className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-slate-50 border border-slate-200/85 text-xs font-medium text-slate-700 leading-5 break-words"
                   >
                     {skill}
                   </span>
@@ -621,7 +608,7 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search by name, email, role, department, or skill..."
+                placeholder="Search by name, email, role, department, or skill"
                 className="w-full h-10 pl-10 pr-9 bg-white border border-slate-200/90 rounded-xl text-[13.5px] text-slate-800 placeholder:text-slate-400 shadow-2xs hover:border-slate-300 focus:outline-none focus:border-[#D10043] focus:ring-3 focus:ring-[#D10043]/10 transition-all"
               />
               {searchTerm && (
@@ -742,13 +729,13 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[1100px] table-fixed">
+          <table className="w-full text-left border-collapse min-w-[1140px] table-fixed">
             <colgroup>
               <col />
               <col />
-              <col className="w-[148px]" />
-              <col className="w-[184px]" />
-              <col className="w-[276px]" />
+              <col className="w-[144px]" />
+              <col className="w-[176px]" />
+              <col className="w-[264px]" />
             </colgroup>
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
