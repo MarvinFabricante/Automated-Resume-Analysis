@@ -3,5 +3,5 @@
 import MessagesPage from '../../../views/common/MessagesPage';
 
 export default function HRMessagesPageRoute() {
-  return <MessagesPage />;
+  return <MessagesPage showApplicantProfiles />;
 }
