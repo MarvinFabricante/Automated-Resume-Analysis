@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Briefcase,
@@ -14,12 +15,17 @@ import {
   Bookmark,
   Check,
   CheckCircle2,
-  Coins
+  Coins,
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  CalendarClock,
 } from 'lucide-react';
 import { Job } from '../../../types';
 import { isNoValueRequirement } from '../../../utils/criterionStatus';
+import { useDrawerScrollLock, useDrawerTransition } from '../../../hooks/useDrawerScrollLock';
 
-interface DetailCardProps {
+interface DetailFactProps {
   icon: React.ComponentType<{ size?: number; className?: string }>;
   label: string;
   value?: string;
@@ -27,21 +33,40 @@ interface DetailCardProps {
   bgClass?: string;
 }
 
-const DetailCard: React.FC<DetailCardProps> = ({ icon: Icon, label, value, colorClass = "text-rose-500", bgClass = "bg-rose-50" }) => (
-  <div className="flex items-center gap-3.5 p-3.5 sm:p-4 rounded-2xl bg-slate-50/80 border border-slate-100 hover:bg-white hover:shadow-md hover:border-slate-200 transition-all duration-200">
-    <div className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl ${bgClass} ${colorClass} flex items-center justify-center shrink-0`}>
-      <Icon size={20} className="sm:w-[22px] sm:h-[22px]" />
+const DetailFact: React.FC<DetailFactProps> = ({
+  icon: Icon,
+  label,
+  value,
+  colorClass = 'text-[#D10043]',
+  bgClass = 'bg-rose-50',
+}) => (
+  <div className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50/85 border border-slate-200/80">
+    <div
+      className={`w-9 h-9 rounded-lg ${bgClass} ${colorClass} flex items-center justify-center shrink-0 mt-0.5`}
+    >
+      <Icon size={17} />
     </div>
     <div className="min-w-0 flex-1">
-      <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 truncate">
+      <span className="block text-[11px] font-medium text-slate-500 leading-snug">
         {label}
       </span>
-      <span className="block text-sm sm:text-base font-black text-slate-900 truncate mt-0.5">
+      <span className="block text-[13px] sm:text-sm font-semibold text-slate-900 leading-snug break-words mt-0.5">
         {value || 'Not specified'}
       </span>
     </div>
   </div>
 );
+
+const formatClosingDate = (dateStr?: string | null): string | null => {
+  if (!dateStr) return null;
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
 
 interface CandidateJobDetailsModalProps {
   isOpen: boolean;
@@ -52,368 +77,509 @@ interface CandidateJobDetailsModalProps {
   onToggleBookmark?: (jobId: string | number | undefined) => void;
 }
 
+const INITIAL_DRAWER_SKILLS = 12;
+
 const CandidateJobDetailsModal: React.FC<CandidateJobDetailsModalProps> = ({
   isOpen,
   onClose,
   job,
   onApply,
   isBookmarked = false,
-  onToggleBookmark
+  onToggleBookmark,
 }) => {
   const [copied, setCopied] = useState<boolean>(false);
+  const [skillsExpanded, setSkillsExpanded] = useState<boolean>(false);
 
-  // Close on Escape key and prevent background scroll
+  const backdropRef = useRef<HTMLDivElement | null>(null);
+  const scrollBodyRef = useRef<HTMLDivElement | null>(null);
+  const lastJobRef = useRef<Job | null>(null);
+
+  if (job) {
+    lastJobRef.current = job;
+  }
+
+  const displayJob = job || lastJobRef.current;
+  const activeOpen = Boolean(isOpen && job);
+
+  const { shouldRender, isVisible } = useDrawerTransition(activeOpen, 300);
+
+  useDrawerScrollLock({
+    isOpen: activeOpen,
+    isRendered: shouldRender,
+    backdropRef,
+    onEscape: onClose,
+  });
+
+  const activeJobKey = displayJob ? String(displayJob.id ?? displayJob.job_id ?? '') : '';
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (activeOpen && scrollBodyRef.current) {
+      scrollBodyRef.current.scrollTop = 0;
+    }
+    setCopied(false);
+    setSkillsExpanded(false);
+  }, [activeOpen, activeJobKey]);
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
+  const skillsArray = useMemo(() => {
+    const raw = displayJob?.skills_requirements;
+    const list =
+      typeof raw === 'string'
+        ? raw
+            .split(/[,;\n•]+/)
+            .map((s: string) => s.trim())
+            .filter(Boolean)
+        : Array.isArray(raw)
+          ? raw.map((s) => String(s || '').trim()).filter(Boolean)
+          : [];
 
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', handleKeyDown);
+    const seen = new Set<string>();
+    const unique: string[] = [];
+    for (const skill of list) {
+      const key = skill.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        unique.push(skill);
+      }
+    }
+    return unique;
+  }, [displayJob?.skills_requirements]);
 
-    return () => {
-      document.body.style.overflow = originalOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, onClose]);
+  const descriptionParagraphs = useMemo(() => {
+    if (!displayJob?.description) return [];
+    return displayJob.description
+      .split(/\n\s*\n/)
+      .map((p: string) => p.trim())
+      .filter(Boolean);
+  }, [displayJob?.description]);
 
-  if (!isOpen || !job) return null;
+  if (!shouldRender || !displayJob || typeof document === 'undefined') {
+    return null;
+  }
+
+  const resolvedJobId = displayJob.id ?? displayJob.job_id;
+  const jobTitle = displayJob.title || displayJob.job_title || 'Open Position';
+  const jobRefCode = displayJob.job_id || (displayJob.id ? `JOB-${displayJob.id}` : null);
+  const isPositionActive =
+    displayJob.is_active !== false &&
+    String(displayJob.status || 'ACTIVE').toUpperCase() === 'ACTIVE';
+  const closingDateFormatted = formatClosingDate((displayJob as any).closing_at);
+  const isClosingSoon = Boolean((displayJob as any).closing_soon) && isPositionActive;
+
+  const hasExtraSkills = skillsArray.length > INITIAL_DRAWER_SKILLS;
+  const visibleSkills = skillsExpanded
+    ? skillsArray
+    : skillsArray.slice(0, INITIAL_DRAWER_SKILLS);
+  const hiddenSkillCount = Math.max(0, skillsArray.length - INITIAL_DRAWER_SKILLS);
 
   const handleShare = async () => {
     try {
       const shareUrl = window.location.href;
       if (navigator.clipboard) {
         await navigator.clipboard.writeText(shareUrl);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2200);
       }
-    } catch {
-      // Fallback
       setCopied(true);
-      setTimeout(() => setCopied(false), 2200);
+      window.setTimeout(() => setCopied(false), 2200);
+    } catch {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2200);
     }
   };
 
-  // Parse skills string into array
-  const skillsArray = typeof job.skills_requirements === 'string'
-    ? job.skills_requirements
-        .split(/[,;\n•]+/)
-        .map((s: string) => s.trim())
-        .filter(Boolean)
-    : Array.isArray(job.skills_requirements)
-    ? job.skills_requirements
-    : [];
-
-  // Parse description paragraphs
-  const descriptionParagraphs = job.description
-    ? job.description.split(/\n\s*\n/).map((p: string) => p.trim()).filter(Boolean)
-    : [];
-
-  return (
+  return createPortal(
     <div
+      className={`fixed inset-0 z-[70] flex justify-end overflow-hidden ${
+        isVisible ? 'pointer-events-auto' : 'pointer-events-none'
+      }`}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="job-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 md:p-8 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      aria-labelledby="candidate-job-drawer-title"
     >
-      <div className="bg-white w-full max-w-4xl max-h-[92vh] sm:max-h-[88vh] rounded-[28px] sm:rounded-[36px] shadow-2xl border border-slate-100 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
-        
-        {/* MODAL HEADER */}
-        <div className="relative px-6 sm:px-10 py-6 sm:py-8 border-b border-slate-100 bg-white/95 backdrop-blur-md shrink-0">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0 flex-1">
-              {/* Badges & Meta */}
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-2.5">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.2em] bg-[#D10043]/10 text-[#D10043]">
-                  <Sparkles size={12} />
-                  {job.department || 'General'}
-                </span>
+      {/* Dimmed Backdrop */}
+      <div
+        ref={backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`fixed inset-0 bg-slate-950/40 backdrop-blur-[2px] transition-opacity duration-300 ease-out touch-none overscroll-none ${
+          isVisible ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
 
-                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                  job.is_active
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
-                    : 'bg-slate-100 text-slate-500 border border-slate-200'
-                }`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${job.is_active ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
-                  {job.is_active ? 'Actively Hiring' : 'Closed'}
-                </span>
+      {/* Right-Side Slide-Over Drawer */}
+      <aside
+        className={`relative z-10 w-full max-w-[780px] xl:max-w-[820px] h-full bg-white shadow-[-16px_0_48px_rgba(15,23,42,0.16)] border-l border-slate-200/90 flex flex-col overflow-hidden overscroll-contain transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+          isVisible ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
+        {/* Top Utility Bar */}
+        <div className="shrink-0 px-5 sm:px-6 py-3.5 border-b border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            {jobRefCode && (
+              <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200/80 text-[11px] font-mono font-semibold text-slate-700">
+                {jobRefCode}
+              </span>
+            )}
 
-                {job.job_type && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 bg-slate-100/80 px-2.5 py-1 rounded-full">
-                    <Clock size={12} className="text-slate-400" />
-                    {job.job_type}
-                  </span>
-                )}
-
-                {(job as any).closing_at && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full">
-                    <Calendar size={12} className="text-slate-500" />
-                    Applications close on {new Date((job as any).closing_at).toLocaleDateString()}
-                  </span>
-                )}
-                {Boolean((job as any).closing_soon) && (
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                    Closing soon
-                  </span>
-                )}
-              </div>
-
-              {/* Title */}
-              <h2
-                id="job-modal-title"
-                className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 tracking-tight leading-tight"
-              >
-                {job.title || job.job_title}
-              </h2>
-              
-              <div className="flex items-center gap-2 mt-2 text-xs sm:text-sm text-slate-500 font-medium">
-                <span className="font-bold text-slate-700">Mariwasa Siam Ceramics</span>
-                <span>•</span>
-                <span className="flex items-center gap-1 text-slate-500">
-                  <MapPin size={13} className="text-[#D10043]" />
-                  {job.location || 'Remote'}
-                </span>
-                {job.id && (
-                  <>
-                    <span className="hidden sm:inline">•</span>
-                    <span className="hidden sm:inline font-mono text-[11px] text-slate-400 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-100">
-                      ID: {job.id}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Quick Action Buttons (Share, Bookmark, Close) */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleShare}
-                title={copied ? "Link Copied!" : "Share job"}
-                className={`p-2.5 sm:p-3 rounded-2xl border transition-all duration-200 ${
-                  copied
-                    ? 'bg-emerald-50 text-emerald-600 border-emerald-200 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-700 hover:bg-slate-50 border-slate-200/80'
-                }`}
-              >
-                {copied ? <Check size={18} className="text-emerald-600" /> : <Share2 size={18} />}
-              </button>
-
-              {onToggleBookmark && (
-                <button
-                  type="button"
-                  onClick={() => onToggleBookmark(job.id)}
-                  title={isBookmarked ? "Remove Bookmark" : "Save Job"}
-                  className={`p-2.5 sm:p-3 rounded-2xl border transition-all duration-200 ${
-                    isBookmarked
-                      ? 'bg-pink-50 text-[#D10043] border-pink-200 shadow-sm'
-                      : 'text-slate-400 hover:text-[#D10043] hover:bg-pink-50/50 border-slate-200/80'
-                  }`}
-                >
-                  <Bookmark size={18} className={isBookmarked ? "fill-[#D10043]" : ""} />
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={onClose}
-                title="Close"
-                className="p-2.5 sm:p-3 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-2xl border border-slate-200/80 transition-all duration-200 active:scale-95"
-              >
-                <X size={20} />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* MODAL BODY (Scrollable) */}
-        <div className="flex-1 overflow-y-auto px-6 sm:px-10 py-6 sm:py-8 space-y-8">
-          
-          {/* Key Attribute Cards Grid */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <DetailCard
-              icon={Building2}
-              label="Department"
-              value={job.department}
-              colorClass="text-blue-600"
-              bgClass="bg-blue-50"
-            />
-            <DetailCard
-              icon={Clock}
-              label="Employment"
-              value={job.job_type}
-              colorClass="text-purple-600"
-              bgClass="bg-purple-50"
-            />
-            <DetailCard
-              icon={MapPin}
-              label="Workplace"
-              value={job.location}
-              colorClass="text-emerald-600"
-              bgClass="bg-emerald-50"
-            />
-            <DetailCard
-              icon={Coins}
-              label="Compensation"
-              value={job.salary_range}
-              colorClass="text-[#D10043]"
-              bgClass="bg-pink-50"
-            />
-          </div>
-
-          {/* Job Overview / Description */}
-          <section className="space-y-3.5">
-            <div className="flex items-center gap-2 text-slate-900">
-              <div className="w-8 h-8 rounded-xl bg-[#D10043]/10 text-[#D10043] flex items-center justify-center">
-                <Briefcase size={16} />
-              </div>
-              <h3 className="text-lg sm:text-xl font-black tracking-tight">Role Overview & Responsibilities</h3>
-            </div>
-            
-            <div className="bg-slate-50/70 border border-slate-100 rounded-3xl p-5 sm:p-7 space-y-3">
-              {descriptionParagraphs.length > 0 ? (
-                descriptionParagraphs.map((paragraph: string, index: number) => (
-                  <p key={index} className="text-slate-600 text-sm sm:text-base leading-relaxed font-normal">
-                    {paragraph}
-                  </p>
-                ))
-              ) : job.description ? (
-                <p className="text-slate-600 text-sm sm:text-base leading-relaxed whitespace-pre-line">
-                  {job.description}
-                </p>
-              ) : (
-                <p className="text-slate-400 italic text-sm">
-                  Mariwasa is actively recruiting for this position. Detailed responsibilities will be discussed during the initial screening.
-                </p>
-              )}
-            </div>
-          </section>
-
-          {/* Required Skills & Requirements */}
-          <section className="space-y-3.5">
-            <div className="flex items-center gap-2 text-slate-900">
-              <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-                <Sparkles size={16} />
-              </div>
-              <h3 className="text-lg sm:text-xl font-black tracking-tight">Key Skills & Requirements</h3>
-            </div>
-
-            <div className="bg-white border border-slate-100 rounded-3xl p-5 sm:p-7 shadow-xs">
-              {skillsArray.length > 0 ? (
-                <div className="flex flex-wrap gap-2 sm:gap-2.5">
-                  {skillsArray.map((skill: string, idx: number) => (
-                    <span
-                      key={idx}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-50 hover:bg-pink-50 hover:text-[#D10043] border border-slate-200/80 text-slate-700 transition-colors"
-                    >
-                      <CheckCircle2 size={13} className="text-[#D10043]" />
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-slate-500 text-sm">
-                  {(typeof job.skills_requirements === 'string' ? job.skills_requirements : '') || 'Standard qualifications for this discipline apply.'}
-                </p>
-              )}
-            </div>
-          </section>
-
-          {/* Experience, Education & Certifications */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Experience Card */}
-            <div className="p-5 sm:p-6 rounded-3xl bg-amber-50/50 border border-amber-100/70 space-y-2">
-              <div className="flex items-center gap-2 text-amber-800">
-                <Calendar size={18} className="text-amber-600" />
-                <h4 className="text-xs font-black uppercase tracking-wider">Experience Level</h4>
-              </div>
-              <p className="text-sm sm:text-base font-bold text-slate-900">
-                {isNoValueRequirement(job.experience_requirements) ? 'Not required' : job.experience_requirements}
-              </p>
-            </div>
-
-            {/* Education Card */}
-            <div className="p-5 sm:p-6 rounded-3xl bg-blue-50/50 border border-blue-100/70 space-y-2">
-              <div className="flex items-center gap-2 text-blue-800">
-                <GraduationCap size={18} className="text-blue-600" />
-                <h4 className="text-xs font-black uppercase tracking-wider">Education & Credentials</h4>
-              </div>
-              <p className="text-sm sm:text-base font-bold text-slate-900">
-                {isNoValueRequirement(job.education_requirements) ? 'Not required' : job.education_requirements}
-              </p>
-              <div className="pt-2 border-t border-blue-100 flex items-start gap-2 text-xs text-blue-700 font-semibold">
-                <Award size={14} className="shrink-0 mt-0.5" />
-                <span>
-                  {isNoValueRequirement(job.certifications_requirements)
-                    ? 'Certifications: Not required'
-                    : job.certifications_requirements}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* About Mariwasa Callout */}
-          <section className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-slate-900 to-slate-800 text-white relative overflow-hidden">
-            <div className="absolute -right-8 -bottom-8 w-40 h-40 bg-[#D10043]/20 rounded-full blur-2xl pointer-events-none" />
-            
-            <div className="relative z-10 space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-[0.25em] text-[#D10043]">
-                  Why Join Mariwasa
-                </span>
-              </div>
-              <h4 className="text-lg sm:text-xl font-black tracking-tight">
-                Build a Thriving Career with the Industry Leader
-              </h4>
-              <p className="text-slate-300 text-xs sm:text-sm font-normal leading-relaxed max-w-2xl">
-                Founded in 1963, Mariwasa is the premier ceramic tile manufacturer in the Philippines. Join our talented workforce with robust health benefits, competitive performance incentives, and comprehensive skill development paths.
-              </p>
-            </div>
-          </section>
-
-        </div>
-
-        {/* MODAL FOOTER (Sticky) */}
-        <div className="px-6 sm:px-10 py-4 sm:py-5 border-t border-slate-100 bg-slate-50/60 flex flex-col-reverse sm:flex-row items-center justify-between gap-3 sm:gap-4 shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full sm:w-auto px-6 py-3.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold uppercase tracking-wider transition-all"
-          >
-            Close
-          </button>
-
-          <div className="w-full sm:w-auto flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => onApply(job.id)}
-              disabled={!job.is_active}
-              className={`w-full sm:w-auto px-8 py-3.5 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all shadow-xl ${
-                job.is_active
-                  ? 'bg-[#D10043] text-white shadow-[#D10043]/20 hover:bg-slate-900 active:scale-[0.98]'
-                  : 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${
+                isPositionActive
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                  : 'bg-slate-100 text-slate-600 border-slate-200'
               }`}
             >
-              {job.is_active && (job.status || 'ACTIVE').toUpperCase() === 'ACTIVE' ? (
-                <>
-                  Apply for this Position
-                  <ArrowRight size={16} />
-                </>
-              ) : (
-                'This position is closed'
-              )}
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  isPositionActive ? 'bg-emerald-500' : 'bg-slate-400'
+                }`}
+              />
+              {isPositionActive ? 'Actively Hiring' : 'Position Closed'}
+            </span>
+
+            {isClosingSoon && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200/90">
+                <CalendarClock size={12} />
+                Closing soon
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleShare}
+              className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                copied
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              {copied ? <Check size={14} /> : <Share2 size={14} />}
+              <span>{copied ? 'Link Copied' : 'Copy Link'}</span>
+            </button>
+
+            {onToggleBookmark && (
+              <button
+                type="button"
+                onClick={() => onToggleBookmark(resolvedJobId)}
+                aria-pressed={isBookmarked}
+                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                  isBookmarked
+                    ? 'bg-rose-50 text-[#D10043] border-rose-200'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-rose-50/50 hover:text-[#D10043] hover:border-rose-200'
+                }`}
+              >
+                <Bookmark size={14} className={isBookmarked ? 'fill-[#D10043]' : ''} />
+                <span>{isBookmarked ? 'Saved' : 'Save Position'}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close position details drawer"
+              title="Close (Esc)"
+              className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-slate-200/80 text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            >
+              <X size={18} />
             </button>
           </div>
         </div>
 
-      </div>
-    </div>
+        {/* Executive Position Summary Header */}
+        <header className="shrink-0 px-5 sm:px-6 py-5 border-b border-slate-200/80 bg-white space-y-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-rose-50 text-[#D10043] border border-rose-100">
+                <Building2 size={13} />
+                {displayJob.department || 'General'}
+              </span>
+              {closingDateFormatted && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200/80">
+                  <Calendar size={12} className="text-slate-500" />
+                  Applications close on {closingDateFormatted}
+                </span>
+              )}
+            </div>
+
+            <h2
+              id="candidate-job-drawer-title"
+              className="text-xl sm:text-2xl font-bold text-slate-950 tracking-tight leading-snug break-words"
+            >
+              {jobTitle}
+            </h2>
+
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              <span className="font-semibold text-slate-800">Mariwasa Siam Ceramics</span>
+              <span className="mx-2 text-slate-300" aria-hidden="true">
+                •
+              </span>
+              <span>{displayJob.location || 'Sto. Tomas, Batangas'}</span>
+            </p>
+          </div>
+
+          {/* 2x2 Key Facts Grid (Spacious, zero ellipsis truncation) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <DetailFact
+              icon={Building2}
+              label="Department"
+              value={displayJob.department || 'General'}
+              colorClass="text-blue-600"
+              bgClass="bg-blue-50"
+            />
+            <DetailFact
+              icon={Clock}
+              label="Employment Type"
+              value={displayJob.job_type || 'Full-Time'}
+              colorClass="text-violet-600"
+              bgClass="bg-violet-50"
+            />
+            <DetailFact
+              icon={MapPin}
+              label="Work Location"
+              value={displayJob.location || 'Sto. Tomas, Batangas'}
+              colorClass="text-emerald-600"
+              bgClass="bg-emerald-50"
+            />
+            <DetailFact
+              icon={Coins}
+              label="Compensation"
+              value={displayJob.salary_range || 'Competitive'}
+              colorClass="text-[#D10043]"
+              bgClass="bg-rose-50"
+            />
+          </div>
+        </header>
+
+        {/* Scrollable Content Body */}
+        <div
+          ref={scrollBodyRef}
+          className="flex-1 overflow-y-auto overscroll-contain bg-[#F8FAFC] px-5 sm:px-6 py-5 space-y-5"
+        >
+          {/* Role Overview & Responsibilities */}
+          <section className="rounded-xl bg-white border border-slate-200/85 p-5 shadow-2xs space-y-3.5">
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-lg bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0 mt-0.5">
+                <FileText size={16} />
+              </div>
+              <div>
+                <h3 className="text-sm sm:text-base font-semibold text-slate-900">
+                  Role Overview &amp; Responsibilities
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Core responsibilities and day-to-day scope for this position
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-1 space-y-3">
+              {descriptionParagraphs.length > 0 ? (
+                descriptionParagraphs.map((paragraph: string, index: number) => (
+                  <p
+                    key={index}
+                    className="text-sm text-slate-700 leading-relaxed whitespace-pre-line break-words"
+                  >
+                    {paragraph}
+                  </p>
+                ))
+              ) : displayJob.description ? (
+                <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line break-words">
+                  {displayJob.description}
+                </p>
+              ) : (
+                <p className="text-sm text-slate-500 leading-relaxed">
+                  Mariwasa Siam Ceramics is actively recruiting for this role. Detailed responsibilities and team expectations will be covered during the screening interview.
+                </p>
+              )}
+            </div>
+          </section>
+
+          {/* Required Skills & Competencies */}
+          <section className="rounded-xl bg-white border border-slate-200/85 p-5 shadow-2xs space-y-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 border border-violet-100 flex items-center justify-center shrink-0 mt-0.5">
+                  <Sparkles size={16} />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-semibold text-slate-900">
+                    Required Skills &amp; Competencies
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Technical and functional capabilities evaluated during application review
+                  </p>
+                </div>
+              </div>
+              {skillsArray.length > 0 && (
+                <span className="shrink-0 px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200/80 text-xs font-semibold text-slate-700 tabular-nums">
+                  {skillsArray.length} {skillsArray.length === 1 ? 'skill' : 'skills'}
+                </span>
+              )}
+            </div>
+
+            {skillsArray.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {visibleSkills.map((skill: string) => (
+                  <span
+                    key={skill}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-[13px] font-medium bg-slate-50 border border-slate-200/90 text-slate-800 break-words"
+                  >
+                    <CheckCircle2 size={13} className="text-[#D10043] shrink-0" />
+                    <span>{skill}</span>
+                  </span>
+                ))}
+
+                {hasExtraSkills && (
+                  <button
+                    type="button"
+                    aria-expanded={skillsExpanded}
+                    onClick={() => setSkillsExpanded((prev) => !prev)}
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                      skillsExpanded
+                        ? 'bg-slate-900 text-white border-slate-900 hover:bg-slate-800'
+                        : 'bg-rose-50 text-[#D10043] border-rose-200 hover:bg-rose-100'
+                    }`}
+                  >
+                    <span>
+                      {skillsExpanded ? 'Show less' : `+${hiddenSkillCount} more`}
+                    </span>
+                    {skillsExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-600 leading-relaxed pt-1">
+                {(typeof displayJob.skills_requirements === 'string'
+                  ? displayJob.skills_requirements
+                  : '') || 'Standard professional qualifications for this discipline apply.'}
+              </p>
+            )}
+          </section>
+
+          {/* Qualifications & Credentials */}
+          <section className="rounded-xl bg-white border border-slate-200/85 p-5 shadow-2xs space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0 mt-0.5">
+                <GraduationCap size={16} />
+              </div>
+              <div>
+                <h3 className="text-sm sm:text-base font-semibold text-slate-900">
+                  Qualifications &amp; Credentials
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Experience, education, and licensing expectations for applicants
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 pt-1">
+              <div className="rounded-xl bg-slate-50/85 border border-slate-200/80 p-4 flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 border border-amber-200/70 flex items-center justify-center shrink-0 mt-0.5">
+                  <Briefcase size={15} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h4 className="text-xs font-semibold text-slate-500">
+                    Experience Requirement
+                  </h4>
+                  <p className="text-sm font-medium text-slate-900 mt-1 leading-relaxed break-words">
+                    {isNoValueRequirement(displayJob.experience_requirements)
+                      ? 'Not required — open to qualified applicants of all experience levels'
+                      : displayJob.experience_requirements}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-slate-50/85 border border-slate-200/80 p-4 flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 border border-blue-200/70 flex items-center justify-center shrink-0 mt-0.5">
+                  <GraduationCap size={15} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h4 className="text-xs font-semibold text-slate-500">
+                    Educational Background
+                  </h4>
+                  <p className="text-sm font-medium text-slate-900 mt-1 leading-relaxed break-words">
+                    {isNoValueRequirement(displayJob.education_requirements)
+                      ? 'Not required'
+                      : displayJob.education_requirements}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-slate-50/85 border border-slate-200/80 p-4 flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200/70 flex items-center justify-center shrink-0 mt-0.5">
+                  <Award size={15} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h4 className="text-xs font-semibold text-slate-500">
+                    Certifications &amp; Licenses
+                  </h4>
+                  <p className="text-sm font-medium text-slate-900 mt-1 leading-relaxed break-words">
+                    {isNoValueRequirement(displayJob.certifications_requirements)
+                      ? 'Not required'
+                      : displayJob.certifications_requirements}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* About Mariwasa Callout */}
+          <section className="rounded-xl bg-slate-900 text-white p-5 sm:p-6 relative overflow-hidden">
+            <div className="absolute -right-8 -bottom-8 w-36 h-36 bg-[#D10043]/20 rounded-full blur-2xl pointer-events-none" />
+            <div className="relative z-10 space-y-2">
+              <span className="inline-block text-xs font-semibold text-rose-300">
+                About Mariwasa Siam Ceramics
+              </span>
+              <h4 className="text-base sm:text-lg font-semibold tracking-tight leading-snug">
+                Build a Long-Term Career with an Industry Leader
+              </h4>
+              <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
+                Founded in 1963, Mariwasa is a premier ceramic tile manufacturer in the Philippines. Join a collaborative workforce supported by comprehensive health benefits, performance incentives, and structured career growth programs.
+              </p>
+            </div>
+          </section>
+        </div>
+
+        {/* Sticky Drawer Action Footer */}
+        <footer className="shrink-0 px-5 sm:px-6 py-4 border-t border-slate-200/80 bg-white flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div className="flex items-center justify-between sm:justify-start gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+            >
+              Close
+            </button>
+            <span className="text-xs text-slate-500 hidden md:inline">
+              {isPositionActive
+                ? closingDateFormatted
+                  ? `Accepting applications until ${closingDateFormatted}`
+                  : 'Currently accepting applications'
+                : 'This role is no longer accepting applications'}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onApply(resolvedJobId)}
+            disabled={!isPositionActive}
+            className={`px-6 py-2.5 rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors ${
+              isPositionActive
+                ? 'bg-[#D10043] text-white hover:bg-[#b00038] shadow-sm cursor-pointer'
+                : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+            }`}
+          >
+            {isPositionActive ? (
+              <>
+                <span>Apply for this Position</span>
+                <ArrowRight size={15} />
+              </>
+            ) : (
+              <span>This position is closed</span>
+            )}
+          </button>
+        </footer>
+      </aside>
+    </div>,
+    document.body
   );
 };
 
