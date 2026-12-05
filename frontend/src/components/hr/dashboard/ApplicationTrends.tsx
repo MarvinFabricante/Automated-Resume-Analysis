@@ -1,10 +1,23 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from '@/utils/navigation';
 import {
-  MoreHorizontal, TrendingUp, Calendar, Zap,
-  PieChart as PieIcon, Briefcase, ChevronRight,
-  Download, FileText, RefreshCw, BarChart3, Activity, Check,
-  X, Layers, Info, Sparkles
+  Activity,
+  BarChart3,
+  Briefcase,
+  Calendar,
+  Check,
+  ChevronRight,
+  Download,
+  FileText,
+  Info,
+  Layers,
+  MoreHorizontal,
+  PieChart as PieIcon,
+  RefreshCw,
+  SlidersHorizontal,
+  Sparkles,
+  TrendingUp,
+  X,
 } from 'lucide-react';
 import { useGetDashboardTrendsQuery } from '../../../redux/api/apiSlice';
 import { exportToCSV } from '../../../utils/exportUtils';
@@ -26,9 +39,136 @@ interface ApplicationTrendsProps {
   isExportingPdf?: boolean;
 }
 
+interface TrendPoint {
+  day: string;
+  date: string;
+  fullDate: string;
+  iso?: string;
+  applications: number;
+  growth: string;
+  growthTone: 'positive' | 'negative' | 'neutral';
+  isPeak: boolean;
+  percentageOfTotal: number;
+  breakdown: {
+    pending: number;
+    reviewed: number;
+    accepted: number;
+    rejected: number;
+  };
+}
+
+interface DonutSegment {
+  key: string;
+  label: string;
+  value: number;
+  percentage: string;
+  color: string;
+  share: number;
+  statusKey?: string;
+  isOther?: boolean;
+}
+
+/**
+ * Compute a mathematically clean 4-interval Y-axis scale so gridline ticks are
+ * strictly unique integers and bars/points map proportionally to the exact axis.
+ */
+function computeNiceYAxis(maxValue: number): { yMax: number; ticks: number[] } {
+  if (maxValue <= 0) {
+    return { yMax: 4, ticks: [4, 3, 2, 1, 0] };
+  }
+  if (maxValue <= 4) {
+    return { yMax: 4, ticks: [4, 3, 2, 1, 0] };
+  }
+
+  const rawStep = maxValue / 4;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const normalized = rawStep / magnitude;
+  let niceNormalized: number;
+  if (normalized <= 1) niceNormalized = 1;
+  else if (normalized <= 1.5) niceNormalized = 1.5;
+  else if (normalized <= 2) niceNormalized = 2;
+  else if (normalized <= 2.5) niceNormalized = 2.5;
+  else if (normalized <= 3) niceNormalized = 3;
+  else if (normalized <= 4) niceNormalized = 4;
+  else if (normalized <= 5) niceNormalized = 5;
+  else if (normalized <= 6) niceNormalized = 6;
+  else if (normalized <= 8) niceNormalized = 8;
+  else niceNormalized = 10;
+
+  const step = Math.max(1, Math.ceil(niceNormalized * magnitude));
+  const yMax = step * 4;
+  return {
+    yMax,
+    ticks: [yMax, step * 3, step * 2, step, 0],
+  };
+}
+
+/**
+ * Generate a monotone cubic spline (Fritsch-Carlson) SVG path that stays strictly
+ * bounded within the data range (never overshoots below 0 or above peak spikes).
+ */
+function buildMonotoneSplinePath(points: { x: number; y: number }[], maxY: number): string {
+  const n = points.length;
+  if (n === 0) return '';
+  if (n === 1) return `M ${points[0].x} ${points[0].y}`;
+
+  const dx: number[] = [];
+  const dy: number[] = [];
+  const slopes: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const dxi = points[i + 1].x - points[i].x || 1;
+    const dyi = points[i + 1].y - points[i].y;
+    dx.push(dxi);
+    dy.push(dyi);
+    slopes.push(dyi / dxi);
+  }
+
+  const tangents: number[] = new Array(n).fill(0);
+  tangents[0] = slopes[0];
+  tangents[n - 1] = slopes[n - 2];
+
+  for (let i = 1; i < n - 1; i++) {
+    if (slopes[i - 1] * slopes[i] <= 0) {
+      tangents[i] = 0;
+    } else {
+      tangents[i] = (slopes[i - 1] + slopes[i]) / 2;
+    }
+  }
+
+  // Clamp tangents to preserve monotonicity
+  for (let i = 0; i < n - 1; i++) {
+    if (slopes[i] === 0) {
+      tangents[i] = 0;
+      tangents[i + 1] = 0;
+    } else {
+      const alpha = tangents[i] / slopes[i];
+      const beta = tangents[i + 1] / slopes[i];
+      const mag = alpha * alpha + beta * beta;
+      if (mag > 9) {
+        const tau = 3 / Math.sqrt(mag);
+        tangents[i] = tau * alpha * slopes[i];
+        tangents[i + 1] = tau * beta * slopes[i];
+      }
+    }
+  }
+
+  const clampY = (y: number) => Math.max(0, Math.min(maxY, y));
+  let path = `M ${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i];
+    const cp1x = points[i].x + h / 3;
+    const cp1y = clampY(points[i].y + (tangents[i] * h) / 3);
+    const cp2x = points[i + 1].x - h / 3;
+    const cp2y = clampY(points[i + 1].y - (tangents[i + 1] * h) / 3);
+    path += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${points[i + 1].x.toFixed(2)} ${points[i + 1].y.toFixed(2)}`;
+  }
+  return path;
+}
+
 interface MetricBreakdownCardProps {
   testId: string;
   icon: React.ReactNode;
+  iconContainerClassName: string;
   title: string;
   subtitle: React.ReactNode;
   badgeText: string;
@@ -37,73 +177,110 @@ interface MetricBreakdownCardProps {
   items: any[];
   initialLimit?: number;
   renderValue: (item: any) => React.ReactNode;
+  onItemClick?: (item: any) => void;
 }
 
 const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
   testId,
   icon,
+  iconContainerClassName,
   title,
   subtitle,
   badgeText,
   badgeClassName,
   emptyText,
   items,
-  initialLimit = 50,
+  initialLimit = 10,
   renderValue,
+  onItemClick,
 }) => {
   const [expanded, setExpanded] = useState(false);
   const visibleItems = expanded || items.length <= initialLimit ? items : items.slice(0, initialLimit);
 
   return (
-    <div
+    <section
       data-testid={testId}
-      className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between h-full"
+      className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between h-full overflow-hidden"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
-        <div className="min-w-0">
-          <h3 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight flex items-center gap-2 leading-snug">
+      <div className="px-5 sm:px-6 py-4.5 border-b border-slate-100 flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <div
+            className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${iconContainerClassName}`}
+          >
             {icon}
-            <span>{title}</span>
-          </h3>
-          <p className="text-xs text-slate-500 font-medium mt-0.5 leading-snug">{subtitle}</p>
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-[15px] sm:text-base font-semibold text-slate-950 tracking-tight leading-snug">
+              {title}
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{subtitle}</p>
+          </div>
         </div>
         <span
-          className={`text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full border shrink-0 whitespace-nowrap ${badgeClassName}`}
+          className={`text-xs font-semibold px-2.5 py-1 rounded-full border shrink-0 whitespace-nowrap tabular-nums ${badgeClassName}`}
         >
           {badgeText}
         </span>
       </div>
 
-      {items.length === 0 ? (
-        <p className="text-xs text-slate-500 font-medium py-6 text-center">{emptyText}</p>
-      ) : (
-        <div className="space-y-3.5 max-h-80 overflow-y-auto pr-1 flex-1">
-          {visibleItems.map((item: any, idx: number) => (
-            <div key={idx} className="space-y-1.5">
-              <div className="flex items-start justify-between text-xs gap-3">
-                <span className="font-semibold text-slate-800 leading-snug break-words">{item.label}</span>
-                <span className="font-semibold text-slate-900 shrink-0 whitespace-nowrap tabular-nums">{renderValue(item)}</span>
+      <div className="p-5 sm:p-6 flex-1 flex flex-col">
+        {items.length === 0 ? (
+          <div className="py-10 text-center flex flex-col items-center justify-center">
+            <p className="text-sm text-slate-500 font-medium">{emptyText}</p>
+          </div>
+        ) : (
+          <div className="space-y-3.5 max-h-[340px] overflow-y-auto pr-1 flex-1">
+            {visibleItems.map((item: any, idx: number) => (
+              <div
+                key={`${item.label}-${idx}`}
+                onClick={onItemClick ? () => onItemClick(item) : undefined}
+                className={`space-y-2 rounded-xl px-2.5 py-2 -mx-2.5 transition-colors ${
+                  onItemClick ? 'hover:bg-slate-50 cursor-pointer group' : ''
+                }`}
+              >
+                <div className="flex items-baseline justify-between text-[13px] gap-4">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: item.color }}
+                    />
+                    <span
+                      title={item.label}
+                      className={`font-semibold text-slate-800 leading-snug truncate ${
+                        onItemClick ? 'group-hover:text-[#D10043] transition-colors' : ''
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                  </div>
+                  <span className="text-xs font-semibold text-slate-900 shrink-0 whitespace-nowrap tabular-nums">
+                    {renderValue(item)}
+                  </span>
+                </div>
+                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-700 ease-out"
+                    style={{ width: item.percentage, backgroundColor: item.color }}
+                  />
+                </div>
               </div>
-              <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-700"
-                  style={{ width: item.percentage, backgroundColor: item.color }}
-                />
-              </div>
-            </div>
-          ))}
-          {items.length > initialLimit && (
+            ))}
+          </div>
+        )}
+
+        {items.length > initialLimit && (
+          <div className="pt-4 mt-3 border-t border-slate-100 flex justify-center">
             <button
               type="button"
               onClick={() => setExpanded((prev) => !prev)}
-              className="w-full pt-2 text-xs font-semibold text-[#D10043] hover:underline text-center cursor-pointer"
+              className="text-xs font-semibold text-[#D10043] hover:text-[#b00038] hover:bg-rose-50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
             >
               {expanded ? `Show top ${initialLimit}` : `Show all ${items.length} items`}
             </button>
-          )}
-        </div>
-      )}
-    </div>
+          </div>
+        )}
+      </div>
+    </section>
   );
 };
 
@@ -122,29 +299,24 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
     refetchOnReconnect: true,
   });
 
-  // Functional interactive states
+  // Interactive states
   const [timeRange, setTimeRange] = useState<'7D' | '14D' | '30D'>('7D');
   const [chartView, setChartView] = useState<'bar' | 'area'>('bar');
   const [showGrid, setShowGrid] = useState(true);
-  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [showAverageLine, setShowAverageLine] = useState(true);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [selectedDay, setSelectedDay] = useState<any>(null);
-  const [hoveredDay, setHoveredDay] = useState<any>(null);
+  const [selectedDay, setSelectedDay] = useState<TrendPoint | null>(null);
+  const [hoveredDay, setHoveredDay] = useState<TrendPoint | null>(null);
   const [distributionTab, setDistributionTab] = useState<'position' | 'department' | 'skills' | 'status'>('position');
+  const [hoveredDistKey, setHoveredDistKey] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const calendarRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Close popovers on click outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (calendarRef.current && !calendarRef.current.contains(target)) {
-        setIsCalendarOpen(false);
-      }
-      if (menuRef.current && !menuRef.current.contains(target)) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setIsMenuOpen(false);
       }
     };
@@ -162,7 +334,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
 
   const { trendsList, startDateLabel, endDateLabel } = useMemo(() => {
     const today = new Date();
-    const dates: any[] = [];
+    const dates: { iso: string; day: string; label: string; fullDate: string }[] = [];
 
     for (let i = numDays - 1; i >= 0; i--) {
       const d = new Date(today);
@@ -174,10 +346,9 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
       dates.push({ iso, day, label, fullDate });
     }
 
-    // Map application counts if real applications exist
     const hasApps = Array.isArray(applications) && applications.length > 0;
     const dateCounts: Record<string, number> = {};
-    const dateBreakdown: Record<string, any> = {};
+    const dateBreakdown: Record<string, { pending: number; reviewed: number; accepted: number; rejected: number }> = {};
 
     if (hasApps) {
       applications.forEach((app: any) => {
@@ -196,22 +367,41 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
       });
     }
 
-    // Check if any applications exist in this period
     const totalFound = dates.reduce((sum, d) => sum + (dateCounts[d.iso] || 0), 0);
 
     let prevCount: number | null = null;
-    let list: any[] = [];
+    let rawList: any[] = [];
 
     if (totalFound > 0 || hasApps) {
-      list = dates.map(d => {
+      rawList = dates.map((d) => {
         const count = dateCounts[d.iso] || 0;
-        let growth = '+0%';
-        if (prevCount !== null && prevCount > 0) {
-          const diff = count - prevCount;
-          const pct = Math.round((diff / prevCount) * 100);
-          growth = pct >= 0 ? `+${pct}%` : `${pct}%`;
-        } else if (count > 0 && (prevCount === null || prevCount === 0)) {
-          growth = `+${count * 100}%`;
+        let growth = 'Baseline';
+        let growthTone: 'positive' | 'negative' | 'neutral' = 'neutral';
+
+        if (prevCount !== null) {
+          if (prevCount > 0) {
+            const diff = count - prevCount;
+            const pct = Math.round((diff / prevCount) * 100);
+            if (pct > 0) {
+              growth = `+${pct}%`;
+              growthTone = 'positive';
+            } else if (pct < 0) {
+              growth = `${pct}%`;
+              growthTone = 'negative';
+            } else {
+              growth = '0%';
+              growthTone = 'neutral';
+            }
+          } else if (count > 0) {
+            growth = `+${count} new`;
+            growthTone = 'positive';
+          } else {
+            growth = '0%';
+            growthTone = 'neutral';
+          }
+        } else {
+          growth = 'Start';
+          growthTone = 'neutral';
         }
         prevCount = count;
 
@@ -222,79 +412,131 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
           iso: d.iso,
           applications: count,
           growth,
-          breakdown: dateBreakdown[d.iso] || { pending: 0, reviewed: 0, accepted: 0, rejected: 0 }
+          growthTone,
+          breakdown: dateBreakdown[d.iso] || { pending: 0, reviewed: 0, accepted: 0, rejected: 0 },
         };
       });
     } else {
-      // Fallback to backend weekly_trends if available
       const rawWeekly = data?.weekly_trends || [];
       if (rawWeekly.length > 0 && numDays === 7) {
-        list = rawWeekly.map((w: any) => ({
-          ...w,
-          fullDate: `${w.date}, ${new Date().getFullYear()}`,
-          breakdown: { pending: Math.ceil(w.applications * 0.6), reviewed: Math.floor(w.applications * 0.3), accepted: Math.floor(w.applications * 0.1), rejected: 0 }
-        }));
+        rawList = rawWeekly.map((w: any) => {
+          const g = String(w.growth || '0%');
+          return {
+            ...w,
+            fullDate: `${w.date}, ${new Date().getFullYear()}`,
+            growth: g,
+            growthTone: g.startsWith('+') && g !== '+0%' ? 'positive' : g.startsWith('-') ? 'negative' : 'neutral',
+            breakdown: {
+              pending: Math.ceil((w.applications || 0) * 0.6),
+              reviewed: Math.floor((w.applications || 0) * 0.3),
+              accepted: Math.floor((w.applications || 0) * 0.1),
+              rejected: 0,
+            },
+          };
+        });
       } else {
-        // Synthesize for expanded ranges from weekly trends
-        list = dates.map((d, idx) => {
-          const sample = rawWeekly[idx % (rawWeekly.length || 7)] || { applications: 0, growth: '+0%' };
+        rawList = dates.map((d, idx) => {
+          const sample = rawWeekly[idx % (rawWeekly.length || 7)] || { applications: 0, growth: '0%' };
+          const g = String(sample.growth || '0%');
           return {
             day: d.day,
             date: d.label,
             fullDate: d.fullDate,
             iso: d.iso,
             applications: sample.applications || 0,
-            growth: sample.growth || '+0%',
-            breakdown: { pending: 0, reviewed: 0, accepted: 0, rejected: 0 }
+            growth: g,
+            growthTone: g.startsWith('+') && g !== '+0%' ? 'positive' : g.startsWith('-') ? 'negative' : 'neutral',
+            breakdown: { pending: 0, reviewed: 0, accepted: 0, rejected: 0 },
           };
         });
       }
     }
 
-    const startLabel = dates[0]?.label || '';
-    const endLabel = dates[dates.length - 1]?.label || '';
+    return {
+      trendsList: rawList,
+      startDateLabel: dates[0]?.label || '',
+      endDateLabel: dates[dates.length - 1]?.label || '',
+    };
+  }, [applications, data?.weekly_trends, numDays]);
 
-    return { trendsList: list, startDateLabel: startLabel, endDateLabel: endLabel };
-  }, [applications, data?.weekly_trends, numDays, timeRange]);
+  // Derived trend statistics
+  const totalAppsInPeriod = useMemo(
+    () => trendsList.reduce((sum, item) => sum + item.applications, 0),
+    [trendsList]
+  );
 
-  // Calculations for charts
-  const totalAppsInPeriod = useMemo(() => {
-    return trendsList.reduce((sum, item) => sum + item.applications, 0);
-  }, [trendsList]);
+  const maxApps = useMemo(
+    () => Math.max(...trendsList.map((d) => d.applications), 0),
+    [trendsList]
+  );
 
-  const maxApps = useMemo(() => {
-    return Math.max(...trendsList.map(d => d.applications), 0);
-  }, [trendsList]);
+  const peakDay = useMemo(
+    () => trendsList.find((d) => d.applications === maxApps && maxApps > 0) || null,
+    [trendsList, maxApps]
+  );
 
-  const peakDay = useMemo(() => {
-    return trendsList.find(d => d.applications === maxApps && maxApps > 0);
-  }, [trendsList, maxApps]);
+  const dailyAverageNum = useMemo(
+    () => (trendsList.length ? totalAppsInPeriod / trendsList.length : 0),
+    [totalAppsInPeriod, trendsList]
+  );
+  const dailyAverage = dailyAverageNum.toFixed(1);
 
-  const dailyAverage = useMemo(() => {
-    if (!trendsList.length) return '0.0';
-    return (totalAppsInPeriod / trendsList.length).toFixed(1);
-  }, [totalAppsInPeriod, trendsList]);
+  const activeDaysCount = useMemo(
+    () => trendsList.filter((d) => d.applications > 0).length,
+    [trendsList]
+  );
 
-  const chartData = useMemo(() => {
-    return trendsList.map(d => {
-      const pct = maxApps > 0 ? (d.applications / maxApps) * 88 : 0;
+  const { yMax, ticks: yTicks } = useMemo(() => computeNiceYAxis(maxApps), [maxApps]);
+
+  const chartData: TrendPoint[] = useMemo(() => {
+    return trendsList.map((d) => ({
+      ...d,
+      isPeak: Boolean(peakDay && d.date === peakDay.date),
+      percentageOfTotal: totalAppsInPeriod > 0 ? Math.round((d.applications / totalAppsInPeriod) * 100) : 0,
+    }));
+  }, [trendsList, peakDay, totalAppsInPeriod]);
+
+  // Monotone SVG geometry for Area/Line mode (percentage coordinates for HTML dots)
+  const areaGeometry = useMemo(() => {
+    if (chartData.length === 0) return { path: '', area: '', points: [] as any[] };
+    const width = 1000;
+    const height = 240;
+    const count = chartData.length;
+
+    const points = chartData.map((d, i) => {
+      const xPct = count === 1 ? 50 : ((i + 0.5) / count) * 100;
+      const yRatio = yMax > 0 ? Math.min(1, d.applications / yMax) : 0;
+      const yPct = (1 - yRatio) * 100;
       return {
-        ...d,
-        height: `${Math.max(pct, d.applications > 0 ? 8 : 2)}%`,
-        isPeak: peakDay && d.date === peakDay.date,
-        percentageOfTotal: totalAppsInPeriod > 0 ? Math.round((d.applications / totalAppsInPeriod) * 100) : 0
+        x: (xPct / 100) * width,
+        y: (yPct / 100) * height,
+        xPct,
+        yPct,
+        data: d,
       };
     });
-  }, [trendsList, maxApps, peakDay, totalAppsInPeriod]);
 
-  const displayMax = maxApps > 0 ? maxApps : 10;
-  const label75 = Math.round(displayMax * 0.75);
-  const label50 = Math.round(displayMax * 0.5);
-  const label25 = Math.round(displayMax * 0.25);
+    const path = buildMonotoneSplinePath(points, height);
+    const area =
+      points.length >= 2
+        ? `${path} L ${points[points.length - 1].x.toFixed(2)} ${height} L ${points[0].x.toFixed(2)} ${height} Z`
+        : '';
 
-  // Department, Position, Skills, and Status Distribution data
+    return { path, area, points };
+  }, [chartData, yMax]);
+
+  const hoveredAreaPt = useMemo(() => {
+    if (!hoveredDay || chartView !== 'area') return null;
+    return areaGeometry.points.find((pt) => pt.data.date === hoveredDay.date) || null;
+  }, [hoveredDay, chartView, areaGeometry.points]);
+
+  // Distribution & summary metrics
   const backendDeptData = data?.department_distribution || [];
-  const totalBackendApps = applications.length > 0 ? applications.length : (data?.total_applications || 0);
+  const statusCounts = useMemo(
+    () => computeStatusCounts(applications, appStats),
+    [applications, appStats]
+  );
+  const totalBackendApps = applications.length > 0 ? applications.length : (data?.total_applications || statusCounts.total || 0);
 
   const departmentData = useMemo(
     () => computeDepartmentDistribution(applications, backendDeptData),
@@ -317,19 +559,17 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
   );
 
   const statusDistributionData = useMemo(() => {
-    const counts = computeStatusCounts(applications, appStats);
-    const total = counts.total || 1;
-
+    const total = statusCounts.total || 1;
     return [
-      { label: 'In Review', value: counts.reviewed, color: '#3B82F6', percentage: `${Math.round((counts.reviewed / total) * 100)}%`, statusKey: 'ACTIVE_REVIEW' },
-      { label: 'Submitted', value: counts.pending, color: '#F59E0B', percentage: `${Math.round((counts.pending / total) * 100)}%`, statusKey: 'PENDING' },
-      { label: 'Passed & Selected', value: counts.accepted, color: '#10B981', percentage: `${Math.round((counts.accepted / total) * 100)}%`, statusKey: 'ACCEPTED' },
-      { label: 'Not Selected / Archived', value: counts.rejected, color: '#94A3B8', percentage: `${Math.round((counts.rejected / total) * 100)}%`, statusKey: 'REJECTED' },
-      ...(counts.withdrawn > 0
-        ? [{ label: 'Withdrawn', value: counts.withdrawn, color: '#64748B', percentage: `${Math.round((counts.withdrawn / total) * 100)}%`, statusKey: 'WITHDRAWN' }]
+      { label: 'In Review', value: statusCounts.reviewed, color: '#3B82F6', percentage: `${Math.round((statusCounts.reviewed / total) * 100)}%`, statusKey: 'ACTIVE_REVIEW' },
+      { label: 'Submitted', value: statusCounts.pending, color: '#F59E0B', percentage: `${Math.round((statusCounts.pending / total) * 100)}%`, statusKey: 'PENDING' },
+      { label: 'Passed & Selected', value: statusCounts.accepted, color: '#10B981', percentage: `${Math.round((statusCounts.accepted / total) * 100)}%`, statusKey: 'ACCEPTED' },
+      { label: 'Not Selected / Archived', value: statusCounts.rejected, color: '#94A3B8', percentage: `${Math.round((statusCounts.rejected / total) * 100)}%`, statusKey: 'REJECTED' },
+      ...(statusCounts.withdrawn > 0
+        ? [{ label: 'Withdrawn', value: statusCounts.withdrawn, color: '#64748B', percentage: `${Math.round((statusCounts.withdrawn / total) * 100)}%`, statusKey: 'WITHDRAWN' }]
         : []),
     ];
-  }, [appStats, applications]);
+  }, [statusCounts]);
 
   const activeDistribution =
     distributionTab === 'position'
@@ -340,39 +580,77 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
           ? statusDistributionData
           : departmentData;
 
-  // Donut chart conic gradient
-  const conicGradientString = useMemo(() => {
-    let currentPct = 0;
-    const parts: string[] = [];
-    activeDistribution.forEach((item: any) => {
-      const pct = parseFloat(item.percentage) || 0;
-      if (pct > 0) {
-        const next = currentPct + pct;
-        parts.push(`${item.color} ${currentPct}% ${next}%`);
-        currentPct = next;
-      }
-    });
-    if (currentPct < 100) {
-      parts.push(`#F1F5F9 ${currentPct}% 100%`);
+  // Build clean SVG Donut segments (top 7 + grouped "Other" when >8 non-zero items)
+  const donutSegments: DonutSegment[] = useMemo(() => {
+    const nonZero = activeDistribution.filter((item: any) => (Number(item.value) || 0) > 0);
+    if (nonZero.length === 0) return [];
+
+    let grouped: any[] = nonZero;
+    if (nonZero.length > 8) {
+      const top = nonZero.slice(0, 7);
+      const rest = nonZero.slice(7);
+      const restVal = rest.reduce((acc: number, item: any) => acc + (Number(item.value) || 0), 0);
+      const sumAll = nonZero.reduce((acc: number, item: any) => acc + (Number(item.value) || 0), 0) || 1;
+      grouped = [
+        ...top,
+        {
+          label: `Other (${rest.length})`,
+          value: restVal,
+          percentage: `${Math.round((restVal / sumAll) * 100)}%`,
+          color: '#CBD5E1',
+          isOther: true,
+        },
+      ];
     }
-    return parts.length ? `conic-gradient(${parts.join(', ')})` : 'conic-gradient(#E2E8F0 0% 100%)';
+
+    const totalVal = grouped.reduce((acc: number, item: any) => acc + (Number(item.value) || 0), 0) || 1;
+    return grouped.map((item: any, idx: number) => ({
+      key: `${item.label}-${idx}`,
+      label: item.label,
+      value: Number(item.value) || 0,
+      percentage: item.percentage || `${Math.round(((Number(item.value) || 0) / totalVal) * 100)}%`,
+      color: item.color || '#D10043',
+      share: (Number(item.value) || 0) / totalVal,
+      statusKey: item.statusKey,
+      isOther: Boolean(item.isOther),
+    }));
   }, [activeDistribution]);
 
-  // Derived recruitment intelligence
-  const pendingCount = useMemo(() => {
-    if (Array.isArray(applications) && applications.length > 0) {
-      return computeStatusCounts(applications, appStats).pending;
-    }
-    return Number(appStats?.pending ?? 0);
-  }, [appStats, applications]);
+  const hoveredDistItem = useMemo(() => {
+    if (!hoveredDistKey) return null;
+    const fromDonut = donutSegments.find((s) => s.label === hoveredDistKey);
+    if (fromDonut) return fromDonut;
+    const fromList = activeDistribution.find((item: any) => item.label === hoveredDistKey);
+    if (!fromList) return null;
+    return {
+      key: fromList.label,
+      label: fromList.label,
+      value: Number(fromList.value) || 0,
+      percentage: fromList.percentage || '0%',
+      color: fromList.color || '#D10043',
+      share: 0,
+      statusKey: fromList.statusKey,
+    };
+  }, [hoveredDistKey, donutSegments, activeDistribution]);
+
+  // Recruitment KPI stats
+  const pendingCount = statusCounts.pending;
+  const activePipelineCount = statusCounts.reviewed + statusCounts.accepted;
+  const conversionRate =
+    totalBackendApps > 0 ? Math.round((statusCounts.accepted / totalBackendApps) * 100) : 0;
 
   const highMatchCandidates = useMemo(() => {
-    return applications.filter((a: any) => (a.matchScore || 0) >= 80);
+    return applications.filter((a: any) => Number(a.match_score ?? a.matchScore ?? 0) >= 80);
   }, [applications]);
+
+  const highMatchPct =
+    totalBackendApps > 0 ? Math.round((highMatchCandidates.length / totalBackendApps) * 100) : 0;
 
   const topMatchScore = useMemo(() => {
     if (!applications.length) return 0;
-    return Math.max(...applications.map((a: any) => a.matchScore || 0), 0);
+    return Math.round(
+      Math.max(...applications.map((a: any) => Number(a.match_score ?? a.matchScore ?? 0)), 0)
+    );
   }, [applications]);
 
   const topDepartment = useMemo(() => {
@@ -389,94 +667,65 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
     if (pendingCount > 0) {
       if (highMatchCandidates.length > 0) {
         return {
-          badge: "High-Priority Talent",
-          title: "Fast-Track Top Matches",
+          badge: 'Priority queue',
+          title: 'Fast-Track Top Matches',
           description: (
             <>
-              You have <strong className="text-slate-900 font-semibold">{pendingCount} candidate{pendingCount === 1 ? '' : 's'}</strong> awaiting review, with <strong className="text-slate-900 font-semibold">{highMatchCandidates.length} high-match applicant{highMatchCandidates.length === 1 ? '' : 's'} (≥80%)</strong>. Prioritize screening candidates in <strong className="text-slate-900 font-semibold">{topDepartment}</strong> to lock in top talent early.
+              You have <strong className="text-slate-900 font-semibold">{pendingCount} candidate{pendingCount === 1 ? '' : 's'}</strong> awaiting initial review, including{' '}
+              <strong className="text-slate-900 font-semibold">
+                {highMatchCandidates.length} strong-match applicant{highMatchCandidates.length === 1 ? '' : 's'} (≥80%)
+              </strong>
+              . Prioritize screening candidates in <strong className="text-slate-900 font-semibold">{topDepartment}</strong> to move top talent forward early.
             </>
           ),
           buttonLabel: `Review ${pendingCount} Pending Applicant${pendingCount === 1 ? '' : 's'}`,
-          targetUrl: "/hr/screeningportal?status=PENDING"
+          targetUrl: '/hr/screeningportal?status=PENDING',
         };
       }
       return {
-        badge: "Screening Queue",
-        title: "Review Incoming Pipeline",
+        badge: 'Screening queue',
+        title: 'Review Incoming Pipeline',
         description: (
           <>
-            <strong className="text-slate-900 font-semibold">{pendingCount} new candidate{pendingCount === 1 ? '' : 's'}</strong> awaiting your initial evaluation. Review applicants in <strong className="text-slate-900 font-semibold">{topDepartment}</strong> ({topDeptPercentage} of volume) to maintain short turnaround times.
+            <strong className="text-slate-900 font-semibold">{pendingCount} new candidate{pendingCount === 1 ? '' : 's'}</strong> awaiting initial evaluation. Focus on{' '}
+            <strong className="text-slate-900 font-semibold">{topDepartment}</strong> ({topDeptPercentage} of volume) to keep screening turnaround short.
           </>
         ),
         buttonLabel: `Screen ${pendingCount} Applicant${pendingCount === 1 ? '' : 's'}`,
-        targetUrl: "/hr/screeningportal?status=PENDING"
+        targetUrl: '/hr/screeningportal?status=PENDING',
       };
     }
 
     if (applications.length > 0) {
       return {
-        badge: "Optimal Flow",
-        title: "Pipeline Up to Date",
+        badge: 'Healthy pipeline',
+        title: 'Pipeline Up to Date',
         description: (
           <>
-            All current candidate submissions have been reviewed. Talent intake is strongest in <strong className="text-slate-900 font-semibold">{topDepartment}</strong>. Coordinate with interview panelists to advance candidates in the hiring pipeline.
+            All incoming submissions have been triaged. Applicant volume is strongest in{' '}
+            <strong className="text-slate-900 font-semibold">{topDepartment}</strong>. Coordinate with interview panelists to advance shortlisted candidates.
           </>
         ),
-        buttonLabel: "Manage Active Pipeline",
-        targetUrl: "/hr/screeningportal"
+        buttonLabel: 'Manage Active Pipeline',
+        targetUrl: '/hr/screeningportal',
       };
     }
 
     return {
-      badge: "Sourcing Ready",
-      title: "Talent Inflow Steady",
+      badge: 'Ready for intake',
+      title: 'Talent Inflow Steady',
       description: (
         <>
-          No pending submissions in the current window. Keep active job postings open in <strong className="text-slate-900 font-semibold">{topDepartment}</strong> to continuously draw qualified applicants.
+          No pending submissions in the current window. Keep open positions active in{' '}
+          <strong className="text-slate-900 font-semibold">{topDepartment}</strong> to attract qualified applicants.
         </>
       ),
-      buttonLabel: "Explore Screening Portal",
-      targetUrl: "/hr/screeningportal"
+      buttonLabel: 'Explore Screening Portal',
+      targetUrl: '/hr/screeningportal',
     };
   }, [pendingCount, highMatchCandidates.length, applications.length, topDepartment, topDeptPercentage]);
 
-  // SVG coordinates for Area/Line Chart View
-  const areaSvgData = useMemo(() => {
-    if (chartData.length < 2) return { path: '', area: '', points: [] };
-    const width = 800;
-    const height = 240;
-    const step = width / (chartData.length - 1);
-
-    const points = chartData.map((d, i) => {
-      const x = i * step;
-      const y = maxApps > 0 ? height - (d.applications / maxApps) * (height - 30) - 15 : height - 15;
-      return { x, y, data: d };
-    });
-
-    // Generate smooth cubic bezier curve
-    let path = `M ${points[0].x} ${points[0].y}`;
-    for (let i = 0; i < points.length - 1; i++) {
-      const p0 = points[i];
-      const p1 = points[i + 1];
-      const cp1x = p0.x + (p1.x - p0.x) / 2;
-      const cp1y = p0.y;
-      const cp2x = p0.x + (p1.x - p0.x) / 2;
-      const cp2y = p1.y;
-      path += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p1.x} ${p1.y}`;
-    }
-
-    const area = `${path} L ${points[points.length - 1].x} ${height} L ${points[0].x} ${height} Z`;
-
-    return { path, area, points };
-  }, [chartData, maxApps]);
-
-  // Active hovered point in Area View
-  const hoveredAreaPt = useMemo(() => {
-    if (!hoveredDay || chartView !== 'area') return null;
-    return areaSvgData.points.find((pt: any) => pt.data.date === hoveredDay.date) || null;
-  }, [hoveredDay, chartView, areaSvgData.points]);
-
-  // Action handlers
+  // Handlers
   const handleRefresh = async () => {
     setIsRefreshing(true);
     setIsMenuOpen(false);
@@ -486,49 +735,61 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
     } catch {
       showToast('Trends synchronized with latest records');
     } finally {
-      setTimeout(() => setIsRefreshing(false), 600);
+      setTimeout(() => setIsRefreshing(false), 500);
     }
   };
 
   const handleExport = () => {
     setIsMenuOpen(false);
     if (!chartData.length) {
-      alert('No trend data available to export.');
+      showToast('No trend data available to export');
       return;
     }
-    const exportRows = chartData.map(item => ({
+    const exportRows = chartData.map((item) => ({
       Date: item.fullDate || item.date,
       DayOfWeek: item.day,
       Submissions: item.applications,
-      GrowthRate: item.growth,
+      DayOverDayDelta: item.growth,
       ShareOfPeriod: `${item.percentageOfTotal}%`,
       PendingReview: item.breakdown?.pending || 0,
-      Reviewed: item.breakdown?.reviewed || 0,
-      Accepted: item.breakdown?.accepted || 0,
-      Rejected: item.breakdown?.rejected || 0
+      InReview: item.breakdown?.reviewed || 0,
+      PassedAndSelected: item.breakdown?.accepted || 0,
+      Closed: item.breakdown?.rejected || 0,
     }));
     exportToCSV(exportRows, `Application_Trends_${timeRange}_${new Date().toISOString().split('T')[0]}`);
     showToast(`Exported ${chartData.length} days of trend data to CSV`);
   };
 
-  const handleDayClick = (item: any) => {
-    if (selectedDay?.date === item.date) {
-      setSelectedDay(null);
+  const handleDayClick = (item: TrendPoint) => {
+    setSelectedDay((prev) => (prev?.date === item.date ? null : item));
+  };
+
+  const navigateForDistributionItem = (item: { label?: string; statusKey?: string; isOther?: boolean }) => {
+    if (item.isOther) {
+      navigate('/hr/screeningportal');
+      return;
+    }
+    if (item.statusKey) {
+      navigate(`/hr/screeningportal?status=${item.statusKey}`);
+    } else if (distributionTab === 'position' && item.label && item.label !== 'No Data') {
+      navigate(`/hr/screeningportal?job=${encodeURIComponent(item.label)}`);
+    } else if (item.label && item.label !== 'No Data') {
+      navigate(`/hr/screeningportal?search=${encodeURIComponent(item.label)}`);
     } else {
-      setSelectedDay(item);
+      navigate('/hr/screeningportal');
     }
   };
 
   if (isLoading && !data && applications.length === 0) {
     return (
       <div className="space-y-6">
-        <div className="bg-white border border-slate-100 rounded-[32px] p-6 sm:p-8 lg:p-10 shadow-sm h-[420px] flex flex-col justify-between animate-pulse">
-          <div className="space-y-2">
-            <div className="h-6 bg-slate-100 rounded w-1/4"></div>
-            <div className="h-4 bg-slate-50 rounded w-1/3"></div>
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] h-[380px] flex flex-col justify-between animate-pulse">
+          <div className="space-y-2.5">
+            <div className="h-5 bg-slate-100 rounded-lg w-48" />
+            <div className="h-3.5 bg-slate-50 rounded-lg w-72" />
           </div>
-          <div className="h-48 bg-slate-50 rounded-xl w-full"></div>
-          <div className="h-8 bg-slate-100 rounded w-1/2"></div>
+          <div className="h-48 bg-slate-50 rounded-xl w-full" />
+          <div className="h-6 bg-slate-100 rounded-lg w-1/3" />
         </div>
       </div>
     );
@@ -536,52 +797,78 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
 
   if (error && applications.length === 0) {
     return (
-      <div className="bg-red-50 border border-red-100 text-red-700 p-6 rounded-[32px] mb-8 text-center font-medium flex items-center justify-center gap-3">
-        <Info size={18} />
+      <div className="bg-rose-50/80 border border-rose-200/80 text-rose-800 p-6 rounded-2xl text-center text-sm font-medium flex flex-wrap items-center justify-center gap-3">
+        <Info size={18} className="text-[#D10043] shrink-0" />
         <span>Failed to load application trends data.</span>
-        <button onClick={handleRefresh} className="px-4 py-1.5 bg-red-600 text-white rounded-lg text-xs font-semibold hover:bg-red-700 cursor-pointer">Retry</button>
+        <button
+          type="button"
+          onClick={handleRefresh}
+          className="px-4 py-1.5 bg-[#D10043] text-white rounded-lg text-xs font-semibold hover:bg-[#b00038] transition-colors cursor-pointer"
+        >
+          Retry
+        </button>
       </div>
     );
   }
+
+  // SVG Donut constants
+  const donutSize = 216;
+  const donutCenter = donutSize / 2;
+  const donutRadius = 78;
+  const donutCircumference = 2 * Math.PI * donutRadius;
+  let cumulativeShare = 0;
+
+  const avgLineBottomPct = yMax > 0 ? Math.min(100, Math.max(0, (dailyAverageNum / yMax) * 100)) : 0;
 
   return (
     <div className="space-y-6">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-8 right-8 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-lg flex items-center gap-3 text-xs font-semibold z-50 animate-in fade-in slide-from-bottom-3 duration-300 border border-slate-800">
-          <Check size={16} className="text-emerald-400" />
+        <div
+          role="status"
+          className="fixed bottom-8 right-8 bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-lg flex items-center gap-3 text-xs font-semibold z-50 border border-slate-800"
+        >
+          <Check size={16} className="text-emerald-400 shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}
 
-      {/* Row 3 (Solo Full-Width Row): Recruitment Analytics & Application Distribution */}
+      {/* ===================================================================== */}
+      {/* Row 3: Recruitment Analytics & Interactive Distribution               */}
+      {/* ===================================================================== */}
       <section
         aria-label="Recruitment analytics"
-        className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] group/pie relative overflow-hidden"
+        className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden"
       >
-        {/* Recruitment Analytics Header Bar with Export Controls */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0">
+        {/* Header */}
+        <div className="px-5 sm:px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100/90 flex items-center justify-center shrink-0 mt-0.5">
               <TrendingUp size={18} />
             </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight leading-snug">
-                Recruitment Analytics
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5 leading-snug">
-                Application velocity, pipeline conversion, and match distribution across roles and departments
+            <div className="min-w-0">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-base sm:text-lg font-semibold text-slate-950 tracking-tight leading-snug">
+                  Recruitment Analytics
+                </h2>
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/80 text-xs font-semibold tabular-nums">
+                  {totalBackendApps} total
+                </span>
+              </div>
+              <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">
+                Pipeline distribution, match quality, and hiring breakdown across positions and departments.
               </p>
             </div>
           </div>
+
           {(onExportCsv || onExportPdf) && (
-            <div className="flex flex-wrap gap-2 shrink-0" aria-label="Export reports">
+            <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto" aria-label="Export reports">
               {onExportCsv && (
                 <button
                   type="button"
                   data-testid="btn-export-csv"
                   onClick={onExportCsv}
-                  className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="h-9 px-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-950 font-semibold text-xs inline-flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30"
                 >
                   <Download size={14} className="text-slate-500" />
                   <span>Export CSV</span>
@@ -593,7 +880,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
                   data-testid="btn-export-pdf"
                   onClick={onExportPdf}
                   disabled={isExportingPdf}
-                  className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                  className="h-9 px-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-950 font-semibold text-xs inline-flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30"
                 >
                   <FileText size={14} className="text-slate-500" />
                   <span>{isExportingPdf ? 'Exporting...' : 'Export PDF'}</span>
@@ -603,307 +890,481 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
           )}
         </div>
 
-        {/* Distribution Sub-header & Tab Toggle */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-3 relative z-10">
-          <div>
-            <h3 className="text-base font-semibold tracking-tight text-slate-900 flex items-center gap-2 leading-snug">
-              <PieIcon size={17} className="text-[#D10043] shrink-0" />
-              <span>Application Distribution</span>
-            </h3>
-            <p className="text-xs text-slate-500 font-semibold uppercase tracking-wider mt-0.5 leading-snug">
-              {distributionTab === 'position'
-                ? 'Applicants per Position'
-                : distributionTab === 'skills'
-                  ? 'Candidate Skills Distribution'
-                  : distributionTab === 'status'
-                    ? 'Categorized by Pipeline Status'
-                    : 'Categorized by Department'}
-            </p>
-          </div>
-
-          {/* Segmented Switcher Button */}
-          <div className="inline-flex flex-wrap bg-slate-50 p-1 rounded-xl border border-slate-200/80 gap-0.5 self-start md:self-auto">
-            {(
-              [
-                { id: 'position', label: 'Position' },
-                { id: 'department', label: 'Department' },
-                { id: 'skills', label: 'Skills' },
-                { id: 'status', label: 'Status' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setDistributionTab(tab.id)}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${distributionTab === tab.id
-                    ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/70'
-                    : 'text-slate-600 hover:text-slate-900'
-                  }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Interactive Donut & Full-Width Readable Legend Items */}
-        <div className="flex flex-col lg:flex-row items-center gap-8 lg:gap-12 relative z-10">
-          {/* Donut Chart */}
-          <div className="relative w-44 h-44 sm:w-52 sm:h-52 shrink-0 my-2">
-            <div className="absolute inset-0 rounded-full border-[16px] sm:border-[18px] border-slate-50" />
-            <div
-              className="absolute inset-0 rounded-full border-[16px] sm:border-[18px] transition-transform duration-700 group-hover/pie:scale-105"
-              style={{
-                borderImageSource: conicGradientString,
-                borderImageSlice: 1,
-                borderRadius: '50%',
-                background: conicGradientString,
-                WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-                WebkitMaskComposite: 'xor',
-                padding: '16px'
-              }}
-            />
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
-              <span className="text-3xl font-semibold text-slate-900 leading-none tabular-nums">
+        {/* Executive KPI Summary Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-slate-100 bg-slate-50/60 border-b border-slate-100">
+          <div className="px-5 sm:px-6 py-4">
+            <p className="text-xs font-medium text-slate-500">Total applications</p>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="text-xl font-bold text-slate-950 tabular-nums tracking-tight">
                 {totalBackendApps}
               </span>
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-1.5">
-                Total Applications
+              <span className="text-xs text-slate-500 font-medium tabular-nums">
+                across {positionData.length} {positionData.length === 1 ? 'role' : 'roles'}
               </span>
             </div>
           </div>
 
-          {/* Click-to-Filter Distribution Grid — zero truncation */}
-          <div className="flex-1 w-full grid grid-cols-1 md:grid-cols-2 gap-3 max-h-80 overflow-y-auto pr-1">
-            {activeDistribution.slice(0, 25).map((item: any, idx: number) => (
-              <div
-                key={idx}
-                onClick={() => {
-                  if (item.statusKey) {
-                    navigate(`/hr/screeningportal?status=${item.statusKey}`);
-                  } else if (distributionTab === 'position' && item.label && item.label !== 'No Data') {
-                    navigate(`/hr/screeningportal?job=${encodeURIComponent(item.label)}`);
-                  } else if (item.label && item.label !== 'No Data') {
-                    navigate(`/hr/screeningportal?search=${encodeURIComponent(item.label)}`);
-                  } else {
-                    navigate('/hr/screeningportal');
-                  }
-                }}
-                className="p-3 rounded-xl bg-slate-50/50 hover:bg-slate-50 transition-all cursor-pointer group/row border border-slate-100 hover:border-slate-200"
-                title="Click to view applicants in screening portal"
+          <div className="px-5 sm:px-6 py-4">
+            <p className="text-xs font-medium text-slate-500">Average match score</p>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span
+                className={`text-xl font-bold tabular-nums tracking-tight ${
+                  averageScore >= 80
+                    ? 'text-emerald-700'
+                    : averageScore >= 60
+                      ? 'text-amber-700'
+                      : 'text-slate-950'
+                }`}
               >
-                <div className="flex justify-between items-start mb-1.5 gap-3">
-                  <div className="flex items-start gap-2 min-w-0">
-                    <div className="w-2.5 h-2.5 rounded-full shrink-0 mt-1" style={{ backgroundColor: item.color }} />
-                    <span className="text-xs sm:text-sm font-semibold text-slate-800 group-hover/row:text-[#D10043] transition-colors leading-snug break-words">
-                      {item.label}
-                    </span>
-                  </div>
-                  <span className="text-xs sm:text-sm font-semibold text-slate-900 shrink-0 whitespace-nowrap tabular-nums">
-                    {item.percentage} <span className="text-slate-500 font-medium">({item.value})</span>
-                  </span>
-                </div>
-                <div className="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-1000 ease-out"
-                    style={{ width: item.percentage, backgroundColor: item.color }}
-                  />
-                </div>
-              </div>
-            ))}
+                {totalBackendApps > 0 ? `${averageScore}%` : '—'}
+              </span>
+              <span className="text-xs text-slate-500 font-medium">
+                {totalBackendApps === 0
+                  ? 'No scores yet'
+                  : averageScore >= 80
+                    ? 'Strong fit'
+                    : averageScore >= 60
+                      ? 'Moderate fit'
+                      : 'Developing pool'}
+              </span>
+            </div>
+          </div>
+
+          <div className="px-5 sm:px-6 py-4">
+            <p className="text-xs font-medium text-slate-500">Strong matches (≥80%)</p>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="text-xl font-bold text-slate-950 tabular-nums tracking-tight">
+                {highMatchCandidates.length}
+              </span>
+              <span className="text-xs font-medium text-emerald-700 tabular-nums">
+                {highMatchPct}% of pool
+              </span>
+            </div>
+          </div>
+
+          <div className="px-5 sm:px-6 py-4">
+            <p className="text-xs font-medium text-slate-500">Active &amp; passed</p>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="text-xl font-bold text-slate-950 tabular-nums tracking-tight">
+                {activePipelineCount}
+              </span>
+              <span className="text-xs text-slate-500 font-medium tabular-nums">
+                {conversionRate}% passed
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 relative z-10">
-          <span className="font-medium leading-snug">Tap any category above to filter matching applicants in the Screening Portal</span>
+        {/* Distribution Workspace */}
+        <div className="p-5 sm:p-6">
+          {/* Distribution Sub-header & Segmented Dimension Switcher */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 mb-6">
+            <div className="min-w-0">
+              <h3 className="text-[15px] font-semibold tracking-tight text-slate-900 flex items-center gap-2 leading-snug">
+                <PieIcon size={16} className="text-[#D10043] shrink-0" />
+                <span>Application Distribution</span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                {distributionTab === 'position'
+                  ? 'Breakdown of submitted candidates by job role'
+                  : distributionTab === 'skills'
+                    ? 'Most common extracted skills across applicant profiles'
+                    : distributionTab === 'status'
+                      ? 'Current applicant counts across hiring pipeline stages'
+                      : 'Candidate volume grouped by hiring department'}
+              </p>
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="Distribution category"
+              className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/75 rounded-xl self-start md:self-auto"
+            >
+              {(
+                [
+                  { id: 'position', label: 'Position' },
+                  { id: 'department', label: 'Department' },
+                  { id: 'skills', label: 'Skills' },
+                  { id: 'status', label: 'Stage' },
+                ] as const
+              ).map((tab) => {
+                const isActive = distributionTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      setDistributionTab(tab.id);
+                      setHoveredDistKey(null);
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-[12.5px] transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30 ${
+                      isActive
+                        ? 'bg-white text-slate-950 font-semibold shadow-2xs ring-1 ring-slate-200/80'
+                        : 'text-slate-600 font-medium hover:text-slate-900 hover:bg-white/50'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Interactive SVG Donut + Click-to-Filter Breakdown Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-[232px_minmax(0,1fr)] gap-8 items-center">
+            {/* True Interactive SVG Donut Chart */}
+            <div className="flex flex-col items-center justify-center mx-auto lg:mx-0">
+              <div className="relative w-[216px] h-[216px] shrink-0">
+                <svg
+                  viewBox={`0 0 ${donutSize} ${donutSize}`}
+                  className="w-full h-full -rotate-90"
+                  role="img"
+                  aria-label={`Application distribution by ${distributionTab}`}
+                >
+                  {/* Base track */}
+                  <circle
+                    cx={donutCenter}
+                    cy={donutCenter}
+                    r={donutRadius}
+                    fill="none"
+                    stroke="#F1F5F9"
+                    strokeWidth="22"
+                  />
+
+                  {/* Interactive slices */}
+                  {donutSegments.map((seg) => {
+                    const segLength = seg.share * donutCircumference;
+                    const gap = donutSegments.length > 1 ? Math.min(2.4, segLength * 0.15) : 0;
+                    const dashLength = Math.max(0, segLength - gap);
+                    const dashOffset = -(cumulativeShare * donutCircumference);
+                    cumulativeShare += seg.share;
+
+                    const isHovered = hoveredDistKey === seg.label;
+                    const isDimmed = hoveredDistKey !== null && !isHovered;
+
+                    return (
+                      <circle
+                        key={seg.key}
+                        cx={donutCenter}
+                        cy={donutCenter}
+                        r={donutRadius}
+                        fill="none"
+                        stroke={seg.color}
+                        strokeWidth={isHovered ? 26 : 22}
+                        strokeDasharray={`${dashLength} ${donutCircumference}`}
+                        strokeDashoffset={dashOffset}
+                        strokeLinecap="butt"
+                        opacity={isDimmed ? 0.35 : 1}
+                        className="transition-all duration-200 cursor-pointer"
+                        onMouseEnter={() => setHoveredDistKey(seg.label)}
+                        onMouseLeave={() => setHoveredDistKey(null)}
+                        onClick={() => navigateForDistributionItem(seg)}
+                      />
+                    );
+                  })}
+                </svg>
+
+                {/* Center Metric Readout */}
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
+                  {hoveredDistItem ? (
+                    <>
+                      <span className="text-2xl font-bold text-slate-950 leading-none tabular-nums">
+                        {hoveredDistItem.percentage}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-700 mt-1.5 line-clamp-2 leading-snug max-w-[120px]">
+                        {hoveredDistItem.label}
+                      </span>
+                      <span className="text-[11px] font-medium text-slate-500 mt-0.5 tabular-nums">
+                        {hoveredDistItem.value} {hoveredDistItem.value === 1 ? 'applicant' : 'applicants'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-3xl font-bold text-slate-950 leading-none tabular-nums tracking-tight">
+                        {totalBackendApps}
+                      </span>
+                      <span className="text-xs font-medium text-slate-500 mt-1.5">
+                        Total applicants
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Clean 2-Column Distribution Breakdown List */}
+            {activeDistribution.length === 0 ? (
+              <div className="py-12 px-6 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/40">
+                <p className="text-sm font-medium text-slate-600">No distribution data available yet.</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  Metrics will populate automatically as applicants submit resumes.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[300px] overflow-y-auto pr-1">
+                {activeDistribution.slice(0, 24).map((item: any, idx: number) => {
+                  const isHovered = hoveredDistKey === item.label;
+                  const isDimmed = hoveredDistKey !== null && !isHovered;
+
+                  return (
+                    <button
+                      key={`${item.label}-${idx}`}
+                      type="button"
+                      onMouseEnter={() => setHoveredDistKey(item.label)}
+                      onMouseLeave={() => setHoveredDistKey(null)}
+                      onClick={() => navigateForDistributionItem(item)}
+                      className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer group/row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30 ${
+                        isHovered
+                          ? 'bg-white border-rose-200 shadow-xs'
+                          : 'bg-slate-50/60 hover:bg-white border-slate-200/70 hover:border-slate-300/90'
+                      } ${isDimmed ? 'opacity-65' : 'opacity-100'}`}
+                      title={`Filter Screening Portal by ${item.label}`}
+                    >
+                      <div className="flex items-center justify-between gap-3 mb-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: item.color }}
+                          />
+                          <span
+                            title={item.label}
+                            className="text-[13px] font-semibold text-slate-800 group-hover/row:text-[#D10043] transition-colors leading-snug truncate"
+                          >
+                            {item.label}
+                          </span>
+                        </div>
+                        <div className="flex items-baseline gap-1.5 shrink-0 whitespace-nowrap tabular-nums">
+                          <span className="text-[13px] font-bold text-slate-900">{item.value}</span>
+                          <span className="text-xs font-medium text-slate-500">({item.percentage})</span>
+                        </div>
+                      </div>
+                      <div className="w-full h-1.5 bg-slate-200/75 rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-700 ease-out"
+                          style={{ width: item.percentage, backgroundColor: item.color }}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+          <span className="font-medium">
+            Select any category or donut segment to filter matching applicants in the Screening Portal.
+          </span>
           <button
             type="button"
             onClick={() => navigate('/hr/screeningportal')}
-            className="text-[#D10043] font-semibold hover:underline flex items-center gap-1 shrink-0 cursor-pointer"
+            className="text-[#D10043] font-semibold hover:text-[#b00038] inline-flex items-center gap-1 shrink-0 cursor-pointer group"
           >
-            <span>View All Applicants</span>
-            <ChevronRight size={14} />
+            <span>View all applicants</span>
+            <ChevronRight size={14} className="transition-transform group-hover:translate-x-0.5" />
           </button>
         </div>
       </section>
 
-      {/* Row 4 (Solo Full-Width Row): Application Trends Chart Card */}
+      {/* ===================================================================== */}
+      {/* Row 4: Application Trends Chart Card                                  */}
+      {/* ===================================================================== */}
       <section
         aria-label="Application Trends"
-        className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] relative overflow-hidden group/container"
+        className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] relative"
       >
-        {/* Top Header & Interactive Controls */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-5 gap-4 relative z-20">
-          <div>
-            <div className="flex items-center gap-2.5 mb-1 flex-wrap">
-              <h3 className="text-base sm:text-lg font-semibold tracking-tight text-slate-900 leading-snug">
-                Application Trends
-              </h3>
-              <span className="bg-emerald-50 text-emerald-700 text-xs font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1.5 border border-emerald-200/80 shadow-xs uppercase tracking-wider whitespace-nowrap">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Live Sync
-              </span>
+        {/* Header & Non-Redundant Controls */}
+        <div className="px-5 sm:px-6 py-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100/90 flex items-center justify-center shrink-0 mt-0.5">
+              <BarChart3 size={18} />
             </div>
-            <p className="text-xs sm:text-sm text-slate-500 font-medium leading-snug">
-              Submission volume analysis • <span className="font-semibold text-slate-700">{startDateLabel} — {endDateLabel}</span>
-            </p>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h3 className="text-base sm:text-lg font-semibold tracking-tight text-slate-950 leading-snug">
+                  Application Trends
+                </h3>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50/90 text-emerald-700 border border-emerald-200/80 text-xs font-medium whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  Live
+                </span>
+              </div>
+              <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">
+                Daily submission volume from{' '}
+                <span className="font-semibold text-slate-700">
+                  {startDateLabel} – {endDateLabel}
+                </span>
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap justify-start lg:justify-end">
-            {/* Range Selector Buttons (7D, 14D, 30D) */}
-            <div className="inline-flex bg-slate-50 p-1 rounded-xl border border-slate-100">
-              {[
-                { id: '7D' as const, label: '7D', full: '7 Days' },
-                { id: '14D' as const, label: '14D', full: '14 Days' },
-                { id: '30D' as const, label: '30D', full: '30 Days' }
-              ].map(tab => (
-                <button
-                  key={tab.id}
-                  onClick={() => {
-                    setTimeRange(tab.id);
-                    setSelectedDay(null);
-                  }}
-                  className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs sm:text-xs font-semibold transition-all cursor-pointer ${timeRange === tab.id
-                      ? 'bg-slate-900 text-white shadow-xs'
-                      : 'text-slate-500 hover:text-slate-900 hover:bg-white/80'
+            {/* Time Range Segmented Control */}
+            <div
+              role="tablist"
+              aria-label="Application trends date range"
+              className="inline-flex items-center gap-0.5 p-1 bg-slate-100/90 border border-slate-200/75 rounded-xl"
+            >
+              {(
+                [
+                  { id: '7D', short: '7D', full: '7 Days' },
+                  { id: '14D', short: '14D', full: '14 Days' },
+                  { id: '30D', short: '30D', full: '30 Days' },
+                ] as const
+              ).map((tab) => {
+                const isActive = timeRange === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      setTimeRange(tab.id);
+                      setSelectedDay(null);
+                      setHoveredDay(null);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30 ${
+                      isActive
+                        ? 'bg-white text-slate-950 font-semibold shadow-2xs ring-1 ring-slate-200/80'
+                        : 'text-slate-600 font-medium hover:text-slate-900 hover:bg-white/50'
                     }`}
-                >
-                  <span className="sm:hidden">{tab.label}</span>
-                  <span className="hidden sm:inline">{tab.full}</span>
-                </button>
-              ))}
+                  >
+                    <span className="sm:hidden">{tab.short}</span>
+                    <span className="hidden sm:inline">{tab.full}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            {/* View Mode Toggle (Bar vs Area) */}
-            <div className="inline-flex bg-slate-50 p-1 rounded-xl border border-slate-100">
+            {/* Chart Mode Toggle (Bars vs Trend Line) */}
+            <div
+              role="group"
+              aria-label="Chart visualization mode"
+              className="inline-flex items-center gap-0.5 p-1 bg-slate-100/90 border border-slate-200/75 rounded-xl"
+            >
               <button
-                onClick={() => setChartView('bar')}
-                title="Bar Chart View"
-                className={`p-1.5 rounded-xl transition-all cursor-pointer ${chartView === 'bar'
-                    ? 'bg-white text-[#D10043] shadow-sm'
-                    : 'text-slate-400 hover:text-slate-800'
-                  }`}
+                type="button"
+                onClick={() => {
+                  setChartView('bar');
+                  setHoveredDay(null);
+                }}
+                aria-pressed={chartView === 'bar'}
+                title="Column bar chart"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30 ${
+                  chartView === 'bar'
+                    ? 'bg-white text-[#D10043] font-semibold shadow-2xs ring-1 ring-slate-200/80'
+                    : 'text-slate-600 font-medium hover:text-slate-900'
+                }`}
               >
-                <BarChart3 size={16} />
+                <BarChart3 size={14} />
+                <span className="hidden sm:inline">Bars</span>
               </button>
               <button
-                onClick={() => setChartView('area')}
-                title="Trend Curve View"
-                className={`p-1.5 rounded-xl transition-all cursor-pointer ${chartView === 'area'
-                    ? 'bg-white text-[#D10043] shadow-sm'
-                    : 'text-slate-400 hover:text-slate-800'
-                  }`}
+                type="button"
+                onClick={() => {
+                  setChartView('area');
+                  setHoveredDay(null);
+                }}
+                aria-pressed={chartView === 'area'}
+                title="Smooth trend curve"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30 ${
+                  chartView === 'area'
+                    ? 'bg-white text-[#D10043] font-semibold shadow-2xs ring-1 ring-slate-200/80'
+                    : 'text-slate-600 font-medium hover:text-slate-900'
+                }`}
               >
-                <Activity size={16} />
+                <Activity size={14} />
+                <span className="hidden sm:inline">Trend</span>
               </button>
             </div>
 
-            {/* Calendar Popover Button */}
-            <div className="relative" ref={calendarRef}>
-              <button
-                onClick={() => setIsCalendarOpen(!isCalendarOpen)}
-                className={`p-2.5 rounded-xl transition-all border shadow-xs flex items-center gap-2 cursor-pointer ${isCalendarOpen
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-white text-slate-600 border-slate-200/90 hover:bg-slate-50 hover:border-rose-200'
-                  }`}
-                title="Select Date Window"
-              >
-                <Calendar size={16} className={isCalendarOpen ? 'text-white' : 'text-slate-500'} />
-              </button>
+            {/* Direct Sync Button */}
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              title="Refresh trend data"
+              aria-label="Refresh trend data"
+              className="h-9 w-9 inline-flex items-center justify-center rounded-xl bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-950 border border-slate-200 hover:border-slate-300 shadow-2xs transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30"
+            >
+              <RefreshCw size={15} className={isRefreshing ? 'animate-spin text-[#D10043]' : ''} />
+            </button>
 
-              {isCalendarOpen && (
-                <div className="absolute right-0 top-full mt-2 w-64 bg-white border border-slate-100 rounded-xl shadow-lg p-4 z-40 animate-in fade-in zoom-in-95 duration-200">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-50 mb-3">
-                    <span className="text-xs font-semibold text-slate-900 uppercase tracking-wider">Date Window</span>
-                    <span className="text-xs font-semibold text-slate-400">{timeRange}</span>
-                  </div>
-                  <div className="space-y-1">
-                    {[
-                      { id: '7D' as const, label: 'Past 7 Days', desc: 'Detailed daily pulse' },
-                      { id: '14D' as const, label: 'Past 14 Days', desc: 'Bi-weekly trajectory' },
-                      { id: '30D' as const, label: 'Past 30 Days', desc: 'Monthly hiring cycle' }
-                    ].map(opt => (
-                      <button
-                        key={opt.id}
-                        onClick={() => {
-                          setTimeRange(opt.id);
-                          setIsCalendarOpen(false);
-                          setSelectedDay(null);
-                        }}
-                        className={`w-full text-left px-3 py-2.5 rounded-xl text-xs flex items-center justify-between transition-colors cursor-pointer ${timeRange === opt.id
-                            ? 'bg-red-50 text-[#D10043] font-semibold'
-                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                          }`}
-                      >
-                        <div>
-                          <div className="font-semibold">{opt.label}</div>
-                          <div className="text-xs text-slate-400">{opt.desc}</div>
-                        </div>
-                        {timeRange === opt.id && <Check size={14} className="text-[#D10043]" />}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* More Options Dropdown Button */}
+            {/* Compact Options Menu */}
             <div className="relative" ref={menuRef}>
               <button
-                onClick={() => setIsMenuOpen(!isMenuOpen)}
-                className={`p-2.5 rounded-xl transition-all border shadow-xs cursor-pointer ${isMenuOpen
+                type="button"
+                onClick={() => setIsMenuOpen((prev) => !prev)}
+                aria-expanded={isMenuOpen}
+                aria-label="Chart display options"
+                title="Chart options"
+                className={`h-9 w-9 inline-flex items-center justify-center rounded-xl border shadow-2xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30 ${
+                  isMenuOpen
                     ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-white text-slate-600 border-slate-200/90 hover:bg-slate-50 hover:border-rose-200'
-                  }`}
-                title="Chart Options"
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-950 hover:border-slate-300'
+                }`}
               >
                 <MoreHorizontal size={16} />
               </button>
 
               {isMenuOpen && (
-                <div className="absolute right-0 top-full mt-2 w-56 bg-white border border-slate-100 rounded-xl shadow-lg p-2 z-40 animate-in fade-in zoom-in-95 duration-200">
+                <div className="absolute right-0 top-full mt-2 w-56 bg-white border border-slate-200/90 rounded-xl shadow-lg p-1.5 z-40">
                   <button
-                    onClick={handleRefresh}
-                    disabled={isRefreshing}
-                    className="w-full text-left px-3 py-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center gap-2.5 transition-colors cursor-pointer"
-                  >
-                    <RefreshCw size={14} className={`text-slate-400 ${isRefreshing ? 'animate-spin text-[#D10043]' : ''}`} />
-                    <span>Sync Live Data</span>
-                  </button>
-
-                  <button
+                    type="button"
                     onClick={handleExport}
-                    className="w-full text-left px-3 py-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center gap-2.5 transition-colors cursor-pointer"
+                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-950 flex items-center gap-2.5 transition-colors cursor-pointer"
                   >
                     <Download size={14} className="text-slate-400" />
-                    <span>Export CSV Dataset</span>
+                    <span>Export trend CSV</span>
                   </button>
 
                   <div className="h-px bg-slate-100 my-1" />
 
                   <button
+                    type="button"
                     onClick={() => {
-                      setShowGrid(!showGrid);
+                      setShowGrid((prev) => !prev);
                       setIsMenuOpen(false);
                     }}
-                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center justify-between transition-colors cursor-pointer"
+                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-950 flex items-center justify-between transition-colors cursor-pointer"
                   >
                     <span className="flex items-center gap-2.5">
                       <Layers size={14} className="text-slate-400" />
                       Gridlines
                     </span>
-                    <span className="text-xs font-semibold text-slate-400 uppercase">{showGrid ? 'On' : 'Off'}</span>
+                    <span
+                      className={`text-[11px] font-semibold px-1.5 py-0.5 rounded ${
+                        showGrid ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      {showGrid ? 'On' : 'Off'}
+                    </span>
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => {
-                      setChartView(chartView === 'bar' ? 'area' : 'bar');
+                      setShowAverageLine((prev) => !prev);
                       setIsMenuOpen(false);
                     }}
-                    className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center gap-2.5 transition-colors cursor-pointer"
+                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-950 flex items-center justify-between transition-colors cursor-pointer"
                   >
-                    {chartView === 'bar' ? <Activity size={14} className="text-slate-400" /> : <BarChart3 size={14} className="text-slate-400" />}
-                    <span>Switch to {chartView === 'bar' ? 'Area Curve' : 'Bar Columns'}</span>
+                    <span className="flex items-center gap-2.5">
+                      <SlidersHorizontal size={14} className="text-slate-400" />
+                      Average line
+                    </span>
+                    <span
+                      className={`text-[11px] font-semibold px-1.5 py-0.5 rounded ${
+                        showAverageLine ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      {showAverageLine ? 'On' : 'Off'}
+                    </span>
                   </button>
                 </div>
               )}
@@ -911,471 +1372,605 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
           </div>
         </div>
 
-        {/* Detailed Metrics Overview Ribbon — 4 columns on desktop, zero truncation */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 p-4 sm:p-5 bg-slate-50 rounded-xl border border-slate-200/70 mb-6 sm:mb-8 relative z-10">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-rose-100/70 text-[#D10043] flex items-center justify-center shrink-0">
-              <Zap size={17} />
+        {/* Clean 4-Card Period KPI Summary Strip */}
+        <div className="px-5 sm:px-6 pt-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="rounded-xl bg-slate-50/75 border border-slate-200/75 px-4 py-3.5">
+              <p className="text-xs font-medium text-slate-500">Window total</p>
+              <div className="flex items-baseline gap-2 mt-1">
+                <span className="text-xl font-bold text-slate-950 tabular-nums tracking-tight">
+                  {totalAppsInPeriod}
+                </span>
+                <span className="text-xs text-slate-500 font-medium">
+                  in {numDays} days
+                </span>
+              </div>
             </div>
-            <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider leading-snug">Period Peak</p>
-              <p className="text-sm sm:text-base font-semibold text-slate-900 leading-snug mt-0.5 tabular-nums">
-                {maxApps} <span className="text-xs text-slate-500 font-semibold">{maxApps === 1 ? 'Application' : 'Applications'}</span>
-              </p>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-100/70 text-blue-600 flex items-center justify-center shrink-0">
-              <TrendingUp size={17} />
+            <div className="rounded-xl bg-slate-50/75 border border-slate-200/75 px-4 py-3.5">
+              <p className="text-xs font-medium text-slate-500">Daily average</p>
+              <div className="flex items-baseline gap-2 mt-1">
+                <span className="text-xl font-bold text-slate-950 tabular-nums tracking-tight">
+                  {dailyAverage}
+                </span>
+                <span className="text-xs text-slate-500 font-medium">
+                  {activeDaysCount} active {activeDaysCount === 1 ? 'day' : 'days'}
+                </span>
+              </div>
             </div>
-            <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider leading-snug">Daily Average</p>
-              <p className="text-sm sm:text-base font-semibold text-slate-900 leading-snug mt-0.5 tabular-nums">
-                {dailyAverage} <span className="text-xs text-slate-500 font-semibold">per day</span>
-              </p>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-100/70 text-purple-600 flex items-center justify-center shrink-0">
-              <Briefcase size={17} />
+            <div className="rounded-xl bg-slate-50/75 border border-slate-200/75 px-4 py-3.5">
+              <p className="text-xs font-medium text-slate-500">Peak volume</p>
+              <div className="flex items-baseline gap-2 mt-1">
+                <span className="text-xl font-bold text-[#D10043] tabular-nums tracking-tight">
+                  {maxApps}
+                </span>
+                <span className="text-xs text-slate-500 font-medium">
+                  {maxApps === 1 ? 'application' : 'applications'}
+                </span>
+              </div>
             </div>
-            <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider leading-snug">Window Total</p>
-              <p className="text-sm sm:text-base font-semibold text-slate-900 leading-snug mt-0.5 tabular-nums">
-                {totalAppsInPeriod} <span className="text-xs text-slate-500 font-semibold">Total</span>
-              </p>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-100/70 text-emerald-600 flex items-center justify-center shrink-0">
-              <Activity size={17} />
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider leading-snug">Best Day</p>
-              <p className="text-sm sm:text-base font-semibold text-slate-900 leading-snug mt-0.5">
-                {peakDay ? peakDay.date : 'No data yet'}
-              </p>
+            <div className="rounded-xl bg-slate-50/75 border border-slate-200/75 px-4 py-3.5">
+              <p className="text-xs font-medium text-slate-500">Peak date</p>
+              <div className="flex items-baseline gap-2 mt-1 min-w-0">
+                <span className="text-xl font-bold text-slate-950 tracking-tight truncate">
+                  {peakDay ? peakDay.date : '—'}
+                </span>
+                {peakDay && (
+                  <span className="text-xs text-slate-500 font-medium shrink-0">
+                    {peakDay.day}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Selected Day Inspector Ribbon (if user clicks a bar/point) */}
+        {/* Selected Day Inspector Banner */}
         {selectedDay && (
-          <div className="mb-6 p-4 rounded-xl bg-slate-900 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-2 duration-200 relative z-20">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-[#ff4d7d]">
-                <Calendar size={18} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-white">{selectedDay.fullDate || selectedDay.date}</span>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white/10 text-slate-300">
-                    {selectedDay.day}
-                  </span>
-                  {selectedDay.isPeak && (
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#D10043] text-white uppercase tracking-wider">
-                      Peak Day
-                    </span>
-                  )}
+          <div className="px-5 sm:px-6 pt-4">
+            <div className="p-4 rounded-xl bg-slate-900 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 border border-slate-800">
+              <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-rose-400 shrink-0">
+                  <Calendar size={18} />
                 </div>
-                <p className="text-xs text-slate-300 mt-0.5">
-                  <strong className="text-white font-semibold">{selectedDay.applications}</strong> application{selectedDay.applications === 1 ? '' : 's'} recorded ({selectedDay.percentageOfTotal}% of window)
-                </p>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-semibold text-white">
+                      {selectedDay.fullDate || selectedDay.date}
+                    </span>
+                    <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-white/10 text-slate-300">
+                      {selectedDay.day}
+                    </span>
+                    {selectedDay.isPeak && (
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#D10043] text-white">
+                        Peak day
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300 mt-1">
+                    <span>
+                      <strong className="text-white font-semibold tabular-nums">{selectedDay.applications}</strong>{' '}
+                      submission{selectedDay.applications === 1 ? '' : 's'} ({selectedDay.percentageOfTotal}% of window)
+                    </span>
+                    {selectedDay.applications > 0 && (
+                      <>
+                        <span className="text-slate-600" aria-hidden="true">•</span>
+                        <span className="text-amber-300 tabular-nums">
+                          {selectedDay.breakdown.pending} submitted
+                        </span>
+                        <span className="text-blue-300 tabular-nums">
+                          {selectedDay.breakdown.reviewed} in review
+                        </span>
+                        <span className="text-emerald-300 tabular-nums">
+                          {selectedDay.breakdown.accepted} passed
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
 
-            <div className="flex items-center gap-2 self-end sm:self-center">
-              <button
-                onClick={() => navigate('/hr/screeningportal')}
-                className="px-4 py-2 bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 shadow-sm shadow-rose-900/30 cursor-pointer"
-              >
-                <span>Filter Candidates</span>
-                <ChevronRight size={14} />
-              </button>
-              <button
-                onClick={() => setSelectedDay(null)}
-                className="p-2 bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white rounded-xl transition-colors cursor-pointer"
-                title="Dismiss"
-              >
-                <X size={14} />
-              </button>
+              <div className="flex items-center gap-2 self-end md:self-center shrink-0">
+                <button
+                  type="button"
+                  onClick={() => navigate('/hr/screeningportal')}
+                  className="h-9 px-3.5 bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>Open in Screening</span>
+                  <ChevronRight size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDay(null)}
+                  className="h-9 w-9 inline-flex items-center justify-center bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white rounded-lg transition-colors cursor-pointer"
+                  title="Dismiss day details"
+                  aria-label="Dismiss day details"
+                >
+                  <X size={15} />
+                </button>
+              </div>
             </div>
           </div>
         )}
 
-        {/* 2. Interactive Chart Canvas */}
-        <div className="overflow-x-auto scrollbar-hide pb-2 -mx-2 px-2 relative z-10">
+        {/* Interactive Chart Canvas */}
+        <div className="px-5 sm:px-6 pt-6 pb-5">
           {timeRange !== '7D' && (
-            <div className="sm:hidden flex items-center justify-between text-xs text-slate-500 font-semibold mb-1 px-1">
-              <span>Volume Trend ({timeRange})</span>
-              <span>Scroll chart →</span>
+            <div className="sm:hidden flex items-center justify-between text-xs text-slate-500 font-medium mb-2">
+              <span>Daily volume ({timeRange})</span>
+              <span>Scroll horizontally →</span>
             </div>
           )}
 
-          <div className={`${timeRange === '7D'
-              ? 'w-full min-w-0'
-              : timeRange === '14D'
-                ? 'min-w-[480px] sm:min-w-[600px]'
-                : 'min-w-[660px] sm:min-w-[820px]'
-            } h-[260px] sm:h-[300px] relative mt-2 sm:mt-4 flex`}>
+          <div className="overflow-x-auto pt-5 pb-1">
+            <div
+              className={`${
+                timeRange === '7D'
+                  ? 'w-full min-w-0'
+                  : timeRange === '14D'
+                    ? 'min-w-[560px]'
+                    : 'min-w-[780px]'
+              } flex`}
+            >
+              {/* Y-Axis Scale Column */}
+              <div className="w-10 pr-3 shrink-0 flex flex-col justify-between text-right text-[11px] font-semibold text-slate-400 tabular-nums h-[260px] select-none">
+                {yTicks.map((tick) => (
+                  <span key={tick} className="leading-none -translate-y-1 first:translate-y-0 last:translate-y-0">
+                    {tick}
+                  </span>
+                ))}
+              </div>
 
-            {/* Sticky Y-Axis Labels (Always pinned on left even when scrolling) */}
-            <div className="w-8 sm:w-10 h-full flex flex-col justify-between text-xs sm:text-xs text-slate-500 font-semibold tracking-widest py-1 pr-2 shrink-0 sticky left-0 bg-white/95 backdrop-blur-xs z-20 pb-9 border-r border-slate-100">
-              <span>{displayMax}</span>
-              <span>{label75}</span>
-              <span>{label50}</span>
-              <span>{label25}</span>
-              <span className="text-slate-300">0</span>
-            </div>
-
-            {/* Main Visual Chart Area */}
-            <div className="flex-1 h-full min-w-0 relative flex flex-col pl-2 sm:pl-3">
-              {/* Optional Gridlines */}
-              {showGrid && (
-                <div className="absolute inset-0 pb-9 flex flex-col justify-between w-full pointer-events-none">
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <div key={i} className="border-t border-slate-100 w-full h-px relative" />
-                  ))}
-                </div>
-              )}
-
-              {/* A. Bar Chart Visualization Mode */}
-              {chartView === 'bar' && (
-                <div className="w-full h-full flex flex-col justify-between relative">
-                  {/* Bars Container */}
-                  <div className="w-full flex-1 flex items-end justify-between relative px-1 pb-1 border-b border-slate-100">
-                    {chartData.map((item, index) => {
-                      const isSelected = selectedDay?.date === item.date;
-                      const isHovered = hoveredDay?.date === item.date;
-
-                      return (
+              {/* Plot Frame + X-Axis */}
+              <div className="flex-1 min-w-0 flex flex-col">
+                {/* Main Plot Surface (exact 260px height matching Y-axis) */}
+                <div className="relative h-[260px] w-full border-b border-slate-200/90">
+                  {/* Horizontal Gridlines */}
+                  {showGrid && (
+                    <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
+                      {yTicks.map((tick, idx) => (
                         <div
-                          key={index}
-                          className="flex flex-col items-center group h-full justify-end relative"
-                          style={{ width: `${Math.max(100 / chartData.length - (timeRange === '7D' ? 3 : 1.5), 2)}%` }}
-                          onMouseEnter={() => setHoveredDay(item)}
-                          onMouseLeave={() => setHoveredDay(null)}
-                          onClick={() => handleDayClick(item)}
-                        >
-                          {/* Detailed Tooltip on Hover */}
-                          <div
-                            className={`absolute -top-24 left-1/2 -translate-x-1/2 bg-slate-900 text-white p-3 rounded-xl transition-all duration-200 pointer-events-none shadow-lg z-30 min-w-[140px] ${isHovered ? 'opacity-100 -translate-y-2 scale-100' : 'opacity-0 scale-95 pointer-events-none'
-                              }`}
-                          >
-                            <div className="flex justify-between items-center mb-1">
-                              <span className="text-xs text-slate-400 font-semibold uppercase">{item.day}, {item.date}</span>
-                              <span className={`text-xs font-semibold px-1.5 py-0.5 rounded ${item.growth.startsWith('+') ? 'text-emerald-400 bg-emerald-500/20' : 'text-red-400 bg-red-500/20'
-                                }`}>
-                                {item.growth}
-                              </span>
-                            </div>
-                            <div className="text-sm font-semibold text-white">{item.applications} Applications</div>
-                            <div className="text-xs text-slate-400 mt-0.5 font-medium">
-                              {item.percentageOfTotal}% of window
-                            </div>
-                            <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-slate-900 rotate-45" />
-                          </div>
+                          key={tick}
+                          className={`w-full ${
+                            idx === yTicks.length - 1
+                              ? 'border-t border-transparent'
+                              : 'border-t border-dashed border-slate-200/75'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
 
-                          {/* Clickable Column Bar */}
-                          <div className="w-full flex flex-col items-center h-full justify-end cursor-pointer">
-                            {item.isPeak && (
-                              <div className="absolute top-0 flex flex-col items-center">
-                                <span className="text-xs font-semibold text-[#D10043] uppercase tracking-tighter bg-rose-50 px-1.5 py-0.5 rounded-full mb-1 border border-rose-100 shadow-2xs">
-                                  Peak
-                                </span>
-                                <div className="w-px h-full bg-gradient-to-b from-[#D10043] to-transparent border-dashed border-l border-rose-300 opacity-60" />
+                  {/* Daily Average Reference Line */}
+                  {showAverageLine && dailyAverageNum > 0 && (
+                    <div
+                      className="absolute inset-x-0 border-t border-dashed border-slate-400/70 pointer-events-none z-10 flex justify-end"
+                      style={{ bottom: `${avgLineBottomPct}%` }}
+                    >
+                      <span className="-translate-y-1/2 mr-1 px-2 py-0.5 rounded-md bg-white/95 border border-slate-200/90 text-[10.5px] font-semibold text-slate-600 tabular-nums shadow-2xs">
+                        Avg {dailyAverage}/day
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Mode A: Crisp Proportional Bar Chart */}
+                  {chartView === 'bar' && (
+                    <div
+                      className="absolute inset-0 grid items-end px-1 sm:px-2 z-20"
+                      style={{
+                        gridTemplateColumns: `repeat(${chartData.length}, minmax(0, 1fr))`,
+                        gap: timeRange === '30D' ? '4px' : timeRange === '14D' ? '8px' : '12px',
+                      }}
+                    >
+                      {chartData.map((item, idx) => {
+                        const isSelected = selectedDay?.date === item.date;
+                        const isHovered = hoveredDay?.date === item.date;
+                        const heightPct = yMax > 0 ? Math.min(100, (item.applications / yMax) * 100) : 0;
+                        const showValueLabel =
+                          item.applications > 0 &&
+                          (timeRange === '7D' ||
+                            timeRange === '14D' ||
+                            item.isPeak ||
+                            isHovered ||
+                            isSelected);
+
+                        const edgeAlign =
+                          idx === 0
+                            ? 'left-0 translate-x-0'
+                            : idx === chartData.length - 1
+                              ? 'right-0 translate-x-0'
+                              : 'left-1/2 -translate-x-1/2';
+
+                        const tooltipBelow = heightPct > 68;
+
+                        return (
+                          <div
+                            key={item.date}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`${item.fullDate}: ${item.applications} applications`}
+                            onMouseEnter={() => setHoveredDay(item)}
+                            onMouseLeave={() => setHoveredDay(null)}
+                            onFocus={() => setHoveredDay(item)}
+                            onBlur={() => setHoveredDay(null)}
+                            onClick={() => handleDayClick(item)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleDayClick(item);
+                              }
+                            }}
+                            className={`relative h-full flex flex-col justify-end items-center rounded-t-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30 ${
+                              isHovered ? 'bg-slate-100/55' : ''
+                            }`}
+                          >
+                            {/* Clamped Hover Tooltip (never clips outside chart frame) */}
+                            {isHovered && (
+                              <div
+                                className={`absolute ${edgeAlign} z-30 pointer-events-none w-max min-w-[164px] bg-slate-900 text-white px-3.5 py-2.5 rounded-xl shadow-lg border border-slate-800`}
+                                style={
+                                  tooltipBelow
+                                    ? { top: '10px' }
+                                    : { bottom: `calc(${Math.max(heightPct, 8)}% + 26px)` }
+                                }
+                              >
+                                <div className="flex items-center justify-between gap-3 mb-1">
+                                  <span className="text-[11px] font-semibold text-slate-300">
+                                    {item.day}, {item.date}
+                                  </span>
+                                  <span
+                                    className={`text-[11px] font-semibold px-1.5 py-0.5 rounded tabular-nums ${
+                                      item.growthTone === 'positive'
+                                        ? 'text-emerald-300 bg-emerald-500/20'
+                                        : item.growthTone === 'negative'
+                                          ? 'text-rose-300 bg-rose-500/20'
+                                          : 'text-slate-300 bg-white/10'
+                                    }`}
+                                  >
+                                    {item.growth}
+                                  </span>
+                                </div>
+                                <div className="text-sm font-bold text-white tabular-nums">
+                                  {item.applications}{' '}
+                                  <span className="font-medium text-slate-300 text-xs">
+                                    {item.applications === 1 ? 'application' : 'applications'}
+                                  </span>
+                                </div>
+                                <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+                                  {item.percentageOfTotal}% of {numDays}-day volume
+                                </div>
                               </div>
                             )}
 
-                            <div
-                              className={`w-full max-w-[28px] sm:max-w-[40px] rounded-t-[10px] sm:rounded-t-[14px] transition-all duration-500 ease-out relative ${isSelected
-                                  ? 'bg-gradient-to-t from-slate-900 to-slate-700 ring-4 ring-slate-300 shadow-sm'
-                                  : item.isPeak
-                                    ? 'bg-gradient-to-t from-[#D10043] to-[#ff4d7d] shadow-[0_4px_20px_rgba(214,0,65,0.25)]'
-                                    : 'bg-gradient-to-t from-slate-100 to-slate-200 group-hover:from-rose-100 group-hover:to-[#D10043] group-hover:shadow-[0_4px_20px_rgba(214,0,65,0.2)]'
+                            {/* Value Readout Label Above Non-Zero Bar (absolutely positioned so bar height stays 100% proportional) */}
+                            {showValueLabel && (
+                              <span
+                                style={{ bottom: `calc(${Math.max(heightPct, 2)}% + 6px)` }}
+                                className={`absolute left-1/2 -translate-x-1/2 pointer-events-none text-[11px] font-semibold tabular-nums leading-none select-none transition-colors ${
+                                  isSelected
+                                    ? 'text-slate-950'
+                                    : item.isPeak || isHovered
+                                      ? 'text-[#D10043]'
+                                      : 'text-slate-600'
                                 }`}
-                              style={{ height: item.height }}
-                            >
-                              {/* Glossy top cap */}
-                              <div className="absolute inset-x-0 top-0 h-1/3 bg-white/20 rounded-t-[10px] sm:rounded-t-[14px]" />
-                            </div>
+                              >
+                                {item.applications}
+                              </span>
+                            )}
+
+                            {/* Proportional Column Bar */}
+                            {item.applications > 0 ? (
+                              <div
+                                className={`w-full rounded-t-md transition-all duration-300 ${
+                                  timeRange === '7D'
+                                    ? 'max-w-[40px]'
+                                    : timeRange === '14D'
+                                      ? 'max-w-[26px]'
+                                      : 'max-w-[14px]'
+                                } ${
+                                  isSelected
+                                    ? 'bg-slate-900 ring-2 ring-slate-900/20'
+                                    : item.isPeak
+                                      ? 'bg-[#D10043]'
+                                      : isHovered
+                                        ? 'bg-[#D10043]'
+                                        : 'bg-rose-300/90'
+                                }`}
+                                style={{ height: `${Math.max(heightPct, 2)}%` }}
+                              />
+                            ) : (
+                              <div
+                                className={`w-full h-[3px] rounded-full transition-colors ${
+                                  timeRange === '7D'
+                                    ? 'max-w-[40px]'
+                                    : timeRange === '14D'
+                                      ? 'max-w-[26px]'
+                                      : 'max-w-[14px]'
+                                } ${isSelected ? 'bg-slate-900' : isHovered ? 'bg-slate-400' : 'bg-slate-200/90'}`}
+                              />
+                            )}
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        );
+                      })}
+                    </div>
+                  )}
 
-                  {/* Dedicated X-Axis Date / Day Labels in Document Flow */}
-                  <div className="h-9 w-full flex items-center justify-between px-1 pt-1 shrink-0">
-                    {chartData.map((item, index) => {
-                      const isSelected = selectedDay?.date === item.date;
-                      const showLabel =
-                        timeRange === '7D' ||
-                        (timeRange === '14D' && (index % 2 === 0 || index === chartData.length - 1)) ||
-                        (timeRange === '30D' && (index % 5 === 0 || index === chartData.length - 1));
+                  {/* Mode B: Monotone Area / Line Chart with Non-Distorted Circular Markers */}
+                  {chartView === 'area' && (
+                    <div className="absolute inset-0 z-20">
+                      <svg
+                        viewBox="0 0 1000 240"
+                        preserveAspectRatio="none"
+                        className="w-full h-full overflow-visible pointer-events-none"
+                      >
+                        <defs>
+                          <linearGradient id="mariwasaTrendAreaFill" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#D10043" stopOpacity="0.20" />
+                            <stop offset="100%" stopColor="#D10043" stopOpacity="0.01" />
+                          </linearGradient>
+                        </defs>
 
-                      return (
-                        <div
-                          key={index}
-                          onClick={() => handleDayClick(item)}
-                          className={`flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${showLabel ? 'visible' : 'invisible'
-                            }`}
-                          style={{ width: `${Math.max(100 / chartData.length - (timeRange === '7D' ? 3 : 1.5), 2)}%` }}
-                        >
-                          <span className={`text-xs sm:text-xs font-semibold tracking-tight leading-none ${isSelected ? 'text-[#D10043]' : 'text-slate-900 group-hover:text-[#D10043]'
-                            }`}>
-                            {item.day}
-                          </span>
-                          <span className="text-xs sm:text-xs text-slate-500 font-semibold leading-none mt-0.5 whitespace-nowrap">
-                            {item.date.split(' ')[1] || item.date}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+                        {areaGeometry.area && (
+                          <path d={areaGeometry.area} fill="url(#mariwasaTrendAreaFill)" />
+                        )}
 
-              {/* B. Area / Line Curve Visualization Mode */}
-              {chartView === 'area' && (
-                <div className="w-full h-full flex flex-col justify-between relative">
-                  {/* Curve Drawing Area */}
-                  <div className="w-full flex-1 relative border-b border-slate-100 pb-1">
-                    <svg viewBox="0 0 800 240" preserveAspectRatio="none" className="w-full h-full overflow-visible">
-                      <defs>
-                        <linearGradient id="trendGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#D10043" stopOpacity="0.35" />
-                          <stop offset="100%" stopColor="#D10043" stopOpacity="0.0" />
-                        </linearGradient>
-                      </defs>
+                        {areaGeometry.path && (
+                          <path
+                            d={areaGeometry.path}
+                            fill="none"
+                            stroke="#D10043"
+                            strokeWidth="2.5"
+                            vectorEffect="non-scaling-stroke"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        )}
+                      </svg>
 
-                      {/* Gradient Area Fill */}
-                      <path d={areaSvgData.area} fill="url(#trendGradient)" />
-
-                      {/* Main Stroke Curve */}
-                      <path
-                        d={areaSvgData.path}
-                        fill="none"
-                        stroke="#D10043"
-                        strokeWidth="3.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-
-                      {/* Vertical Guideline on Hover */}
+                      {/* Vertical Hover Crosshair */}
                       {hoveredAreaPt && (
-                        <line
-                          x1={hoveredAreaPt.x}
-                          y1={0}
-                          x2={hoveredAreaPt.x}
-                          y2={240}
-                          stroke="#D10043"
-                          strokeWidth="1.5"
-                          strokeDasharray="4 4"
-                          strokeOpacity="0.45"
-                          className="pointer-events-none"
+                        <div
+                          className="absolute top-0 bottom-0 border-l border-dashed border-[#D10043]/50 pointer-events-none"
+                          style={{ left: `${hoveredAreaPt.xPct}%` }}
                         />
                       )}
 
-                      {/* Nodes on each day */}
-                      {areaSvgData.points.map((pt: any, idx: number) => {
+                      {/* Perfectly Circular HTML Data Point Markers (zero SVG aspect distortion) */}
+                      {areaGeometry.points.map((pt) => {
                         const isSelected = selectedDay?.date === pt.data.date;
                         const isHovered = hoveredDay?.date === pt.data.date;
                         const isPeak = pt.data.isPeak;
+                        const showDot =
+                          timeRange === '7D' ||
+                          timeRange === '14D' ||
+                          isPeak ||
+                          isHovered ||
+                          isSelected ||
+                          pt.data.applications > 0;
+
+                        if (!showDot) return null;
 
                         return (
-                          <g
-                            key={idx}
-                            className="cursor-pointer"
-                            onMouseEnter={() => setHoveredDay(pt.data)}
-                            onMouseLeave={() => setHoveredDay(null)}
-                            onClick={() => handleDayClick(pt.data)}
+                          <div
+                            key={`dot-${pt.data.date}`}
+                            className="absolute pointer-events-none -translate-x-1/2 -translate-y-1/2 transition-transform duration-150"
+                            style={{ left: `${pt.xPct}%`, top: `${pt.yPct}%` }}
                           >
-                            {/* 1. Invisible wide hit area (radius 22) - static anchor prevents flicker & mouse jitter */}
-                            <circle
-                              cx={pt.x}
-                              cy={pt.y}
-                              r={22}
-                              fill="transparent"
-                              className="cursor-pointer"
-                            />
-
-                            {/* 2. Soft halo ring for hovered / selected state */}
                             {(isHovered || isSelected) && (
-                              <circle
-                                cx={pt.x}
-                                cy={pt.y}
-                                r={isSelected ? 14 : 11}
-                                fill="#D10043"
-                                fillOpacity={isSelected ? 0.35 : 0.2}
-                                className="pointer-events-none transition-all duration-200"
-                              />
+                              <span className="absolute inset-0 -m-1.5 rounded-full bg-[#D10043]/20" />
                             )}
-
-                            {/* 3. Visual Node Dot - controlled via SVG radius, no CSS scale jitter */}
-                            <circle
-                              cx={pt.x}
-                              cy={pt.y}
-                              r={isSelected ? 7.5 : isHovered ? 6.5 : isPeak ? 6 : 4.5}
-                              fill={isHovered || isPeak ? '#D10043' : '#ffffff'}
-                              stroke={isHovered || isPeak ? '#ffffff' : '#D10043'}
-                              strokeWidth={isHovered || isSelected ? 3 : 2}
-                              className="pointer-events-none transition-all duration-150"
+                            <span
+                              className={`block rounded-full border-2 transition-all ${
+                                isSelected
+                                  ? 'w-3.5 h-3.5 bg-slate-900 border-white shadow-sm'
+                                  : isHovered
+                                    ? 'w-3 h-3 bg-[#D10043] border-white shadow-sm'
+                                    : isPeak
+                                      ? 'w-2.5 h-2.5 bg-[#D10043] border-white shadow-2xs'
+                                      : 'w-2 h-2 bg-white border-[#D10043]'
+                              }`}
                             />
-                          </g>
+                          </div>
                         );
                       })}
-                    </svg>
 
-                    {/* Floating Detailed Tooltip on Hover in Area Mode */}
-                    {hoveredAreaPt && (
+                      {/* Full-Height Interactive Vertical Hit Lanes */}
                       <div
-                        className="absolute pointer-events-none z-30 transition-all duration-150 ease-out"
-                        style={{
-                          left: `${(hoveredAreaPt.x / 800) * 100}%`,
-                          top: `${(hoveredAreaPt.y / 240) * 100}%`,
-                          transform: `translate(${(hoveredAreaPt.x / 800) < 0.12 ? '0%' : (hoveredAreaPt.x / 800) > 0.88 ? '-100%' : '-50%'
-                            }, ${hoveredAreaPt.y < 70 ? '16px' : 'calc(-100% - 14px)'})`
-                        }}
+                        className="absolute inset-0 grid"
+                        style={{ gridTemplateColumns: `repeat(${chartData.length}, minmax(0, 1fr))` }}
                       >
-                        <div className="bg-slate-900 text-white p-3 rounded-xl shadow-lg min-w-[140px] relative">
-                          <div className="flex justify-between items-center gap-2 mb-1">
-                            <span className="text-xs text-slate-400 font-semibold uppercase whitespace-nowrap">
-                              {hoveredAreaPt.data.day}, {hoveredAreaPt.data.date}
-                            </span>
-                            <span className={`text-xs font-semibold px-1.5 py-0.5 rounded ${hoveredAreaPt.data.growth.startsWith('+') ? 'text-emerald-400 bg-emerald-500/20' : 'text-red-400 bg-red-500/20'
-                              }`}>
-                              {hoveredAreaPt.data.growth}
-                            </span>
-                          </div>
-                          <div className="text-sm font-semibold text-white">{hoveredAreaPt.data.applications} Applications</div>
-                          <div className="text-xs text-slate-400 mt-0.5 font-medium">
-                            {hoveredAreaPt.data.percentageOfTotal}% of window
-                          </div>
-                          {/* Tooltip triangle arrow */}
-                          <div
-                            className={`absolute w-3 h-3 bg-slate-900 ${hoveredAreaPt.y < 70 ? '-top-1.5' : '-bottom-1.5'
-                              }`}
-                            style={{
-                              left: (hoveredAreaPt.x / 800) < 0.12 ? '20px' : (hoveredAreaPt.x / 800) > 0.88 ? 'calc(100% - 20px)' : '50%',
-                              transform: 'translateX(-50%) rotate(45deg)'
-                            }}
+                        {chartData.map((item) => (
+                          <button
+                            key={`hit-${item.date}`}
+                            type="button"
+                            aria-label={`${item.fullDate}: ${item.applications} applications`}
+                            onMouseEnter={() => setHoveredDay(item)}
+                            onMouseLeave={() => setHoveredDay(null)}
+                            onFocus={() => setHoveredDay(item)}
+                            onBlur={() => setHoveredDay(null)}
+                            onClick={() => handleDayClick(item)}
+                            className="h-full w-full bg-transparent cursor-pointer focus-visible:outline-none"
                           />
-                        </div>
+                        ))}
                       </div>
-                    )}
-                  </div>
 
-                  {/* Dedicated X-Axis Labels beneath area curve */}
-                  <div className="h-9 w-full flex items-center justify-between px-1 pt-1 shrink-0">
-                    {chartData.map((item, idx) => {
-                      const isSelected = selectedDay?.date === item.date;
-                      const isHovered = hoveredDay?.date === item.date;
-                      const showLabel =
-                        timeRange === '7D' ||
-                        (timeRange === '14D' && (idx % 2 === 0 || idx === chartData.length - 1)) ||
-                        (timeRange === '30D' && (idx % 5 === 0 || idx === chartData.length - 1));
-
-                      return (
+                      {/* Smart Clamped Tooltip in Area Mode */}
+                      {hoveredAreaPt && (
                         <div
-                          key={idx}
-                          onClick={() => handleDayClick(item)}
-                          onMouseEnter={() => setHoveredDay(item)}
-                          onMouseLeave={() => setHoveredDay(null)}
-                          className={`flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${showLabel ? 'visible' : 'invisible'
-                            }`}
+                          className="absolute pointer-events-none z-30 transition-all duration-150 ease-out"
+                          style={{
+                            left: `${hoveredAreaPt.xPct}%`,
+                            top: `${hoveredAreaPt.yPct}%`,
+                            transform: `translate(${
+                              hoveredAreaPt.xPct < 14
+                                ? '0%'
+                                : hoveredAreaPt.xPct > 86
+                                  ? '-100%'
+                                  : '-50%'
+                            }, ${hoveredAreaPt.yPct < 36 ? '16px' : 'calc(-100% - 14px)'})`,
+                          }}
                         >
-                          <span className={`text-xs sm:text-xs font-semibold leading-none ${isSelected || isHovered ? 'text-[#D10043]' : 'text-slate-900 hover:text-[#D10043]'
-                            }`}>
-                            {item.day}
-                          </span>
-                          <span className="text-xs sm:text-xs text-slate-500 font-semibold leading-none mt-0.5 whitespace-nowrap">
-                            {item.date.split(' ')[1] || item.date}
-                          </span>
+                          <div className="bg-slate-900 text-white px-3.5 py-2.5 rounded-xl shadow-lg border border-slate-800 min-w-[164px]">
+                            <div className="flex items-center justify-between gap-3 mb-1">
+                              <span className="text-[11px] font-semibold text-slate-300 whitespace-nowrap">
+                                {hoveredAreaPt.data.day}, {hoveredAreaPt.data.date}
+                              </span>
+                              <span
+                                className={`text-[11px] font-semibold px-1.5 py-0.5 rounded tabular-nums ${
+                                  hoveredAreaPt.data.growthTone === 'positive'
+                                    ? 'text-emerald-300 bg-emerald-500/20'
+                                    : hoveredAreaPt.data.growthTone === 'negative'
+                                      ? 'text-rose-300 bg-rose-500/20'
+                                      : 'text-slate-300 bg-white/10'
+                                }`}
+                              >
+                                {hoveredAreaPt.data.growth}
+                              </span>
+                            </div>
+                            <div className="text-sm font-bold text-white tabular-nums">
+                              {hoveredAreaPt.data.applications}{' '}
+                              <span className="font-medium text-slate-300 text-xs">
+                                {hoveredAreaPt.data.applications === 1 ? 'application' : 'applications'}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+                              {hoveredAreaPt.data.percentageOfTotal}% of {numDays}-day volume
+                            </div>
+                          </div>
                         </div>
-                      );
-                    })}
-                  </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-              )}
+
+                {/* Aligned X-Axis Date Labels */}
+                <div
+                  className={`grid pt-3 ${chartView === 'bar' ? 'px-1 sm:px-2' : ''}`}
+                  style={{
+                    gridTemplateColumns: `repeat(${chartData.length}, minmax(0, 1fr))`,
+                    gap: chartView === 'bar' ? (timeRange === '30D' ? '4px' : timeRange === '14D' ? '8px' : '12px') : '0px',
+                  }}
+                >
+                  {chartData.map((item, idx) => {
+                    const isSelected = selectedDay?.date === item.date;
+                    const isHovered = hoveredDay?.date === item.date;
+                    const showLabel =
+                      timeRange === '7D' ||
+                      (timeRange === '14D' && (idx % 2 === 0 || idx === chartData.length - 1)) ||
+                      (timeRange === '30D' && (idx % 5 === 0 || idx === chartData.length - 1));
+
+                    return (
+                      <button
+                        key={`x-${item.date}`}
+                        type="button"
+                        onClick={() => handleDayClick(item)}
+                        onMouseEnter={() => setHoveredDay(item)}
+                        onMouseLeave={() => setHoveredDay(null)}
+                        className={`flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${
+                          showLabel || isSelected || isHovered ? 'visible' : 'invisible'
+                        }`}
+                      >
+                        <span
+                          className={`text-[11.5px] leading-tight whitespace-nowrap ${
+                            isSelected || isHovered
+                              ? 'text-[#D10043] font-semibold'
+                              : 'text-slate-700 font-medium'
+                          }`}
+                        >
+                          {timeRange === '7D' ? item.day : item.date}
+                        </span>
+                        {timeRange === '7D' && (
+                          <span className="text-[11px] text-slate-400 font-medium leading-tight mt-0.5 whitespace-nowrap tabular-nums">
+                            {item.date}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Footer Meta Details */}
-        <div className="mt-6 sm:mt-8 flex flex-wrap items-center justify-between gap-3 pt-4 sm:pt-6 border-t border-slate-100 relative z-10 text-xs">
-          <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-gradient-to-br from-rose-400 to-[#D10043]" />
-              <span className="text-slate-600 font-semibold text-xs">Submissions</span>
-            </div>
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-slate-900" />
-              <span className="text-slate-500 font-semibold text-xs">Selected Day</span>
-            </div>
+        {/* Clean Chart Legend Footer */}
+        <div className="px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 rounded-b-2xl">
+          <div className="flex items-center gap-4 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
+              <span className="w-2.5 h-2.5 rounded-xs bg-rose-300/90" />
+              Daily volume
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#D10043]" />
+              Peak day
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
+              <span className="w-2.5 h-2.5 rounded-xs bg-slate-900" />
+              Selected
+            </span>
           </div>
 
-          <div className="flex items-center gap-1.5 text-slate-500 font-semibold text-xs">
-            <Calendar size={13} className="text-slate-500" />
-            <span>Updated: Live sync</span>
-          </div>
+          <span className="text-slate-500 font-medium">
+            Click any {chartView === 'bar' ? 'bar' : 'date'} to inspect daily stage breakdown
+          </span>
         </div>
       </section>
 
-      {/* Row 5 (Solo Full-Width Row): Fast-Track Top Matches / Dynamic Hiring Intelligence */}
+      {/* ===================================================================== */}
+      {/* Row 5: Actionable Hiring Intelligence / Priority Queue                */}
+      {/* ===================================================================== */}
       <section
         aria-label={recommendation.title}
-        className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.04)] relative overflow-hidden"
+        className="bg-white border border-slate-200/85 rounded-2xl p-5 sm:p-6 text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          {/* Left: Badge, Title, and Readable Insight Narrative */}
+          {/* Left: Context & Narrative */}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-3 mb-3 flex-wrap">
-              <div className="bg-rose-50 border border-rose-100 w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100/90 flex items-center justify-center shrink-0">
                 <Sparkles size={18} className="text-[#D10043]" />
               </div>
-              <span className="text-xs font-semibold uppercase tracking-wider px-3 py-1 rounded-full bg-rose-50 text-[#D10043] border border-rose-100 whitespace-nowrap">
+              <span className="text-xs font-semibold px-3 py-1 rounded-full bg-rose-50 text-[#D10043] border border-rose-200/70 whitespace-nowrap">
                 {recommendation.badge}
               </span>
             </div>
 
-            <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-900 mb-2 leading-snug">
+            <h3 className="text-base sm:text-lg font-semibold tracking-tight text-slate-950 mb-1.5 leading-snug">
               {recommendation.title}
             </h3>
 
-            <p className="text-slate-600 text-xs sm:text-sm font-medium leading-relaxed max-w-3xl">
+            <p className="text-slate-600 text-[13.5px] leading-relaxed max-w-3xl">
               {recommendation.description}
             </p>
           </div>
 
-          {/* Right: Readable KPI Chips + Full-Label Action CTA */}
-          <div className="flex flex-col gap-3.5 lg:w-[440px] shrink-0">
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-center">
-                <span className="text-xs uppercase font-semibold tracking-wider text-slate-500 block mb-1 leading-snug">
-                  Queue
+          {/* Right: Balanced KPI Cards + Primary CTA */}
+          <div className="flex flex-col gap-3.5 lg:w-[420px] shrink-0">
+            <div className="grid grid-cols-3 gap-3">
+              <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl px-3 py-3 text-center">
+                <span className="text-xs font-medium text-slate-500 block mb-1">
+                  Pending
                 </span>
-                <span className="text-base sm:text-lg font-bold text-slate-900 tabular-nums">
+                <span className="text-lg font-bold text-slate-950 tabular-nums">
                   {pendingCount}
                 </span>
               </div>
-              <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-center">
-                <span className="text-xs uppercase font-semibold tracking-wider text-slate-500 block mb-1 leading-snug">
-                  Avg Score
+              <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl px-3 py-3 text-center">
+                <span className="text-xs font-medium text-slate-500 block mb-1">
+                  Avg score
                 </span>
-                <span className="text-base sm:text-lg font-bold text-slate-900 tabular-nums">
-                  {totalBackendApps > 0 ? `${averageScore}%` : 'N/A'}
+                <span className="text-lg font-bold text-slate-950 tabular-nums">
+                  {totalBackendApps > 0 ? `${averageScore}%` : '—'}
                 </span>
               </div>
-              <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-center">
-                <span className="text-xs uppercase font-semibold tracking-wider text-slate-500 block mb-1 leading-snug">
-                  Top Match
+              <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl px-3 py-3 text-center">
+                <span className="text-xs font-medium text-slate-500 block mb-1">
+                  Top match
                 </span>
-                <span className="text-base sm:text-lg font-bold text-slate-900 tabular-nums">
-                  {topMatchScore > 0 ? `${topMatchScore}%` : 'N/A'}
+                <span className="text-lg font-bold text-slate-950 tabular-nums">
+                  {topMatchScore > 0 ? `${topMatchScore}%` : '—'}
                 </span>
               </div>
             </div>
@@ -1383,37 +1978,44 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
             <button
               type="button"
               onClick={() => navigate(recommendation.targetUrl)}
-              className="w-full bg-[#D10043] hover:bg-[#b00038] text-white py-3 px-5 rounded-xl font-semibold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 transition-all active:scale-95 group text-center leading-snug cursor-pointer shadow-xs"
+              className="w-full h-10 bg-[#D10043] hover:bg-[#b00038] text-white px-5 rounded-xl font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition-colors group cursor-pointer shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/40"
             >
               <span>{recommendation.buttonLabel}</span>
-              <ChevronRight size={16} className="group-hover:translate-x-1 transition-transform shrink-0" />
+              <ChevronRight size={15} className="group-hover:translate-x-0.5 transition-transform shrink-0" />
             </button>
           </div>
         </div>
       </section>
 
-      {/* Row 6 (Single Shared Row): Applicants per Position & Skills Distribution side-by-side */}
+      {/* ===================================================================== */}
+      {/* Row 6: Position & Skills Breakdowns Side-by-Side                      */}
+      {/* ===================================================================== */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         <MetricBreakdownCard
           testId="applicants-per-position-card"
-          icon={<Briefcase size={17} className="text-[#D10043] shrink-0" />}
+          icon={<Briefcase size={16} className="text-[#D10043]" />}
+          iconContainerClassName="bg-rose-50 border-rose-100/90"
           title="Applicants per Position"
           subtitle={
             <>
-              {totalBackendApps} total applications • Overall Average Score:{' '}
-              <strong className="text-slate-900">{averageScore}%</strong>
+              {totalBackendApps} total applications · Average match:{' '}
+              <strong className="text-slate-900 font-semibold">{averageScore}%</strong>
             </>
           }
-          badgeText={`${positionData.length} Roles`}
+          badgeText={`${positionData.length} ${positionData.length === 1 ? 'role' : 'roles'}`}
           badgeClassName="bg-rose-50 text-[#D10043] border-rose-100"
           emptyText="No position application data yet."
           items={positionData}
+          initialLimit={12}
+          onItemClick={(pos) =>
+            navigate(`/hr/screeningportal?job=${encodeURIComponent(pos.label)}`)
+          }
           renderValue={(pos) => (
             <>
-              {pos.value} applicant{pos.value === 1 ? '' : 's'}{' '}
-              <span className="text-slate-500 font-semibold">
+              {pos.value} {pos.value === 1 ? 'applicant' : 'applicants'}{' '}
+              <span className="text-slate-500 font-medium">
                 ({pos.percentage}
-                {pos.avg_score !== undefined ? ` • Avg ${pos.avg_score}%` : ''})
+                {pos.avg_score !== undefined ? ` · Avg ${pos.avg_score}%` : ''})
               </span>
             </>
           )}
@@ -1421,17 +2023,22 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
 
         <MetricBreakdownCard
           testId="skills-distribution-card"
-          icon={<Layers size={17} className="text-blue-600 shrink-0" />}
+          icon={<Layers size={16} className="text-blue-600" />}
+          iconContainerClassName="bg-blue-50 border-blue-100/90"
           title="Skills Distribution"
-          subtitle={`Applicant count per extracted competency across ${totalBackendApps} submissions`}
-          badgeText={`${skillsData.length} Skills`}
+          subtitle={`Top extracted competencies across ${totalBackendApps} submissions`}
+          badgeText={`${skillsData.length} ${skillsData.length === 1 ? 'skill' : 'skills'}`}
           badgeClassName="bg-blue-50 text-blue-700 border-blue-100"
           emptyText="No extracted skill records yet."
           items={skillsData}
-          initialLimit={25}
+          initialLimit={12}
+          onItemClick={(skill) =>
+            navigate(`/hr/screeningportal?search=${encodeURIComponent(skill.label)}`)
+          }
           renderValue={(skill) => (
             <>
-              {skill.value} <span className="text-slate-500 font-semibold">({skill.percentage})</span>
+              {skill.value}{' '}
+              <span className="text-slate-500 font-medium">({skill.percentage})</span>
             </>
           )}
         />
