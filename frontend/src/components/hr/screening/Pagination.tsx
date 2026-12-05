@@ -14,15 +14,17 @@ const Pagination: React.FC<PaginationProps> = ({
   totalItems,
   itemsPerPage,
   onPageChange,
-  onItemsPerPageChange
+  onItemsPerPageChange,
 }) => {
   if (totalItems === 0) return null;
 
   const totalPages = itemsPerPage === 'all' ? 1 : Math.ceil(totalItems / itemsPerPage);
   const startItem = itemsPerPage === 'all' ? 1 : (currentPage - 1) * itemsPerPage + 1;
-  const endItem = itemsPerPage === 'all' ? totalItems : Math.min(currentPage * (itemsPerPage as number), totalItems);
+  const endItem =
+    itemsPerPage === 'all'
+      ? totalItems
+      : Math.min(currentPage * (itemsPerPage as number), totalItems);
 
-  // Generate page numbers
   const getPageNumbers = (): (number | string)[] => {
     if (totalPages <= 7) {
       return Array.from({ length: totalPages }, (_, i) => i + 1);
@@ -40,22 +42,33 @@ const Pagination: React.FC<PaginationProps> = ({
   };
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 mt-6 sm:mt-8 pt-4 sm:pt-6 border-t border-slate-200/80 text-xs text-slate-500 font-medium">
-
-      {/* Left: Summary and Page Size */}
-      <div className="flex items-center justify-between sm:justify-start gap-2.5 sm:gap-3 w-full sm:w-auto">
+    <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] px-5 py-3.5 mt-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 font-medium">
+      {/* Left: Summary & Page Size */}
+      <div className="flex items-center justify-between sm:justify-start gap-3 w-full sm:w-auto">
         <span>
-          Showing <span className="font-semibold text-slate-900">{startItem}</span>–<span className="font-semibold text-slate-900">{endItem}</span> of <span className="font-semibold text-slate-900">{totalItems}</span>
+          Showing{' '}
+          <strong className="font-semibold text-slate-900 tabular-nums">
+            {startItem}–{endItem}
+          </strong>{' '}
+          of <strong className="font-semibold text-slate-900 tabular-nums">{totalItems}</strong>{' '}
+          {totalItems === 1 ? 'candidate' : 'candidates'}
         </span>
 
         <span className="text-slate-300 hidden sm:inline">•</span>
 
-        <div className="flex items-center gap-1.5">
-          <span className="text-slate-400">Rows:</span>
+        <div className="flex items-center gap-2">
+          <label htmlFor="screening-page-size" className="text-slate-500">
+            Per page:
+          </label>
           <select
+            id="screening-page-size"
             value={itemsPerPage}
-            onChange={(e) => onItemsPerPageChange(e.target.value === 'all' ? 'all' : parseInt(e.target.value, 10))}
-            className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 cursor-pointer"
+            onChange={(e) =>
+              onItemsPerPageChange(
+                e.target.value === 'all' ? 'all' : parseInt(e.target.value, 10)
+              )
+            }
+            className="h-8 bg-slate-50 border border-slate-200 rounded-lg px-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#D10043] cursor-pointer"
           >
             <option value={5}>5</option>
             <option value={10}>10</option>
@@ -68,22 +81,26 @@ const Pagination: React.FC<PaginationProps> = ({
 
       {/* Right: Page Buttons */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-center w-full sm:w-auto gap-1">
+        <div className="flex items-center justify-center w-full sm:w-auto gap-1.5">
           <button
             type="button"
             onClick={() => onPageChange(currentPage - 1)}
             disabled={currentPage === 1}
-            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
             title="Previous page"
           >
-            <ChevronLeft size={16} />
+            <ChevronLeft size={14} />
+            <span>Prev</span>
           </button>
 
-          {/* Desktop full numbered page list */}
           <div className="hidden sm:flex items-center gap-1">
             {getPageNumbers().map((p, idx) => {
               if (p === '...') {
-                return <span key={idx} className="px-1.5 py-1 text-slate-400 font-semibold">...</span>;
+                return (
+                  <span key={idx} className="px-1.5 text-slate-400 font-semibold">
+                    ...
+                  </span>
+                );
               }
               const isCurrent = p === currentPage;
               return (
@@ -91,10 +108,11 @@ const Pagination: React.FC<PaginationProps> = ({
                   key={idx}
                   type="button"
                   onClick={() => onPageChange(Number(p))}
-                  className={`min-w-[32px] h-8 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  aria-current={isCurrent ? 'page' : undefined}
+                  className={`min-w-[32px] h-8 px-2 rounded-lg text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
                     isCurrent
-                      ? 'bg-[#D10043] text-white shadow-xs'
-                      : 'border border-slate-200 text-slate-700 hover:bg-slate-50'
+                      ? 'bg-[#D10043] text-white shadow-2xs'
+                      : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                   }`}
                 >
                   {p}
@@ -103,8 +121,7 @@ const Pagination: React.FC<PaginationProps> = ({
             })}
           </div>
 
-          {/* Mobile compact indicator */}
-          <span className="sm:hidden px-3 py-1 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg">
+          <span className="sm:hidden px-3 py-1 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg tabular-nums">
             Page {currentPage} / {totalPages}
           </span>
 
@@ -112,14 +129,14 @@ const Pagination: React.FC<PaginationProps> = ({
             type="button"
             onClick={() => onPageChange(currentPage + 1)}
             disabled={currentPage === totalPages}
-            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
             title="Next page"
           >
-            <ChevronRight size={16} />
+            <span>Next</span>
+            <ChevronRight size={14} />
           </button>
         </div>
       )}
-
     </div>
   );
 };

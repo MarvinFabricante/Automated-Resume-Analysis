@@ -1,7 +1,15 @@
 import React from 'react';
 import {
-  Download, Scale, LayoutGrid, List, Users, Clock,
-  Sparkles, CheckCircle2, Archive, RefreshCw, ChevronRight, Check
+  Archive,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Download,
+  LayoutGrid,
+  List,
+  RefreshCw,
+  Scale,
+  Users,
 } from 'lucide-react';
 
 export interface ScreeningStats {
@@ -34,7 +42,7 @@ const ScreeningHeader: React.FC<ScreeningHeaderProps> = ({
     interview: 0,
     accepted: 0,
     highMatch: 0,
-    archived: 0
+    archived: 0,
   },
   activeStatusFilter,
   activeScoreFilter,
@@ -45,213 +53,173 @@ const ScreeningHeader: React.FC<ScreeningHeaderProps> = ({
   viewMode = 'cards',
   setViewMode,
   onRefresh,
-  isRefreshing = false
+  isRefreshing = false,
 }) => {
-  const isTotalActive = (activeStatusFilter === 'All Status' || !activeStatusFilter) && (activeScoreFilter === 'All Scores' || !activeScoreFilter);
+  const isTotalActive =
+    (activeStatusFilter === 'All Status' || !activeStatusFilter) &&
+    (activeScoreFilter === 'All Scores' || !activeScoreFilter);
   const isPendingActive = activeStatusFilter === 'Pending';
-  const isInterviewActive = activeStatusFilter === 'Interview' || activeStatusFilter === 'In Interview' || activeStatusFilter === 'Technical Interview' || activeStatusFilter === 'Final Interview';
+  const isInterviewActive =
+    activeStatusFilter === 'Interview' ||
+    activeStatusFilter === 'In Interview' ||
+    activeStatusFilter === 'Technical Interview' ||
+    activeStatusFilter === 'Final Interview';
   const isAcceptedActive = activeStatusFilter === 'Accepted';
   const isArchivedActive = activeStatusFilter === 'Archived';
 
   return (
-    <div className="space-y-5 sm:space-y-6 mb-6 sm:mb-8">
-      {/* Top Title & Top Action Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <h1 className="text-xl sm:text-2xl md:text-2xl font-semibold text-slate-900 tracking-tight">
-              Resume Screening
-            </h1>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-rose-50 text-[#D10043] border border-rose-100/80">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#D10043] animate-pulse"></span>
-              ATS Portal
-            </span>
+    <div className="space-y-5 mb-6">
+      {/* Section Header & Quick Actions */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-xl sm:text-2xl font-semibold text-slate-950 tracking-tight leading-tight">
+              Candidate Screening Pool
+            </h2>
             {isRefreshing && (
-              <span className="inline-flex items-center gap-1 text-xs text-[#D10043] font-semibold animate-pulse">
-                <RefreshCw size={12} className="animate-spin" />
-                <span className="hidden sm:inline">Syncing...</span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200/80 text-xs text-[#D10043] font-semibold">
+                <RefreshCw size={11} className="animate-spin" />
+                <span>Syncing</span>
               </span>
             )}
           </div>
-          <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1 leading-relaxed">
-            Review applicant qualifications, AI match scores, schedule interviews, and manage talent pipeline.
+          <p className="text-sm text-slate-500 mt-1 max-w-2xl leading-relaxed">
+            Evaluate AI match breakdowns, filter by skills or eligibility, advance candidate stages, and schedule interviews.
           </p>
         </div>
 
-        {/* Action Controls - Mobile Responsive Wrap */}
-        <div className="flex items-center gap-2 sm:gap-2.5 self-start sm:self-auto shrink-0 w-full sm:w-auto justify-between sm:justify-end">
+        {/* Action Controls */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {/* View Mode Switcher */}
-          <div className="bg-slate-100/80 p-1 rounded-xl flex items-center border border-slate-200/80 shadow-none h-9 sm:h-10">
+          <div className="inline-flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/70 h-10">
             <button
               type="button"
               onClick={() => setViewMode('cards')}
+              aria-pressed={viewMode === 'cards'}
               title="Cards View"
-              className={`h-full flex items-center gap-1.5 px-2.5 sm:px-3 rounded-lg text-xs font-semibold transition-all duration-200 cursor-pointer ${
+              className={`h-full inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 viewMode === 'cards'
-                  ? 'bg-white text-[#D10043] shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800'
+                  ? 'bg-white text-slate-900 shadow-2xs ring-1 ring-slate-200/70'
+                  : 'text-slate-500 hover:text-slate-900'
               }`}
             >
-              <LayoutGrid size={15} />
-              <span className="hidden md:inline">Cards</span>
+              <LayoutGrid size={14} />
+              <span>Cards</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode('table')}
-              title="Table / Compact View"
-              className={`h-full flex items-center gap-1.5 px-2.5 sm:px-3 rounded-lg text-xs font-semibold transition-all duration-200 cursor-pointer ${
+              aria-pressed={viewMode === 'table'}
+              title="Table View"
+              className={`h-full inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 viewMode === 'table'
-                  ? 'bg-white text-[#D10043] shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800'
+                  ? 'bg-white text-slate-900 shadow-2xs ring-1 ring-slate-200/70'
+                  : 'text-slate-500 hover:text-slate-900'
               }`}
             >
-              <List size={15} />
-              <span className="hidden md:inline">Table</span>
+              <List size={14} />
+              <span>Table</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Compare Candidates button */}
-            <button
-              type="button"
-              onClick={onNavigateCompare}
-              className={`h-9 sm:h-10 flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 border rounded-xl text-xs font-semibold transition-all duration-200 shadow-sm cursor-pointer ${
-                selectedCount >= 2
-                  ? 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100 shadow-purple-50'
-                  : 'bg-white border-slate-200/90 text-slate-700 hover:border-purple-200 hover:text-purple-600'
-              }`}
-              title="Compare candidates side-by-side"
-            >
-              <Scale size={15} className={selectedCount >= 2 ? 'text-purple-600' : 'text-slate-400'} />
-              <span className="hidden sm:inline">Compare</span>
-              {selectedCount > 0 && (
-                <span className="px-1.5 py-0.2 bg-purple-600 text-white rounded-full text-xs font-semibold">
-                  {selectedCount}
-                </span>
-              )}
-            </button>
-
-            {/* Export List Button */}
-            <button
-              type="button"
-              onClick={onExport}
-              className="h-9 sm:h-10 flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 bg-white border border-slate-200/90 rounded-lg text-xs font-semibold text-slate-700 hover:border-rose-200 hover:text-[#D10043] hover:bg-rose-50/50 transition-all duration-200 shadow-sm group cursor-pointer"
-              title="Export visible candidates to CSV"
-            >
-              <Download className="w-4 h-4 text-slate-400 group-hover:text-[#D10043] transition-colors" />
-              <span className="hidden sm:inline">Export</span>
-            </button>
-
-            {/* Refresh Button */}
-            {onRefresh && (
-              <button
-                type="button"
-                onClick={onRefresh}
-                title="Refresh candidates"
-                className="h-9 sm:h-10 w-9 sm:w-10 flex items-center justify-center bg-white border border-slate-200/90 rounded-lg text-slate-500 hover:text-slate-900 hover:border-slate-300 transition-all shadow-sm cursor-pointer"
-              >
-                <RefreshCw size={15} className={isRefreshing ? 'animate-spin text-[#D10043]' : ''} />
-              </button>
+          {/* Compare Candidates */}
+          <button
+            type="button"
+            onClick={onNavigateCompare}
+            className={`h-10 inline-flex items-center gap-2 px-3.5 border rounded-xl text-xs font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap ${
+              selectedCount >= 2
+                ? 'bg-violet-50 text-violet-700 border-violet-300 hover:bg-violet-100/80'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300'
+            }`}
+            title="Compare candidates side-by-side"
+          >
+            <Scale size={14} className={selectedCount >= 2 ? 'text-violet-600' : 'text-slate-500'} />
+            <span>Compare</span>
+            {selectedCount > 0 && (
+              <span className="px-1.5 py-0.5 bg-violet-600 text-white rounded-md text-[11px] font-semibold tabular-nums leading-none">
+                {selectedCount}
+              </span>
             )}
-          </div>
+          </button>
+
+          {/* Export CSV */}
+          <button
+            type="button"
+            onClick={onExport}
+            className="h-10 inline-flex items-center gap-2 px-3.5 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-semibold text-slate-700 transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
+            title="Export visible candidates to CSV"
+          >
+            <Download size={14} className="text-slate-500" />
+            <span>Export CSV</span>
+          </button>
+
+          {/* Refresh */}
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              title="Refresh candidates"
+              aria-label="Refresh candidates"
+              className="h-10 w-10 inline-flex items-center justify-center bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl text-slate-600 hover:text-slate-900 transition-colors shadow-2xs cursor-pointer"
+            >
+              <RefreshCw size={15} className={isRefreshing ? 'animate-spin text-[#D10043]' : ''} />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Interactive KPI Summary Stat Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
-
+      {/* Executive 5-Card Interactive KPI Summary */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
         {/* Total Candidates */}
         <button
           type="button"
           onClick={() => onKpiClick('all')}
           aria-label="Filter by all candidate applications"
           aria-pressed={isTotalActive}
-          className={`relative text-left w-full p-3.5 sm:p-4 rounded-xl transition-all duration-200 cursor-pointer overflow-hidden group active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#D10043] ${
+          className={`text-left p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer ${
             isTotalActive
-              ? 'bg-rose-50/90 border-2 border-[#D10043] ring-2 ring-[#D10043]/20 shadow-sm hover:bg-rose-100/80 hover:border-[#D10043]'
-              : 'bg-white border border-slate-200/90 shadow-xs hover:border-rose-300 hover:bg-rose-50/40 hover:shadow-sm'
+              ? 'border-[#D10043]/60 ring-2 ring-[#D10043]/10'
+              : 'border-slate-200/85 hover:border-slate-300 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)]'
           }`}
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className={`text-xs sm:text-xs font-semibold uppercase tracking-wider transition-colors ${
-              isTotalActive ? 'text-[#D10043] font-semibold' : 'text-slate-600 group-hover:text-[#D10043]'
-            }`}>
-              Total
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <span className="text-xs font-semibold text-slate-600 uppercase tracking-wider leading-snug">
+              Total Pool
             </span>
-            <div className={`p-1.5 rounded-lg transition-colors ${
-              isTotalActive
-                ? 'bg-[#D10043] text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 group-hover:bg-rose-100 group-hover:text-[#D10043]'
-            }`}>
-              <Users size={14} />
-            </div>
+            <span className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-100 text-[#D10043] flex items-center justify-center shrink-0">
+              <Users size={15} />
+            </span>
           </div>
-          <p className={`text-xl sm:text-2xl font-semibold tracking-tight mt-1 transition-colors ${
-            isTotalActive ? 'text-slate-950' : 'text-slate-900 group-hover:text-slate-950'
-          }`}>
+          <div className="text-3xl font-semibold text-slate-950 tabular-nums leading-none">
             {stats.total}
-          </p>
-          <div className={`flex items-center justify-between mt-2 pt-2 border-t text-xs font-semibold transition-colors ${
-            isTotalActive
-              ? 'border-rose-200/80 text-rose-900'
-              : 'border-slate-100 group-hover:border-rose-100 text-slate-500 group-hover:text-slate-800'
-          }`}>
-            <span>Active pool</span>
-            {isTotalActive ? (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#D10043] text-white text-xs font-semibold uppercase tracking-wider shadow-2xs">
-                <Check size={10} strokeWidth={3} /> Active
-              </span>
-            ) : (
-              <ChevronRight size={13} className="text-slate-300 group-hover:text-[#D10043] group-hover:translate-x-0.5 transition-all" />
-            )}
           </div>
+          <div className="text-xs text-slate-500 mt-2 leading-snug">Active applications</div>
         </button>
 
-        {/* Submitted Applications */}
+        {/* Needs Review / Submitted */}
         <button
           type="button"
           onClick={() => onKpiClick('pending')}
           aria-label="Filter by submitted applications"
           aria-pressed={isPendingActive}
-          className={`relative text-left w-full p-3.5 sm:p-4 rounded-xl transition-all duration-200 cursor-pointer overflow-hidden group active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-amber-500 ${
+          className={`text-left p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer ${
             isPendingActive
-              ? 'bg-amber-50/90 border-2 border-amber-500 ring-2 ring-amber-500/20 shadow-sm hover:bg-amber-100/80 hover:border-amber-500'
-              : 'bg-white border border-slate-200/90 shadow-xs hover:border-amber-300 hover:bg-amber-50/40 hover:shadow-sm'
+              ? 'border-amber-400 ring-2 ring-amber-500/10'
+              : 'border-slate-200/85 hover:border-slate-300 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)]'
           }`}
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className={`text-xs sm:text-xs font-semibold uppercase tracking-wider transition-colors ${
-              isPendingActive ? 'text-amber-900 font-semibold' : 'text-amber-700 group-hover:text-amber-800'
-            }`}>
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <span className="text-xs font-semibold text-amber-700 uppercase tracking-wider leading-snug">
               Submitted
             </span>
-            <div className={`p-1.5 rounded-lg transition-colors ${
-              isPendingActive
-                ? 'bg-amber-500 text-white shadow-xs'
-                : 'bg-amber-50 text-amber-600 group-hover:bg-amber-100 group-hover:text-amber-700'
-            }`}>
-              <Clock size={14} />
-            </div>
+            <span className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+              <Clock size={15} />
+            </span>
           </div>
-          <p className={`text-xl sm:text-2xl font-semibold tracking-tight mt-1 transition-colors ${
-            isPendingActive ? 'text-amber-950' : 'text-slate-900 group-hover:text-amber-950'
-          }`}>
+          <div className="text-3xl font-semibold text-slate-950 tabular-nums leading-none">
             {stats.pending}
-          </p>
-          <div className={`flex items-center justify-between mt-2 pt-2 border-t text-xs font-semibold transition-colors ${
-            isPendingActive
-              ? 'border-amber-200/80 text-amber-900'
-              : 'border-slate-100 group-hover:border-amber-100 text-amber-700 group-hover:text-amber-800'
-          }`}>
-            <span>Needs review</span>
-            {isPendingActive ? (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500 text-white text-xs font-semibold uppercase tracking-wider shadow-2xs">
-                <Check size={10} strokeWidth={3} /> Active
-              </span>
-            ) : (
-              <ChevronRight size={13} className="text-slate-300 group-hover:text-amber-600 group-hover:translate-x-0.5 transition-all" />
-            )}
           </div>
+          <div className="text-xs text-slate-500 mt-2 leading-snug">Awaiting initial review</div>
         </button>
 
         {/* In Interview */}
@@ -260,45 +228,24 @@ const ScreeningHeader: React.FC<ScreeningHeaderProps> = ({
           onClick={() => onKpiClick('interview')}
           aria-label="Filter by candidates in interview"
           aria-pressed={isInterviewActive}
-          className={`relative text-left w-full p-3.5 sm:p-4 rounded-xl transition-all duration-200 cursor-pointer overflow-hidden group active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-purple-500 ${
+          className={`text-left p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer ${
             isInterviewActive
-              ? 'bg-purple-50/90 border-2 border-purple-500 ring-2 ring-purple-500/20 shadow-sm hover:bg-purple-100/80 hover:border-purple-500'
-              : 'bg-white border border-slate-200/90 shadow-xs hover:border-purple-300 hover:bg-purple-50/40 hover:shadow-sm'
+              ? 'border-violet-400 ring-2 ring-violet-500/10'
+              : 'border-slate-200/85 hover:border-slate-300 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)]'
           }`}
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className={`text-xs sm:text-xs font-semibold uppercase tracking-wider truncate pr-1 transition-colors ${
-              isInterviewActive ? 'text-purple-900 font-semibold' : 'text-purple-700 group-hover:text-purple-800'
-            }`}>
-              Interview
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <span className="text-xs font-semibold text-violet-700 uppercase tracking-wider leading-snug">
+              In Interview
             </span>
-            <div className={`p-1.5 rounded-lg transition-colors ${
-              isInterviewActive
-                ? 'bg-purple-600 text-white shadow-xs'
-                : 'bg-purple-50 text-purple-600 group-hover:bg-purple-100 group-hover:text-purple-700'
-            }`}>
-              <Clock size={14} />
-            </div>
+            <span className="w-8 h-8 rounded-xl bg-violet-50 border border-violet-100 text-violet-600 flex items-center justify-center shrink-0">
+              <Calendar size={15} />
+            </span>
           </div>
-          <p className={`text-xl sm:text-2xl font-semibold tracking-tight mt-1 transition-colors ${
-            isInterviewActive ? 'text-purple-950' : 'text-slate-900 group-hover:text-purple-950'
-          }`}>
+          <div className="text-3xl font-semibold text-slate-950 tabular-nums leading-none">
             {stats.interview}
-          </p>
-          <div className={`flex items-center justify-between mt-2 pt-2 border-t text-xs font-semibold transition-colors ${
-            isInterviewActive
-              ? 'border-purple-200/80 text-purple-900'
-              : 'border-slate-100 group-hover:border-purple-100 text-purple-700 group-hover:text-purple-800'
-          }`}>
-            <span>In process</span>
-            {isInterviewActive ? (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-purple-600 text-white text-xs font-semibold uppercase tracking-wider shadow-2xs">
-                <Check size={10} strokeWidth={3} /> Active
-              </span>
-            ) : (
-              <ChevronRight size={13} className="text-slate-300 group-hover:text-purple-600 group-hover:translate-x-0.5 transition-all" />
-            )}
           </div>
+          <div className="text-xs text-slate-500 mt-2 leading-snug">Scheduled or interviewed</div>
         </button>
 
         {/* Accepted / Hired */}
@@ -307,45 +254,24 @@ const ScreeningHeader: React.FC<ScreeningHeaderProps> = ({
           onClick={() => onKpiClick('accepted')}
           aria-label="Filter by accepted candidates"
           aria-pressed={isAcceptedActive}
-          className={`relative text-left w-full p-3.5 sm:p-4 rounded-xl transition-all duration-200 cursor-pointer overflow-hidden group active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-teal-500 ${
+          className={`text-left p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer ${
             isAcceptedActive
-              ? 'bg-teal-50/90 border-2 border-teal-500 ring-2 ring-teal-500/20 shadow-sm hover:bg-teal-100/80 hover:border-teal-500'
-              : 'bg-white border border-slate-200/90 shadow-xs hover:border-teal-300 hover:bg-teal-50/40 hover:shadow-sm'
+              ? 'border-emerald-400 ring-2 ring-emerald-500/10'
+              : 'border-slate-200/85 hover:border-slate-300 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)]'
           }`}
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className={`text-xs sm:text-xs font-semibold uppercase tracking-wider transition-colors ${
-              isAcceptedActive ? 'text-teal-900 font-semibold' : 'text-teal-700 group-hover:text-teal-800'
-            }`}>
-              Accepted
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <span className="text-xs font-semibold text-emerald-700 uppercase tracking-wider leading-snug">
+              Passed / Hired
             </span>
-            <div className={`p-1.5 rounded-lg transition-colors ${
-              isAcceptedActive
-                ? 'bg-teal-600 text-white shadow-xs'
-                : 'bg-teal-50 text-teal-600 group-hover:bg-teal-100 group-hover:text-teal-700'
-            }`}>
-              <CheckCircle2 size={14} />
-            </div>
+            <span className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+              <CheckCircle2 size={15} />
+            </span>
           </div>
-          <p className={`text-xl sm:text-2xl font-semibold tracking-tight mt-1 transition-colors ${
-            isAcceptedActive ? 'text-teal-950' : 'text-slate-900 group-hover:text-teal-950'
-          }`}>
+          <div className="text-3xl font-semibold text-slate-950 tabular-nums leading-none">
             {stats.accepted}
-          </p>
-          <div className={`flex items-center justify-between mt-2 pt-2 border-t text-xs font-semibold transition-colors ${
-            isAcceptedActive
-              ? 'border-teal-200/80 text-teal-900'
-              : 'border-slate-100 group-hover:border-teal-100 text-teal-700 group-hover:text-teal-800'
-          }`}>
-            <span>Hired talent</span>
-            {isAcceptedActive ? (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-teal-600 text-white text-xs font-semibold uppercase tracking-wider shadow-2xs">
-                <Check size={10} strokeWidth={3} /> Active
-              </span>
-            ) : (
-              <ChevronRight size={13} className="text-slate-300 group-hover:text-teal-600 group-hover:translate-x-0.5 transition-all" />
-            )}
           </div>
+          <div className="text-xs text-slate-500 mt-2 leading-snug">Selected or offer stage</div>
         </button>
 
         {/* Archived */}
@@ -354,47 +280,25 @@ const ScreeningHeader: React.FC<ScreeningHeaderProps> = ({
           onClick={() => onKpiClick('archived')}
           aria-label="Filter by archived applications"
           aria-pressed={isArchivedActive}
-          className={`relative text-left w-full p-3.5 sm:p-4 rounded-xl transition-all duration-200 cursor-pointer overflow-hidden group active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-slate-600 col-span-2 sm:col-span-1 ${
+          className={`col-span-2 sm:col-span-1 text-left p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer ${
             isArchivedActive
-              ? 'bg-slate-100 border-2 border-slate-700 ring-2 ring-slate-700/20 shadow-sm hover:bg-slate-200/80 hover:border-slate-800'
-              : 'bg-white border border-slate-200/90 shadow-xs hover:border-slate-400 hover:bg-slate-50/70 hover:shadow-sm'
+              ? 'border-slate-500 ring-2 ring-slate-900/10'
+              : 'border-slate-200/85 hover:border-slate-300 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)]'
           }`}
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className={`text-xs sm:text-xs font-semibold uppercase tracking-wider transition-colors ${
-              isArchivedActive ? 'text-slate-900 font-semibold' : 'text-slate-600 group-hover:text-slate-900'
-            }`}>
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <span className="text-xs font-semibold text-slate-600 uppercase tracking-wider leading-snug">
               Archived
             </span>
-            <div className={`p-1.5 rounded-lg transition-colors ${
-              isArchivedActive
-                ? 'bg-slate-800 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 group-hover:bg-slate-200 group-hover:text-slate-900'
-            }`}>
-              <Archive size={14} />
-            </div>
+            <span className="w-8 h-8 rounded-xl bg-slate-100 border border-slate-200/80 text-slate-600 flex items-center justify-center shrink-0">
+              <Archive size={15} />
+            </span>
           </div>
-          <p className={`text-xl sm:text-2xl font-semibold tracking-tight mt-1 transition-colors ${
-            isArchivedActive ? 'text-slate-950' : 'text-slate-900 group-hover:text-slate-950'
-          }`}>
+          <div className="text-3xl font-semibold text-slate-950 tabular-nums leading-none">
             {stats.archived}
-          </p>
-          <div className={`flex items-center justify-between mt-2 pt-2 border-t text-xs font-semibold transition-colors ${
-            isArchivedActive
-              ? 'border-slate-300 text-slate-900'
-              : 'border-slate-100 group-hover:border-slate-200 text-slate-600 group-hover:text-slate-900'
-          }`}>
-            <span>Hidden records</span>
-            {isArchivedActive ? (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-800 text-white text-xs font-semibold uppercase tracking-wider shadow-2xs">
-                <Check size={10} strokeWidth={3} /> Active
-              </span>
-            ) : (
-              <ChevronRight size={13} className="text-slate-300 group-hover:text-slate-700 group-hover:translate-x-0.5 transition-all" />
-            )}
           </div>
+          <div className="text-xs text-slate-500 mt-2 leading-snug">Stored records</div>
         </button>
-
       </div>
     </div>
   );

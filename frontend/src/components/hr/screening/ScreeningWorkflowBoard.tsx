@@ -1,29 +1,27 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  Sparkles,
-  ArrowRight,
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
-  Users,
-  Search,
-  Filter,
   CheckSquare,
-  Square,
+  ChevronDown,
+  ChevronUp,
   Eye,
-  Sliders,
+  FileText,
+  Globe,
   Layers,
-  Phone,
-  Mail,
-  Briefcase,
-  HelpCircle,
-  FileText
+  Search,
+  Sliders,
+  Square,
+  Users,
+  X,
 } from 'lucide-react';
-import { getAssetUrl } from '../../../services/api';
 import {
-  resolveCriterionStatus,
   getCriterionStatusBadgeStyle,
+  resolveCriterionStatus,
 } from '../../../utils/criterionStatus';
 import {
+  getStatusBadgeMeta,
   isShortlistEligibleStatus,
   normalizeAppStatus,
 } from '../../../utils/applicationTracker';
@@ -39,6 +37,276 @@ interface ScreeningWorkflowBoardProps {
   onChangeParams: () => void;
 }
 
+const BOARD_INITIAL_SKILLS = 4;
+
+interface WorkflowCandidateCardProps {
+  candidate: any;
+  column: 'recommended' | 'below';
+  isSelected: boolean;
+  onToggleSelect: (id: string | number) => void;
+  onDragStart: (e: React.DragEvent, id: string | number) => void;
+  onOpenDetails: (candidate: any) => void;
+  onMove: (id: string | number, target: 'recommended' | 'below') => void;
+}
+
+const WorkflowCandidateCard: React.FC<WorkflowCandidateCardProps> = ({
+  candidate,
+  column,
+  isSelected,
+  onToggleSelect,
+  onDragStart,
+  onOpenDetails,
+  onMove,
+}) => {
+  const [skillsExpanded, setSkillsExpanded] = useState(false);
+
+  const id = candidate.id;
+  const score = Math.max(0, Math.min(100, Math.round(candidate.matchScore ?? candidate.match_score ?? 0)));
+  const skillsScore = Math.round(candidate.skillsScore ?? candidate.skills_score ?? 0);
+  const expScore = Math.round(candidate.experienceScore ?? candidate.experience_score ?? 0);
+  const eduScore = Math.round(candidate.educationScore ?? candidate.education_score ?? 0);
+  const name = candidate.name || candidate.candidate_name || 'Candidate';
+  const email = candidate.email || candidate.candidate_email;
+  const source = candidate.source || 'Online';
+  const isImported = !source.toLowerCase().includes('online');
+  const statusMeta = getStatusBadgeMeta(candidate.status || 'Submitted');
+
+  const skillsList = useMemo(() => {
+    const raw = Array.isArray(candidate.skills) ? candidate.skills : [];
+    const seen = new Set<string>();
+    const cleaned: string[] = [];
+    for (const item of raw) {
+      const s = String(item || '').trim();
+      if (!s) continue;
+      const lower = s.toLowerCase();
+      if (lower === 'n/a' || lower === 'none') continue;
+      if (!seen.has(lower)) {
+        seen.add(lower);
+        cleaned.push(s);
+      }
+    }
+    return cleaned;
+  }, [candidate.skills]);
+
+  const hasExtraSkills = skillsList.length > BOARD_INITIAL_SKILLS;
+  const visibleSkills = skillsExpanded ? skillsList : skillsList.slice(0, BOARD_INITIAL_SKILLS);
+  const hiddenCount = Math.max(0, skillsList.length - BOARD_INITIAL_SKILLS);
+
+  const eduSt =
+    candidate.education_status || candidate.education_reason
+      ? resolveCriterionStatus({
+          explicitStatus: candidate.education_status,
+          reason: candidate.education_reason,
+          score: candidate.educationScore ?? candidate.education_score,
+        })
+      : null;
+
+  const isRecommended = column === 'recommended';
+
+  return (
+    <div
+      draggable
+      onDragStart={(e) => onDragStart(e, id)}
+      className={`bg-white rounded-xl border transition-all cursor-grab active:cursor-grabbing shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden ${
+        isSelected
+          ? isRecommended
+            ? 'border-emerald-500 ring-2 ring-emerald-500/15'
+            : 'border-violet-500 ring-2 ring-violet-500/15'
+          : isRecommended
+            ? 'border-emerald-200/80 hover:border-emerald-300 hover:shadow-sm'
+            : 'border-slate-200/90 hover:border-slate-300 hover:shadow-sm'
+      }`}
+    >
+      <div className="p-4 space-y-3">
+        {/* Top Row: Select + Name/Email + Match Score */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => onToggleSelect(id)}
+              aria-label={`Select ${name}`}
+              className="mt-0.5 text-slate-400 hover:text-slate-700 shrink-0 cursor-pointer"
+            >
+              {isSelected ? (
+                <CheckSquare
+                  size={16}
+                  className={isRecommended ? 'text-emerald-600' : 'text-violet-600'}
+                />
+              ) : (
+                <Square size={16} />
+              )}
+            </button>
+            <div className="min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={() => onOpenDetails(candidate)}
+                className="text-sm font-semibold text-slate-950 hover:text-[#D10043] transition-colors text-left leading-snug break-words cursor-pointer"
+              >
+                {name}
+              </button>
+              {email && <p className="text-xs text-slate-500 break-all mt-0.5">{email}</p>}
+            </div>
+          </div>
+
+          <div className="shrink-0 text-right">
+            <span
+              className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold tabular-nums border ${
+                isRecommended
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-slate-100 text-slate-700 border-slate-200'
+              }`}
+            >
+              {score}% Match
+            </span>
+          </div>
+        </div>
+
+        {/* Status, Source & Eligibility Badges */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${statusMeta.badgeClass}`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
+            <span>{statusMeta.label}</span>
+          </span>
+
+          <span
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
+              isImported
+                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                : 'bg-slate-100 text-slate-700 border-slate-200'
+            }`}
+            title={
+              isImported
+                ? `Imported: ${candidate.import_origin || 'Walk-in'}`
+                : 'Online website application'
+            }
+          >
+            {isImported ? <FileText size={10} /> : <Globe size={10} />}
+            <span>
+              {isImported
+                ? candidate.import_origin
+                  ? `Imported · ${candidate.import_origin}`
+                  : 'Imported'
+                : 'Online'}
+            </span>
+          </span>
+
+          {(candidate.below_minimum_proceeded || candidate.eligibility_flag) && (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+              {candidate.eligibility_flag || 'Below minimum — proceeded'}
+            </span>
+          )}
+
+          {(eduSt === 'Needs manual review' || eduSt === 'Exceeds requirement') && (
+            <span
+              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}
+              title={candidate.education_reason || eduSt}
+            >
+              {eduSt === 'Needs manual review' ? 'Education Review' : 'Exceeds Education'}
+            </span>
+          )}
+        </div>
+
+        {/* Score Breakdown Mini Bar */}
+        <div className="grid grid-cols-3 gap-1.5 p-2 rounded-lg bg-slate-50/90 border border-slate-100 text-center">
+          <div>
+            <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Skills
+            </span>
+            <span className="text-xs font-bold text-blue-700 tabular-nums">{skillsScore}%</span>
+          </div>
+          <div className="border-x border-slate-200/70">
+            <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Experience
+            </span>
+            <span className="text-xs font-bold text-violet-700 tabular-nums">{expScore}%</span>
+          </div>
+          <div>
+            <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Education
+            </span>
+            <span className="text-xs font-bold text-amber-700 tabular-nums">{eduScore}%</span>
+          </div>
+        </div>
+
+        {/* Expandable Skills Pills */}
+        {skillsList.length > 0 && (
+          <div
+            className={
+              skillsExpanded
+                ? 'p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 max-h-32 overflow-y-auto'
+                : ''
+            }
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              {visibleSkills.map((skill) => (
+                <span
+                  key={skill}
+                  className="inline-flex items-center px-2 py-0.5 rounded-md bg-white border border-slate-200/90 text-[11px] font-medium text-slate-700 leading-snug"
+                >
+                  {skill}
+                </span>
+              ))}
+
+              {hasExtraSkills && (
+                <button
+                  type="button"
+                  data-testid="toggle-workflow-skills"
+                  aria-expanded={skillsExpanded}
+                  onClick={() => setSkillsExpanded((prev) => !prev)}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                    skillsExpanded
+                      ? 'bg-slate-800 text-white border-slate-800 hover:bg-slate-900'
+                      : 'bg-rose-50 hover:bg-rose-100 text-[#D10043] border-rose-200/80'
+                  }`}
+                >
+                  <span>{skillsExpanded ? 'Show less' : `+${hiddenCount} more`}</span>
+                  {skillsExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Footer Actions */}
+      <div className="px-4 py-2.5 bg-slate-50/75 border-t border-slate-100 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => onOpenDetails(candidate)}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#D10043] transition-colors cursor-pointer"
+        >
+          <Eye size={13} />
+          <span>View Details</span>
+        </button>
+
+        {isRecommended ? (
+          <button
+            type="button"
+            onClick={() => onMove(id, 'below')}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
+            title="Move back to talent pool"
+          >
+            <span>Move to Pool</span>
+            <ArrowRight size={12} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onMove(id, 'recommended')}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition-colors cursor-pointer"
+            title="Move to recommended shortlist"
+          >
+            <ArrowLeft size={12} />
+            <span>Move to Shortlist</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
   jobTitle,
   jobId,
@@ -49,14 +317,12 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
   onOpenFinalize,
   onChangeParams,
 }) => {
-  // Manual overrides mapping: candidateId -> 'recommended' | 'below'
   const [columnOverrides, setColumnOverrides] = useState<Record<string, 'recommended' | 'below'>>({});
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [searchFilter, setSearchFilter] = useState<string>('');
   const [belowMinFilter, setBelowMinFilter] = useState<'all' | 'below_proceeded' | 'met_minimum'>('all');
   const [draggedCandidateId, setDraggedCandidateId] = useState<string | null>(null);
 
-  // Filter candidates relevant to this job AND strictly exclude Withdrawn, Passed, and Not Selected
   const jobCandidates = useMemo(() => {
     const allowedStatuses =
       Array.isArray(statusFilters) && statusFilters.length > 0
@@ -80,7 +346,6 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
     });
   }, [candidates, jobId, jobTitle, statusFilters]);
 
-  // Split into Recommended and Below Threshold
   const { recommended, belowThreshold } = useMemo(() => {
     const rec: any[] = [];
     const below: any[] = [];
@@ -88,8 +353,6 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
     for (const c of jobCandidates) {
       const idStr = String(c.id);
       const score = Math.round(c.matchScore ?? c.match_score ?? 0);
-
-      // Check for manual override first
       const override = columnOverrides[idStr];
       if (override === 'recommended') {
         rec.push(c);
@@ -102,24 +365,15 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
       }
     }
 
-    // Sort recommended high-to-low by match score
-    rec.sort((a, b) => {
-      const scoreA = Number(a.matchScore ?? a.match_score ?? 0);
-      const scoreB = Number(b.matchScore ?? b.match_score ?? 0);
-      return scoreB - scoreA;
-    });
+    const byScoreDesc = (a: any, b: any) =>
+      Number(b.matchScore ?? b.match_score ?? 0) - Number(a.matchScore ?? a.match_score ?? 0);
 
-    // Sort below threshold high-to-low as well
-    below.sort((a, b) => {
-      const scoreA = Number(a.matchScore ?? a.match_score ?? 0);
-      const scoreB = Number(b.matchScore ?? b.match_score ?? 0);
-      return scoreB - scoreA;
-    });
+    rec.sort(byScoreDesc);
+    below.sort(byScoreDesc);
 
     return { recommended: rec, belowThreshold: below };
   }, [jobCandidates, minThreshold, columnOverrides]);
 
-  // Apply search query & below-minimum proceed filter
   const filterList = (list: any[]) => {
     const q = searchFilter.trim().toLowerCase();
     return list.filter((c) => {
@@ -137,7 +391,6 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
   const displayedRecommended = filterList(recommended);
   const displayedBelow = filterList(belowThreshold);
 
-  // Move candidate to other column
   const moveCandidate = (id: string | number, targetCol: 'recommended' | 'below') => {
     const idStr = String(id);
     setColumnOverrides((prev) => ({
@@ -146,7 +399,6 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
     }));
   };
 
-  // Bulk move
   const handleBulkMove = (targetCol: 'recommended' | 'below') => {
     if (selectedIds.length === 0) return;
     setColumnOverrides((prev) => {
@@ -176,7 +428,6 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
     }
   };
 
-  // Drag and Drop handlers
   const handleDragStart = (e: React.DragEvent, id: string | number) => {
     setDraggedCandidateId(String(id));
     e.dataTransfer.setData('text/plain', String(id));
@@ -196,31 +447,42 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Active Screening Session Bar */}
-      <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-[#D10043] border border-rose-100">
-              Active Screening
+    <div className="space-y-5">
+      {/* Active Screening Session Summary */}
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-[#D10043] border border-rose-200/80">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#D10043]" />
+              <span>Active Screening Session</span>
             </span>
-            <h2 className="text-lg sm:text-xl font-semibold text-slate-900 tracking-tight">
-              {jobTitle}
-            </h2>
+            <h2 className="text-xl font-semibold text-slate-950 tracking-tight">{jobTitle}</h2>
           </div>
-          <p className="text-xs text-slate-500">
-            Threshold: <strong>{minThreshold}%</strong> • Eligible Applicants: <strong>{jobCandidates.length}</strong> • Recommended: <strong className="text-emerald-700">{recommended.length}</strong> • Talent Pool: <strong>{belowThreshold.length}</strong>{' '}
-            <span className="text-slate-400">(withdrawn &amp; resolved excluded)</span>
-          </p>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+            <span>
+              Minimum Threshold: <strong className="text-slate-900">{minThreshold}%</strong>
+            </span>
+            <span>
+              Eligible Applicants: <strong className="text-slate-900">{jobCandidates.length}</strong>
+            </span>
+            <span>
+              Recommended: <strong className="text-emerald-700">{recommended.length}</strong>
+            </span>
+            <span>
+              Talent Pool: <strong className="text-slate-900">{belowThreshold.length}</strong>
+            </span>
+            <span className="text-slate-400">(Withdrawn &amp; resolved excluded)</span>
+          </div>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0 flex-wrap">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onChangeParams}
-            className="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="h-10 px-4 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-semibold rounded-xl transition-colors inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
           >
-            <Sliders size={14} />
+            <Sliders size={14} className="text-slate-500" />
             <span>Adjust Parameters</span>
           </button>
 
@@ -228,7 +490,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
             type="button"
             onClick={() => onOpenFinalize(recommended.map((c) => c.id))}
             disabled={recommended.length === 0}
-            className="px-5 py-2.5 bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm shadow-purple-200 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            className="h-10 px-5 bg-[#D10043] hover:bg-[#b5003a] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm shadow-[#D10043]/20 transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
           >
             <Layers size={15} />
             <span>Finalize Shortlist ({recommended.length})</span>
@@ -236,49 +498,72 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
         </div>
       </div>
 
-      {/* Filter and Bulk Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative w-full sm:w-72">
-            <Search size={15} className="absolute left-3 top-3 text-slate-400" />
+      {/* Board Filter & Bulk Move Controls */}
+      <div className="bg-white rounded-2xl p-4 border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+          <div className="relative flex-1 max-w-md">
+            <Search
+              size={15}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+            />
             <input
               type="text"
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
-              placeholder="Filter candidates by name or skill..."
-              className="w-full pl-9 pr-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-[#D10043]"
+              placeholder="Filter board by candidate name, email, or skill..."
+              className="w-full h-10 pl-10 pr-9 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#D10043] focus:ring-3 focus:ring-[#D10043]/10 transition-all"
+            />
+            {searchFilter && (
+              <button
+                type="button"
+                onClick={() => setSearchFilter('')}
+                aria-label="Clear filter"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <div className="relative sm:w-64">
+            <select
+              aria-label="Filter by eligibility proceed flag"
+              value={belowMinFilter}
+              onChange={(e) => setBelowMinFilter(e.target.value as any)}
+              className="w-full h-10 pl-3.5 pr-9 bg-slate-50/70 hover:bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:bg-white focus:border-[#D10043] appearance-none cursor-pointer"
+            >
+              <option value="all">All Eligibility Flags</option>
+              <option value="below_proceeded">Below minimum (proceeded)</option>
+              <option value="met_minimum">Met minimum threshold</option>
+            </select>
+            <ChevronDown
+              size={15}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
             />
           </div>
-          <select
-            aria-label="Filter by eligibility proceed flag"
-            value={belowMinFilter}
-            onChange={(e) => setBelowMinFilter(e.target.value as any)}
-            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#D10043]"
-          >
-            <option value="all">All eligibility flags</option>
-            <option value="below_proceeded">Below minimum – applicant chose to proceed</option>
-            <option value="met_minimum">Met minimum threshold</option>
-          </select>
         </div>
 
         {selectedIds.length > 0 && (
-          <div className="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700">
-            <span>{selectedIds.length} selected</span>
+          <div className="flex flex-wrap items-center gap-2 bg-slate-900 text-white px-3.5 py-2 rounded-xl text-xs font-semibold">
+            <span className="text-slate-300">{selectedIds.length} selected</span>
             <button
+              type="button"
               onClick={() => handleBulkMove('recommended')}
-              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors cursor-pointer"
+              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors cursor-pointer"
             >
-              Move to Recommended
+              Move to Shortlist
             </button>
             <button
+              type="button"
               onClick={() => handleBulkMove('below')}
-              className="px-2.5 py-1 bg-slate-700 hover:bg-slate-800 text-white rounded-lg transition-colors cursor-pointer"
+              className="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-colors cursor-pointer"
             >
-              Move to Talent Pool
+              Move to Pool
             </button>
             <button
+              type="button"
               onClick={() => setSelectedIds([])}
-              className="px-2 py-1 text-slate-500 hover:text-slate-800 cursor-pointer"
+              className="px-2 py-1 text-slate-400 hover:text-white cursor-pointer"
             >
               Clear
             </button>
@@ -286,21 +571,21 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
         )}
       </div>
 
-      {/* ─── TWO COLUMNS SCREENING BOARD ─── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Column 1: Recommended */}
+      {/* Two-Column Screening Board */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Column 1: Recommended for Shortlist */}
         <div
           onDragOver={handleDragOver}
           onDrop={(e) => handleDrop(e, 'recommended')}
-          className="bg-emerald-50/40 rounded-xl p-5 border-2 border-dashed border-emerald-200/90 flex flex-col min-h-[500px]"
+          className="bg-emerald-50/35 rounded-2xl p-5 border border-emerald-200/80 flex flex-col min-h-[480px]"
         >
-          {/* Column Header */}
-          <div className="flex items-center justify-between pb-4 mb-4 border-b border-emerald-100">
+          <div className="flex items-center justify-between gap-2 pb-3.5 mb-4 border-b border-emerald-200/60">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => selectAllInColumn(displayedRecommended)}
-                className="text-emerald-700 hover:text-emerald-900"
+                aria-label="Select all recommended candidates"
+                className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
               >
                 {displayedRecommended.length > 0 &&
                 displayedRecommended.every((c) => selectedIds.includes(String(c.id))) ? (
@@ -309,134 +594,42 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                   <Square size={16} />
                 )}
               </button>
-              <h3 className="text-sm font-semibold text-emerald-950 uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-emerald-950 flex items-center gap-2">
                 <span>Recommended for Shortlist</span>
-                <span className="text-xs bg-emerald-200/80 text-emerald-900 px-2 py-0.5 rounded-full font-semibold">
+                <span className="text-xs bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full font-semibold tabular-nums">
                   {displayedRecommended.length}
                 </span>
               </h3>
             </div>
-            <span className="text-xs font-semibold text-emerald-800">≥ {minThreshold}% match</span>
+            <span className="text-xs font-semibold text-emerald-800 whitespace-nowrap">
+              &ge; {minThreshold}% match
+            </span>
           </div>
 
-          {/* Cards List */}
           {displayedRecommended.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400">
-              <Users size={32} className="mb-2 text-emerald-300" />
-              <p className="text-xs font-semibold text-slate-600">No candidates in Recommended</p>
-              <p className="text-xs text-slate-400 mt-1 max-w-xs">
-                Drag candidates here or click "Move to Shortlist" to add them to this roster.
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-100/70 text-emerald-600 flex items-center justify-center mb-3">
+                <Users size={22} />
+              </div>
+              <p className="text-sm font-semibold text-slate-700">No candidates in Recommended</p>
+              <p className="text-xs text-slate-500 mt-1 max-w-xs leading-relaxed">
+                Drag candidates here or click &ldquo;Move to Shortlist&rdquo; to include them in this roster.
               </p>
             </div>
           ) : (
-            <div className="space-y-3 flex-1 overflow-y-auto pr-1">
-              {displayedRecommended.map((candidate) => {
-                const id = candidate.id;
-                const isSelected = selectedIds.includes(String(id));
-                const score = Math.round(candidate.matchScore ?? candidate.match_score ?? 0);
-                const name = candidate.name || candidate.candidate_name || 'Candidate';
-                const email = candidate.email || candidate.candidate_email;
-                const source = candidate.source || 'Online';
-
-                return (
-                  <div
-                    key={id}
-                    draggable
-                    onDragStart={(e) => handleDragStart(e, id)}
-                    className={`bg-white rounded-xl p-4 border transition-all cursor-grab active:cursor-grabbing shadow-xs ${
-                      isSelected
-                        ? 'border-emerald-500 ring-2 ring-emerald-500/20'
-                        : 'border-emerald-100 hover:border-emerald-300'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3 min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => toggleSelect(id)}
-                          className="mt-0.5 text-slate-400 hover:text-emerald-700 shrink-0"
-                        >
-                          {isSelected ? (
-                            <CheckSquare size={16} className="text-emerald-600" />
-                          ) : (
-                            <Square size={16} />
-                          )}
-                        </button>
-                        <div className="min-w-0">
-                          <h4 className="text-sm font-semibold text-slate-900 truncate">{name}</h4>
-                          <p className="text-xs text-slate-500 truncate">{email}</p>
-                          <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                            <span
-                              className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
-                                !source.toLowerCase().includes('online')
-                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                  : 'bg-slate-100 text-slate-600 border-slate-200'
-                              }`}
-                              title={!source.toLowerCase().includes('online') ? `Imported: ${candidate.import_origin || 'Walk-in'}` : 'Online website application'}
-                            >
-                              {!source.toLowerCase().includes('online') ? (candidate.import_origin ? `Imported: ${candidate.import_origin}` : 'Imported') : 'Online'}
-                            </span>
-                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                              {candidate.status || 'Submitted'}
-                            </span>
-                            {(candidate.below_minimum_proceeded || candidate.eligibility_flag) && (
-                              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                                {candidate.eligibility_flag || 'Below minimum – applicant chose to proceed'}
-                              </span>
-                            )}
-                            {(() => {
-                              const eduSt = (candidate.education_status || candidate.education_reason)
-                                ? resolveCriterionStatus({
-                                    explicitStatus: candidate.education_status,
-                                    reason: candidate.education_reason,
-                                    score: candidate.educationScore ?? candidate.education_score,
-                                  })
-                                : null;
-                              if (eduSt !== 'Needs manual review' && eduSt !== 'Exceeds requirement') return null;
-                              return (
-                                <span
-                                  className={`text-xs font-semibold px-1.5 py-0.5 rounded-full border ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}
-                                  title={candidate.education_reason || eduSt}
-                                >
-                                  {eduSt === 'Needs manual review' ? 'HR Edu Review' : 'Edu: Exceeds'}
-                                </span>
-                              );
-                            })()}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-col items-end gap-2 shrink-0">
-                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          {score}% Match
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Quick Action Buttons */}
-                    <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100">
-                      <button
-                        type="button"
-                        onClick={() => onOpenDetails(candidate)}
-                        className="text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
-                      >
-                        <Eye size={13} />
-                        <span>View Details</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => moveCandidate(id, 'below')}
-                        className="text-xs font-semibold text-slate-500 hover:text-slate-800 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
-                        title="Move back to talent pool"
-                      >
-                        <span>Move to Pool</span>
-                        <ArrowRight size={13} />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="space-y-3 flex-1">
+              {displayedRecommended.map((candidate) => (
+                <WorkflowCandidateCard
+                  key={candidate.id}
+                  candidate={candidate}
+                  column="recommended"
+                  isSelected={selectedIds.includes(String(candidate.id))}
+                  onToggleSelect={toggleSelect}
+                  onDragStart={handleDragStart}
+                  onOpenDetails={onOpenDetails}
+                  onMove={moveCandidate}
+                />
+              ))}
             </div>
           )}
         </div>
@@ -445,15 +638,15 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
         <div
           onDragOver={handleDragOver}
           onDrop={(e) => handleDrop(e, 'below')}
-          className="bg-slate-50/80 rounded-xl p-5 border-2 border-dashed border-slate-200 flex flex-col min-h-[500px]"
+          className="bg-slate-50/80 rounded-2xl p-5 border border-slate-200/85 flex flex-col min-h-[480px]"
         >
-          {/* Column Header */}
-          <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-200/80">
+          <div className="flex items-center justify-between gap-2 pb-3.5 mb-4 border-b border-slate-200/80">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => selectAllInColumn(displayedBelow)}
-                className="text-slate-500 hover:text-slate-800"
+                aria-label="Select all talent pool candidates"
+                className="text-slate-500 hover:text-slate-800 cursor-pointer"
               >
                 {displayedBelow.length > 0 &&
                 displayedBelow.every((c) => selectedIds.includes(String(c.id))) ? (
@@ -462,134 +655,42 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
                   <Square size={16} />
                 )}
               </button>
-              <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
                 <span>Below Threshold / Talent Pool</span>
-                <span className="text-xs bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full font-semibold">
+                <span className="text-xs bg-slate-200/80 text-slate-700 px-2 py-0.5 rounded-full font-semibold tabular-nums">
                   {displayedBelow.length}
                 </span>
               </h3>
             </div>
-            <span className="text-xs font-medium text-slate-500">Never auto-rejected</span>
+            <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
+              Never auto-rejected
+            </span>
           </div>
 
-          {/* Cards List */}
           {displayedBelow.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400">
-              <CheckCircle2 size={32} className="mb-2 text-slate-300" />
-              <p className="text-xs font-semibold text-slate-600">No candidates below threshold</p>
-              <p className="text-xs text-slate-400 mt-1 max-w-xs">
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
+              <div className="w-11 h-11 rounded-2xl bg-slate-200/70 text-slate-500 flex items-center justify-center mb-3">
+                <CheckCircle2 size={22} />
+              </div>
+              <p className="text-sm font-semibold text-slate-700">No candidates below threshold</p>
+              <p className="text-xs text-slate-500 mt-1 max-w-xs leading-relaxed">
                 All evaluated candidates meet or exceed the {minThreshold}% match criteria.
               </p>
             </div>
           ) : (
-            <div className="space-y-3 flex-1 overflow-y-auto pr-1">
-              {displayedBelow.map((candidate) => {
-                const id = candidate.id;
-                const isSelected = selectedIds.includes(String(id));
-                const score = Math.round(candidate.matchScore ?? candidate.match_score ?? 0);
-                const name = candidate.name || candidate.candidate_name || 'Candidate';
-                const email = candidate.email || candidate.candidate_email;
-                const source = candidate.source || 'Online';
-
-                return (
-                  <div
-                    key={id}
-                    draggable
-                    onDragStart={(e) => handleDragStart(e, id)}
-                    className={`bg-white rounded-xl p-4 border transition-all cursor-grab active:cursor-grabbing shadow-xs ${
-                      isSelected
-                        ? 'border-purple-500 ring-2 ring-purple-500/20'
-                        : 'border-slate-200 hover:border-slate-300'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3 min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => toggleSelect(id)}
-                          className="mt-0.5 text-slate-400 hover:text-slate-700 shrink-0"
-                        >
-                          {isSelected ? (
-                            <CheckSquare size={16} className="text-purple-600" />
-                          ) : (
-                            <Square size={16} />
-                          )}
-                        </button>
-                        <div className="min-w-0">
-                          <h4 className="text-sm font-semibold text-slate-900 truncate">{name}</h4>
-                          <p className="text-xs text-slate-500 truncate">{email}</p>
-                          <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                            <span
-                              className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
-                                !source.toLowerCase().includes('online')
-                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                  : 'bg-slate-100 text-slate-600 border-slate-200'
-                              }`}
-                              title={!source.toLowerCase().includes('online') ? `Imported: ${candidate.import_origin || 'Walk-in'}` : 'Online website application'}
-                            >
-                              {!source.toLowerCase().includes('online') ? (candidate.import_origin ? `Imported: ${candidate.import_origin}` : 'Imported') : 'Online'}
-                            </span>
-                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                              {candidate.status || 'Submitted'}
-                            </span>
-                            {(candidate.below_minimum_proceeded || candidate.eligibility_flag) && (
-                              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                                {candidate.eligibility_flag || 'Below minimum – applicant chose to proceed'}
-                              </span>
-                            )}
-                            {(() => {
-                              const eduSt = (candidate.education_status || candidate.education_reason)
-                                ? resolveCriterionStatus({
-                                    explicitStatus: candidate.education_status,
-                                    reason: candidate.education_reason,
-                                    score: candidate.educationScore ?? candidate.education_score,
-                                  })
-                                : null;
-                              if (eduSt !== 'Needs manual review' && eduSt !== 'Exceeds requirement') return null;
-                              return (
-                                <span
-                                  className={`text-xs font-semibold px-1.5 py-0.5 rounded-full border ${getCriterionStatusBadgeStyle(eduSt).badgeClass}`}
-                                  title={candidate.education_reason || eduSt}
-                                >
-                                  {eduSt === 'Needs manual review' ? 'HR Edu Review' : 'Edu: Exceeds'}
-                                </span>
-                              );
-                            })()}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-col items-end gap-2 shrink-0">
-                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                          {score}% Match
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Quick Action Buttons */}
-                    <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100">
-                      <button
-                        type="button"
-                        onClick={() => onOpenDetails(candidate)}
-                        className="text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
-                      >
-                        <Eye size={13} />
-                        <span>View Details</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => moveCandidate(id, 'recommended')}
-                        className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 transition-colors cursor-pointer"
-                        title="Move to recommended shortlist"
-                      >
-                        <ArrowLeft size={13} />
-                        <span>Move to Shortlist</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="space-y-3 flex-1">
+              {displayedBelow.map((candidate) => (
+                <WorkflowCandidateCard
+                  key={candidate.id}
+                  candidate={candidate}
+                  column="below"
+                  isSelected={selectedIds.includes(String(candidate.id))}
+                  onToggleSelect={toggleSelect}
+                  onDragStart={handleDragStart}
+                  onOpenDetails={onOpenDetails}
+                  onMove={moveCandidate}
+                />
+              ))}
             </div>
           )}
         </div>

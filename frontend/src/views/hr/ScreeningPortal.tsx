@@ -14,7 +14,7 @@ import BulkActionBar from '../../components/hr/screening/BulkActionBar';
 import CandidateList from '../../components/hr/screening/CandidateList';
 import Pagination from '../../components/hr/screening/Pagination';
 
-import { AlertCircle, CheckCircle2, X, Archive, Sliders, Layers, List, Play, Sparkles } from 'lucide-react';
+import { AlertCircle, CheckCircle2, X, Archive, Sliders, Layers, List, Play, ChevronRight, UserCheck } from 'lucide-react';
 import {
   useGetApplicationsQuery,
   useGetShortlistEligibleApplicationsQuery,
@@ -755,59 +755,93 @@ const ScreeningPortal: React.FC = () => {
 
       <div className="flex flex-1">
         <Sidebar />
-        <main className={`${portalPageClassName} animate-in fade-in duration-300 overflow-x-hidden`}>
+        <main className={`${portalPageClassName} space-y-6 overflow-x-hidden`}>
 
-          {/* Main Mode Navigation Bar */}
-          <div className="flex items-center justify-between gap-4 mb-6 pb-2 border-b border-slate-200/80 flex-wrap">
-            <div className="flex items-center gap-2 p-1 bg-slate-100 rounded-xl">
+          {/* Executive Page Header & Mode Navigation */}
+          <header className="pb-5 border-b border-slate-200/80 space-y-4">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
+              <span className="inline-flex items-center gap-1.5 text-slate-600">
+                <UserCheck size={14} className="text-[#D10043]" />
+                <span>Talent Acquisition</span>
+              </span>
+              <ChevronRight size={12} className="text-slate-400" />
+              <span className="text-slate-900 font-semibold">Resume Screening</span>
+            </div>
+
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+              <div className="min-w-0">
+                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-950 leading-tight">
+                  Resume Screening
+                </h1>
+                <p className="text-sm text-slate-500 mt-1.5 max-w-2xl leading-relaxed">
+                  Screen applicants against role requirements, build interview shortlists, and review AI match breakdowns across all openings.
+                </p>
+              </div>
+
+              {activeTab === 'workflow' && (
+                <button
+                  type="button"
+                  onClick={() => setStartModalOpen(true)}
+                  className="h-10 px-5 bg-[#D10043] hover:bg-[#b5003a] text-white text-sm font-semibold rounded-xl shadow-sm shadow-[#D10043]/20 transition-colors inline-flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap self-start lg:self-auto"
+                >
+                  <Play size={14} fill="currentColor" />
+                  <span>Start Screening</span>
+                </button>
+              )}
+            </div>
+
+            {/* Mode Switcher Tabs */}
+            <div
+              role="tablist"
+              aria-label="Resume screening workspace mode"
+              className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 rounded-xl border border-slate-200/70"
+            >
               <button
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'workflow'}
                 onClick={() => handleTabChange('workflow')}
-                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'workflow'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-900'
-                  }`}
+                className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+                  activeTab === 'workflow'
+                    ? 'bg-white text-slate-950 shadow-2xs ring-1 ring-slate-200/70'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
               >
-                <Sliders size={15} className={activeTab === 'workflow' ? 'text-[#D10043]' : ''} />
+                <Sliders size={15} className={activeTab === 'workflow' ? 'text-[#D10043]' : 'text-slate-400'} />
                 <span>Screening Workflow</span>
               </button>
 
               <button
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'shortlists'}
                 onClick={() => handleTabChange('shortlists')}
-                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'shortlists'
-                  ? 'bg-white text-purple-700 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-900'
-                  }`}
+                className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+                  activeTab === 'shortlists'
+                    ? 'bg-white text-violet-700 shadow-2xs ring-1 ring-slate-200/70'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
               >
-                <Layers size={15} />
+                <Layers size={15} className={activeTab === 'shortlists' ? 'text-violet-600' : 'text-slate-400'} />
                 <span>Shortlist Rosters</span>
               </button>
 
               <button
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'pool'}
                 onClick={() => handleTabChange('pool')}
-                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'pool'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-900'
-                  }`}
+                className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+                  activeTab === 'pool'
+                    ? 'bg-white text-slate-950 shadow-2xs ring-1 ring-slate-200/70'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
               >
-                <List size={15} />
-                <span>All Candidates Database</span>
+                <List size={15} className={activeTab === 'pool' ? 'text-[#D10043]' : 'text-slate-400'} />
+                <span>All Candidates Pool</span>
               </button>
             </div>
-
-            {activeTab === 'workflow' && (
-              <button
-                type="button"
-                onClick={() => setStartModalOpen(true)}
-                className="px-4 py-2 bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer"
-              >
-                <Play size={13} fill="currentColor" />
-                <span>Start Screening</span>
-              </button>
-            )}
-          </div>
+          </header>
 
           {/* ═══════ TAB 1: SCREENING WORKFLOW & BOARD ═══════ */}
           {activeTab === 'workflow' && (
@@ -826,19 +860,23 @@ const ScreeningPortal: React.FC = () => {
                 onChangeParams={() => setStartModalOpen(true)}
               />
             ) : (
-              <div className="bg-white rounded-xl border border-slate-200 p-12 text-center space-y-4">
-                <Sliders size={40} className="mx-auto text-slate-300" />
-                <h3 className="text-lg font-semibold text-slate-800">Ready to Screen Resumes</h3>
-                <p className="text-xs text-slate-500 max-w-md mx-auto">
-                  Select an open position and set your minimum match score to separate qualified applicants into recommended shortlists and the talent pool.
-                </p>
+              <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-12 text-center space-y-4">
+                <div className="w-14 h-14 rounded-2xl bg-rose-50 border border-rose-100 text-[#D10043] flex items-center justify-center mx-auto">
+                  <Sliders size={26} />
+                </div>
+                <div className="space-y-1.5">
+                  <h2 className="text-lg font-semibold text-slate-950">Ready to Screen Resumes</h2>
+                  <p className="text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
+                    Choose an open position and set a minimum match threshold to separate qualified candidates into a recommended shortlist and talent pool.
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setStartModalOpen(true)}
-                  className="px-5 py-2.5 bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm shadow-rose-200 transition-all inline-flex items-center gap-2 cursor-pointer"
+                  className="h-10 px-5 bg-[#D10043] hover:bg-[#b5003a] text-white text-sm font-semibold rounded-xl shadow-sm shadow-[#D10043]/20 transition-colors inline-flex items-center gap-2 cursor-pointer"
                 >
                   <Play size={14} fill="currentColor" />
-                  <span>Choose Role & Start Screening</span>
+                  <span>Choose Role &amp; Start Screening</span>
                 </button>
               </div>
             )
@@ -970,10 +1008,29 @@ const ScreeningPortal: React.FC = () => {
 
               {/* Candidates Content Area */}
               {isLoading ? (
-                <div className="flex flex-col items-center justify-center py-20 sm:py-24 bg-white rounded-xl sm:rounded-xl border border-slate-200/80 shadow-xs">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 border-3 sm:border-4 border-rose-100 border-t-[#D10043] rounded-full animate-spin mb-4"></div>
-                  <p className="text-slate-600 font-semibold text-xs sm:text-sm">Loading candidates...</p>
-                  <p className="text-slate-400 text-xs mt-1">Retrieving ATS match scores from database</p>
+                <div className="space-y-4">
+                  {[1, 2, 3].map((n) => (
+                    <div
+                      key={n}
+                      className="bg-white rounded-2xl border border-slate-200/85 p-5 animate-pulse space-y-4"
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-12 h-12 rounded-xl bg-slate-200" />
+                          <div className="space-y-2">
+                            <div className="h-4 w-48 bg-slate-200 rounded-md" />
+                            <div className="h-3.5 w-64 bg-slate-100 rounded-md" />
+                          </div>
+                        </div>
+                        <div className="h-16 w-56 bg-slate-100 rounded-xl hidden sm:block" />
+                      </div>
+                      <div className="flex gap-2">
+                        <div className="h-6 w-20 bg-slate-100 rounded-lg" />
+                        <div className="h-6 w-24 bg-slate-100 rounded-lg" />
+                        <div className="h-6 w-16 bg-slate-100 rounded-lg" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               ) : (
                 <>
@@ -1061,24 +1118,27 @@ const ScreeningPortal: React.FC = () => {
 
       {/* Custom Confirmation Modal */}
       {confirmModal.isOpen && (
-        <div className="fixed inset-0 bg-[#0c0d12]/60 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-md rounded-xl sm:rounded-[32px] border border-slate-100 shadow-lg overflow-hidden p-6 sm:p-8 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-center w-14 h-14 bg-rose-50 border-2 border-rose-100 rounded-xl text-rose-600 mb-6 mx-auto">
-              <AlertCircle className="w-6 h-6" />
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-xl overflow-hidden p-6 space-y-5">
+            <div className="flex items-start gap-3.5">
+              <div className="flex items-center justify-center w-11 h-11 bg-rose-50 border border-rose-200 rounded-xl text-rose-600 shrink-0">
+                <AlertCircle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-semibold text-slate-950">
+                  {confirmModal.title}
+                </h3>
+                <p className="text-sm text-slate-600 leading-relaxed mt-1.5">
+                  {confirmModal.message}
+                </p>
+              </div>
             </div>
 
-            <h3 className="text-lg font-semibold text-slate-900 text-center uppercase tracking-wider mb-2">
-              {confirmModal.title}
-            </h3>
-            <p className="text-sm text-slate-500 text-center font-medium leading-relaxed mb-8">
-              {confirmModal.message}
-            </p>
-
-            <div className="flex gap-4">
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setConfirmModal({ ...confirmModal, isOpen: false })}
-                className="flex-1 py-3 px-5 border-2 border-slate-100 text-slate-500 rounded-xl text-xs font-semibold uppercase tracking-wider hover:bg-slate-50 transition-all"
+                className="h-9 px-4 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -1088,7 +1148,7 @@ const ScreeningPortal: React.FC = () => {
                   confirmModal.onConfirm?.();
                   setConfirmModal({ ...confirmModal, isOpen: false });
                 }}
-                className="flex-1 py-3 px-5 bg-rose-600 text-white rounded-xl text-xs font-semibold uppercase tracking-wider hover:bg-rose-700 shadow-sm shadow-rose-100 transition-all"
+                className="h-9 px-4 bg-[#D10043] hover:bg-[#b5003a] text-white rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition-colors cursor-pointer"
               >
                 Confirm
               </button>
@@ -1099,17 +1159,25 @@ const ScreeningPortal: React.FC = () => {
 
       {/* Toast Notification */}
       {toast && (
-        <div className={`fixed bottom-6 right-6 flex items-center gap-3 px-5 py-4 rounded-xl shadow-lg border animate-in slide-in-from-bottom-5 duration-300 z-50 ${toast.type === 'success'
-          ? 'bg-emerald-50 border-emerald-100 text-emerald-800'
-          : 'bg-rose-50 border-rose-100 text-rose-800'
-          }`}>
+        <div
+          className={`fixed bottom-6 right-6 flex items-center gap-3 px-4 py-3.5 rounded-xl shadow-lg border z-50 ${
+            toast.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : 'bg-rose-50 border-rose-200 text-rose-900'
+          }`}
+        >
           {toast.type === 'success' ? (
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           ) : (
-            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
           )}
-          <span className="text-xs font-semibold uppercase tracking-wider">{toast.message}</span>
-          <button onClick={() => setToast(null)} className="ml-2 hover:opacity-75">
+          <span className="text-xs sm:text-sm font-medium">{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="ml-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+            aria-label="Dismiss notification"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
