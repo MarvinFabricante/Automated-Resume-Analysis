@@ -74,6 +74,7 @@ export interface Job {
   assessment_deadline_days?: number | null;
   assessment_instructions?: string | null;
   assessment_auto_send?: boolean;
+  required_documents?: string[] | null;
   require_resume_upload?: boolean;
   job_has_assessment?: boolean;
   final_score_weights?: {
