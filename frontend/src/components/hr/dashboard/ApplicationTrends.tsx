@@ -14,6 +14,7 @@ import {
   MoreHorizontal,
   PieChart as PieIcon,
   RefreshCw,
+  Search,
   SlidersHorizontal,
   Sparkles,
   TrendingUp,
@@ -165,6 +166,14 @@ function buildMonotoneSplinePath(points: { x: number; y: number }[], maxY: numbe
   return path;
 }
 
+interface BreakdownKpiItem {
+  label: string;
+  value: string | number;
+  sublabel: string;
+  valueClassName?: string;
+  title?: string;
+}
+
 interface MetricBreakdownCardProps {
   testId: string;
   icon: React.ReactNode;
@@ -174,10 +183,22 @@ interface MetricBreakdownCardProps {
   badgeText: string;
   badgeClassName: string;
   emptyText: string;
+  searchPlaceholder: string;
+  itemNounSingular: string;
+  itemNounPlural: string;
+  columnLeftLabel: string;
+  columnMidLabel: string;
+  columnRightLabel: string;
+  sortOptions: { id: string; label: string }[];
+  sortItems: (items: any[], sortId: string) => any[];
+  kpis: BreakdownKpiItem[];
   items: any[];
   initialLimit?: number;
-  renderValue: (item: any) => React.ReactNode;
+  accentRankClassName: string;
+  renderMidBadge: (item: any) => React.ReactNode;
+  renderRightValue: (item: any) => React.ReactNode;
   onItemClick?: (item: any) => void;
+  onViewAllClick?: () => void;
 }
 
 const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
@@ -189,100 +210,317 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
   badgeText,
   badgeClassName,
   emptyText,
+  searchPlaceholder,
+  itemNounSingular,
+  itemNounPlural,
+  columnLeftLabel,
+  columnMidLabel,
+  columnRightLabel,
+  sortOptions,
+  sortItems,
+  kpis,
   items,
-  initialLimit = 10,
-  renderValue,
+  initialLimit = 8,
+  accentRankClassName,
+  renderMidBadge,
+  renderRightValue,
   onItemClick,
+  onViewAllClick,
 }) => {
   const [expanded, setExpanded] = useState(false);
-  const visibleItems = expanded || items.length <= initialLimit ? items : items.slice(0, initialLimit);
+  const [query, setQuery] = useState('');
+  const [sortBy, setSortBy] = useState<string>(sortOptions[0]?.id || 'default');
+
+  const processedItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const filtered = q
+      ? items.filter((item) => String(item.label || '').toLowerCase().includes(q))
+      : items;
+    return sortItems(filtered, sortBy);
+  }, [items, query, sortBy, sortItems]);
+
+  const visibleItems =
+    expanded || Boolean(query.trim()) || processedItems.length <= initialLimit
+      ? processedItems
+      : processedItems.slice(0, initialLimit);
 
   return (
     <section
       data-testid={testId}
-      className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between h-full overflow-hidden"
+      className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col h-full overflow-hidden"
     >
-      <div className="px-5 sm:px-6 py-4.5 border-b border-slate-100 flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3 min-w-0">
+      {/* Executive Card Header */}
+      <div className="px-5 sm:px-6 py-5 border-b border-slate-100 flex items-start justify-between gap-3.5">
+        <div className="flex items-start gap-3.5 min-w-0">
           <div
-            className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${iconContainerClassName}`}
+            className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${iconContainerClassName}`}
           >
             {icon}
           </div>
           <div className="min-w-0">
-            <h3 className="text-[15px] sm:text-base font-semibold text-slate-950 tracking-tight leading-snug">
-              {title}
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{subtitle}</p>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h3 className="text-base sm:text-lg font-semibold text-slate-950 tracking-tight leading-snug">
+                {title}
+              </h3>
+              <span
+                className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border shrink-0 whitespace-nowrap tabular-nums ${badgeClassName}`}
+              >
+                {badgeText}
+              </span>
+            </div>
+            <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">{subtitle}</p>
           </div>
         </div>
-        <span
-          className={`text-xs font-semibold px-2.5 py-1 rounded-full border shrink-0 whitespace-nowrap tabular-nums ${badgeClassName}`}
-        >
-          {badgeText}
-        </span>
       </div>
 
-      <div className="p-5 sm:p-6 flex-1 flex flex-col">
-        {items.length === 0 ? (
-          <div className="py-10 text-center flex flex-col items-center justify-center">
-            <p className="text-sm text-slate-500 font-medium">{emptyText}</p>
+      {/* 3-Column Executive KPI Summary Strip */}
+      <div className="grid grid-cols-3 divide-x divide-slate-100 bg-slate-50/60 border-b border-slate-100">
+        {kpis.map((kpi) => (
+          <div key={kpi.label} className="px-4 sm:px-5 py-3.5 min-w-0">
+            <p className="text-xs font-medium text-slate-500 truncate">{kpi.label}</p>
+            <p
+              title={kpi.title ?? String(kpi.value)}
+              className={`text-sm sm:text-base font-bold tracking-tight leading-snug mt-1 truncate tabular-nums ${
+                kpi.valueClassName || 'text-slate-950'
+              }`}
+            >
+              {kpi.value}
+            </p>
+            <p className="text-[11.5px] font-medium text-slate-500 mt-0.5 truncate tabular-nums">
+              {kpi.sublabel}
+            </p>
           </div>
-        ) : (
-          <div className="space-y-3.5 max-h-[340px] overflow-y-auto pr-1 flex-1">
-            {visibleItems.map((item: any, idx: number) => (
-              <div
-                key={`${item.label}-${idx}`}
-                onClick={onItemClick ? () => onItemClick(item) : undefined}
-                className={`space-y-2 rounded-xl px-2.5 py-2 -mx-2.5 transition-colors ${
-                  onItemClick ? 'hover:bg-slate-50 cursor-pointer group' : ''
+        ))}
+      </div>
+
+      {/* Inline Search & Sort Toolbar */}
+      <div className="px-5 sm:px-6 py-3.5 border-b border-slate-100 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="relative flex-1 min-w-0">
+          <Search
+            size={14}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+          />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={searchPlaceholder}
+            aria-label={searchPlaceholder}
+            className="w-full h-9 pl-9 pr-8 rounded-xl bg-slate-50/75 hover:bg-slate-50 focus:bg-white border border-slate-200/90 text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#D10043] focus:ring-3 focus:ring-[#D10043]/10 transition-all"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label={`Clear ${title} search`}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+            >
+              <X size={13} />
+            </button>
+          )}
+        </div>
+
+        <div
+          role="tablist"
+          aria-label={`Sort ${title}`}
+          className="inline-flex items-center gap-0.5 p-0.5 bg-slate-100/90 border border-slate-200/75 rounded-lg shrink-0 self-start sm:self-auto"
+        >
+          {sortOptions.map((opt) => {
+            const isActive = sortBy === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setSortBy(opt.id)}
+                className={`px-2.5 py-1 rounded-md text-xs transition-all cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'bg-white text-slate-950 font-semibold shadow-2xs ring-1 ring-slate-200/80'
+                    : 'text-slate-600 font-medium hover:text-slate-900'
                 }`}
               >
-                <div className="flex items-baseline justify-between text-[13px] gap-4">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: item.color }}
-                    />
-                    <span
-                      title={item.label}
-                      className={`font-semibold text-slate-800 leading-snug truncate ${
-                        onItemClick ? 'group-hover:text-[#D10043] transition-colors' : ''
-                      }`}
-                    >
-                      {item.label}
-                    </span>
-                  </div>
-                  <span className="text-xs font-semibold text-slate-900 shrink-0 whitespace-nowrap tabular-nums">
-                    {renderValue(item)}
-                  </span>
-                </div>
-                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-700 ease-out"
-                    style={{ width: item.percentage, backgroundColor: item.color }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-        {items.length > initialLimit && (
-          <div className="pt-4 mt-3 border-t border-slate-100 flex justify-center">
+      {/* Structured Ranked Breakdown List */}
+      <div className="px-5 sm:px-6 pt-3.5 pb-4 flex-1 flex flex-col">
+        {items.length === 0 ? (
+          <div className="py-12 text-center flex flex-col items-center justify-center flex-1">
+            <p className="text-sm text-slate-500 font-medium">{emptyText}</p>
+          </div>
+        ) : processedItems.length === 0 ? (
+          <div className="py-12 text-center flex flex-col items-center justify-center flex-1">
+            <p className="text-sm text-slate-700 font-semibold">No matching {itemNounPlural}</p>
+            <p className="text-xs text-slate-500 mt-1">No results match "{query}".</p>
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              className="mt-3 text-xs font-semibold text-[#D10043] hover:underline cursor-pointer"
+            >
+              Clear search
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* Column Header Row */}
+            <div className="flex items-center justify-between gap-3 px-2.5 pb-2.5 mb-1.5 border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400 select-none">
+              <span className="min-w-0">{columnLeftLabel}</span>
+              <div className="flex items-center gap-3 shrink-0">
+                <span className="w-[82px] text-right">{columnMidLabel}</span>
+                <span className="w-[74px] text-right">{columnRightLabel}</span>
+                <span className="w-3.5" aria-hidden="true" />
+              </div>
+            </div>
+
+            {/* Rows */}
+            <div className="space-y-1.5 max-h-[360px] overflow-y-auto pr-1 flex-1">
+              {visibleItems.map((item: any, idx: number) => {
+                const rank = idx + 1;
+                const pctNumeric = Math.max(0, Math.min(100, parseFloat(String(item.percentage || '0')) || 0));
+
+                return (
+                  <button
+                    key={`${item.label}-${idx}`}
+                    type="button"
+                    onClick={onItemClick ? () => onItemClick(item) : undefined}
+                    className={`w-full text-left rounded-xl px-2.5 py-2.5 border border-transparent transition-all group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30 ${
+                      onItemClick
+                        ? 'hover:bg-slate-50/90 hover:border-slate-200/80 cursor-pointer'
+                        : ''
+                    }`}
+                    title={onItemClick ? `Filter Screening Portal by ${item.label}` : item.label}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <span
+                          className={`w-6 h-6 rounded-lg text-[11px] font-bold tabular-nums flex items-center justify-center shrink-0 border ${
+                            rank <= 3
+                              ? accentRankClassName
+                              : 'bg-slate-50 text-slate-500 border-slate-200/80'
+                          }`}
+                        >
+                          {rank}
+                        </span>
+                        <span
+                          title={item.label}
+                          className={`text-[13.5px] font-semibold text-slate-900 leading-snug truncate ${
+                            onItemClick ? 'group-hover:text-[#D10043] transition-colors' : ''
+                          }`}
+                        >
+                          {item.label}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="w-[82px] flex justify-end">{renderMidBadge(item)}</div>
+                        <div className="w-[74px] text-right tabular-nums whitespace-nowrap">
+                          {renderRightValue(item)}
+                        </div>
+                        <ChevronRight
+                          size={14}
+                          className={`text-slate-300 transition-all shrink-0 ${
+                            onItemClick
+                              ? 'group-hover:text-[#D10043] group-hover:translate-x-0.5'
+                              : 'opacity-0'
+                          }`}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Indented Proportional Progress Track aligned under label */}
+                    <div className="pl-[34px] pr-6 mt-2">
+                      <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-700 ease-out"
+                          style={{ width: `${pctNumeric}%`, backgroundColor: item.color }}
+                        />
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Grounded Footer */}
+      <div className="px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2.5 text-xs text-slate-500">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className="font-medium tabular-nums">
+            Showing <strong className="font-semibold text-slate-900">{visibleItems.length}</strong> of{' '}
+            <strong className="font-semibold text-slate-900">{processedItems.length}</strong>{' '}
+            {processedItems.length === 1 ? itemNounSingular : itemNounPlural}
+          </span>
+          {!query.trim() && processedItems.length > initialLimit && (
             <button
               type="button"
               onClick={() => setExpanded((prev) => !prev)}
-              className="text-xs font-semibold text-[#D10043] hover:text-[#b00038] hover:bg-rose-50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+              className="text-xs font-semibold text-slate-700 hover:text-[#D10043] px-2 py-0.5 rounded-md bg-white border border-slate-200 hover:border-rose-200 transition-colors cursor-pointer"
             >
-              {expanded ? `Show top ${initialLimit}` : `Show all ${items.length} items`}
+              {expanded ? `Show top ${initialLimit}` : `Show all ${processedItems.length}`}
             </button>
-          </div>
+          )}
+        </div>
+
+        {onViewAllClick && (
+          <button
+            type="button"
+            onClick={onViewAllClick}
+            className="text-[#D10043] font-semibold hover:text-[#b00038] inline-flex items-center gap-1 shrink-0 cursor-pointer group"
+          >
+            <span>Open Screening</span>
+            <ChevronRight size={14} className="transition-transform group-hover:translate-x-0.5" />
+          </button>
         )}
       </div>
     </section>
   );
 };
+
+const POSITION_SORT_OPTIONS = [
+  { id: 'volume', label: 'Volume' },
+  { id: 'score', label: 'Avg Match' },
+];
+
+const SKILL_SORT_OPTIONS = [
+  { id: 'frequency', label: 'Most Common' },
+  { id: 'alpha', label: 'A–Z' },
+];
+
+function sortPositionItems(items: any[], sortId: string): any[] {
+  const copy = [...items];
+  if (sortId === 'score') {
+    return copy.sort(
+      (a, b) =>
+        (Number(b.avg_score ?? 0) - Number(a.avg_score ?? 0)) ||
+        (Number(b.value ?? 0) - Number(a.value ?? 0)) ||
+        String(a.label || '').localeCompare(String(b.label || ''))
+    );
+  }
+  return copy.sort(
+    (a, b) =>
+      (Number(b.value ?? 0) - Number(a.value ?? 0)) ||
+      String(a.label || '').localeCompare(String(b.label || ''))
+  );
+}
+
+function sortSkillItems(items: any[], sortId: string): any[] {
+  const copy = [...items];
+  if (sortId === 'alpha') {
+    return copy.sort((a, b) => String(a.label || '').localeCompare(String(b.label || '')));
+  }
+  return copy.sort(
+    (a, b) =>
+      (Number(b.value ?? 0) - Number(a.value ?? 0)) ||
+      String(a.label || '').localeCompare(String(b.label || ''))
+  );
+}
 
 const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
   applications = [],
@@ -819,6 +1057,62 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
   let cumulativeShare = 0;
 
   const avgLineBottomPct = yMax > 0 ? Math.min(100, Math.max(0, (dailyAverageNum / yMax) * 100)) : 0;
+
+  // Derived Executive KPIs for Position & Skills Breakdown Cards
+  const topPosition = positionData[0] || null;
+  const avgApplicantsPerRole =
+    positionData.length > 0 ? (totalBackendApps / positionData.length).toFixed(1) : '0.0';
+  const positionKpis: BreakdownKpiItem[] = [
+    {
+      label: 'Top position',
+      value: topPosition ? topPosition.label : '—',
+      title: topPosition ? topPosition.label : undefined,
+      sublabel: topPosition
+        ? `${topPosition.value} ${topPosition.value === 1 ? 'applicant' : 'applicants'} (${topPosition.percentage})`
+        : 'No data yet',
+    },
+    {
+      label: 'Average match',
+      value: totalBackendApps > 0 ? `${averageScore}%` : '—',
+      valueClassName:
+        averageScore >= 80
+          ? 'text-emerald-700'
+          : averageScore >= 60
+            ? 'text-amber-700'
+            : 'text-slate-950',
+      sublabel: 'Across all roles',
+    },
+    {
+      label: 'Avg per role',
+      value: avgApplicantsPerRole,
+      sublabel: 'Applicants / role',
+    },
+  ];
+
+  const topSkill = skillsData[0] || null;
+  const totalSkillMentions = skillsData.reduce((acc, s) => acc + (Number(s.value) || 0), 0);
+  const avgSkillsPerApplicant =
+    totalBackendApps > 0 ? (totalSkillMentions / totalBackendApps).toFixed(1) : '0.0';
+  const skillKpis: BreakdownKpiItem[] = [
+    {
+      label: 'Most common',
+      value: topSkill ? topSkill.label : '—',
+      title: topSkill ? topSkill.label : undefined,
+      sublabel: topSkill
+        ? `${topSkill.value} ${topSkill.value === 1 ? 'candidate' : 'candidates'} (${topSkill.percentage})`
+        : 'No data yet',
+    },
+    {
+      label: 'Unique skills',
+      value: skillsData.length,
+      sublabel: 'Extracted total',
+    },
+    {
+      label: 'Avg per resume',
+      value: avgSkillsPerApplicant,
+      sublabel: 'Skills / applicant',
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -1993,53 +2287,93 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         <MetricBreakdownCard
           testId="applicants-per-position-card"
-          icon={<Briefcase size={16} className="text-[#D10043]" />}
+          icon={<Briefcase size={18} className="text-[#D10043]" />}
           iconContainerClassName="bg-rose-50 border-rose-100/90"
           title="Applicants per Position"
-          subtitle={
-            <>
-              {totalBackendApps} total applications · Average match:{' '}
-              <strong className="text-slate-900 font-semibold">{averageScore}%</strong>
-            </>
-          }
+          subtitle="Candidate intake volume and average match quality per active role."
           badgeText={`${positionData.length} ${positionData.length === 1 ? 'role' : 'roles'}`}
           badgeClassName="bg-rose-50 text-[#D10043] border-rose-100"
           emptyText="No position application data yet."
+          searchPlaceholder="Filter positions..."
+          itemNounSingular="role"
+          itemNounPlural="roles"
+          columnLeftLabel="Rank & Position"
+          columnMidLabel="Avg Match"
+          columnRightLabel="Applicants"
+          sortOptions={POSITION_SORT_OPTIONS}
+          sortItems={sortPositionItems}
+          kpis={positionKpis}
           items={positionData}
-          initialLimit={12}
+          initialLimit={8}
+          accentRankClassName="bg-rose-50 text-[#D10043] border-rose-200/80"
           onItemClick={(pos) =>
             navigate(`/hr/screeningportal?job=${encodeURIComponent(pos.label)}`)
           }
-          renderValue={(pos) => (
-            <>
-              {pos.value} {pos.value === 1 ? 'applicant' : 'applicants'}{' '}
-              <span className="text-slate-500 font-medium">
-                ({pos.percentage}
-                {pos.avg_score !== undefined ? ` · Avg ${pos.avg_score}%` : ''})
+          onViewAllClick={() => navigate('/hr/screeningportal')}
+          renderMidBadge={(pos) => {
+            if (pos.avg_score === undefined || pos.avg_score === null) {
+              return <span className="text-xs text-slate-400 font-medium">—</span>;
+            }
+            const avg = Math.round(Number(pos.avg_score));
+            const pillClass =
+              avg >= 80
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                : avg >= 60
+                  ? 'bg-amber-50 text-amber-700 border-amber-200/80'
+                  : 'bg-slate-100 text-slate-600 border-slate-200/80';
+            return (
+              <span
+                className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11.5px] font-semibold tabular-nums whitespace-nowrap ${pillClass}`}
+              >
+                {avg}% avg
               </span>
-            </>
+            );
+          }}
+          renderRightValue={(pos) => (
+            <span className="inline-flex items-baseline gap-1">
+              <span className="text-[13.5px] font-bold text-slate-950">{pos.value}</span>
+              <span className="text-xs font-medium text-slate-500">({pos.percentage})</span>
+            </span>
           )}
         />
 
         <MetricBreakdownCard
           testId="skills-distribution-card"
-          icon={<Layers size={16} className="text-blue-600" />}
+          icon={<Layers size={18} className="text-blue-600" />}
           iconContainerClassName="bg-blue-50 border-blue-100/90"
           title="Skills Distribution"
-          subtitle={`Top extracted competencies across ${totalBackendApps} submissions`}
+          subtitle={`Top extracted competencies across ${totalBackendApps} candidate submissions.`}
           badgeText={`${skillsData.length} ${skillsData.length === 1 ? 'skill' : 'skills'}`}
           badgeClassName="bg-blue-50 text-blue-700 border-blue-100"
           emptyText="No extracted skill records yet."
+          searchPlaceholder="Filter skills..."
+          itemNounSingular="skill"
+          itemNounPlural="skills"
+          columnLeftLabel="Rank & Competency"
+          columnMidLabel="Pool Share"
+          columnRightLabel="Candidates"
+          sortOptions={SKILL_SORT_OPTIONS}
+          sortItems={sortSkillItems}
+          kpis={skillKpis}
           items={skillsData}
-          initialLimit={12}
+          initialLimit={8}
+          accentRankClassName="bg-blue-50 text-blue-700 border-blue-200/80"
           onItemClick={(skill) =>
             navigate(`/hr/screeningportal?search=${encodeURIComponent(skill.label)}`)
           }
-          renderValue={(skill) => (
-            <>
-              {skill.value}{' '}
-              <span className="text-slate-500 font-medium">({skill.percentage})</span>
-            </>
+          onViewAllClick={() => navigate('/hr/screeningportal')}
+          renderMidBadge={(skill) => (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-md border bg-blue-50/80 text-blue-700 border-blue-200/75 text-[11.5px] font-semibold tabular-nums whitespace-nowrap">
+              {skill.percentage}
+            </span>
+          )}
+          renderRightValue={(skill) => (
+            <span className="inline-flex items-baseline gap-1">
+              <span className="text-[13.5px] font-bold text-slate-950">{skill.value}</span>
+              <span className="text-xs font-medium text-slate-500">
+                {skill.value === 1 ? 'app' : 'apps'}
+              </span>
+            </span>
           )}
         />
       </div>
