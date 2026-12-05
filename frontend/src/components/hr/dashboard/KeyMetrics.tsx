@@ -313,7 +313,7 @@ const KeyMetrics: React.FC<KeyMetricsProps> = ({
         iconBg="bg-slate-50 border-slate-100"
         iconColor="text-slate-500"
         accentBar="bg-blue-500"
-        onClick={() => navigate('/admin/jobmanagement')}
+        onClick={() => navigate('/hr/jobs')}
       />
       <StatCard
         icon={Sparkles}

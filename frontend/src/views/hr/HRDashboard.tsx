@@ -274,7 +274,7 @@ const HRDashboard: React.FC = () => {
                     </div>
                     <div className="grid grid-cols-1 divide-y divide-slate-100">
                       {[
-                        { icon: Briefcase, title: 'Open Positions', description: 'Manage job requisitions & openings', path: '/admin/jobmanagement' },
+                        { icon: Briefcase, title: 'Open Positions', description: 'Manage job requisitions & openings', path: '/hr/jobs' },
                         { icon: FolderArchive, title: 'Import Resumes', description: 'Upload walk-in & physical files', path: '/hr/physical-resumes' },
                         { icon: BarChart3, title: 'Compare Candidates', description: 'Side-by-side qualification review', path: '/hr/comparecandidates' },
                         { icon: Calendar, title: 'Interview Calendar', description: 'View & manage interview schedule', path: '/hr/scheduling' },

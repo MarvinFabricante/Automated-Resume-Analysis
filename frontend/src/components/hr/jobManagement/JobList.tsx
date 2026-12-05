@@ -9,6 +9,8 @@ import {
   Users,
   Sliders,
   RotateCcw,
+  Lock,
+  Play,
 } from 'lucide-react';
 import JobCard from './JobCard';
 import { Job, DEFAULT_JOB_SCORING_WEIGHTS } from '../../../types';
@@ -72,18 +74,18 @@ const JobList: React.FC<JobListProps> = ({
 
   if (viewMode === 'table') {
     return (
-      <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50/90 border-b border-slate-200/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                <th className="py-3 px-5">Position & Code</th>
-                <th className="py-3 px-4">Department & Location</th>
-                <th className="py-3 px-4">Compensation</th>
-                <th className="py-3 px-4">Applicants</th>
-                <th className="py-3 px-4">Scoring Weights</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-5 text-right">Actions</th>
+              <tr className="bg-slate-50/90 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <th className="py-3.5 px-5">Position &amp; Code</th>
+                <th className="py-3.5 px-4">Department &amp; Location</th>
+                <th className="py-3.5 px-4">Compensation</th>
+                <th className="py-3.5 px-4">Applicants</th>
+                <th className="py-3.5 px-4">Scoring Priority</th>
+                <th className="py-3.5 px-4">Status</th>
+                <th className="py-3.5 px-5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
@@ -97,60 +99,72 @@ const JobList: React.FC<JobListProps> = ({
                   job.scoring_weights &&
                     !areWeightsEqual(job.scoring_weights, DEFAULT_JOB_SCORING_WEIGHTS)
                 );
+                const lifecycleStatus = (job.status || (job.is_active ? 'ACTIVE' : 'ARCHIVED')).toUpperCase();
+                const statusMeta =
+                  lifecycleStatus === 'ACTIVE'
+                    ? { label: 'Active', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200/80', dot: 'bg-emerald-500' }
+                    : lifecycleStatus === 'CLOSED'
+                      ? { label: 'Closed', cls: 'bg-amber-50 text-amber-800 border-amber-200/90', dot: 'bg-amber-500' }
+                      : lifecycleStatus === 'DRAFT'
+                        ? { label: 'Draft', cls: 'bg-blue-50 text-blue-700 border-blue-200/80', dot: 'bg-blue-500' }
+                        : { label: 'Archived', cls: 'bg-slate-100 text-slate-600 border-slate-200', dot: 'bg-slate-400' };
 
                 return (
                   <tr
                     key={job.id || job.job_id}
                     className="hover:bg-slate-50/80 transition-colors group"
                   >
-                    <td className="py-3.5 px-5 min-w-[220px]">
+                    <td className="py-4 px-5 min-w-[230px]">
                       <button
                         type="button"
                         onClick={() => onView(job)}
-                        className="font-semibold text-slate-900 group-hover:text-[#D10043] transition-colors text-left cursor-pointer block"
+                        className="font-semibold text-slate-900 group-hover:text-[#D10043] transition-colors text-left cursor-pointer block leading-snug"
                       >
                         {jobTitle}
                       </button>
-                      <span className="text-xs font-mono text-slate-400">
+                      <span className="text-xs font-mono text-slate-500 mt-0.5 block">
                         {jobId}
-                        {jobType ? ` • ${jobType}` : ''}
+                        {jobType ? ` · ${jobType}` : ''}
                       </span>
                     </td>
 
-                    <td className="py-3.5 px-4 text-xs text-slate-600 min-w-[160px]">
-                      <div className="font-medium text-slate-800">{job.department || '—'}</div>
-                      <div className="text-xs text-slate-400 truncate max-w-[190px]">
+                    <td className="py-4 px-4 text-xs text-slate-600 min-w-[180px]">
+                      <div className="font-semibold text-slate-800 leading-snug">{job.department || '—'}</div>
+                      <div className="text-xs text-slate-500 mt-0.5 leading-snug">
                         {job.location || '—'}
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-4 text-xs font-semibold text-slate-800 whitespace-nowrap">
+                    <td className="py-4 px-4 text-xs font-semibold text-slate-800 whitespace-nowrap">
                       {job.salary_range || '—'}
                     </td>
 
-                    <td className="py-3.5 px-4 whitespace-nowrap">
+                    <td className="py-4 px-4 whitespace-nowrap">
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100/80 text-slate-700 border border-slate-200/70 tabular-nums">
-                        <Users size={12} className="text-indigo-500" />
-                        {applicantCount}
+                        <Users size={12} className="text-slate-500" />
+                        <span>
+                          {applicantCount}
+                          {job.max_applications ? ` / ${job.max_applications}` : ''}
+                        </span>
                       </span>
                     </td>
 
                     <td
-                      className="py-3.5 px-4 min-w-[170px]"
+                      className="py-4 px-4 min-w-[185px]"
                       title={WEIGHT_FIELDS.map(
                         (f) => `${f.shortLabel}: ${Math.round((activeWeights[f.key] ?? 0) * 100)}%`
-                      ).join(' | ')}
+                      ).join(' · ')}
                     >
                       <div className="flex flex-col gap-1.5">
                         <span
-                          className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                          className={`inline-flex items-center gap-1.5 text-xs font-semibold leading-snug ${
                             isCustomWeights ? 'text-[#D10043]' : 'text-slate-600'
                           }`}
                         >
-                          <Sliders size={11} />
-                          {formatPrioritySummary(job.scoring_weights)}
+                          <Sliders size={11} className="shrink-0" />
+                          <span>{formatPrioritySummary(job.scoring_weights)}</span>
                         </span>
-                        <div className="w-24 h-1.5 rounded-full bg-slate-100 overflow-hidden flex">
+                        <div className="w-28 h-1.5 rounded-full bg-slate-100 overflow-hidden flex">
                           {WEIGHT_FIELDS.map((field) => (
                             <div
                               key={field.key}
@@ -164,68 +178,83 @@ const JobList: React.FC<JobListProps> = ({
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-4 whitespace-nowrap">
+                    <td className="py-4 px-4 whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                          job.is_active
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
-                            : 'bg-slate-100 text-slate-600 border-slate-200'
-                        }`}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusMeta.cls}`}
                       >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            job.is_active ? 'bg-emerald-500' : 'bg-slate-400'
-                          }`}
-                        />
-                        {job.is_active ? 'Active' : 'Archived'}
+                        <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dot}`} />
+                        <span>{statusMeta.label}</span>
                       </span>
                     </td>
 
-                    <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                    <td className="py-4 px-5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-1">
                         <button
                           type="button"
                           onClick={() => onView(job)}
-                          title="Preview"
+                          title="Preview details"
                           aria-label={`Preview ${jobTitle}`}
-                          className="p-2 rounded-lg text-slate-500 hover:bg-slate-900 hover:text-white transition-colors cursor-pointer"
+                          className="p-2 rounded-lg text-slate-600 hover:bg-slate-900 hover:text-white transition-colors cursor-pointer"
                         >
                           <Eye size={14} />
                         </button>
                         <button
                           type="button"
                           onClick={() => onEdit(job)}
-                          title="Edit"
+                          title="Edit position"
                           aria-label={`Edit ${jobTitle}`}
-                          className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#D10043] transition-colors cursor-pointer"
+                          className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-[#D10043] transition-colors cursor-pointer"
                         >
                           <Edit3 size={14} />
                         </button>
-                        {job.is_active ? (
+                        {lifecycleStatus === 'DRAFT' && onPublishJob && (
                           <button
                             type="button"
-                            onClick={() => onArchive(job.job_id || job.id, jobTitle)}
-                            title="Archive"
-                            aria-label={`Archive ${jobTitle}`}
+                            onClick={() => onPublishJob(job.job_id || job.id, jobTitle)}
+                            title="Publish position"
+                            aria-label={`Publish ${jobTitle}`}
+                            className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
+                          >
+                            <Play size={14} />
+                          </button>
+                        )}
+                        {lifecycleStatus === 'ACTIVE' && onCloseJob && (
+                          <button
+                            type="button"
+                            onClick={() => onCloseJob(job.job_id || job.id, jobTitle)}
+                            title="Close position"
+                            aria-label={`Close ${jobTitle}`}
                             className="p-2 rounded-lg text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
                           >
-                            <Archive size={14} />
+                            <Lock size={14} />
                           </button>
-                        ) : (
+                        )}
+                        {lifecycleStatus === 'CLOSED' && (
                           <button
                             type="button"
-                            onClick={() => onUnarchive(job.job_id || job.id, jobTitle)}
-                            title="Restore"
-                            aria-label={`Restore ${jobTitle}`}
+                            onClick={() => (onReopenJob || onUnarchive)(job.job_id || job.id, jobTitle)}
+                            title="Reopen position"
+                            aria-label={`Reopen ${jobTitle}`}
                             className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
                           >
                             <ArchiveRestore size={14} />
                           </button>
                         )}
+                        {lifecycleStatus !== 'ARCHIVED' && (
+                          <button
+                            type="button"
+                            onClick={() => onArchive(job.job_id || job.id, jobTitle)}
+                            title="Archive position"
+                            aria-label={`Archive ${jobTitle}`}
+                            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
+                          >
+                            <Archive size={14} />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => onDelete(job.job_id || job.id, jobTitle)}
-                          title="Remove"
+                          title="Delete permanently"
                           aria-label={`Remove ${jobTitle}`}
                           className="p-2 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
                         >
@@ -244,7 +273,7 @@ const JobList: React.FC<JobListProps> = ({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {jobs.map((job) => (
         <JobCard
           key={job.id || job.job_id}
