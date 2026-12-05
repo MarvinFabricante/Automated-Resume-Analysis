@@ -470,11 +470,6 @@ const CandidateDashboard: React.FC = () => {
                 </div>
               )}
 
-              {/* RECOMMENDED OPENINGS COMPONENT */}
-              <RecommendedJobs
-                onBookmarkChange={() => setBookmarkTrigger((p) => p + 1)}
-              />
-
             </div>
 
             {/* RIGHT COLUMN: INTERVIEWS, PROFILE READINESS, QUICK ACTIONS */}
@@ -491,6 +486,13 @@ const CandidateDashboard: React.FC = () => {
 
             </div>
 
+          </div>
+
+          {/* FULL-WIDTH FEATURED OPEN POSITIONS (2 CARDS PER ROW) */}
+          <div className="mt-6">
+            <RecommendedJobs
+              onBookmarkChange={() => setBookmarkTrigger((p) => p + 1)}
+            />
           </div>
 
           <ChatWidget />
