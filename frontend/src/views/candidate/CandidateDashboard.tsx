@@ -205,7 +205,7 @@ const CandidateDashboard: React.FC = () => {
                 </span>
                 <span className="text-xs font-medium text-slate-500">/ 3 slots</span>
               </div>
-              <p className="text-xs text-slate-500 mt-1 truncate">
+              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                 {activeApplicationsCount > 0
                   ? `${applications.length} total (${withdrawnApplicationsCount} withdrawn)`
                   : withdrawnApplicationsCount > 0
@@ -236,7 +236,7 @@ const CandidateDashboard: React.FC = () => {
                 </span>
                 <span className="text-xs font-medium text-purple-600">Upcoming</span>
               </div>
-              <p className="text-xs text-slate-500 mt-1 truncate">
+              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                 {activeInterviews.length > 0 ? 'Upcoming interviews' : 'No interviews scheduled'}
               </p>
             </div>
@@ -263,7 +263,7 @@ const CandidateDashboard: React.FC = () => {
                 </span>
                 <span className="text-xs font-medium text-slate-500">Bookmarked</span>
               </div>
-              <p className="text-xs text-slate-500 mt-1 truncate">
+              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                 Saved for later
               </p>
             </div>
@@ -290,7 +290,7 @@ const CandidateDashboard: React.FC = () => {
                 </span>
                 <span className="text-xs font-medium text-emerald-600">Active</span>
               </div>
-              <p className="text-xs text-slate-500 mt-1 truncate">
+              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                 {activeApplicationsCount > 0 ? 'Active in hiring pipeline' : 'No active reviews'}
               </p>
             </div>
@@ -313,7 +313,7 @@ const CandidateDashboard: React.FC = () => {
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-600 mt-0.5 truncate">
+                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed break-words">
                     {hrThreads[0].job_title}: {hrThreads[0].last_message || 'HR sent you a message.'}
                   </p>
                 </div>
