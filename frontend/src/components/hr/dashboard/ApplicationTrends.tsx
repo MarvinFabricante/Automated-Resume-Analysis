@@ -3,7 +3,7 @@ import { useNavigate } from '@/utils/navigation';
 import {
   MoreHorizontal, TrendingUp, Calendar, Zap,
   PieChart as PieIcon, Briefcase, ChevronRight,
-  Download, RefreshCw, BarChart3, Activity, Check,
+  Download, FileText, RefreshCw, BarChart3, Activity, Check,
   X, Layers, Info, Sparkles
 } from 'lucide-react';
 import { useGetDashboardTrendsQuery } from '../../../redux/api/apiSlice';
@@ -21,6 +21,9 @@ import {
 interface ApplicationTrendsProps {
   applications?: any[];
   appStats?: Record<string, any>;
+  onExportCsv?: () => void;
+  onExportPdf?: () => void;
+  isExportingPdf?: boolean;
 }
 
 interface MetricBreakdownCardProps {
@@ -54,18 +57,18 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
   return (
     <div
       data-testid={testId}
-      className="bg-white border border-slate-200/80 rounded-xl p-5 sm:p-6 shadow-xs flex flex-col justify-between"
+      className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between h-full"
     >
-      <div className="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-100">
-        <div>
-          <h3 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight flex items-center gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
+        <div className="min-w-0">
+          <h3 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight flex items-center gap-2 leading-snug">
             {icon}
             <span>{title}</span>
           </h3>
-          <p className="text-xs text-slate-500 font-medium mt-0.5">{subtitle}</p>
+          <p className="text-xs text-slate-500 font-medium mt-0.5 leading-snug">{subtitle}</p>
         </div>
         <span
-          className={`text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full border shrink-0 ${badgeClassName}`}
+          className={`text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full border shrink-0 whitespace-nowrap ${badgeClassName}`}
         >
           {badgeText}
         </span>
@@ -74,12 +77,12 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
       {items.length === 0 ? (
         <p className="text-xs text-slate-500 font-medium py-6 text-center">{emptyText}</p>
       ) : (
-        <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+        <div className="space-y-3.5 max-h-80 overflow-y-auto pr-1 flex-1">
           {visibleItems.map((item: any, idx: number) => (
-            <div key={idx} className="space-y-1">
-              <div className="flex items-center justify-between text-xs gap-2">
-                <span className="font-semibold text-slate-800 truncate">{item.label}</span>
-                <span className="font-semibold text-slate-900 shrink-0">{renderValue(item)}</span>
+            <div key={idx} className="space-y-1.5">
+              <div className="flex items-start justify-between text-xs gap-3">
+                <span className="font-semibold text-slate-800 leading-snug break-words">{item.label}</span>
+                <span className="font-semibold text-slate-900 shrink-0 whitespace-nowrap tabular-nums">{renderValue(item)}</span>
               </div>
               <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                 <div
@@ -104,7 +107,13 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
   );
 };
 
-const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = [], appStats = {} }) => {
+const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
+  applications = [],
+  appStats = {},
+  onExportCsv,
+  onExportPdf,
+  isExportingPdf = false,
+}) => {
   const navigate = useNavigate();
   const { data, isLoading, error, refetch } = useGetDashboardTrendsQuery(undefined, {
     pollingInterval: 15000,
@@ -384,7 +393,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
           title: "Fast-Track Top Matches",
           description: (
             <>
-              You have <strong className="text-white font-semibold">{pendingCount} candidate{pendingCount === 1 ? '' : 's'}</strong> awaiting review, with <strong className="text-white font-semibold">{highMatchCandidates.length} high-match applicant{highMatchCandidates.length === 1 ? '' : 's'} (≥80%)</strong>. Prioritize screening candidates in <strong className="text-white font-semibold">{topDepartment}</strong> to lock in top talent early.
+              You have <strong className="text-slate-900 font-semibold">{pendingCount} candidate{pendingCount === 1 ? '' : 's'}</strong> awaiting review, with <strong className="text-slate-900 font-semibold">{highMatchCandidates.length} high-match applicant{highMatchCandidates.length === 1 ? '' : 's'} (≥80%)</strong>. Prioritize screening candidates in <strong className="text-slate-900 font-semibold">{topDepartment}</strong> to lock in top talent early.
             </>
           ),
           buttonLabel: `Review ${pendingCount} Pending Applicant${pendingCount === 1 ? '' : 's'}`,
@@ -396,7 +405,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
         title: "Review Incoming Pipeline",
         description: (
           <>
-            <strong className="text-white font-semibold">{pendingCount} new candidate{pendingCount === 1 ? '' : 's'}</strong> awaiting your initial evaluation. Review applicants in <strong className="text-white font-semibold">{topDepartment}</strong> ({topDeptPercentage} of volume) to maintain short turnaround times.
+            <strong className="text-slate-900 font-semibold">{pendingCount} new candidate{pendingCount === 1 ? '' : 's'}</strong> awaiting your initial evaluation. Review applicants in <strong className="text-slate-900 font-semibold">{topDepartment}</strong> ({topDeptPercentage} of volume) to maintain short turnaround times.
           </>
         ),
         buttonLabel: `Screen ${pendingCount} Applicant${pendingCount === 1 ? '' : 's'}`,
@@ -410,7 +419,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
         title: "Pipeline Up to Date",
         description: (
           <>
-            All current candidate submissions have been reviewed. Talent intake is strongest in <strong className="text-white font-semibold">{topDepartment}</strong>. Coordinate with interview panelists to advance candidates in the hiring pipeline.
+            All current candidate submissions have been reviewed. Talent intake is strongest in <strong className="text-slate-900 font-semibold">{topDepartment}</strong>. Coordinate with interview panelists to advance candidates in the hiring pipeline.
           </>
         ),
         buttonLabel: "Manage Active Pipeline",
@@ -423,7 +432,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
       title: "Talent Inflow Steady",
       description: (
         <>
-          No pending submissions in the current window. Keep active job postings open in <strong className="text-white font-semibold">{topDepartment}</strong> to continuously draw qualified applicants.
+          No pending submissions in the current window. Keep active job postings open in <strong className="text-slate-900 font-semibold">{topDepartment}</strong> to continuously draw qualified applicants.
         </>
       ),
       buttonLabel: "Explore Screening Portal",
@@ -545,26 +554,202 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
         </div>
       )}
 
-      {/* 1. Main Trends Chart Card */}
-      <div className="bg-white border border-slate-200/80 rounded-xl p-5 sm:p-6 shadow-xs relative overflow-hidden group/container">
-        {/* Subtle Ambient Glow */}
+      {/* Row 3 (Solo Full-Width Row): Recruitment Analytics & Application Distribution */}
+      <section
+        aria-label="Recruitment analytics"
+        className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] group/pie relative overflow-hidden"
+      >
+        {/* Recruitment Analytics Header Bar with Export Controls */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0">
+              <TrendingUp size={18} />
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight leading-snug">
+                Recruitment Analytics
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5 leading-snug">
+                Application velocity, pipeline conversion, and match distribution across roles and departments
+              </p>
+            </div>
+          </div>
+          {(onExportCsv || onExportPdf) && (
+            <div className="flex flex-wrap gap-2 shrink-0" aria-label="Export reports">
+              {onExportCsv && (
+                <button
+                  type="button"
+                  data-testid="btn-export-csv"
+                  onClick={onExportCsv}
+                  className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Download size={14} className="text-slate-500" />
+                  <span>Export CSV</span>
+                </button>
+              )}
+              {onExportPdf && (
+                <button
+                  type="button"
+                  data-testid="btn-export-pdf"
+                  onClick={onExportPdf}
+                  disabled={isExportingPdf}
+                  className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                >
+                  <FileText size={14} className="text-slate-500" />
+                  <span>{isExportingPdf ? 'Exporting...' : 'Export PDF'}</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
 
-        {/* Top Header & Interactive Controls */}
-        <div className="flex flex-col justify-between items-start mb-5 gap-4 sm:gap-6 relative z-20">
+        {/* Distribution Sub-header & Tab Toggle */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-3 relative z-10">
           <div>
-            <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <h3 className="text-base font-semibold tracking-tight text-slate-900">Application Trends</h3>
-              <span className="bg-emerald-50 text-emerald-700 text-xs sm:text-xs font-semibold px-2 sm:px-2.5 py-0.5 rounded-full flex items-center gap-1 border border-emerald-200/80 shadow-xs uppercase tracking-wider">
+            <h3 className="text-base font-semibold tracking-tight text-slate-900 flex items-center gap-2 leading-snug">
+              <PieIcon size={17} className="text-[#D10043] shrink-0" />
+              <span>Application Distribution</span>
+            </h3>
+            <p className="text-xs text-slate-500 font-semibold uppercase tracking-wider mt-0.5 leading-snug">
+              {distributionTab === 'position'
+                ? 'Applicants per Position'
+                : distributionTab === 'skills'
+                  ? 'Candidate Skills Distribution'
+                  : distributionTab === 'status'
+                    ? 'Categorized by Pipeline Status'
+                    : 'Categorized by Department'}
+            </p>
+          </div>
+
+          {/* Segmented Switcher Button */}
+          <div className="inline-flex flex-wrap bg-slate-50 p-1 rounded-xl border border-slate-200/80 gap-0.5 self-start md:self-auto">
+            {(
+              [
+                { id: 'position', label: 'Position' },
+                { id: 'department', label: 'Department' },
+                { id: 'skills', label: 'Skills' },
+                { id: 'status', label: 'Status' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setDistributionTab(tab.id)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${distributionTab === tab.id
+                    ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/70'
+                    : 'text-slate-600 hover:text-slate-900'
+                  }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Interactive Donut & Full-Width Readable Legend Items */}
+        <div className="flex flex-col lg:flex-row items-center gap-8 lg:gap-12 relative z-10">
+          {/* Donut Chart */}
+          <div className="relative w-44 h-44 sm:w-52 sm:h-52 shrink-0 my-2">
+            <div className="absolute inset-0 rounded-full border-[16px] sm:border-[18px] border-slate-50" />
+            <div
+              className="absolute inset-0 rounded-full border-[16px] sm:border-[18px] transition-transform duration-700 group-hover/pie:scale-105"
+              style={{
+                borderImageSource: conicGradientString,
+                borderImageSlice: 1,
+                borderRadius: '50%',
+                background: conicGradientString,
+                WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+                WebkitMaskComposite: 'xor',
+                padding: '16px'
+              }}
+            />
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+              <span className="text-3xl font-semibold text-slate-900 leading-none tabular-nums">
+                {totalBackendApps}
+              </span>
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-1.5">
+                Total Applications
+              </span>
+            </div>
+          </div>
+
+          {/* Click-to-Filter Distribution Grid — zero truncation */}
+          <div className="flex-1 w-full grid grid-cols-1 md:grid-cols-2 gap-3 max-h-80 overflow-y-auto pr-1">
+            {activeDistribution.slice(0, 25).map((item: any, idx: number) => (
+              <div
+                key={idx}
+                onClick={() => {
+                  if (item.statusKey) {
+                    navigate(`/hr/screeningportal?status=${item.statusKey}`);
+                  } else if (distributionTab === 'position' && item.label && item.label !== 'No Data') {
+                    navigate(`/hr/screeningportal?job=${encodeURIComponent(item.label)}`);
+                  } else if (item.label && item.label !== 'No Data') {
+                    navigate(`/hr/screeningportal?search=${encodeURIComponent(item.label)}`);
+                  } else {
+                    navigate('/hr/screeningportal');
+                  }
+                }}
+                className="p-3 rounded-xl bg-slate-50/50 hover:bg-slate-50 transition-all cursor-pointer group/row border border-slate-100 hover:border-slate-200"
+                title="Click to view applicants in screening portal"
+              >
+                <div className="flex justify-between items-start mb-1.5 gap-3">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <div className="w-2.5 h-2.5 rounded-full shrink-0 mt-1" style={{ backgroundColor: item.color }} />
+                    <span className="text-xs sm:text-sm font-semibold text-slate-800 group-hover/row:text-[#D10043] transition-colors leading-snug break-words">
+                      {item.label}
+                    </span>
+                  </div>
+                  <span className="text-xs sm:text-sm font-semibold text-slate-900 shrink-0 whitespace-nowrap tabular-nums">
+                    {item.percentage} <span className="text-slate-500 font-medium">({item.value})</span>
+                  </span>
+                </div>
+                <div className="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-1000 ease-out"
+                    style={{ width: item.percentage, backgroundColor: item.color }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 relative z-10">
+          <span className="font-medium leading-snug">Tap any category above to filter matching applicants in the Screening Portal</span>
+          <button
+            type="button"
+            onClick={() => navigate('/hr/screeningportal')}
+            className="text-[#D10043] font-semibold hover:underline flex items-center gap-1 shrink-0 cursor-pointer"
+          >
+            <span>View All Applicants</span>
+            <ChevronRight size={14} />
+          </button>
+        </div>
+      </section>
+
+      {/* Row 4 (Solo Full-Width Row): Application Trends Chart Card */}
+      <section
+        aria-label="Application Trends"
+        className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] relative overflow-hidden group/container"
+      >
+        {/* Top Header & Interactive Controls */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-5 gap-4 relative z-20">
+          <div>
+            <div className="flex items-center gap-2.5 mb-1 flex-wrap">
+              <h3 className="text-base sm:text-lg font-semibold tracking-tight text-slate-900 leading-snug">
+                Application Trends
+              </h3>
+              <span className="bg-emerald-50 text-emerald-700 text-xs font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1.5 border border-emerald-200/80 shadow-xs uppercase tracking-wider whitespace-nowrap">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Live Sync
               </span>
             </div>
-            <p className="text-xs sm:text-xs md:text-sm text-slate-500 font-semibold tracking-tight">
+            <p className="text-xs sm:text-sm text-slate-500 font-medium leading-snug">
               Submission volume analysis • <span className="font-semibold text-slate-700">{startDateLabel} — {endDateLabel}</span>
             </p>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-between sm:justify-end">
+          <div className="flex items-center gap-2 flex-wrap justify-start lg:justify-end">
             {/* Range Selector Buttons (7D, 14D, 30D) */}
             <div className="inline-flex bg-slate-50 p-1 rounded-xl border border-slate-100">
               {[
@@ -726,52 +911,52 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
           </div>
         </div>
 
-        {/* Detailed Metrics Overview Ribbon */}
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 p-3.5 sm:p-5 bg-slate-50 rounded-xl border border-slate-200/70 mb-6 sm:mb-8 relative z-10">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-100/70 text-[#D10043] flex items-center justify-center shrink-0">
-              <Zap size={16} />
+        {/* Detailed Metrics Overview Ribbon — 4 columns on desktop, zero truncation */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 p-4 sm:p-5 bg-slate-50 rounded-xl border border-slate-200/70 mb-6 sm:mb-8 relative z-10">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-rose-100/70 text-[#D10043] flex items-center justify-center shrink-0">
+              <Zap size={17} />
             </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">Period Peak</p>
-              <p className="text-xs sm:text-base font-semibold text-slate-900 truncate">
-                {maxApps} <span className="text-xs sm:text-xs text-slate-500 font-semibold">{maxApps === 1 ? 'App' : 'Apps'}</span>
+            <div>
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider leading-snug">Period Peak</p>
+              <p className="text-sm sm:text-base font-semibold text-slate-900 leading-snug mt-0.5 tabular-nums">
+                {maxApps} <span className="text-xs text-slate-500 font-semibold">{maxApps === 1 ? 'Application' : 'Applications'}</span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-100/70 text-blue-600 flex items-center justify-center shrink-0">
-              <TrendingUp size={16} />
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-100/70 text-blue-600 flex items-center justify-center shrink-0">
+              <TrendingUp size={17} />
             </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">Daily Average</p>
-              <p className="text-xs sm:text-base font-semibold text-slate-900 truncate">
-                {dailyAverage} <span className="text-xs sm:text-xs text-slate-500 font-semibold">/ day</span>
+            <div>
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider leading-snug">Daily Average</p>
+              <p className="text-sm sm:text-base font-semibold text-slate-900 leading-snug mt-0.5 tabular-nums">
+                {dailyAverage} <span className="text-xs text-slate-500 font-semibold">per day</span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-100/70 text-purple-600 flex items-center justify-center shrink-0">
-              <Briefcase size={16} />
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-purple-100/70 text-purple-600 flex items-center justify-center shrink-0">
+              <Briefcase size={17} />
             </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">Window Total</p>
-              <p className="text-xs sm:text-base font-semibold text-slate-900 truncate">
-                {totalAppsInPeriod} <span className="text-xs sm:text-xs text-slate-500 font-semibold">Total</span>
+            <div>
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider leading-snug">Window Total</p>
+              <p className="text-sm sm:text-base font-semibold text-slate-900 leading-snug mt-0.5 tabular-nums">
+                {totalAppsInPeriod} <span className="text-xs text-slate-500 font-semibold">Total</span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-100/70 text-emerald-600 flex items-center justify-center shrink-0">
-              <Activity size={16} />
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-100/70 text-emerald-600 flex items-center justify-center shrink-0">
+              <Activity size={17} />
             </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">Best Day</p>
-              <p className="text-xs sm:text-base font-semibold text-slate-900 truncate">
-                {peakDay ? peakDay.date : 'N/A'}
+            <div>
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider leading-snug">Best Day</p>
+              <p className="text-sm sm:text-base font-semibold text-slate-900 leading-snug mt-0.5">
+                {peakDay ? peakDay.date : 'No data yet'}
               </p>
             </div>
           </div>
@@ -1125,204 +1310,93 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
           <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
             <div className="flex items-center gap-1.5 sm:gap-2">
               <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-gradient-to-br from-rose-400 to-[#D10043]" />
-              <span className="text-slate-600 font-semibold text-xs sm:text-xs">Submissions</span>
+              <span className="text-slate-600 font-semibold text-xs">Submissions</span>
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2">
               <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-slate-900" />
-              <span className="text-slate-500 font-semibold text-xs sm:text-xs">Selected Node</span>
+              <span className="text-slate-500 font-semibold text-xs">Selected Day</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 text-slate-500 font-semibold text-xs sm:text-xs">
+          <div className="flex items-center gap-1.5 text-slate-500 font-semibold text-xs">
             <Calendar size={13} className="text-slate-500" />
             <span>Updated: Live sync</span>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* 3. Distribution Breakdown & Dynamic Hiring Insights Section */}
-      <div className="grid grid-cols-1 gap-6">
-        {/* Left 2 Cols: Distribution Card (Switchable by Dept / by Status) */}
-        <div className="bg-white border border-slate-200/80 rounded-xl p-5 sm:p-6 shadow-xs group/pie relative overflow-hidden flex flex-col justify-between">
-
-          {/* Distribution Header & Tab Toggle */}
-          <div className="flex flex-col justify-between items-start mb-5 gap-3 sm:gap-4 relative z-10">
-            <div>
-              <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-900 flex items-center gap-2">
-                <PieIcon size={18} className="text-[#D10043]" />
-                Application Distribution
-              </h3>
-              <p className="text-xs sm:text-xs text-slate-500 font-semibold uppercase tracking-wider mt-0.5 sm:mt-1">
-                {distributionTab === 'position'
-                  ? 'Applicants per Position'
-                  : distributionTab === 'skills'
-                    ? 'Candidate Skills Distribution'
-                    : distributionTab === 'status'
-                      ? 'Categorized by Pipeline Status'
-                      : 'Categorized by Department'}
-              </p>
-            </div>
-
-            {/* Segmented Switcher Button */}
-            <div className="inline-flex flex-wrap bg-slate-50 p-1 rounded-xl border border-slate-100 self-end sm:self-auto gap-0.5">
-              {(
-                [
-                  { id: 'position', label: 'Position' },
-                  { id: 'department', label: 'Department' },
-                  { id: 'skills', label: 'Skills' },
-                  { id: 'status', label: 'Status' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setDistributionTab(tab.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${distributionTab === tab.id
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-500 hover:text-slate-700'
-                    }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Interactive Donut & Legend Items */}
-          <div className="flex flex-col md:flex-row items-center justify-around gap-6 sm:gap-10 relative z-10 my-auto">
-            {/* Donut Chart */}
-            <div className="relative w-36 h-36 sm:w-48 sm:h-48 shrink-0 my-2">
-              <div className="absolute inset-0 rounded-full border-[14px] sm:border-[18px] border-slate-50" />
-              <div
-                className="absolute inset-0 rounded-full border-[14px] sm:border-[18px] transition-transform duration-700 group-hover/pie:scale-105"
-                style={{
-                  borderImageSource: conicGradientString,
-                  borderImageSlice: 1,
-                  borderRadius: '50%',
-                  background: conicGradientString,
-                  WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-                  WebkitMaskComposite: 'xor',
-                  padding: '16px'
-                }}
-              />
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-2xl sm:text-2xl font-semibold text-slate-900 leading-none">
-                  {totalBackendApps}
-                </span>
-                <span className="text-xs sm:text-xs font-semibold text-slate-500 uppercase tracking-wider mt-1">
-                  Total Apps
-                </span>
+      {/* Row 5 (Solo Full-Width Row): Fast-Track Top Matches / Dynamic Hiring Intelligence */}
+      <section
+        aria-label={recommendation.title}
+        className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.04)] relative overflow-hidden"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          {/* Left: Badge, Title, and Readable Insight Narrative */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-3 mb-3 flex-wrap">
+              <div className="bg-rose-50 border border-rose-100 w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                <Sparkles size={18} className="text-[#D10043]" />
               </div>
-            </div>
-
-            {/* List with Click-to-Filter */}
-            <div className="flex-grow w-full space-y-2.5 sm:space-y-3 max-h-72 overflow-y-auto pr-1">
-              {activeDistribution.slice(0, 25).map((item: any, idx: number) => (
-                <div
-                  key={idx}
-                  onClick={() => {
-                    if (item.statusKey) {
-                      navigate(`/hr/screeningportal?status=${item.statusKey}`);
-                    } else if (distributionTab === 'position' && item.label && item.label !== 'No Data') {
-                      navigate(`/hr/screeningportal?job=${encodeURIComponent(item.label)}`);
-                    } else if (item.label && item.label !== 'No Data') {
-                      navigate(`/hr/screeningportal?search=${encodeURIComponent(item.label)}`);
-                    } else {
-                      navigate('/hr/screeningportal');
-                    }
-                  }}
-                  className="p-2 sm:p-2.5 rounded-xl sm:rounded-xl hover:bg-slate-50 transition-all cursor-pointer group/row border border-transparent hover:border-slate-100"
-                  title="Click to view applicants in screening portal"
-                >
-                  <div className="flex justify-between items-center mb-1 sm:mb-1.5 gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                      <span className="text-xs sm:text-sm font-semibold text-slate-700 group-hover/row:text-[#D10043] transition-colors truncate">
-                        {item.label}
-                      </span>
-                    </div>
-                    <span className="text-xs sm:text-sm font-semibold text-slate-900 shrink-0">
-                      {item.percentage} <span className="text-slate-500 font-semibold">({item.value})</span>
-                    </span>
-                  </div>
-                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-1000 ease-out"
-                      style={{ width: item.percentage, backgroundColor: item.color }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs sm:text-xs text-slate-500 relative z-10">
-            <span className="font-medium truncate mr-2">Tap any category to filter applicants</span>
-            <button
-              onClick={() => navigate('/hr/screeningportal')}
-              className="text-[#D10043] font-semibold hover:underline flex items-center gap-1 shrink-0 cursor-pointer"
-            >
-              <span>View All</span>
-              <ChevronRight size={14} />
-            </button>
-          </div>
-        </div>
-
-        {/* Right Col: Intelligent Recruitment Action Card */}
-        <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 text-slate-900  relative overflow-hidden flex flex-col justify-between">
-
-          <div className="relative z-10">
-            <div className="flex items-center justify-between mb-3.5 sm:mb-5">
-              <div className="bg-rose-50  w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-xl flex items-center justify-center shadow-none">
-                <Sparkles size={16} className="text-[#D10043]" />
-              </div>
-              <span className="text-xs sm:text-xs font-semibold uppercase tracking-widest px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-slate-50 border border-slate-200 ">
+              <span className="text-xs font-semibold uppercase tracking-wider px-3 py-1 rounded-full bg-rose-50 text-[#D10043] border border-rose-100 whitespace-nowrap">
                 {recommendation.badge}
               </span>
             </div>
 
-            <h4 className="text-lg sm:text-lg font-semibold tracking-tight mb-2 sm:mb-2.5 leading-tight">
+            <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-900 mb-2 leading-snug">
               {recommendation.title}
-            </h4>
+            </h3>
 
-            <p className="text-slate-600 text-xs sm:text-sm font-medium leading-relaxed mb-4 sm:mb-6">
+            <p className="text-slate-600 text-xs sm:text-sm font-medium leading-relaxed max-w-3xl">
               {recommendation.description}
             </p>
-
-            {/* Quick KPI Chips */}
-            <div className="grid grid-cols-3 gap-2 mb-4 sm:mb-5">
-              <div className="bg-slate-50  border border-slate-200 rounded-xl sm:rounded-xl p-2 sm:p-2.5 text-center min-w-0">
-                <span className="text-xs sm:text-xs uppercase font-semibold tracking-wider text-slate-500 block mb-0.5 truncate">Queue</span>
-                <span className="text-sm sm:text-base font-semibold text-slate-900">{pendingCount}</span>
-              </div>
-              <div className="bg-slate-50  border border-slate-200 rounded-xl sm:rounded-xl p-2 sm:p-2.5 text-center min-w-0">
-                <span className="text-xs sm:text-xs uppercase font-semibold tracking-wider text-slate-500 block mb-0.5 truncate">Avg Score</span>
-                <span className="text-sm sm:text-base font-semibold text-slate-900">{totalBackendApps > 0 ? `${averageScore}%` : 'N/A'}</span>
-              </div>
-              <div className="bg-slate-50  border border-slate-200 rounded-xl sm:rounded-xl p-2 sm:p-2.5 text-center min-w-0">
-                <span className="text-xs sm:text-xs uppercase font-semibold tracking-wider text-slate-500 block mb-0.5 truncate">Top Match</span>
-                <span className="text-sm sm:text-base font-semibold text-slate-900">{topMatchScore > 0 ? `${topMatchScore}%` : 'N/A'}</span>
-              </div>
-            </div>
           </div>
 
-          {/* Targeted Action Button */}
-          <div className="relative z-10 pt-1">
+          {/* Right: Readable KPI Chips + Full-Label Action CTA */}
+          <div className="flex flex-col gap-3.5 lg:w-[440px] shrink-0">
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-center">
+                <span className="text-xs uppercase font-semibold tracking-wider text-slate-500 block mb-1 leading-snug">
+                  Queue
+                </span>
+                <span className="text-base sm:text-lg font-bold text-slate-900 tabular-nums">
+                  {pendingCount}
+                </span>
+              </div>
+              <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-center">
+                <span className="text-xs uppercase font-semibold tracking-wider text-slate-500 block mb-1 leading-snug">
+                  Avg Score
+                </span>
+                <span className="text-base sm:text-lg font-bold text-slate-900 tabular-nums">
+                  {totalBackendApps > 0 ? `${averageScore}%` : 'N/A'}
+                </span>
+              </div>
+              <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-center">
+                <span className="text-xs uppercase font-semibold tracking-wider text-slate-500 block mb-1 leading-snug">
+                  Top Match
+                </span>
+                <span className="text-base sm:text-lg font-bold text-slate-900 tabular-nums">
+                  {topMatchScore > 0 ? `${topMatchScore}%` : 'N/A'}
+                </span>
+              </div>
+            </div>
+
             <button
+              type="button"
               onClick={() => navigate(recommendation.targetUrl)}
-              className="w-full bg-[#D10043] hover:bg-[#b00038] text-white py-3 sm:py-3.5 px-4 sm:px-5 rounded-xl font-semibold text-xs sm:text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 sm:gap-2 transition-all  active:scale-95 group text-center leading-tight cursor-pointer"
+              className="w-full bg-[#D10043] hover:bg-[#b00038] text-white py-3 px-5 rounded-xl font-semibold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 transition-all active:scale-95 group text-center leading-snug cursor-pointer shadow-xs"
             >
-              <span className="truncate">{recommendation.buttonLabel}</span>
+              <span>{recommendation.buttonLabel}</span>
               <ChevronRight size={16} className="group-hover:translate-x-1 transition-transform shrink-0" />
             </button>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* 4. Exact Analytics Summary: Applicants per Position, Average Score & Skills Distribution */}
-      <div className="grid grid-cols-1 gap-6">
+      {/* Row 6 (Single Shared Row): Applicants per Position & Skills Distribution side-by-side */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         <MetricBreakdownCard
           testId="applicants-per-position-card"
-          icon={<Briefcase size={17} className="text-[#D10043]" />}
+          icon={<Briefcase size={17} className="text-[#D10043] shrink-0" />}
           title="Applicants per Position"
           subtitle={
             <>
@@ -1347,7 +1421,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({ applications = []
 
         <MetricBreakdownCard
           testId="skills-distribution-card"
-          icon={<Layers size={17} className="text-blue-600" />}
+          icon={<Layers size={17} className="text-blue-600 shrink-0" />}
           title="Skills Distribution"
           subtitle={`Applicant count per extracted competency across ${totalBackendApps} submissions`}
           badgeText={`${skillsData.length} Skills`}

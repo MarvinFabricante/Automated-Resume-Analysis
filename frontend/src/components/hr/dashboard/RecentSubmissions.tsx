@@ -110,90 +110,92 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
       : 'Basic Fit';
 
   return (
-    <div className="flex flex-col p-4 sm:p-5 bg-white hover:bg-slate-50/60 transition-colors group gap-3.5">
-      {/* Top: Avatar & Candidate Identity + Status Badge */}
-      <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-3 min-w-0">
-        <div className="flex items-start gap-3.5 min-w-0 flex-1">
-          <div className="relative shrink-0 mt-0.5">
-            <div className="w-12 h-12 rounded-xl bg-rose-50/80 border border-rose-100 flex items-center justify-center overflow-hidden group-hover:scale-105 transition-transform duration-200 shadow-none">
-              {profileImage ? (
-                <img src={getAssetUrl(profileImage)} alt={name} className="w-full h-full object-cover" />
-              ) : (
-                <span className="text-base font-semibold text-[#D10043]">
-                  {name.charAt(0).toUpperCase()}
-                </span>
-              )}
-            </div>
-            <span
-              className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${statusInfo.dotClass}`}
-              title={`Status: ${statusInfo.label}`}
-            />
-          </div>
-
-          <div className="min-w-0 flex-1">
-            {/* Name & Time row */}
-            <div className="flex items-center gap-2 flex-wrap min-w-0">
-              <h4 className="font-semibold text-sm sm:text-base text-slate-900 truncate group-hover:text-[#D10043] transition-colors">
-                {name}
-              </h4>
-              <span
-                title={dateStr ? parseNotificationDate(dateStr).toLocaleString() : undefined}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 bg-slate-50 border border-slate-200/70 px-2 py-0.5 rounded-md shrink-0"
-              >
-                <Clock size={10} className="text-slate-500" />
-                <span>{getRelativeTime(dateStr)}</span>
+    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between p-4 sm:p-5 bg-white hover:bg-slate-50/70 transition-colors group gap-4">
+      {/* Left: Avatar & Candidate Identity, Role, Location, and Skills */}
+      <div className="flex items-start gap-3.5 min-w-0 flex-1">
+        <div className="relative shrink-0 mt-0.5">
+          <div className="w-12 h-12 rounded-xl bg-rose-50/80 border border-rose-100 flex items-center justify-center overflow-hidden group-hover:scale-105 transition-transform duration-200 shadow-none">
+            {profileImage ? (
+              <img src={getAssetUrl(profileImage)} alt={name} className="w-full h-full object-cover" />
+            ) : (
+              <span className="text-base font-semibold text-[#D10043]">
+                {name.charAt(0).toUpperCase()}
               </span>
-            </div>
-
-            {/* Role & Context Row */}
-            <div className="flex items-center gap-2 text-xs text-slate-600 font-semibold mt-1 flex-wrap">
-              <span className="text-slate-800 font-semibold flex items-center gap-1.5 truncate max-w-[240px]">
-                <Briefcase size={12} className="text-slate-500 shrink-0" />
-                <span className="truncate">{preferredJob}</span>
-              </span>
-              {department && department !== 'N/A' && (
-                <span className="text-slate-500 text-xs font-medium hidden sm:inline">
-                  • {department}
-                </span>
-              )}
-              {location && location !== 'N/A' && (
-                <span className="inline-flex items-center gap-1 text-xs text-slate-500 font-normal">
-                  <MapPin size={11} className="shrink-0" />
-                  <span className="truncate max-w-[150px]">{location}</span>
-                </span>
-              )}
-            </div>
-
-            {/* Skills Tags */}
-            {skillsList.length > 0 && (
-              <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                {skillsList.slice(0, 4).map((skill: string, i: number) => (
-                  <span
-                    key={i}
-                    className="px-2 py-0.5 bg-slate-50 hover:bg-slate-100 rounded-md text-xs font-semibold text-slate-600 border border-slate-200/60 truncate max-w-[140px] transition-colors"
-                  >
-                    {skill}
-                  </span>
-                ))}
-                {skillsList.length > 4 && (
-                  <span className="px-1.5 py-0.5 bg-slate-100 rounded-md text-xs font-semibold text-slate-500">
-                    +{skillsList.length - 4}
-                  </span>
-                )}
-              </div>
             )}
           </div>
+          <span
+            className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${statusInfo.dotClass}`}
+            title={`Status: ${statusInfo.label}`}
+          />
         </div>
 
-        {/* Status Badge */}
-        <span className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 ${statusInfo.badgeClass}`}>
+        <div className="min-w-0 flex-1">
+          {/* Name, Relative Time & Mobile Status */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <h4 className="font-semibold text-sm sm:text-base text-slate-900 leading-snug break-words group-hover:text-[#D10043] transition-colors">
+              {name}
+            </h4>
+            <span
+              title={dateStr ? parseNotificationDate(dateStr).toLocaleString() : undefined}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 bg-slate-50 border border-slate-200/70 px-2 py-0.5 rounded-md shrink-0"
+            >
+              <Clock size={10} className="text-slate-500" />
+              <span>{getRelativeTime(dateStr)}</span>
+            </span>
+            <span className={`inline-flex lg:hidden items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 ${statusInfo.badgeClass}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${statusInfo.dotClass}`} />
+              <span>{statusInfo.label}</span>
+            </span>
+          </div>
+
+          {/* Role & Context Row */}
+          <div className="flex items-center gap-x-2.5 gap-y-1 text-xs text-slate-600 font-semibold mt-1 flex-wrap">
+            <span className="text-slate-800 font-semibold inline-flex items-center gap-1.5 leading-snug">
+              <Briefcase size={12} className="text-slate-500 shrink-0" />
+              <span>{preferredJob}</span>
+            </span>
+            {department && department !== 'N/A' && (
+              <span className="text-slate-500 text-xs font-medium leading-snug">
+                • {department}
+              </span>
+            )}
+            {location && location !== 'N/A' && (
+              <span className="inline-flex items-center gap-1 text-xs text-slate-500 font-medium leading-snug">
+                <MapPin size={11} className="shrink-0" />
+                <span>{location}</span>
+              </span>
+            )}
+          </div>
+
+          {/* Skills Tags */}
+          {skillsList.length > 0 && (
+            <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+              {skillsList.slice(0, 6).map((skill: string, i: number) => (
+                <span
+                  key={i}
+                  className="px-2.5 py-0.5 bg-slate-50 hover:bg-slate-100 rounded-md text-xs font-semibold text-slate-600 border border-slate-200/60 transition-colors leading-snug"
+                >
+                  {skill}
+                </span>
+              ))}
+              {skillsList.length > 6 && (
+                <span className="px-2 py-0.5 bg-slate-100 rounded-md text-xs font-semibold text-slate-600">
+                  +{skillsList.length - 6} more
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Right: Status Badge, ATS Match Score & Quick Actions */}
+      <div className="flex flex-wrap lg:flex-nowrap items-center justify-between lg:justify-end gap-3 sm:gap-4 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100 shrink-0">
+        {/* Desktop Status Badge */}
+        <span className={`hidden lg:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 ${statusInfo.badgeClass}`}>
           <span className={`w-1.5 h-1.5 rounded-full ${statusInfo.dotClass}`} />
           <span>{statusInfo.label}</span>
         </span>
-      </div>
 
-      {/* Bottom: Score & Actions */}
-      <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100 w-full flex-wrap sm:flex-nowrap">
         {/* ATS Score & Match Label */}
         <div className="flex items-center gap-2.5 shrink-0">
           <div className={`px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5 shadow-2xs font-semibold text-xs sm:text-sm shrink-0 ${scoreStyles}`}>
@@ -202,23 +204,23 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
             ) : (
               <Award size={13} className="text-slate-500 shrink-0" />
             )}
-            <span>{score}%</span>
+            <span className="tabular-nums">{score}%</span>
           </div>
           <div className="flex flex-col">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 leading-none">ATS Match</span>
-            <span className="text-[10.5px] font-semibold text-slate-700 mt-0.5 whitespace-nowrap">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 leading-none">ATS Match</span>
+            <span className="text-xs font-semibold text-slate-700 mt-0.5 whitespace-nowrap">
               {scoreTierText}
             </span>
           </div>
         </div>
 
         {/* Quick Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
+        <div className="flex flex-wrap items-center gap-2 ml-auto lg:ml-0">
           {/* Inspect Button */}
           <button
             type="button"
             onClick={() => onQuickView(candidate)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200/80 rounded-xl text-xs font-semibold transition-all active:scale-95 cursor-pointer shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200/80 rounded-xl text-xs font-semibold transition-all active:scale-95 cursor-pointer shadow-2xs whitespace-nowrap"
             title="Inspect candidate resume & ATS score breakdown"
           >
             <Eye size={14} className="text-slate-500" />
@@ -230,7 +232,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
             <button
               type="button"
               onClick={() => onSchedule(candidate)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 text-[#D10043] border border-rose-200/90 rounded-xl text-xs font-semibold transition-all active:scale-95 cursor-pointer shadow-2xs"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 text-[#D10043] border border-rose-200/90 rounded-xl text-xs font-semibold transition-all active:scale-95 cursor-pointer shadow-2xs whitespace-nowrap"
               title="Schedule interview session for this candidate"
             >
               <Calendar size={14} className="text-[#D10043]" />
@@ -242,7 +244,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
           <button
             type="button"
             onClick={() => onScreen(candidate)}
-            className="inline-flex items-center justify-center gap-1 px-3.5 sm:px-4 py-2 bg-slate-900 hover:bg-[#D10043] text-white rounded-xl text-xs font-semibold uppercase tracking-wider transition-all shadow-xs active:scale-95 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1 px-3.5 sm:px-4 py-2 bg-slate-900 hover:bg-[#D10043] text-white rounded-xl text-xs font-semibold uppercase tracking-wider transition-all shadow-xs active:scale-95 cursor-pointer whitespace-nowrap"
             title="Open candidate in Screening Portal"
           >
             <span>Screen</span>
@@ -404,7 +406,7 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
 
       {/* Filter, Position, Sort, and Search Controls */}
       <div className="flex flex-col gap-3 mb-5">
-        <div className="flex flex-col 2xl:flex-row 2xl:items-center gap-2">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
           {/* Search Input */}
           <div className="relative flex-1 min-w-0">
             <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -413,7 +415,7 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               aria-label="Search applicants"
-              placeholder="Search candidate, role, or skill…"
+              placeholder="Search candidate, role, department, or skill..."
               className="w-full pl-9 pr-8 py-2 bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200/80 rounded-xl text-xs text-slate-800 placeholder-slate-400 font-medium focus:outline-none focus:ring-2 focus:ring-[#D10043]/15 focus:border-[#D10043] transition-all"
             />
             {searchTerm && (
@@ -430,14 +432,14 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
 
           {/* Position Filter & Score/Date Sort Dropdowns */}
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
-            <div className="relative flex-1 sm:flex-none sm:w-[175px]">
+            <div className="relative flex-1 sm:flex-none sm:min-w-[220px]">
               <Filter size={13} className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${positionFilter !== 'ALL' ? 'text-[#D10043]' : 'text-slate-400'}`} />
               <select
                 data-testid="dashboard-position-filter"
                 aria-label="Filter by position"
                 value={positionFilter}
                 onChange={(e) => setPositionFilter(e.target.value)}
-                className={`w-full pl-8 pr-6 py-2 border rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#D10043]/15 cursor-pointer transition-all truncate ${positionFilter !== 'ALL'
+                className={`w-full pl-8 pr-7 py-2 border rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#D10043]/15 cursor-pointer transition-all ${positionFilter !== 'ALL'
                     ? 'bg-rose-50/70 border-rose-200 text-[#D10043]'
                     : 'bg-slate-50/80 border-slate-200/80 text-slate-700 hover:border-slate-300'
                   }`}
@@ -451,14 +453,14 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
               </select>
             </div>
 
-            <div className="relative flex-1 sm:flex-none sm:w-[170px]">
+            <div className="relative flex-1 sm:flex-none sm:min-w-[195px]">
               <ArrowUpDown size={13} className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${sortBy !== 'date_desc' ? 'text-purple-600' : 'text-slate-400'}`} />
               <select
                 data-testid="dashboard-sort-select"
                 aria-label="Sort submissions"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className={`w-full pl-8 pr-6 py-2 border rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#D10043]/15 cursor-pointer transition-all truncate ${sortBy !== 'date_desc'
+                className={`w-full pl-8 pr-7 py-2 border rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#D10043]/15 cursor-pointer transition-all ${sortBy !== 'date_desc'
                     ? 'bg-purple-50/70 border-purple-200 text-purple-800'
                     : 'bg-slate-50/80 border-slate-200/80 text-slate-700 hover:border-slate-300'
                   }`}
@@ -490,7 +492,7 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
         </div>
 
         {/* Segmented Filter Pills with real-time counts */}
-        <div className="inline-flex items-center gap-1 overflow-x-auto w-full scrollbar-hide p-1 bg-slate-100/75 border border-slate-200/60 rounded-xl">
+        <div className="flex flex-wrap items-center gap-1.5 w-full p-1.5 bg-slate-100/75 border border-slate-200/60 rounded-xl">
           {[
             { id: 'ALL', label: 'All', count: candidates.length },
             { id: 'HIGH_MATCH', label: '≥80% Match', count: highMatchCount },
