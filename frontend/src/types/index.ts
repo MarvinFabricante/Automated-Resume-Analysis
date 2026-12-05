@@ -243,7 +243,9 @@ export interface NotificationItem {
   bgColor?: string;
   textColor?: string;
   icon?: string;
-  sender_role?: string;
+  sender_role?: string | null;
+  target_role?: string | null;
+  target_email?: string | null;
   link?: string;
   data?: any;
 }

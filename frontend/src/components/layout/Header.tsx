@@ -31,6 +31,7 @@ import {
   isMessageNotification,
   getMessagesPathForRole,
   extractMessageSenderHint,
+  stripSenderPrefix,
 } from '../../utils/notificationUtils';
 import logo from '../../assets/logo.png';
 import { RootState } from '../../redux/store';
@@ -55,6 +56,7 @@ const Header: React.FC = () => {
   const [isMobileNotifsOpen, setIsMobileNotifsOpen] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [selectedMobileNotif, setSelectedMobileNotif] = useState<NotificationItem | null>(null);
+  const [notifReturnTarget, setNotifReturnTarget] = useState<'dropdown' | 'mobile' | null>(null);
   const [mobileExpandedIds, setMobileExpandedIds] = useState<Record<string | number, boolean>>({});
 
   const toggleMobileExpand = (id: string | number) => {
@@ -106,27 +108,56 @@ const Header: React.FC = () => {
     }
   }, [dispatch, isGuest]);
 
-  const handleNotificationClick = React.useCallback((notif: NotificationItem) => {
-    if (!notif) return;
-    if (!notif.read) {
-      handleMarkOneRead(notif);
-    }
-    setIsNotificationsOpen(false);
-    setIsMobileNotifsOpen(false);
-    setIsMobileMenuOpen(false);
+  const handleOpenNotificationDetail = React.useCallback(
+    (notif: NotificationItem, source: 'dropdown' | 'mobile' | null = 'dropdown') => {
+      if (!notif) return;
+      if (!notif.read) {
+        handleMarkOneRead(notif);
+      }
+      setNotifReturnTarget(source);
+      setIsNotificationsOpen(false);
+      setIsMobileNotifsOpen(false);
+      setIsMobileMenuOpen(false);
+      setSelectedMobileNotif({ ...notif, read: true });
+    },
+    [handleMarkOneRead]
+  );
 
-    if (isMessageNotification(notif)) {
-      const basePath = getMessagesPathForRole(userRole, location.pathname);
-      const senderHint = extractMessageSenderHint(notif);
-      const targetUrl = senderHint
-        ? `${basePath}?sender=${encodeURIComponent(senderHint)}`
-        : basePath;
-      navigate(targetUrl);
-      return;
+  const handleReturnToNotifications = React.useCallback(() => {
+    setSelectedMobileNotif(null);
+    if (notifReturnTarget === 'mobile') {
+      setIsMobileMenuOpen(true);
+      setIsMobileNotifsOpen(true);
+    } else {
+      setIsNotificationsOpen(true);
     }
+  }, [notifReturnTarget]);
 
-    setSelectedMobileNotif({ ...notif, read: true });
-  }, [handleMarkOneRead, userRole, location.pathname, navigate]);
+  const handleNotificationClick = React.useCallback(
+    (notif: NotificationItem, source: 'dropdown' | 'mobile' | null = 'dropdown') => {
+      if (!notif) return;
+      if (!notif.read) {
+        handleMarkOneRead(notif);
+      }
+      setIsNotificationsOpen(false);
+      setIsMobileNotifsOpen(false);
+      setIsMobileMenuOpen(false);
+
+      if (isMessageNotification(notif)) {
+        const basePath = getMessagesPathForRole(userRole, location.pathname);
+        const senderHint = extractMessageSenderHint(notif);
+        const targetUrl = senderHint
+          ? `${basePath}?sender=${encodeURIComponent(senderHint)}`
+          : basePath;
+        navigate(targetUrl);
+        return;
+      }
+
+      setNotifReturnTarget(source);
+      setSelectedMobileNotif({ ...notif, read: true });
+    },
+    [handleMarkOneRead, userRole, location.pathname, navigate]
+  );
 
   const showNotificationPopup = React.useCallback((notif: NotificationItem) => {
     const idKey = String(notif.id);
@@ -134,7 +165,7 @@ const Header: React.FC = () => {
     seenNotificationIds.add(idKey);
 
     const isMsg = isMessageNotification(notif);
-    const toastBodyRaw = notif.desc || notif.message || '';
+    const toastBodyRaw = stripSenderPrefix(notif.desc || notif.message || '');
     const { preview: toastBodyPreview } = buildCleanTextPreview(toastBodyRaw, 100);
     toast.custom(
       (t) => (
@@ -402,6 +433,9 @@ const Header: React.FC = () => {
   useEffect(() => {
     const handleClickOutside = (event: PointerEvent) => {
       const target = event.target as Node;
+      if (target instanceof Element && target.closest('[data-notification-drawer="true"]')) {
+        return;
+      }
       if (dropdownRef.current && !dropdownRef.current.contains(target)) {
         setIsProfileOpen(false);
         setIsAccessPortalOpen(false);
@@ -719,7 +753,8 @@ const Header: React.FC = () => {
                       notifications={notifications}
                       onMarkAllRead={handleMarkAllRead}
                       onMarkOneRead={handleMarkOneRead}
-                      onNotificationClick={handleNotificationClick}
+                      onNotificationClick={(notif) => handleNotificationClick(notif, 'dropdown')}
+                      onEnlargeNotification={(notif) => handleOpenNotificationDetail(notif, 'dropdown')}
                       onClose={() => setIsNotificationsOpen(false)}
                     />
                   )}
@@ -955,57 +990,44 @@ const Header: React.FC = () => {
                         </div>
                       ) : (
                         notifications.slice(0, 8).map((n) => {
-                          const rawMobileDesc = n.desc || n.message || '';
+                          const rawMobileDesc = stripSenderPrefix(n.desc || n.message || '');
                           const { preview: mobilePreview, isLong } = buildCleanTextPreview(rawMobileDesc, 95);
                           const isExpanded = !!mobileExpandedIds[n.id];
 
                           return (
                             <div
                               key={n.id}
-                              onClick={() => handleNotificationClick(n)}
+                              onClick={() => handleNotificationClick(n, 'mobile')}
                               role="button"
                               tabIndex={0}
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter' || e.key === ' ') {
                                   e.preventDefault();
-                                  handleNotificationClick(n);
+                                  handleNotificationClick(n, 'mobile');
                                 }
                               }}
                               className={`p-3 rounded-xl border transition-all cursor-pointer focus:outline-hidden ${!n.read
-                                ? 'bg-rose-50/40 border-rose-100/90 shadow-2xs hover:bg-rose-50/70'
-                                : 'bg-gray-50/70 border-gray-100 hover:bg-gray-100/80'
+                                ? 'bg-rose-50/40 border-rose-200/80 shadow-2xs hover:bg-rose-50/70'
+                                : 'bg-white border-slate-200/80 hover:bg-slate-50/80'
                                 } ${isExpanded ? 'ring-1 ring-[#D60041]/20 bg-rose-50/20' : ''}`}
                             >
                               <div className="flex items-start justify-between gap-1.5 mb-1">
-                                <p className={`text-xs leading-snug break-words ${!n.read ? 'font-semibold text-gray-900' : 'font-semibold text-gray-700'}`}>
+                                <p className={`text-xs leading-snug break-words ${!n.read ? 'font-semibold text-slate-950' : 'font-semibold text-slate-700'}`}>
                                   {n.title}
                                 </p>
                                 <div className="flex items-center gap-1 shrink-0 ml-1">
                                   {n.tag && (
-                                    <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded ${n.tagColor}`}>
+                                    <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${n.tagColor}`}>
                                       {n.tag}
                                     </span>
                                   )}
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      if (!n.read) handleMarkOneRead(n);
-                                      setSelectedMobileNotif({ ...n, read: true });
-                                    }}
-                                    title="Enlarge notification details"
-                                    aria-label="Enlarge notification details"
-                                    className="p-1 rounded text-gray-400 hover:text-[#D60041] transition-colors cursor-pointer"
-                                  >
-                                    <Maximize2 size={11} />
-                                  </button>
                                   {!n.read && (
                                     <span className="w-1.5 h-1.5 rounded-full bg-[#D60041] shrink-0" />
                                   )}
                                 </div>
                               </div>
                               {rawMobileDesc && (
-                                <p className={`text-[11px] leading-relaxed mb-1.5 break-words whitespace-pre-line ${isExpanded ? 'text-gray-900' : 'text-gray-600'}`}>
+                                <p className={`text-[11px] leading-relaxed mb-2 break-words whitespace-pre-line ${isExpanded ? 'text-slate-900' : 'text-slate-600'}`}>
                                   {isExpanded || !isLong ? rawMobileDesc : mobilePreview}
                                   {isLong && (
                                     <button
@@ -1022,14 +1044,22 @@ const Header: React.FC = () => {
                                   )}
                                 </p>
                               )}
-                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-gray-100/80 text-[10px]">
-                                <div className="flex items-center gap-1 text-gray-600 font-medium" title={`Created: ${n.fullDateTime || n.displayDateTime}`}>
-                                  <Clock size={10} className="text-[#D60041] shrink-0" />
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[10px]">
+                                <div className="flex items-center gap-1 text-slate-500 font-medium" title={n.fullDateTime || n.displayDateTime}>
+                                  <Clock size={10} className="text-slate-400 shrink-0" />
                                   <span>{n.displayDateTime || n.time}</span>
                                 </div>
-                                <span className="text-[10px] font-semibold text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded-full shrink-0">
-                                  {n.relativeTime || n.time}
-                                </span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenNotificationDetail(n, 'mobile');
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold text-slate-700 hover:text-[#D60041] bg-slate-50 hover:bg-rose-50 border border-slate-200/80 transition-colors cursor-pointer"
+                                >
+                                  <Maximize2 size={10} />
+                                  <span>View Details</span>
+                                </button>
                               </div>
                             </div>
                           );
@@ -1193,15 +1223,26 @@ const Header: React.FC = () => {
         />
       )}
 
-      {/* Enlarged Notification Modal */}
+      {/* Enlarged Notification Side Drawer */}
       <NotificationDetailModal
         isOpen={!!selectedMobileNotif}
         onClose={() => setSelectedMobileNotif(null)}
         notification={selectedMobileNotif}
         userRole={userRole}
+        notifications={notifications}
+        onSelectNotification={(nextNotif) => {
+          if (!nextNotif.read) handleMarkOneRead(nextNotif);
+          setSelectedMobileNotif({ ...nextNotif, read: true });
+        }}
+        onReturnToList={handleReturnToNotifications}
+        onMarkOneRead={handleMarkOneRead}
         onOpenMessages={(notif) => {
           setSelectedMobileNotif(null);
-          handleNotificationClick(notif);
+          handleNotificationClick(notif, notifReturnTarget);
+        }}
+        onNavigate={(path) => {
+          setSelectedMobileNotif(null);
+          navigate(path);
         }}
       />
     </>
