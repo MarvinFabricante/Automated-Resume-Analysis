@@ -793,29 +793,25 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
       )}
 
       {/* Right-Side Application Details Drawer */}
-      {drawerCandidate && (
-        <ViewCandidateDetailsModal
-          candidate={drawerCandidate}
-          isOpen={!!drawerCandidate}
-          onClose={() => setDrawerCandidate(null)}
-          onScheduleInterview={(candidate: RecentCandidate) => {
-            setDrawerCandidate(null);
-            setScheduleCandidate(candidate);
-          }}
-        />
-      )}
+      <ViewCandidateDetailsModal
+        candidate={drawerCandidate}
+        isOpen={Boolean(drawerCandidate)}
+        onClose={() => setDrawerCandidate(null)}
+        onScheduleInterview={(candidate: RecentCandidate) => {
+          setDrawerCandidate(null);
+          setScheduleCandidate(candidate);
+        }}
+      />
 
       {/* Right-Side Schedule Interview Drawer */}
-      {scheduleCandidate && (
-        <NewScheduleModal
-          initialCandidate={scheduleCandidate}
-          isOpen={!!scheduleCandidate}
-          onClose={() => setScheduleCandidate(null)}
-          onScheduled={(data) => {
-            showToast(`Interview scheduled for ${data.candidateName}! Candidate notified.`);
-          }}
-        />
-      )}
+      <NewScheduleModal
+        initialCandidate={scheduleCandidate}
+        isOpen={Boolean(scheduleCandidate)}
+        onClose={() => setScheduleCandidate(null)}
+        onScheduled={(data) => {
+          showToast(`Interview scheduled for ${data.candidateName}! Candidate notified.`);
+        }}
+      />
     </section>
   );
 };

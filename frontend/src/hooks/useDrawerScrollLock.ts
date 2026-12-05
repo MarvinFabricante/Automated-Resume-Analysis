@@ -1,10 +1,45 @@
-import { RefObject, useEffect } from 'react';
+import { RefObject, useEffect, useState } from 'react';
 
 interface UseDrawerScrollLockOptions {
   isOpen: boolean;
+  isRendered?: boolean;
   backdropRef?: RefObject<HTMLElement | null>;
   onEscape?: () => void;
   disableEscape?: boolean;
+}
+
+/**
+ * Manages mount + enter/exit CSS transition states for right-side slide-over drawers.
+ * Guarantees a smooth slide-in on open (via double rAF) and a smooth slide-out on close
+ * before unmounting.
+ */
+export function useDrawerTransition(isOpen: boolean, durationMs = 300) {
+  const [shouldRender, setShouldRender] = useState<boolean>(isOpen);
+  const [isVisible, setIsVisible] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setShouldRender(true);
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
+          setIsVisible(true);
+        });
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        if (raf2) cancelAnimationFrame(raf2);
+      };
+    }
+
+    setIsVisible(false);
+    const timer = window.setTimeout(() => {
+      setShouldRender(false);
+    }, durationMs);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, durationMs]);
+
+  return { shouldRender, isVisible };
 }
 
 /**
@@ -14,6 +49,7 @@ interface UseDrawerScrollLockOptions {
  */
 export function useDrawerScrollLock({
   isOpen,
+  isRendered = isOpen,
   backdropRef,
   onEscape,
   disableEscape = false,
@@ -76,7 +112,7 @@ export function useDrawerScrollLock({
 
   // Block wheel and touchmove on dimmed backdrop
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !isRendered) return;
     const el = backdropRef?.current;
     if (!el) return;
 
@@ -89,7 +125,7 @@ export function useDrawerScrollLock({
       el.removeEventListener('wheel', blockScroll);
       el.removeEventListener('touchmove', blockScroll);
     };
-  }, [isOpen, backdropRef]);
+  }, [isOpen, isRendered, backdropRef]);
 
   // Close on Escape
   useEffect(() => {

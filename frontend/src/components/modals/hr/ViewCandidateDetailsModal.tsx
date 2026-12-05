@@ -72,6 +72,7 @@ import MessageApplicantModal from './MessageApplicantModal';
 import AssessmentHRPanel from '../../hr/AssessmentHRPanel';
 import Phase7EvaluationHRPanel from '../../hr/Phase7EvaluationHRPanel';
 import { getJoinButtonLabel } from '../../../utils/meetingPlatform';
+import { useDrawerScrollLock, useDrawerTransition } from '../../../hooks/useDrawerScrollLock';
 import {
   CompactScoreRing,
   ExpandableSkillChips,
@@ -136,6 +137,22 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
   const secondsElapsedRef = useRef<number>(0);
   const hasEngagedRef = useRef<boolean>(false);
   const backdropRef = useRef<HTMLDivElement>(null);
+  const lastCandidateRef = useRef<any>(initialCandidate);
+  if (initialCandidate) {
+    lastCandidateRef.current = initialCandidate;
+  }
+  const activeInitialCandidate = initialCandidate || lastCandidateRef.current;
+
+  const isDrawerOpen = Boolean(isOpen && initialCandidate);
+  const { shouldRender, isVisible } = useDrawerTransition(isDrawerOpen, 300);
+
+  useDrawerScrollLock({
+    isOpen: isDrawerOpen,
+    isRendered: shouldRender,
+    backdropRef,
+    onEscape: onClose,
+    disableEscape: showMessageModal,
+  });
 
   const candidateAppId = initialCandidate?.id;
   const queryOpts = { refetchOnMountOrArgChange: true, refetchOnFocus: true };
@@ -176,93 +193,6 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
       hasTriggeredViewedRef.current = false;
     }
   }, [isOpen, candidateAppId]);
-
-  // Lock root html + body scroll cleanly while drawer is open (overrides html { overflow-y: scroll } in index.css)
-  useEffect(() => {
-    if (!isOpen || !initialCandidate || typeof document === 'undefined') return;
-    const html = document.documentElement;
-    const body = document.body;
-
-    const prevHtmlOverflow = html.style.getPropertyValue('overflow');
-    const prevHtmlOverflowPriority = html.style.getPropertyPriority('overflow');
-    const prevHtmlOverflowY = html.style.getPropertyValue('overflow-y');
-    const prevHtmlOverflowYPriority = html.style.getPropertyPriority('overflow-y');
-    const prevHtmlOverscroll = html.style.getPropertyValue('overscroll-behavior');
-    const prevBodyOverflow = body.style.getPropertyValue('overflow');
-    const prevBodyOverflowY = body.style.getPropertyValue('overflow-y');
-    const prevBodyOverscroll = body.style.getPropertyValue('overscroll-behavior');
-
-    html.style.setProperty('overflow', 'hidden', 'important');
-    html.style.setProperty('overflow-y', 'hidden', 'important');
-    html.style.setProperty('overscroll-behavior', 'none');
-    body.style.setProperty('overflow', 'hidden', 'important');
-    body.style.setProperty('overflow-y', 'hidden', 'important');
-    body.style.setProperty('overscroll-behavior', 'none');
-
-    return () => {
-      if (prevHtmlOverflow) {
-        html.style.setProperty('overflow', prevHtmlOverflow, prevHtmlOverflowPriority);
-      } else {
-        html.style.removeProperty('overflow');
-      }
-      if (prevHtmlOverflowY) {
-        html.style.setProperty('overflow-y', prevHtmlOverflowY, prevHtmlOverflowYPriority);
-      } else {
-        html.style.removeProperty('overflow-y');
-      }
-      if (prevHtmlOverscroll) {
-        html.style.setProperty('overscroll-behavior', prevHtmlOverscroll);
-      } else {
-        html.style.removeProperty('overscroll-behavior');
-      }
-      if (prevBodyOverflow) {
-        body.style.setProperty('overflow', prevBodyOverflow);
-      } else {
-        body.style.removeProperty('overflow');
-      }
-      if (prevBodyOverflowY) {
-        body.style.setProperty('overflow-y', prevBodyOverflowY);
-      } else {
-        body.style.removeProperty('overflow-y');
-      }
-      if (prevBodyOverscroll) {
-        body.style.setProperty('overscroll-behavior', prevBodyOverscroll);
-      } else {
-        body.style.removeProperty('overscroll-behavior');
-      }
-    };
-  }, [isOpen, initialCandidate]);
-
-  // Block wheel/touch scrolling on the dimmed backdrop itself (mobile Safari & trackpad guard)
-  useEffect(() => {
-    if (!isOpen || !initialCandidate) return;
-    const backdropEl = backdropRef.current;
-    if (!backdropEl) return;
-
-    const blockScroll = (e: Event) => {
-      e.preventDefault();
-    };
-    backdropEl.addEventListener('wheel', blockScroll, { passive: false });
-    backdropEl.addEventListener('touchmove', blockScroll, { passive: false });
-    return () => {
-      backdropEl.removeEventListener('wheel', blockScroll);
-      backdropEl.removeEventListener('touchmove', blockScroll);
-    };
-  }, [isOpen, initialCandidate]);
-
-  // Handle Escape key to close drawer (ignored while nested message modal is open)
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !showMessageModal) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [isOpen, showMessageModal, onClose]);
 
   // Automatic status update: Submitted -> Under Review after >= 8s of visible, focused engagement
   useEffect(() => {
@@ -330,8 +260,8 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
     });
 
   const candidate = useMemo(
-    () => (fullApplication ? { ...initialCandidate, ...fullApplication } : initialCandidate),
-    [fullApplication, initialCandidate]
+    () => (fullApplication ? { ...activeInitialCandidate, ...fullApplication } : activeInitialCandidate),
+    [fullApplication, activeInitialCandidate]
   );
 
   const matchedSkills: string[] = useMemo(
@@ -343,7 +273,7 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
     [matchedSkills]
   );
 
-  if (!isOpen || !initialCandidate) return null;
+  if (!shouldRender || !activeInitialCandidate) return null;
 
   const allCandidateInterviews = mergeInterviewsById(appInterviews, emailInterviews);
   const trackerInterviews = allCandidateInterviews.filter((iv: any) =>
@@ -1104,20 +1034,26 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
   };
 
   const drawerMarkup = (
-    <div className="fixed inset-0 z-[60] flex justify-end overflow-hidden overscroll-none">
+    <div
+      className={`fixed inset-0 z-[60] flex justify-end overflow-hidden overscroll-none ${
+        isVisible ? 'pointer-events-auto' : 'pointer-events-none'
+      }`}
+    >
       <Helmet>
         <title>{candidateName} | Application Details - Mariwasa Recruitment</title>
       </Helmet>
 
-      {/* Subtle Dimmed Backdrop (Click to Close, Scroll Blocked) */}
+      {/* Subtle Dimmed Backdrop (Click to Close, Smooth Fade) */}
       <div
         ref={backdropRef}
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] transition-opacity touch-none overscroll-none"
+        className={`fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] transition-opacity duration-300 ease-out touch-none overscroll-none ${
+          isVisible ? 'opacity-100' : 'opacity-0'
+        }`}
       />
 
-      {/* Right-Side Executive Slide-Over Drawer */}
+      {/* Right-Side Executive Slide-Over Drawer (Smooth Slide-In / Slide-Out) */}
       <div
         role="dialog"
         aria-modal="true"
@@ -1125,7 +1061,9 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
         onClick={handleUserEngagement}
         onMouseMove={handleUserEngagement}
         onKeyDown={handleUserEngagement}
-        className="relative z-10 w-full max-w-[920px] xl:max-w-[980px] h-full bg-white shadow-[-16px_0_48px_rgba(15,23,42,0.16)] border-l border-slate-200/90 flex flex-col overflow-hidden overscroll-contain animate-in slide-in-from-right duration-200"
+        className={`relative z-10 w-full max-w-[920px] xl:max-w-[980px] h-full bg-white shadow-[-16px_0_48px_rgba(15,23,42,0.16)] border-l border-slate-200/90 flex flex-col overflow-hidden overscroll-contain transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+          isVisible ? 'translate-x-0' : 'translate-x-full'
+        }`}
       >
         {/* ═══════ 1. STICKY TOP UTILITY BAR ═══════ */}
         <header className="px-5 sm:px-6 py-3 border-b border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-3 shrink-0">

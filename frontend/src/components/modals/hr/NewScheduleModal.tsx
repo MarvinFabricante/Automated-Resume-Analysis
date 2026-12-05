@@ -2,7 +2,7 @@ import InterviewVenueFields, { emptyInterviewVenue, getInterviewVenueError, vali
 import { useGetInterviewDefaultsQuery } from '../../../redux/api/apiSlice';
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useDrawerScrollLock } from '../../../hooks/useDrawerScrollLock';
+import { useDrawerScrollLock, useDrawerTransition } from '../../../hooks/useDrawerScrollLock';
 import {
   X,
   Search,
@@ -78,9 +78,11 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
   });
 
   const backdropRef = useRef<HTMLDivElement>(null);
+  const { shouldRender, isVisible } = useDrawerTransition(isOpen, 300);
 
   useDrawerScrollLock({
     isOpen,
+    isRendered: shouldRender,
     backdropRef,
     onEscape: onClose,
   });
@@ -178,6 +180,7 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
 
   // Fetch available slots for the selected date AND selected HR interviewer
   useEffect(() => {
+    if (!isOpen) return;
     const todayStr = toLocalDateString(new Date());
     if (!date || !isWeekday(date) || date < todayStr) {
       setAvailableSlots([]);
@@ -210,9 +213,9 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
     }, 350);
 
     return () => clearTimeout(timer);
-  }, [date, selectedInterviewerId, getSlots]);
+  }, [isOpen, date, selectedInterviewerId, getSlots]);
 
-  if (!isOpen) return null;
+  if (!shouldRender) return null;
 
   const selectedInterviewer = interviewers.find((i: any) => i.id === selectedInterviewerId);
 
@@ -377,13 +380,19 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
   };
 
   const drawerMarkup = (
-    <div className="fixed inset-0 z-[60] flex justify-end overflow-hidden overscroll-none">
+    <div
+      className={`fixed inset-0 z-[60] flex justify-end overflow-hidden overscroll-none ${
+        isVisible ? 'pointer-events-auto' : 'pointer-events-none'
+      }`}
+    >
       {/* Subtle Dimmed Backdrop */}
       <div
         ref={backdropRef}
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] transition-opacity touch-none overscroll-none"
+        className={`fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] transition-opacity duration-300 ease-out touch-none overscroll-none ${
+          isVisible ? 'opacity-100' : 'opacity-0'
+        }`}
       />
 
       {/* Right-Side Schedule Interview Drawer */}
@@ -391,7 +400,9 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Schedule Interview"
-        className="relative z-10 w-full max-w-[780px] h-full bg-white shadow-[-16px_0_48px_rgba(15,23,42,0.16)] border-l border-slate-200/90 flex flex-col overflow-hidden overscroll-contain animate-in slide-in-from-right duration-200"
+        className={`relative z-10 w-full max-w-[780px] h-full bg-white shadow-[-16px_0_48px_rgba(15,23,42,0.16)] border-l border-slate-200/90 flex flex-col overflow-hidden overscroll-contain transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+          isVisible ? 'translate-x-0' : 'translate-x-full'
+        }`}
       >
         {/* Executive Drawer Header */}
         <header className="px-5 sm:px-6 py-4 border-b border-slate-200/80 flex items-start justify-between gap-4 bg-white shrink-0">

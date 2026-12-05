@@ -339,16 +339,14 @@ const HRDashboard: React.FC = () => {
             {/* Floating Chat Widget */}
             <ChatWidget />
 
-            {/* Quick Schedule Interview Modal */}
-            {isScheduleModalOpen && (
-              <NewScheduleModal
-                isOpen={isScheduleModalOpen}
-                onClose={() => setIsScheduleModalOpen(false)}
-                onScheduled={(data) => {
-                  showToast(`Interview scheduled for ${data.candidateName}! Notification sent.`);
-                }}
-              />
-            )}
+            {/* Quick Schedule Interview Side Drawer */}
+            <NewScheduleModal
+              isOpen={isScheduleModalOpen}
+              onClose={() => setIsScheduleModalOpen(false)}
+              onScheduled={(data) => {
+                showToast(`Interview scheduled for ${data.candidateName}! Notification sent.`);
+              }}
+            />
           </main>
         </div>
       </div>
