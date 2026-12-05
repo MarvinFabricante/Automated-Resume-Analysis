@@ -10,6 +10,7 @@ import {
   Loader2,
   Sliders,
   ClipboardList,
+  ChevronDown,
 } from 'lucide-react';
 import phase7Service, { RubricCriterionConfig } from '../../services/phase7Service';
 import {
@@ -17,6 +18,9 @@ import {
   FinalPerformanceWeights,
   validateFinalPerformanceWeights,
 } from '../../utils/phase7Helpers';
+
+const INPUT_CLS =
+  'w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#D10043] focus:ring-4 focus:ring-[#D10043]/10 outline-none transition-all';
 
 const Phase7SystemConfigSection: React.FC = () => {
   const [loading, setLoading] = useState(true);
@@ -70,7 +74,7 @@ const Phase7SystemConfigSection: React.FC = () => {
 
   const handleRemoveCriterion = (idx: number) => {
     if (criteria.length <= 1) {
-      toast.error('At least one rubric criterion is required.');
+      toast.error('Please keep at least one interview rating item.');
       return;
     }
     setCriteria((prev) => prev.filter((_, i) => i !== idx));
@@ -78,16 +82,18 @@ const Phase7SystemConfigSection: React.FC = () => {
 
   const handleSaveRubric = async () => {
     if (criteria.some((c) => !c.label.trim())) {
-      toast.error('Every rubric criterion must have a label.');
+      toast.error('Please enter a name for every interview rating item.');
       return;
     }
     setSavingRubric(true);
     try {
       const updated = await phase7Service.updateInterviewRubricConfig(criteria);
       setCriteria(updated.criteria);
-      toast.success('Interview rubric criteria saved.');
+      toast.success('Interview rating items saved.');
     } catch (err: any) {
-      toast.error(err?.response?.data?.detail || 'Could not save interview rubric criteria.');
+      toast.error(
+        err?.response?.data?.detail || 'Could not save interview rating items.'
+      );
     } finally {
       setSavingRubric(false);
     }
@@ -98,9 +104,9 @@ const Phase7SystemConfigSection: React.FC = () => {
     try {
       const updated = await phase7Service.resetInterviewRubricConfig();
       setCriteria(updated.criteria);
-      toast.success('Interview rubric reset to default 5 criteria.');
+      toast.success('Interview rating items reset to defaults.');
     } catch {
-      toast.error('Could not reset interview rubric.');
+      toast.error('Could not reset interview rating items.');
     } finally {
       setSavingRubric(false);
     }
@@ -108,7 +114,7 @@ const Phase7SystemConfigSection: React.FC = () => {
 
   const handleSaveFinalConfig = async () => {
     if (!weightValidation.valid) {
-      toast.error(weightValidation.error || 'Weights must add up to 100%.');
+      toast.error(weightValidation.error || 'Final score weights must add up to 100%.');
       return;
     }
     setSavingFinalCfg(true);
@@ -119,10 +125,10 @@ const Phase7SystemConfigSection: React.FC = () => {
       });
       setFinalWeights(updated.weights);
       setMissingPolicy(updated.missing_component_policy);
-      toast.success('Final performance score configuration saved and logged.');
+      toast.success('Final candidate score weights saved.');
     } catch (err: any) {
       toast.error(
-        err?.response?.data?.detail || 'Could not save final performance configuration.'
+        err?.response?.data?.detail || 'Could not save final candidate score weights.'
       );
     } finally {
       setSavingFinalCfg(false);
@@ -131,64 +137,71 @@ const Phase7SystemConfigSection: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="bg-white border border-gray-100 rounded-3xl p-6 flex items-center gap-2 text-xs text-slate-500">
-        <Loader2 className="w-4 h-4 animate-spin" />
-        <span>Loading interview rubric and final performance score settings...</span>
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-6 flex items-center gap-2.5 text-sm text-slate-500 shadow-2xs">
+        <Loader2 className="w-4 h-4 animate-spin text-[#D10043]" />
+        <span>Loading interview and final score settings</span>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      {/* 1. Interview Rubric Criteria (1–5 scale) */}
-      <section className="bg-white border border-gray-100 rounded-3xl p-5 sm:p-6 lg:p-8 shadow-xs space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-gray-100">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+      {/* 1. Interview Rating Criteria (1 to 5 Scale) */}
+      <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0 mt-0.5">
               <ClipboardList size={18} />
             </div>
             <div>
-              <h2 className="text-base font-bold text-gray-900">
-                Interview Scoring Rubric Criteria (1–5 Scale)
+              <h2 className="text-base font-semibold text-slate-950">
+                Interview Rating Criteria (1 to 5 Scale)
               </h2>
-              <p className="text-xs text-gray-500 mt-0.5">
-                Used by HR for both Initial and Final Interviews and automatically converted to a 0–100 interview score.
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
+                Items HR interviewers rate from 1 to 5 during Initial and Final Interviews. Ratings are converted into a 0 to 100 interview score.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               disabled={savingRubric}
               onClick={handleResetRubric}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50"
             >
               <RotateCcw size={13} />
-              <span>Reset defaults</span>
+              <span>Reset Defaults</span>
             </button>
             <button
               type="button"
               disabled={savingRubric}
               onClick={handleSaveRubric}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold cursor-pointer disabled:opacity-50 shadow-2xs"
             >
-              {savingRubric ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
-              <span>Save rubric</span>
+              {savingRubric ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Save size={13} />
+              )}
+              <span>{savingRubric ? 'Saving' : 'Save Criteria'}</span>
             </button>
           </div>
         </div>
 
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           {criteria.map((c, idx) => (
             <div
               key={c.id || idx}
-              className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center rounded-xl border border-slate-200 bg-slate-50/60 p-3"
+              className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end rounded-xl border border-slate-200/85 bg-slate-50/80 p-3.5"
             >
-              <div className="sm:col-span-4">
+              <div className="md:col-span-4 space-y-1">
+                <label className="block text-xs font-semibold text-slate-600">
+                  Item Name #{idx + 1}
+                </label>
                 <input
                   type="text"
-                  placeholder="Criterion label (e.g. Communication)"
+                  placeholder="e.g. Communication Skills"
                   value={c.label}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -196,60 +209,70 @@ const Phase7SystemConfigSection: React.FC = () => {
                       prev.map((item, i) => (i === idx ? { ...item, label: val } : item))
                     );
                   }}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-900"
+                  className={INPUT_CLS}
                 />
               </div>
-              <div className="sm:col-span-7">
+
+              <div className="md:col-span-7 space-y-1">
+                <label className="block text-xs font-semibold text-slate-600">
+                  Short Guide for Interviewers (Optional)
+                </label>
                 <input
                   type="text"
-                  placeholder="Short guidance description (optional)"
+                  placeholder="Explain what the interviewer should look for"
                   value={c.description || ''}
                   onChange={(e) => {
                     const val = e.target.value;
                     setCriteria((prev) =>
-                      prev.map((item, i) => (i === idx ? { ...item, description: val } : item))
+                      prev.map((item, i) =>
+                        i === idx ? { ...item, description: val } : item
+                      )
                     );
                   }}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-700"
+                  className={INPUT_CLS}
                 />
               </div>
-              <div className="sm:col-span-1 flex justify-end">
+
+              <div className="md:col-span-1 flex justify-end">
                 <button
                   type="button"
                   onClick={() => handleRemoveCriterion(idx)}
-                  className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                  title="Remove criterion"
+                  aria-label={`Remove item ${idx + 1}`}
+                  title="Remove item"
+                  className="p-2.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors cursor-pointer"
                 >
-                  <Trash2 size={14} />
+                  <Trash2 size={15} />
                 </button>
               </div>
             </div>
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={handleAddCriterion}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-        >
-          <Plus size={14} />
-          <span>Add criterion</span>
-        </button>
+        {criteria.length < 15 && (
+          <button
+            type="button"
+            onClick={handleAddCriterion}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-dashed border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+          >
+            <Plus size={14} />
+            <span>Add Rating Item</span>
+          </button>
+        )}
       </section>
 
-      {/* 2. Final Performance Score Default Weights (25 / 35 / 10 / 30 = 100%) */}
-      <section className="bg-white border border-gray-100 rounded-3xl p-5 sm:p-6 lg:p-8 shadow-xs space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-gray-100">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+      {/* 2. Final Candidate Score Weights */}
+      <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0 mt-0.5">
               <Sliders size={18} />
             </div>
             <div>
-              <h2 className="text-base font-bold text-gray-900">
-                Final Performance Score Weights (Global Default)
+              <h2 className="text-base font-semibold text-slate-950">
+                Final Candidate Score Weights
               </h2>
-              <p className="text-xs text-gray-500 mt-0.5">
-                HR-only composite score supporting final selection (default 25 / 35 / 10 / 30 = 100%). Can be overridden per job.
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
+                Sets how much each hiring stage counts toward the final HR score (default: 25% Job Match, 35% Assessment, 10% Initial Interview, 30% Final Interview). Can be adjusted per job.
               </p>
             </div>
           </div>
@@ -258,26 +281,34 @@ const Phase7SystemConfigSection: React.FC = () => {
             type="button"
             disabled={savingFinalCfg || !weightValidation.valid}
             onClick={handleSaveFinalConfig}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+            className="self-start sm:self-center inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0 shadow-2xs"
           >
-            {savingFinalCfg ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
-            <span>Save final score weights</span>
+            {savingFinalCfg ? (
+              <Loader2 size={13} className="animate-spin" />
+            ) : (
+              <Save size={13} />
+            )}
+            <span>{savingFinalCfg ? 'Saving' : 'Save Final Weights'}</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {(
             [
-              ['job_match', 'Job Match (%)'],
-              ['assessment', 'Assessment (%)'],
-              ['initial_interview', 'Initial Interview (%)'],
-              ['final_interview', 'Final Interview (%)'],
+              ['job_match', 'Resume Job Match (%)', 'Match between resume and job'],
+              ['assessment', 'Skill Assessment (%)', 'Online test or form score'],
+              ['initial_interview', 'Initial Interview (%)', 'First screening interview'],
+              ['final_interview', 'Final Interview (%)', 'Final hiring interview'],
             ] as const
-          ).map(([key, label]) => (
-            <div key={key} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                {label}
-              </label>
+          ).map(([key, label, hint]) => (
+            <div
+              key={key}
+              className="rounded-xl border border-slate-200/85 bg-slate-50/85 p-4 space-y-2"
+            >
+              <div>
+                <label className="block text-xs font-semibold text-slate-800">{label}</label>
+                <span className="block text-[11px] text-slate-500 mt-0.5">{hint}</span>
+              </div>
               <input
                 type="number"
                 min={0}
@@ -290,49 +321,66 @@ const Phase7SystemConfigSection: React.FC = () => {
                     [key]: Number(e.target.value || 0),
                   }))
                 }
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm font-bold text-slate-900"
+                className={`${INPUT_CLS} font-semibold tabular-nums`}
               />
             </div>
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <span
-            className={`font-bold ${
-              weightValidation.valid ? 'text-emerald-700' : 'text-rose-600'
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border tabular-nums ${
+              weightValidation.valid
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-rose-50 text-rose-700 border-rose-200'
             }`}
           >
             Total: {weightValidation.sum}%{' '}
-            {!weightValidation.valid && weightValidation.error
-              ? `— ${weightValidation.error}`
-              : '(Balanced at 100%)'}
+            {weightValidation.valid
+              ? '(Balanced at 100%)'
+              : weightValidation.error
+                ? `— ${weightValidation.error}`
+                : '(Must equal 100%)'}
           </span>
 
           <button
             type="button"
             onClick={() => setFinalWeights({ ...DEFAULT_FINAL_PERFORMANCE_WEIGHTS })}
-            className="text-xs font-semibold text-slate-600 hover:text-slate-900 underline cursor-pointer"
+            className="text-xs font-semibold text-[#D10043] hover:underline cursor-pointer"
           >
-            Reset to 25 / 35 / 10 / 30
+            Reset to Default (25 / 35 / 10 / 30)
           </button>
         </div>
 
-        <div className="pt-3 border-t border-slate-100">
-          <label className="block text-xs font-bold text-slate-800 mb-1.5">
-            Missing / Incomplete Component Behavior
-          </label>
-          <select
-            value={missingPolicy}
-            onChange={(e) => setMissingPolicy(e.target.value)}
-            className="w-full sm:max-w-xl px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800"
+        <div className="pt-4 border-t border-slate-100 space-y-1.5">
+          <label
+            htmlFor="missing-stage-policy"
+            className="block text-xs font-semibold text-slate-700"
           >
-            <option value="renormalize_na_pending_incomplete">
-              Re-normalize non-applicable components (e.g. no assessment) &amp; show Pending with partial score until all required stages complete (Recommended)
-            </option>
-            <option value="renormalize_available">
-              Re-normalize across completed components immediately
-            </option>
-          </select>
+            When a Hiring Stage Is Missing or Not Used
+          </label>
+          <p className="text-xs text-slate-500 leading-relaxed">
+            Choose how the final score should behave if a job has no assessment or a stage is still waiting to be scored.
+          </p>
+          <div className="relative max-w-2xl pt-1">
+            <select
+              id="missing-stage-policy"
+              value={missingPolicy}
+              onChange={(e) => setMissingPolicy(e.target.value)}
+              className={`${INPUT_CLS} appearance-none pr-10 cursor-pointer`}
+            >
+              <option value="renormalize_na_pending_incomplete">
+                Skip unused stages and show Pending until all required stages are finished (Recommended)
+              </option>
+              <option value="renormalize_available">
+                Calculate the final score right away using only the stages completed so far
+              </option>
+            </select>
+            <ChevronDown
+              size={15}
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 mt-0.5 text-slate-400 pointer-events-none"
+            />
+          </div>
         </div>
       </section>
     </div>
