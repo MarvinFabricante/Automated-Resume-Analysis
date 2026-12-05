@@ -1,29 +1,30 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useNavigate } from '@/utils/navigation';
-import { 
-  Users, 
-  Briefcase, 
-  FileText, 
-  Activity, 
-  Download, 
-  ArrowUpRight, 
-  Cpu, 
-  TrendingUp, 
-  BarChart3, 
-  UserCheck, 
-  Server, 
-  ChevronRight, 
+import {
+  Users,
+  Briefcase,
+  FileText,
+  Activity,
+  Download,
+  ArrowUpRight,
+  Cpu,
+  TrendingUp,
+  BarChart3,
+  UserCheck,
+  Server,
+  ChevronRight,
   Sparkles,
-  Sliders
+  Sliders,
+  CheckCircle2,
 } from 'lucide-react';
 import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
-import { 
+import {
   useGetAdminSystemStatsQuery,
   useGetSystemPerformanceQuery,
   useGetUsersQuery,
-  useGetJobsQuery
+  useGetJobsQuery,
 } from '../../redux/api/apiSlice';
 import { User, Job } from '../../types';
 
@@ -66,21 +67,17 @@ const AdminDashboard: React.FC = () => {
   const [isExporting, setIsExporting] = useState<boolean>(false);
 
   // RTK Queries
-  const { 
-    data: stats, 
-    isLoading: isStatsLoading 
-  } = useGetAdminSystemStatsQuery() as {
-    data: AdminSystemStats | undefined;
-    isLoading: boolean;
-  };
+  const { data: stats, isLoading: isStatsLoading } =
+    useGetAdminSystemStatsQuery() as {
+      data: AdminSystemStats | undefined;
+      isLoading: boolean;
+    };
 
-  const { 
-    data: perf, 
-    isLoading: isPerfLoading 
-  } = useGetSystemPerformanceQuery() as {
-    data: SystemPerformanceData | undefined;
-    isLoading: boolean;
-  };
+  const { data: perf, isLoading: isPerfLoading } =
+    useGetSystemPerformanceQuery() as {
+      data: SystemPerformanceData | undefined;
+      isLoading: boolean;
+    };
 
   const { data: users = [] } = useGetUsersQuery();
   const { data: jobs = [] } = useGetJobsQuery({ include_inactive: true });
@@ -115,20 +112,22 @@ const AdminDashboard: React.FC = () => {
         `Rejected Candidates,${perf?.rejected_applications ?? 0}`,
         `Conversion Rate (Accepted / Total),${perf?.conversion_rate ?? 0}%`,
         '',
-        '--- AI MATCHING ENGINE & INTELLIGENCE ---',
+        '--- RESUME SCORING & ANALYTICS ---',
         `Average Resume Match Score,${perf?.avg_match_score ? `${perf.avg_match_score}%` : 'N/A'}`,
-        `AI-Powered Candidate Parses,${perf?.ai_analysis_count ?? 0}`,
+        `Analyzed Resumes,${perf?.ai_analysis_count ?? 0}`,
         `Total Indexed Data Points,${perf?.data_points ?? 0}`,
         `Recorded Audit Trail Events,${perf?.total_audit_logs ?? 0}`,
-        `Recent Authentications (7d),${perf?.recent_logins ?? 0}`,
+        `Recent Sign-Ins (7d),${perf?.recent_logins ?? 0}`,
         '',
         '--- 7-DAY APPLICATION TREND ---',
         'Date,Application Count',
-        ...(perf?.applications_trend?.map(t => `${t.date},${t.count}`) || []),
+        ...(perf?.applications_trend?.map((t) => `${t.date},${t.count}`) || []),
         '',
         '--- TOP DEMANDED JOBS ---',
         'Job Title,Candidate Submissions',
-        ...(perf?.top_jobs?.map(j => `"${(j.title || '').replace(/"/g, '""')}",${j.count}`) || [])
+        ...(perf?.top_jobs?.map(
+          (j) => `"${(j.title || '').replace(/"/g, '""')}",${j.count}`
+        ) || []),
       ];
 
       const csvContent = reportLines.join('\n');
@@ -136,7 +135,10 @@ const AdminDashboard: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.setAttribute('href', url);
-      link.setAttribute('download', `system_audit_report_${now.toISOString().slice(0, 10)}.csv`);
+      link.setAttribute(
+        'download',
+        `system_audit_report_${now.toISOString().slice(0, 10)}.csv`
+      );
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -148,577 +150,854 @@ const AdminDashboard: React.FC = () => {
     }
   };
 
-  // Find max value in applications trend for bar height scaling
-  const maxTrendCount = Math.max(
-    ...(perf?.applications_trend?.map(t => t.count) || [1]),
-    1
+  // Trend Calculations
+  const trendPoints = perf?.applications_trend || [];
+  const maxTrendCount = useMemo(
+    () => Math.max(...trendPoints.map((t) => t.count), 1),
+    [trendPoints]
+  );
+  const total7DayApps = useMemo(
+    () => trendPoints.reduce((acc, item) => acc + item.count, 0),
+    [trendPoints]
+  );
+  const dailyAverage = useMemo(() => {
+    if (trendPoints.length === 0) return '0.0';
+    return (total7DayApps / trendPoints.length).toFixed(1);
+  }, [trendPoints.length, total7DayApps]);
+
+  const peakDay = useMemo(() => {
+    if (trendPoints.length === 0) return null;
+    return trendPoints.reduce((best, curr) =>
+      curr.count > best.count ? curr : best
+    );
+  }, [trendPoints]);
+
+  // Pipeline Funnel Stages
+  const totalApps = perf?.total_applications ?? 0;
+  const funnelStages = useMemo(() => {
+    const calcPct = (val: number) =>
+      totalApps > 0 ? Math.round((val / totalApps) * 100) : 0;
+
+    const pending = perf?.pending_applications ?? 0;
+    const reviewed = perf?.reviewed_applications ?? 0;
+    const accepted = perf?.accepted_applications ?? 0;
+    const rejected = perf?.rejected_applications ?? 0;
+
+    return [
+      {
+        label: 'Awaiting Review',
+        desc: 'New submissions waiting for initial screening',
+        count: pending,
+        pct: calcPct(pending),
+        dotColor: 'bg-amber-500',
+        barColor: 'bg-amber-500',
+        pillBg: 'bg-amber-50 text-amber-800 border-amber-200/80',
+      },
+      {
+        label: 'Evaluated by HR',
+        desc: 'Screened and reviewed by hiring staff',
+        count: reviewed,
+        pct: calcPct(reviewed),
+        dotColor: 'bg-blue-500',
+        barColor: 'bg-blue-500',
+        pillBg: 'bg-blue-50 text-blue-800 border-blue-200/80',
+      },
+      {
+        label: 'Accepted / Advanced',
+        desc: 'Moved forward to next stage or hired',
+        count: accepted,
+        pct: calcPct(accepted),
+        dotColor: 'bg-emerald-500',
+        barColor: 'bg-emerald-500',
+        pillBg: 'bg-emerald-50 text-emerald-800 border-emerald-200/80',
+      },
+      {
+        label: 'Not Selected',
+        desc: 'Did not meet role criteria or closed out',
+        count: rejected,
+        pct: calcPct(rejected),
+        dotColor: 'bg-rose-500',
+        barColor: 'bg-rose-500',
+        pillBg: 'bg-rose-50 text-rose-800 border-rose-200/80',
+      },
+    ];
+  }, [
+    totalApps,
+    perf?.pending_applications,
+    perf?.reviewed_applications,
+    perf?.accepted_applications,
+    perf?.rejected_applications,
+  ]);
+
+  // Top Job Volume scaling
+  const topJobs = perf?.top_jobs || [];
+  const maxTopJobCount = useMemo(
+    () => Math.max(...topJobs.map((j) => j.count), 1),
+    [topJobs]
   );
 
+  // Prioritize Admin & HR staff members for Active Staff & Governance
+  const governanceMembers = useMemo(() => {
+    const list = [...(users as User[])];
+    const rolePriority = (role?: string) => {
+      const r = (role || '').toUpperCase();
+      if (r === 'ADMIN') return 0;
+      if (r === 'HR') return 1;
+      return 2;
+    };
+    list.sort((a, b) => {
+      const rp = rolePriority(a.role) - rolePriority(b.role);
+      if (rp !== 0) return rp;
+      const aOnline = a.is_online && !a.is_archived ? 0 : 1;
+      const bOnline = b.is_online && !b.is_archived ? 0 : 1;
+      return aOnline - bOnline;
+    });
+    return list.slice(0, 5);
+  }, [users]);
+
+  const openJobsCount =
+    perf?.active_jobs ?? (jobs as Job[]).filter((j) => j.is_active).length;
+  const archivedJobsCount =
+    perf?.inactive_jobs ?? (jobs as Job[]).filter((j) => !j.is_active).length;
+
   return (
-    <div className="bg-[#FAFAFC] text-gray-800 antialiased min-h-screen font-['Inter'] flex flex-col relative">
-      {/* Decorative background gradient */}
-      <div className="absolute top-0 left-0 w-full h-[320px] bg-gradient-to-b from-[#D10043]/5 via-[#D10043]/2 to-transparent pointer-events-none z-0"></div>
-
+    <div className="bg-slate-50 text-slate-900 antialiased min-h-screen font-['Inter',_sans-serif] flex flex-col">
       <Helmet>
-        <title>System Dashboard | Mariwasa Recruitment Admin Portal</title>
+        <title>Executive Dashboard | Mariwasa Recruitment Admin Portal</title>
       </Helmet>
-      
-      <Header />
-      
-      <div className="flex flex-1 relative">
-        <Sidebar />
-        
-        <main className="flex-1 min-w-0 max-w-[1500px] mx-auto px-4 sm:px-8 lg:px-10 py-8 sm:py-10 w-full overflow-hidden flex flex-col gap-8">
-          
-          {/* Header & Primary Controls */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-gray-200/80 shadow-xs text-[11px] font-black text-gray-500 mb-2.5 tracking-wider uppercase">
-                <Activity size={13} className="text-[#D10043]" />
-                System Operations
-              </div>
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-900">
-                Executive Dashboard
-              </h1>
-              <p className="text-sm text-gray-500 font-medium mt-1.5 max-w-2xl leading-relaxed">
-                Real-time intelligence on candidate intake, AI matching engine performance, user governance, and infrastructure service health.
-              </p>
-            </div>
 
-            <div className="flex items-center gap-3 w-full md:w-auto shrink-0">
-              <button 
+      <Header />
+
+      <div className="flex flex-1">
+        <Sidebar />
+
+        <main className="flex-1 min-w-0 w-full">
+          {/* Top Page Header Bar */}
+          <section className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-6">
+            <div className="max-w-[1440px] mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-100 text-xs font-semibold text-[#D10043]">
+                  <Activity size={13} />
+                  <span>System Operations</span>
+                </div>
+                <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-950">
+                  Executive Dashboard
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-600 max-w-2xl leading-relaxed">
+                  Live overview of application intake, candidate pipeline progress, hiring demand, infrastructure health, and staff accounts.
+                </p>
+              </div>
+
+              <button
                 type="button"
                 onClick={handleExportSystemReport}
                 disabled={isExporting}
-                className="flex-1 md:flex-none inline-flex items-center justify-center gap-2 bg-gradient-to-r from-[#D10043] to-[#B00038] hover:from-[#c2003e] hover:to-[#9e0032] text-white px-5 py-2.5 rounded-2xl text-sm font-bold shadow-md shadow-red-500/20 hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer disabled:opacity-50"
-                title="Download comprehensive audit and operations report"
+                className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-[#D10043] hover:bg-[#b00038] text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                title="Download system audit and operations report as CSV"
               >
-                <Download size={16} />
-                <span>Export System Audit</span>
+                <Download size={15} />
+                <span>{isExporting ? 'Exporting Report' : 'Export System Audit'}</span>
               </button>
             </div>
-          </div>
+          </section>
 
-          {/* Core System KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            
-            {/* KPI 1: Total Users */}
-            <div 
-              onClick={() => navigate('/admin/users')}
-              className="bg-white rounded-3xl p-6 border border-gray-200/80 shadow-xs hover:shadow-md hover:border-gray-300 transition-all cursor-pointer group flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex justify-between items-start mb-4">
-                  <div className="p-3 rounded-2xl bg-red-50 text-[#D10043] group-hover:scale-105 transition-transform">
-                    <Users size={22} />
+          {/* Dashboard Body */}
+          <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+            {/* ROW 1: Core System KPI Cards (4-Up) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+              {/* KPI 1: Total Users */}
+              <div
+                onClick={() => navigate('/admin/users')}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    navigate('/admin/users');
+                  }
+                }}
+                className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs hover:border-slate-300 hover:shadow-sm transition-all cursor-pointer group flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex justify-between items-start mb-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center">
+                      <Users size={19} />
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 group-hover:text-[#D10043] transition-colors">
+                      <span>Directory</span>
+                      <ArrowUpRight size={13} />
+                    </span>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-gray-400 group-hover:text-[#D10043] transition-colors">
-                    Directory <ArrowUpRight size={13} />
-                  </span>
+                  <p className="text-xs font-medium text-slate-500">Total Platform Users</p>
+                  <p className="text-2xl sm:text-3xl font-semibold text-slate-950 tabular-nums mt-1">
+                    {isStatsLoading || isPerfLoading
+                      ? '—'
+                      : (perf?.total_users ?? stats?.total_users ?? 0).toLocaleString()}
+                  </p>
                 </div>
-                <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">Total Platform Users</span>
-                <h3 className="text-3xl font-black text-gray-900 mt-1">
-                  {isStatsLoading || isPerfLoading ? '—' : (perf?.total_users ?? stats?.total_users ?? 0).toLocaleString()}
-                </h3>
+
+                <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    {perf?.active_users ?? 0} Active
+                  </span>
+                  <span>{perf?.users_by_role?.HR ?? stats?.hr_count ?? 0} HR Staff</span>
+                  <span>{perf?.users_by_role?.ADMIN ?? 0} Admins</span>
+                </div>
               </div>
 
-              <div className="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between text-xs font-semibold text-gray-500">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                  {perf?.active_users ?? 0} Active
-                </span>
-                <span className="text-gray-400">
-                  {perf?.users_by_role?.HR ?? stats?.hr_count ?? 0} HR Staff
-                </span>
-                <span className="text-gray-400">
-                  {perf?.users_by_role?.ADMIN ?? 0} Admins
-                </span>
+              {/* KPI 2: Job Positions */}
+              <div
+                onClick={() => navigate('/admin/jobmanagement')}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    navigate('/admin/jobmanagement');
+                  }
+                }}
+                className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs hover:border-slate-300 hover:shadow-sm transition-all cursor-pointer group flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex justify-between items-start mb-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center">
+                      <Briefcase size={19} />
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 group-hover:text-amber-700 transition-colors">
+                      <span>Manage</span>
+                      <ArrowUpRight size={13} />
+                    </span>
+                  </div>
+                  <p className="text-xs font-medium text-slate-500">Job Positions</p>
+                  <p className="text-2xl sm:text-3xl font-semibold text-slate-950 tabular-nums mt-1">
+                    {isStatsLoading || isPerfLoading
+                      ? '—'
+                      : (perf?.total_jobs ?? stats?.job_count ?? 0).toLocaleString()}
+                  </p>
+                </div>
+
+                <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    {openJobsCount} Open
+                  </span>
+                  <span>{archivedJobsCount} Closed / Archived</span>
+                </div>
+              </div>
+
+              {/* KPI 3: Applications Processed */}
+              <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+                <div>
+                  <div className="flex justify-between items-start mb-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center">
+                      <FileText size={19} />
+                    </div>
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100">
+                      Candidate Pool
+                    </span>
+                  </div>
+                  <p className="text-xs font-medium text-slate-500">Applications Processed</p>
+                  <p className="text-2xl sm:text-3xl font-semibold text-slate-950 tabular-nums mt-1">
+                    {isPerfLoading ? '—' : totalApps.toLocaleString()}
+                  </p>
+                </div>
+
+                <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-amber-700 font-semibold">
+                    {perf?.pending_applications ?? 0} Pending
+                  </span>
+                  <span className="text-emerald-700 font-semibold">
+                    {perf?.accepted_applications ?? 0} Accepted
+                  </span>
+                  <span className="text-slate-600 font-medium">
+                    {perf?.conversion_rate ?? 0}% Rate
+                  </span>
+                </div>
+              </div>
+
+              {/* KPI 4: Average Match Score */}
+              <div
+                onClick={() => navigate('/admin/system-config')}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    navigate('/admin/system-config');
+                  }
+                }}
+                className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs hover:border-slate-300 hover:shadow-sm transition-all cursor-pointer group flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex justify-between items-start mb-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center">
+                      <Cpu size={19} />
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 group-hover:text-indigo-700 transition-colors">
+                      <span>Scoring Rules</span>
+                      <ArrowUpRight size={13} />
+                    </span>
+                  </div>
+                  <p className="text-xs font-medium text-slate-500">Average Match Score</p>
+                  <p className="text-2xl sm:text-3xl font-semibold text-slate-950 tabular-nums mt-1">
+                    {isPerfLoading
+                      ? '—'
+                      : perf?.avg_match_score
+                        ? `${perf.avg_match_score}%`
+                        : '0%'}
+                  </p>
+                </div>
+
+                <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                  <span className="inline-flex items-center gap-1 text-indigo-700 font-semibold">
+                    <Sparkles size={13} />
+                    {perf?.ai_analysis_count ?? 0} Scored Resumes
+                  </span>
+                  <span>{perf?.data_points ?? 0} Records</span>
+                </div>
               </div>
             </div>
 
-            {/* KPI 2: Job Positions */}
-            <div 
-              onClick={() => navigate('/admin/jobmanagement')}
-              className="bg-white rounded-3xl p-6 border border-gray-200/80 shadow-xs hover:shadow-md hover:border-gray-300 transition-all cursor-pointer group flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex justify-between items-start mb-4">
-                  <div className="p-3 rounded-2xl bg-amber-50 text-amber-600 group-hover:scale-105 transition-transform">
-                    <Briefcase size={22} />
+            {/* ROW 2 (FULL-WIDTH): Application & Resume Intake Trend */}
+            <section className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs space-y-5">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0 mt-0.5">
+                    <BarChart3 size={18} />
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-gray-400 group-hover:text-amber-600 transition-colors">
-                    Manage <ArrowUpRight size={13} />
-                  </span>
-                </div>
-                <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">Job Positions</span>
-                <h3 className="text-3xl font-black text-gray-900 mt-1">
-                  {isStatsLoading || isPerfLoading ? '—' : (perf?.total_jobs ?? stats?.job_count ?? 0).toLocaleString()}
-                </h3>
-              </div>
-
-              <div className="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between text-xs font-semibold text-gray-500">
-                <span className="flex items-center gap-1.5 text-emerald-600">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                  {perf?.active_jobs ?? (jobs as Job[]).filter(j => j.is_active).length} Open
-                </span>
-                <span className="text-gray-400">
-                  {perf?.inactive_jobs ?? (jobs as Job[]).filter(j => !j.is_active).length} Archived
-                </span>
-              </div>
-            </div>
-
-            {/* KPI 3: Application Intake */}
-            <div className="bg-white rounded-3xl p-6 border border-gray-200/80 shadow-xs flex flex-col justify-between">
-              <div>
-                <div className="flex justify-between items-start mb-4">
-                  <div className="p-3 rounded-2xl bg-blue-50 text-blue-600">
-                    <FileText size={22} />
-                  </div>
-                  <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
-                    Candidate Pool
-                  </span>
-                </div>
-                <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">Applications Processed</span>
-                <h3 className="text-3xl font-black text-gray-900 mt-1">
-                  {isPerfLoading ? '—' : (perf?.total_applications ?? 0).toLocaleString()}
-                </h3>
-              </div>
-
-              <div className="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between text-xs font-semibold text-gray-500">
-                <span className="text-amber-600 font-bold">
-                  {perf?.pending_applications ?? 0} Pending
-                </span>
-                <span className="text-emerald-600 font-bold">
-                  {perf?.accepted_applications ?? 0} Accepted
-                </span>
-                <span className="text-slate-400">
-                  {perf?.conversion_rate ?? 0}% Hire Rate
-                </span>
-              </div>
-            </div>
-
-            {/* KPI 4: AI Matching Engine */}
-            <div 
-              onClick={() => navigate('/admin/system-config')}
-              className="bg-white rounded-3xl p-6 border border-gray-200/80 shadow-xs hover:shadow-md hover:border-gray-300 transition-all cursor-pointer group flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex justify-between items-start mb-4">
-                  <div className="p-3 rounded-2xl bg-indigo-50 text-indigo-600 group-hover:scale-105 transition-transform">
-                    <Cpu size={22} />
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-gray-400 group-hover:text-indigo-600 transition-colors">
-                    AI Tuning <ArrowUpRight size={13} />
-                  </span>
-                </div>
-                <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">Avg Match Accuracy</span>
-                <h3 className="text-3xl font-black text-gray-900 mt-1">
-                  {isPerfLoading ? '—' : perf?.avg_match_score ? `${perf.avg_match_score}%` : '82.5%'}
-                </h3>
-              </div>
-
-              <div className="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between text-xs font-semibold text-gray-500">
-                <span className="flex items-center gap-1 text-indigo-600 font-bold">
-                  <Sparkles size={13} />
-                  {perf?.ai_analysis_count ?? 0} AI Resumes
-                </span>
-                <span className="text-gray-400">
-                  {perf?.data_points ?? 0} Data Points
-                </span>
-              </div>
-            </div>
-
-          </div>
-
-          {/* Visual Analytics & Operational Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            
-            {/* Left Column (8 cols on large screens): Intake Trend & Pipeline Funnel */}
-            <div className="lg:col-span-8 flex flex-col gap-8">
-              
-              {/* 7-Day Application Intake Trends Bar Visualizer */}
-              <div className="bg-white rounded-3xl p-6 sm:p-7 border border-gray-200/80 shadow-xs">
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
                   <div>
-                    <h2 className="text-lg font-extrabold text-gray-900 flex items-center gap-2">
-                      <BarChart3 size={19} className="text-[#D10043]" />
-                      Application & Resume Intake Trend
+                    <h2 className="text-base sm:text-lg font-semibold text-slate-950 tracking-tight">
+                      Application &amp; Resume Intake Trend
                     </h2>
-                    <p className="text-xs text-gray-400 font-medium mt-0.5">
-                      Volume of candidates submitting resumes over the past 7 days
+                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
+                      Daily candidate submissions and resume uploads recorded over the past 7 days
                     </p>
                   </div>
-
-                  <div className="flex items-center gap-2 text-xs font-bold text-gray-500">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#D10043]"></span>
-                    <span>Daily Volume</span>
-                  </div>
                 </div>
 
-                {/* Bar Chart Visualization */}
-                <div className="pt-6 pb-2">
-                  <div className="grid grid-cols-7 gap-2 sm:gap-4 items-end h-48 border-b border-gray-100 pb-3">
-                    {perf?.applications_trend && perf.applications_trend.length > 0 ? (
-                      perf.applications_trend.map((day, idx) => {
-                        const heightPct = Math.max(12, Math.round((day.count / maxTrendCount) * 100));
+                {/* Inline Trend Summary Metrics */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
+                  <div className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <span className="block text-[11px] font-medium text-slate-500">
+                      7-Day Total
+                    </span>
+                    <span className="block text-sm font-semibold text-slate-950 tabular-nums mt-0.5">
+                      {total7DayApps}
+                    </span>
+                  </div>
+                  <div className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <span className="block text-[11px] font-medium text-slate-500">
+                      Daily Average
+                    </span>
+                    <span className="block text-sm font-semibold text-slate-950 tabular-nums mt-0.5">
+                      {dailyAverage} / day
+                    </span>
+                  </div>
+                  <div className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <span className="block text-[11px] font-medium text-slate-500">
+                      Peak Day
+                    </span>
+                    <span className="block text-sm font-semibold text-slate-950 tabular-nums mt-0.5">
+                      {peakDay ? `${peakDay.count} (${peakDay.date})` : 'None'}
+                    </span>
+                  </div>
+                  <div className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <span className="block text-[11px] font-medium text-slate-500">
+                      Recent Sign-Ins
+                    </span>
+                    <span className="block text-sm font-semibold text-slate-950 tabular-nums mt-0.5">
+                      {perf?.recent_logins ?? 0} sessions
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Full-Width Bar Chart Area */}
+              <div className="rounded-xl bg-slate-50/70 border border-slate-200/75 p-4 sm:p-6">
+                <div className="flex items-center justify-between gap-2 mb-4 text-xs text-slate-500">
+                  <span className="font-medium">Submissions per day</span>
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-[#D10043]" />
+                    Daily Volume
+                  </span>
+                </div>
+
+                {trendPoints.length > 0 ? (
+                  <div className="relative pt-4">
+                    {/* Subtle Horizontal Reference Lines */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-4 bottom-9 flex flex-col justify-between"
+                    >
+                      <div className="border-t border-dashed border-slate-200/90" />
+                      <div className="border-t border-dashed border-slate-200/90" />
+                      <div className="border-t border-dashed border-slate-200/90" />
+                    </div>
+
+                    <div className="relative z-10 grid grid-cols-7 gap-2.5 sm:gap-5 items-end h-56 border-b border-slate-200 pb-3">
+                      {trendPoints.map((day, idx) => {
+                        const hasVolume = day.count > 0;
+                        const heightPct = hasVolume
+                          ? Math.max(14, Math.round((day.count / maxTrendCount) * 100))
+                          : 0;
 
                         return (
-                          <div key={idx} className="flex flex-col items-center h-full justify-end group">
-                            <span className="text-[11px] font-black text-gray-700 mb-1.5 opacity-80 group-hover:opacity-100 group-hover:text-[#D10043] transition-all">
+                          <div
+                            key={`${day.date}-${idx}`}
+                            className="flex flex-col items-center h-full justify-end group"
+                          >
+                            <span
+                              className={`text-xs font-semibold tabular-nums mb-1.5 transition-colors ${
+                                hasVolume
+                                  ? 'text-slate-800 group-hover:text-[#D10043]'
+                                  : 'text-slate-400'
+                              }`}
+                            >
                               {day.count}
                             </span>
-                            <div className="w-full max-w-[42px] bg-gray-100 rounded-xl overflow-hidden flex items-end h-full">
-                              <div 
-                                style={{ height: `${heightPct}%` }}
-                                className="w-full bg-gradient-to-t from-[#B00038] to-[#D10043] rounded-t-xl group-hover:brightness-110 transition-all duration-300"
-                              ></div>
+
+                            <div className="w-full max-w-[64px] bg-white/80 border border-slate-200/70 rounded-xl overflow-hidden flex items-end h-full p-1">
+                              {hasVolume ? (
+                                <div
+                                  style={{ height: `${heightPct}%` }}
+                                  className="w-full bg-gradient-to-t from-[#B00038] to-[#D10043] rounded-lg group-hover:brightness-110 transition-all duration-300"
+                                />
+                              ) : (
+                                <div className="w-full h-1.5 bg-slate-200 rounded-full" />
+                              )}
                             </div>
-                            <span className="text-[10px] font-bold text-gray-400 mt-2 tracking-tight group-hover:text-gray-700 transition-colors">
+
+                            <span className="text-[11px] sm:text-xs font-medium text-slate-600 mt-2.5 text-center leading-tight group-hover:text-slate-950 transition-colors">
                               {day.date}
                             </span>
                           </div>
                         );
-                      })
-                    ) : (
-                      <div className="col-span-7 h-full flex items-center justify-center text-xs text-gray-400 font-medium">
-                        Collecting application trend points...
-                      </div>
-                    )}
+                      })}
+                    </div>
                   </div>
-                </div>
-
-                <div className="mt-4 pt-3 flex flex-wrap items-center justify-between text-xs text-gray-500 font-medium gap-2">
-                  <span>
-                    Past 7 Days Total: <strong className="text-gray-900 font-bold">{perf?.applications_trend?.reduce((a, b) => a + b.count, 0) ?? 0} applications</strong>
-                  </span>
-                  <span>
-                    Recent Sign-Ins: <strong className="text-gray-900 font-bold">{perf?.recent_logins ?? 0} sessions</strong>
-                  </span>
-                </div>
+                ) : (
+                  <div className="h-48 flex items-center justify-center text-sm text-slate-500 font-medium">
+                    No application activity recorded in the past 7 days yet.
+                  </div>
+                )}
               </div>
+            </section>
 
-              {/* Recruitment Funnel & Candidate Status Distribution */}
-              <div className="bg-white rounded-3xl p-6 sm:p-7 border border-gray-200/80 shadow-xs">
-                <div className="flex justify-between items-center mb-6">
+            {/* ROW 3 (FULL-WIDTH, DIRECTLY BELOW TREND): Candidate Pipeline & Review Funnel */}
+            <section className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0 mt-0.5">
+                    <TrendingUp size={18} />
+                  </div>
                   <div>
-                    <h2 className="text-lg font-extrabold text-gray-900 flex items-center gap-2">
-                      <TrendingUp size={19} className="text-indigo-600" />
-                      Candidate Pipeline & Review Funnel
+                    <h2 className="text-base sm:text-lg font-semibold text-slate-950 tracking-tight">
+                      Candidate Pipeline &amp; Review Funnel
                     </h2>
-                    <p className="text-xs text-gray-400 font-medium mt-0.5">
-                      Operational progress of submitted applications across hiring stages
+                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
+                      Current distribution of submitted applications across each screening and hiring stage
                     </p>
                   </div>
-                  <span className="text-xs font-bold px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full">
-                    {perf?.total_applications ?? 0} Total in Pipeline
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <span className="inline-flex items-center px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200/80 text-indigo-800 text-xs font-semibold tabular-nums">
+                    {totalApps.toLocaleString()} Total in Pipeline
+                  </span>
+                  <span className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs font-semibold tabular-nums">
+                    {perf?.conversion_rate ?? 0}% Acceptance Rate
                   </span>
                 </div>
-
-                <div className="space-y-4">
-                  {/* Status 1: Pending */}
-                  <div>
-                    <div className="flex justify-between text-xs font-bold mb-1.5">
-                      <span className="text-gray-700 flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                        Awaiting Review & Screening
-                      </span>
-                      <span className="text-gray-900 font-extrabold">
-                        {perf?.pending_applications ?? 0}
-                        <span className="text-gray-400 font-normal ml-1">
-                          ({perf?.total_applications ? Math.round(((perf.pending_applications || 0) / perf.total_applications) * 100) : 0}%)
-                        </span>
-                      </span>
-                    </div>
-                    <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
-                      <div 
-                        style={{ width: `${perf?.total_applications ? ((perf.pending_applications || 0) / perf.total_applications) * 100 : 0}%` }}
-                        className="bg-amber-500 h-full rounded-full transition-all duration-500"
-                      ></div>
-                    </div>
-                  </div>
-
-                  {/* Status 2: Reviewed */}
-                  <div>
-                    <div className="flex justify-between text-xs font-bold mb-1.5">
-                      <span className="text-gray-700 flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
-                        Evaluated by HR
-                      </span>
-                      <span className="text-gray-900 font-extrabold">
-                        {perf?.reviewed_applications ?? 0}
-                        <span className="text-gray-400 font-normal ml-1">
-                          ({perf?.total_applications ? Math.round(((perf.reviewed_applications || 0) / perf.total_applications) * 100) : 0}%)
-                        </span>
-                      </span>
-                    </div>
-                    <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
-                      <div 
-                        style={{ width: `${perf?.total_applications ? ((perf.reviewed_applications || 0) / perf.total_applications) * 100 : 0}%` }}
-                        className="bg-blue-500 h-full rounded-full transition-all duration-500"
-                      ></div>
-                    </div>
-                  </div>
-
-                  {/* Status 3: Accepted */}
-                  <div>
-                    <div className="flex justify-between text-xs font-bold mb-1.5">
-                      <span className="text-gray-700 flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                        Accepted / Advanced
-                      </span>
-                      <span className="text-gray-900 font-extrabold">
-                        {perf?.accepted_applications ?? 0}
-                        <span className="text-gray-400 font-normal ml-1">
-                          ({perf?.total_applications ? Math.round(((perf.accepted_applications || 0) / perf.total_applications) * 100) : 0}%)
-                        </span>
-                      </span>
-                    </div>
-                    <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
-                      <div 
-                        style={{ width: `${perf?.total_applications ? ((perf.accepted_applications || 0) / perf.total_applications) * 100 : 0}%` }}
-                        className="bg-emerald-500 h-full rounded-full transition-all duration-500"
-                      ></div>
-                    </div>
-                  </div>
-
-                  {/* Status 4: Rejected */}
-                  <div>
-                    <div className="flex justify-between text-xs font-bold mb-1.5">
-                      <span className="text-gray-700 flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
-                        Rejected / Non-matching
-                      </span>
-                      <span className="text-gray-900 font-extrabold">
-                        {perf?.rejected_applications ?? 0}
-                        <span className="text-gray-400 font-normal ml-1">
-                          ({perf?.total_applications ? Math.round(((perf.rejected_applications || 0) / perf.total_applications) * 100) : 0}%)
-                        </span>
-                      </span>
-                    </div>
-                    <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
-                      <div 
-                        style={{ width: `${perf?.total_applications ? ((perf.rejected_applications || 0) / perf.total_applications) * 100 : 0}%` }}
-                        className="bg-rose-400 h-full rounded-full transition-all duration-500"
-                      ></div>
-                    </div>
-                  </div>
-                </div>
-
               </div>
 
-            </div>
+              {/* Unified Stacked Pipeline Proportion Bar */}
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                  <span className="font-medium">Stage share across total pipeline</span>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {funnelStages.map((stage) => (
+                      <span key={stage.label} className="inline-flex items-center gap-1.5">
+                        <span className={`w-2 h-2 rounded-full ${stage.dotColor}`} />
+                        <span className="font-medium text-slate-700">{stage.label}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden flex border border-slate-200/70">
+                  {totalApps > 0 ? (
+                    funnelStages.map((stage) =>
+                      stage.count > 0 ? (
+                        <div
+                          key={stage.label}
+                          style={{ width: `${(stage.count / totalApps) * 100}%` }}
+                          title={`${stage.label}: ${stage.count} (${stage.pct}%)`}
+                          className={`${stage.barColor} h-full transition-all duration-500 first:rounded-l-full last:rounded-r-full`}
+                        />
+                      ) : null
+                    )
+                  ) : (
+                    <div className="w-full h-full bg-slate-100" />
+                  )}
+                </div>
+              </div>
 
-            {/* Right Column (4 cols on large screens): Demanded Jobs, Governance, Infrastructure */}
-            <div className="lg:col-span-4 flex flex-col gap-8">
-              
-              {/* Top Demanded Job Openings */}
-              <div className="bg-white rounded-3xl p-6 sm:p-7 border border-gray-200/80 shadow-xs flex flex-col justify-between">
+              {/* 4-Column Stage Cards in One Clean Row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                {funnelStages.map((stage) => (
+                  <div
+                    key={stage.label}
+                    className="rounded-xl bg-slate-50/90 border border-slate-200/80 p-4 flex flex-col justify-between gap-3"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
+                          <span className={`w-2.5 h-2.5 rounded-full ${stage.dotColor} shrink-0`} />
+                          <span>{stage.label}</span>
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border tabular-nums ${stage.pillBg}`}
+                        >
+                          {stage.pct}%
+                        </span>
+                      </div>
+                      <p className="text-2xl font-semibold text-slate-950 tabular-nums">
+                        {stage.count.toLocaleString()}
+                      </p>
+                      <p className="text-xs text-slate-500 leading-relaxed">{stage.desc}</p>
+                    </div>
+
+                    <div className="w-full bg-slate-200/80 h-2 rounded-full overflow-hidden">
+                      <div
+                        style={{ width: `${stage.pct}%` }}
+                        className={`${stage.barColor} h-full rounded-full transition-all duration-500`}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* ROW 4 (UNIFIED 3-COLUMN ROW): Highest Applicant Volume + Infrastructure & Services + Active Staff & Governance */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+              {/* Column 1: Highest Applicant Volume */}
+              <section className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs flex flex-col justify-between h-full">
                 <div>
-                  <div className="flex justify-between items-center mb-5">
-                    <h2 className="text-base font-extrabold text-gray-900 flex items-center gap-2">
-                      <Briefcase size={17} className="text-amber-600" />
-                      Highest Applicant Volume
-                    </h2>
-                    <button 
+                  <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100 mb-4">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+                        <Briefcase size={16} />
+                      </div>
+                      <div>
+                        <h2 className="text-sm sm:text-base font-semibold text-slate-950 leading-snug">
+                          Highest Applicant Volume
+                        </h2>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Most applied-to open positions
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
                       onClick={() => navigate('/admin/jobmanagement')}
-                      className="text-xs font-bold text-[#D10043] hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-[#D10043] hover:underline cursor-pointer shrink-0 mt-0.5"
                     >
                       View All
                     </button>
                   </div>
 
                   <div className="space-y-3">
-                    {perf?.top_jobs && perf.top_jobs.length > 0 ? (
-                      perf.top_jobs.map((job, idx) => (
-                        <div 
-                          key={idx}
-                          onClick={() => navigate('/admin/jobmanagement')}
-                          className="p-3.5 rounded-2xl bg-gray-50 hover:bg-gray-100/80 transition-colors cursor-pointer flex items-center justify-between border border-gray-100"
-                        >
-                          <div className="min-w-0 pr-2">
-                            <p className="text-xs font-bold text-gray-900 truncate">{job.title}</p>
-                            <span className="text-[10px] font-semibold text-gray-400">Position Ranking #{idx + 1}</span>
+                    {topJobs.length > 0 ? (
+                      topJobs.map((job, idx) => {
+                        const widthPct = Math.max(
+                          10,
+                          Math.round((job.count / maxTopJobCount) * 100)
+                        );
+                        return (
+                          <div
+                            key={`${job.title}-${idx}`}
+                            onClick={() => navigate('/admin/jobmanagement')}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                navigate('/admin/jobmanagement');
+                              }
+                            }}
+                            className="p-3.5 rounded-xl bg-slate-50/90 hover:bg-slate-100/80 border border-slate-200/80 transition-colors cursor-pointer space-y-2"
+                          >
+                            <div className="flex items-start justify-between gap-2.5">
+                              <div className="min-w-0 flex-1">
+                                <span className="inline-block text-[11px] font-semibold text-amber-700 mb-0.5">
+                                  Rank #{idx + 1}
+                                </span>
+                                <p className="text-xs sm:text-[13px] font-semibold text-slate-900 leading-snug break-words">
+                                  {job.title}
+                                </p>
+                              </div>
+                              <span className="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 shrink-0 tabular-nums">
+                                {job.count} {job.count === 1 ? 'applicant' : 'applicants'}
+                              </span>
+                            </div>
+                            <div className="w-full h-1.5 rounded-full bg-slate-200/80 overflow-hidden">
+                              <div
+                                style={{ width: `${widthPct}%` }}
+                                className="h-full rounded-full bg-amber-500 transition-all duration-300"
+                              />
+                            </div>
                           </div>
-                          <span className="px-2.5 py-1 bg-white border border-gray-200 rounded-xl text-xs font-black text-gray-800 shrink-0 shadow-xs">
-                            {job.count} apps
-                          </span>
-                        </div>
-                      ))
+                        );
+                      })
                     ) : (
-                      <div className="p-6 text-center text-xs text-gray-400 font-medium">
+                      <div className="py-10 text-center text-xs sm:text-sm text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200 px-4">
                         No job application data recorded yet.
                       </div>
                     )}
                   </div>
                 </div>
 
-                <button 
+                <button
+                  type="button"
                   onClick={() => navigate('/admin/jobmanagement')}
-                  className="mt-5 w-full py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="mt-5 w-full py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <span>Open Job Management</span>
                   <ChevronRight size={14} />
                 </button>
-              </div>
+              </section>
 
-              {/* Live Infrastructure & Microservices Health */}
-              <div className="bg-white rounded-3xl p-6 sm:p-7 border border-gray-200/80 shadow-xs">
-                <div className="flex items-center gap-2 mb-5">
-                  <Server size={18} className="text-emerald-600" />
-                  <h2 className="text-base font-extrabold text-gray-900">
-                    Infrastructure & Services
-                  </h2>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between p-3 rounded-2xl bg-emerald-50/60 border border-emerald-100 text-xs">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
-                      <span className="font-bold text-gray-800">FastAPI Application Core</span>
-                    </div>
-                    <span className="font-extrabold text-emerald-700">Healthy (200 OK)</span>
-                  </div>
-
-                  <div className="flex items-center justify-between p-3 rounded-2xl bg-emerald-50/60 border border-emerald-100 text-xs">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-2 h-2 rounded-full bg-emerald-500"></div>
-                      <span className="font-bold text-gray-800">PostgreSQL Database</span>
-                    </div>
-                    <span className="font-extrabold text-emerald-700">Connected ({perf?.data_points ?? 0} items)</span>
-                  </div>
-
-                  <div className="flex items-center justify-between p-3 rounded-2xl bg-emerald-50/60 border border-emerald-100 text-xs">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-2 h-2 rounded-full bg-emerald-500"></div>
-                      <span className="font-bold text-gray-800">Redis Cache & Broker</span>
-                    </div>
-                    <span className="font-extrabold text-emerald-700">Active</span>
-                  </div>
-
-                  <div className="flex items-center justify-between p-3 rounded-2xl bg-emerald-50/60 border border-emerald-100 text-xs">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-2 h-2 rounded-full bg-emerald-500"></div>
-                      <span className="font-bold text-gray-800">AI Resume Parser (spaCy & Rules)</span>
-                    </div>
-                    <span className="font-extrabold text-emerald-700">Operational</span>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-400 font-semibold">
-                  <span>Audit Trail Events</span>
-                  <span className="text-gray-700 font-bold">{perf?.total_audit_logs ?? 0} Recorded</span>
-                </div>
-              </div>
-
-              {/* Recent Governance & Online Members */}
-              <div className="bg-white rounded-3xl p-6 sm:p-7 border border-gray-200/80 shadow-xs flex flex-col justify-between">
+              {/* Column 2: Infrastructure & Services */}
+              <section className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs flex flex-col justify-between h-full">
                 <div>
-                  <div className="flex justify-between items-center mb-5">
-                    <h2 className="text-base font-extrabold text-gray-900 flex items-center gap-2">
-                      <UserCheck size={17} className="text-purple-600" />
-                      Active Staff & Governance
-                    </h2>
-                    <button 
-                      onClick={() => navigate('/admin/users')}
-                      className="text-xs font-bold text-[#D10043] hover:underline cursor-pointer"
-                    >
-                      Directory
-                    </button>
+                  <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100 mb-4">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+                        <Server size={16} />
+                      </div>
+                      <div>
+                        <h2 className="text-sm sm:text-base font-semibold text-slate-950 leading-snug">
+                          Infrastructure &amp; Services
+                        </h2>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Core backend and data service status
+                        </p>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold shrink-0">
+                      <CheckCircle2 size={11} />
+                      All Healthy
+                    </span>
                   </div>
 
                   <div className="space-y-3">
-                    {(users as User[]).slice(0, 4).map((user) => (
-                      <div 
-                        key={user.id}
-                        onClick={() => navigate('/admin/users')}
-                        className="flex items-center justify-between p-2.5 hover:bg-gray-50 rounded-2xl transition-colors cursor-pointer"
+                    {[
+                      {
+                        name: 'FastAPI Application Core',
+                        detail: 'API gateway and request handling',
+                        status: 'Healthy (200 OK)',
+                      },
+                      {
+                        name: 'PostgreSQL Database',
+                        detail: `${(perf?.data_points ?? 0).toLocaleString()} indexed records`,
+                        status: 'Connected',
+                      },
+                      {
+                        name: 'Redis Cache & Task Broker',
+                        detail: 'Background queue and caching layer',
+                        status: 'Active',
+                      },
+                      {
+                        name: 'Resume Parser & Scoring Engine',
+                        detail: 'Document extraction and ranking pipeline',
+                        status: 'Operational',
+                      },
+                    ].map((svc) => (
+                      <div
+                        key={svc.name}
+                        className="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/80 flex items-start justify-between gap-3"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="relative">
-                            <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-700 font-bold text-xs flex items-center justify-center border border-purple-100">
-                              {user.fullname?.charAt(0).toUpperCase() || 'U'}
-                            </div>
-                            {user.is_online && !user.is_archived && (
-                              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border border-white"></span>
-                            )}
-                          </div>
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0 mt-1.5" />
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-gray-900 truncate">{user.fullname}</p>
-                            <p className="text-[10px] text-gray-400 truncate">{user.email}</p>
+                            <p className="text-xs sm:text-[13px] font-semibold text-slate-900 leading-snug break-words">
+                              {svc.name}
+                            </p>
+                            <p className="text-[11px] text-slate-500 mt-0.5 leading-snug break-words">
+                              {svc.detail}
+                            </p>
                           </div>
                         </div>
-
-                        <span className={`text-[10px] font-black px-2 py-0.5 rounded-lg shrink-0 ${
-                          user.role === 'ADMIN' ? 'bg-purple-50 text-purple-700' :
-                          user.role === 'HR' ? 'bg-indigo-50 text-indigo-700' :
-                          'bg-gray-100 text-gray-600'
-                        }`}>
-                          {user.role}
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[11px] font-semibold shrink-0 whitespace-nowrap">
+                          {svc.status}
                         </span>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <button 
+                <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
+                  <span className="text-slate-500 font-medium">Audit Trail Events</span>
+                  <span className="text-slate-900 font-semibold tabular-nums">
+                    {(perf?.total_audit_logs ?? 0).toLocaleString()} Recorded
+                  </span>
+                </div>
+              </section>
+
+              {/* Column 3: Active Staff & Governance */}
+              <section className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs flex flex-col justify-between h-full">
+                <div>
+                  <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100 mb-4">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 border border-violet-100 flex items-center justify-center shrink-0">
+                        <UserCheck size={16} />
+                      </div>
+                      <div>
+                        <h2 className="text-sm sm:text-base font-semibold text-slate-950 leading-snug">
+                          Active Staff &amp; Governance
+                        </h2>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Admins, HR staff, and portal accounts
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/admin/users')}
+                      className="text-xs font-semibold text-[#D10043] hover:underline cursor-pointer shrink-0 mt-0.5"
+                    >
+                      Directory
+                    </button>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {governanceMembers.length > 0 ? (
+                      governanceMembers.map((member) => {
+                        const roleUpper = (member.role || '').toUpperCase();
+                        const isOnline = Boolean(member.is_online && !member.is_archived);
+                        return (
+                          <div
+                            key={member.id}
+                            onClick={() => navigate('/admin/users')}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                navigate('/admin/users');
+                              }
+                            }}
+                            className="flex items-start justify-between gap-3 p-3 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 border border-slate-200/75 transition-colors cursor-pointer"
+                          >
+                            <div className="flex items-start gap-3 min-w-0 flex-1">
+                              <div className="relative shrink-0 mt-0.5">
+                                <div className="w-9 h-9 rounded-xl bg-violet-50 text-violet-700 font-semibold text-xs flex items-center justify-center border border-violet-200/80">
+                                  {member.fullname?.charAt(0).toUpperCase() || 'U'}
+                                </div>
+                                {isOnline && (
+                                  <span
+                                    title="Online"
+                                    className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white"
+                                  />
+                                )}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs sm:text-[13px] font-semibold text-slate-900 leading-snug break-words">
+                                  {member.fullname || 'Unnamed User'}
+                                </p>
+                                <p className="text-[11px] text-slate-500 leading-snug break-all mt-0.5">
+                                  {member.email}
+                                </p>
+                              </div>
+                            </div>
+
+                            <span
+                              className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border shrink-0 mt-0.5 ${
+                                roleUpper === 'ADMIN'
+                                  ? 'bg-violet-50 text-violet-700 border-violet-200/80'
+                                  : roleUpper === 'HR'
+                                    ? 'bg-blue-50 text-blue-700 border-blue-200/80'
+                                    : 'bg-slate-100 text-slate-700 border-slate-200'
+                              }`}
+                            >
+                              {roleUpper === 'ADMIN'
+                                ? 'Admin'
+                                : roleUpper === 'HR'
+                                  ? 'HR'
+                                  : 'Candidate'}
+                            </span>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="py-10 text-center text-xs sm:text-sm text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200 px-4">
+                        No active accounts found.
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
                   onClick={() => navigate('/admin/users')}
-                  className="mt-5 w-full py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="mt-5 w-full py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <span>Open User Directory</span>
                   <ChevronRight size={14} />
                 </button>
-              </div>
-
+              </section>
             </div>
 
-          </div>
+            {/* ROW 5: Platform Control Hub */}
+            <section className="bg-slate-900 rounded-2xl p-6 sm:p-7 text-white relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-72 h-72 bg-[#D10043]/20 rounded-full blur-3xl -mr-24 -mt-24 pointer-events-none" />
 
-          {/* Quick Administration Hub */}
-          <div className="bg-gradient-to-r from-gray-900 to-gray-800 rounded-3xl p-6 sm:p-8 text-white relative overflow-hidden shadow-xl">
-            <div className="absolute top-0 right-0 w-80 h-80 bg-gradient-to-bl from-[#D10043]/30 to-transparent rounded-full blur-3xl pointer-events-none"></div>
+              <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5">
+                <div className="space-y-1">
+                  <span className="text-xs font-semibold text-rose-300 block">
+                    Quick Administration Actions
+                  </span>
+                  <h2 className="text-lg sm:text-xl font-semibold text-white tracking-tight">
+                    Platform Control Hub
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-300 max-w-xl leading-relaxed">
+                    Jump directly into scoring rules, open job oversight, or staff and candidate account management.
+                  </p>
+                </div>
 
-            <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-              <div>
-                <span className="text-[11px] font-black text-red-300 uppercase tracking-widest block mb-1">
-                  Quick Administration Actions
-                </span>
-                <h3 className="text-2xl font-black text-white">Platform Control Hub</h3>
-                <p className="text-xs sm:text-sm text-gray-300 font-medium mt-1 max-w-xl">
-                  Quickly jump into configuring AI scoring weights, provisioning system operators, or auditing open job listings.
-                </p>
+                <div className="flex flex-wrap gap-2.5 w-full lg:w-auto">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/admin/system-config')}
+                    className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Sliders size={15} />
+                    <span>System Config</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => navigate('/admin/jobmanagement')}
+                    className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Briefcase size={15} />
+                    <span>Job Oversight</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => navigate('/admin/users')}
+                    className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Users size={15} />
+                    <span>User Directory</span>
+                  </button>
+                </div>
               </div>
-
-              <div className="flex flex-wrap sm:flex-nowrap gap-3 w-full md:w-auto">
-                <button
-                  onClick={() => navigate('/admin/system-config')}
-                  className="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 text-white text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Sliders size={15} />
-                  <span>AI Engine Settings</span>
-                </button>
-
-                <button
-                  onClick={() => navigate('/admin/jobmanagement')}
-                  className="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 text-white text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Briefcase size={15} />
-                  <span>Job Management</span>
-                </button>
-
-                <button
-                  onClick={() => navigate('/admin/users')}
-                  className="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-bold transition-all shadow-md shadow-red-500/30 flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Users size={15} />
-                  <span>User Directory</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
+            </section>
+          </section>
         </main>
       </div>
-
     </div>
   );
 };
