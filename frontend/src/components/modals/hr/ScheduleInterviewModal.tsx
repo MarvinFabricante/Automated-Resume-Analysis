@@ -1,6 +1,8 @@
 import InterviewVenueFields, { emptyInterviewVenue, getInterviewVenueError, validInterviewVenue, venuePayload } from './InterviewVenueFields';
 import { useGetInterviewDefaultsQuery } from '../../../redux/api/apiSlice';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { useDrawerScrollLock } from '../../../hooks/useDrawerScrollLock';
 import {
   Calendar,
   Check,
@@ -40,6 +42,12 @@ interface FormDataState {
 }
 
 const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen, onClose, candidate, onScheduled }) => {
+  const backdropRef = useRef<HTMLDivElement>(null);
+  useDrawerScrollLock({
+    isOpen: isOpen && Boolean(candidate),
+    backdropRef,
+    onEscape: onClose,
+  });
   const { data: interviewers = [] } = useGetHRInterviewersQuery();
   const { data: allInterviews = [] } = useGetAllInterviewsQuery();
   const { data: interviewDefaults } = useGetInterviewDefaultsQuery();
@@ -321,23 +329,43 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
     return new Date(isoString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/50 backdrop-blur-sm">
-      <div className="bg-white w-full max-w-5xl max-h-[96vh] sm:max-h-[90vh] rounded-xl sm:rounded-xl shadow-lg overflow-hidden flex flex-col animate-in fade-in zoom-in duration-200">
-
-        <div className="px-4 sm:px-8 py-3.5 sm:py-5 border-b border-slate-100 flex justify-between items-center bg-white sticky top-0 z-10 shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="h-2 w-2 rounded-full bg-[#D10043] animate-pulse"></div>
-            <span className="text-xs sm:text-xs font-semibold text-slate-400 uppercase tracking-widest">Schedule Interview</span>
+  const drawerMarkup = (
+    <div className="fixed inset-0 z-[60] flex justify-end overflow-hidden overscroll-none">
+      <div
+        ref={backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] transition-opacity touch-none overscroll-none"
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Schedule interview for ${candidate?.name || 'candidate'}`}
+        className="relative z-10 w-full max-w-[920px] h-full bg-white shadow-[-16px_0_48px_rgba(15,23,42,0.16)] border-l border-slate-200/90 flex flex-col overflow-hidden overscroll-contain animate-in slide-in-from-right duration-200"
+      >
+        <header className="px-5 sm:px-6 py-4 border-b border-slate-200/80 flex justify-between items-start gap-4 bg-white shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-slate-950 tracking-tight leading-snug">
+              Schedule Interview
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Select a conflict-free time slot and send calendar &amp; notification details to {candidate.name || 'the candidate'}.
+            </p>
           </div>
-          <button onClick={onClose} className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-400">
-            <X size={20} />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close schedule interview drawer"
+            title="Close (Esc)"
+            className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+          >
+            <X size={18} />
           </button>
-        </div>
+        </header>
 
-        <form onSubmit={handleSubmit} className="flex flex-1 overflow-y-auto md:overflow-hidden flex-col md:flex-row min-h-0">
+        <form onSubmit={handleSubmit} className="flex flex-1 overflow-y-auto md:overflow-hidden flex-col md:flex-row min-h-0 overscroll-contain">
           {/* Sidebar */}
-          <div className="w-full md:w-80 bg-slate-50/50 border-b md:border-b-0 md:border-r border-slate-100 p-5 sm:p-8 md:overflow-y-auto shrink-0 flex flex-col">
+          <div className="w-full md:w-72 bg-slate-50/60 border-b md:border-b-0 md:border-r border-slate-200/80 p-5 sm:p-6 md:overflow-y-auto overscroll-contain shrink-0 flex flex-col">
             <div className="text-center mb-5 sm:mb-8">
               <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden border-4 border-white shadow-sm mx-auto mb-3 sm:mb-4 bg-rose-50 flex items-center justify-center">
                 {candidate.profileImage ? (
@@ -393,7 +421,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
           </div>
 
           {/* Main content area */}
-          <div className="flex-grow p-4 sm:p-8 md:overflow-y-auto bg-white flex flex-col">
+          <div className="flex-grow p-5 sm:p-6 md:overflow-y-auto overscroll-contain bg-white flex flex-col">
             <div className="space-y-6 sm:space-y-8 flex-1">
 
               {errorMsg && (
@@ -731,18 +759,18 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
             </div>
 
             {/* Form Footer */}
-            <div className="flex flex-wrap sm:flex-nowrap justify-end gap-2.5 sm:gap-3 mt-6 sm:mt-8 pt-4 sm:pt-6 border-t border-slate-100 bg-white shrink-0">
+            <div className="flex flex-wrap sm:flex-nowrap justify-end gap-2.5 mt-6 pt-4 border-t border-slate-200/80 bg-white shrink-0">
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full sm:w-auto px-5 py-2.5 bg-slate-50 text-slate-500 rounded-lg text-xs font-semibold uppercase tracking-wider hover:bg-slate-100 transition-all text-center"
+                className="w-full sm:w-auto h-9 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors text-center cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={!validInterviewVenue(venue) || isScheduling || Boolean(activeInterview) || (!useCustomTime && !formData.selectedSlot) || (useCustomTime && (!customStartTime || !customEndTime))}
-                className="w-full sm:w-auto px-6 py-2.5 bg-[#D10043] text-white rounded-lg text-xs font-semibold uppercase tracking-wider hover:shadow-lg hover:shadow-rose-200 transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-center"
+                className="w-full sm:w-auto h-9 px-5 bg-[#D10043] hover:bg-[#b5003a] text-white rounded-xl text-xs font-semibold shadow-sm shadow-[#D10043]/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-center cursor-pointer"
               >
                 {isScheduling ? 'Scheduling...' : 'Confirm & Schedule'}
               </button>
@@ -752,6 +780,11 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(drawerMarkup, document.body);
+  }
+  return drawerMarkup;
 };
 
 export default ScheduleInterviewModal;

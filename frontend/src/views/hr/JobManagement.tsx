@@ -455,32 +455,32 @@ const HRJobManagementPage: React.FC = () => {
             canExport={filteredJobs.length > 0}
           />
 
-          {/* Summary Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {/* Executive KPI Summary Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-4">
             <button
               type="button"
               onClick={() => {
                 setStatusFilter('All Status');
                 setCustomWeightsOnly(false);
               }}
-              className={`text-left p-4 rounded-xl border bg-white transition-all cursor-pointer ${
+              className={`relative overflow-hidden text-left p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer group ${
                 statusFilter === 'All Status' && !customWeightsOnly
-                  ? 'border-[#D10043]/60 ring-2 ring-[#D10043]/10 shadow-xs'
-                  : 'border-slate-200/80 hover:border-slate-300'
+                  ? 'border-[#D10043]/60 ring-2 ring-[#D10043]/10'
+                  : 'border-slate-200/80 hover:border-slate-300 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)]'
               }`}
             >
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider leading-snug">
                   Total Positions
                 </span>
-                <span className="p-1.5 rounded-lg bg-slate-100 text-slate-600">
-                  <Briefcase size={14} />
+                <span className="w-8 h-8 rounded-xl bg-slate-50 border border-slate-200/70 text-slate-600 flex items-center justify-center shrink-0">
+                  <Briefcase size={15} />
                 </span>
               </div>
-              <div className="text-2xl font-semibold text-slate-900 tabular-nums">
+              <div className="text-3xl font-semibold text-slate-950 tabular-nums leading-none">
                 {isLoading ? '—' : metrics.total}
               </div>
-              <div className="text-xs text-slate-400 mt-0.5">All job requisitions</div>
+              <div className="text-xs text-slate-500 mt-2 leading-snug">All job requisitions</div>
             </button>
 
             <button
@@ -489,24 +489,24 @@ const HRJobManagementPage: React.FC = () => {
                 setStatusFilter('Active');
                 setCustomWeightsOnly(false);
               }}
-              className={`text-left p-4 rounded-xl border bg-white transition-all cursor-pointer ${
+              className={`relative overflow-hidden text-left p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer group ${
                 statusFilter === 'Active' && !customWeightsOnly
-                  ? 'border-emerald-500/60 ring-2 ring-emerald-500/10 shadow-xs'
-                  : 'border-slate-200/80 hover:border-slate-300'
+                  ? 'border-emerald-500/60 ring-2 ring-emerald-500/10'
+                  : 'border-slate-200/80 hover:border-slate-300 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)]'
               }`}
             >
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-emerald-700 uppercase tracking-wider">
-                  Active
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="text-xs font-semibold text-emerald-700 uppercase tracking-wider leading-snug">
+                  Active Openings
                 </span>
-                <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600">
-                  <Sparkles size={14} />
+                <span className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                  <Sparkles size={15} />
                 </span>
               </div>
-              <div className="text-2xl font-semibold text-slate-900 tabular-nums">
+              <div className="text-3xl font-semibold text-slate-950 tabular-nums leading-none">
                 {isLoading ? '—' : metrics.active}
               </div>
-              <div className="text-xs text-slate-400 mt-0.5">Open for applications</div>
+              <div className="text-xs text-slate-500 mt-2 leading-snug">Open for applications</div>
             </button>
 
             <button
@@ -515,70 +515,70 @@ const HRJobManagementPage: React.FC = () => {
                 setStatusFilter('Closed');
                 setCustomWeightsOnly(false);
               }}
-              className={`text-left p-4 rounded-xl border bg-white transition-all cursor-pointer ${
+              className={`relative overflow-hidden text-left p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer group ${
                 statusFilter === 'Closed' && !customWeightsOnly
-                  ? 'border-amber-500/60 ring-2 ring-amber-500/10 shadow-xs'
-                  : 'border-slate-200/80 hover:border-slate-300'
+                  ? 'border-amber-500/60 ring-2 ring-amber-500/10'
+                  : 'border-slate-200/80 hover:border-slate-300 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)]'
               }`}
             >
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-amber-700 uppercase tracking-wider">
-                  Closed
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="text-xs font-semibold text-amber-700 uppercase tracking-wider leading-snug">
+                  Closed Openings
                 </span>
-                <span className="p-1.5 rounded-lg bg-amber-50 text-amber-600">
-                  <Archive size={14} />
+                <span className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                  <Archive size={15} />
                 </span>
               </div>
-              <div className="text-2xl font-semibold text-slate-900 tabular-nums">
+              <div className="text-3xl font-semibold text-slate-950 tabular-nums leading-none">
                 {isLoading ? '—' : metrics.closed}
               </div>
-              <div className="text-xs text-slate-400 mt-0.5">Can be reopened by HR</div>
+              <div className="text-xs text-slate-500 mt-2 leading-snug">Can be reopened anytime</div>
             </button>
 
             <button
               type="button"
               onClick={() => setSortBy(sortBy === 'applicants' ? 'newest' : 'applicants')}
-              className={`text-left p-4 rounded-xl border bg-white transition-all cursor-pointer ${
+              className={`relative overflow-hidden text-left p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer group ${
                 sortBy === 'applicants'
-                  ? 'border-indigo-400 ring-2 ring-indigo-500/10 shadow-xs'
-                  : 'border-slate-200/80 hover:border-slate-300'
+                  ? 'border-indigo-400 ring-2 ring-indigo-500/10'
+                  : 'border-slate-200/80 hover:border-slate-300 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)]'
               }`}
             >
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-indigo-700 uppercase tracking-wider">
-                  Submitted Apps
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="text-xs font-semibold text-indigo-700 uppercase tracking-wider leading-snug">
+                  Total Applicants
                 </span>
-                <span className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600">
-                  <Users size={14} />
+                <span className="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                  <Users size={15} />
                 </span>
               </div>
-              <div className="text-2xl font-semibold text-slate-900 tabular-nums">
+              <div className="text-3xl font-semibold text-slate-950 tabular-nums leading-none">
                 {isLoading ? '—' : metrics.totalApplicants}
               </div>
-              <div className="text-xs text-indigo-600/80 mt-0.5">Excluding withdrawn</div>
+              <div className="text-xs text-slate-500 mt-2 leading-snug">Submitted (excl. withdrawn)</div>
             </button>
 
             <button
               type="button"
               onClick={() => setCustomWeightsOnly((prev) => !prev)}
-              className={`col-span-2 sm:col-span-1 text-left p-4 rounded-xl border bg-white transition-all cursor-pointer ${
+              className={`col-span-2 sm:col-span-1 relative overflow-hidden text-left p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer group ${
                 customWeightsOnly
-                  ? 'border-[#D10043]/60 ring-2 ring-[#D10043]/10 shadow-xs'
-                  : 'border-slate-200/80 hover:border-slate-300'
+                  ? 'border-[#D10043]/60 ring-2 ring-[#D10043]/10'
+                  : 'border-slate-200/80 hover:border-slate-300 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)]'
               }`}
             >
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-[#D10043] uppercase tracking-wider">
-                  Custom Priorities
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="text-xs font-semibold text-[#D10043] uppercase tracking-wider leading-snug">
+                  Custom Scoring
                 </span>
-                <span className="p-1.5 rounded-lg bg-[#D10043]/10 text-[#D10043]">
-                  <Sliders size={14} />
+                <span className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-100 text-[#D10043] flex items-center justify-center shrink-0">
+                  <Sliders size={15} />
                 </span>
               </div>
-              <div className="text-2xl font-semibold text-slate-900 tabular-nums">
+              <div className="text-3xl font-semibold text-slate-950 tabular-nums leading-none">
                 {isLoading ? '—' : metrics.customWeighted}
               </div>
-              <div className="text-xs text-slate-400 mt-0.5">Per-job matching weights</div>
+              <div className="text-xs text-slate-500 mt-2 leading-snug">Per-role matching weights</div>
             </button>
           </div>
 

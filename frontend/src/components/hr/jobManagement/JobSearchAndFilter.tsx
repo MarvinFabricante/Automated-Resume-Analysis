@@ -86,14 +86,14 @@ const JobSearchAndFilter: React.FC<JobSearchAndFilterProps> = ({
     customWeightsOnly;
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-visible">
-      {/* Top Bar: Status Segmented Tabs + Custom Weights + View Switcher */}
-      <div className="px-4 sm:px-5 py-3 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+    <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-visible">
+      {/* Top Bar: Status Segmented Tabs + Quick Controls */}
+      <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         {/* Status Tabs */}
         <div
           role="tablist"
           aria-label="Filter jobs by status"
-          className="inline-flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/60 self-start overflow-x-auto max-w-full"
+          className="inline-flex flex-wrap items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/60 self-start"
         >
           {STATUS_TABS.map((tab) => {
             const isActive = statusFilter === tab.value;
@@ -131,14 +131,14 @@ const JobSearchAndFilter: React.FC<JobSearchAndFilterProps> = ({
         {/* Right Quick Controls */}
         <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5">
           {setShowArchived && (
-            <label className="inline-flex items-center gap-2 h-8 px-3 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer select-none">
+            <label className="inline-flex items-center gap-2 h-8 px-3 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer select-none whitespace-nowrap">
               <input
                 type="checkbox"
                 checked={showArchived}
                 onChange={(e) => setShowArchived(e.target.checked)}
                 className="rounded border-slate-300 text-[#D10043] focus:ring-[#D10043]"
               />
-              <span>Show archived</span>
+              <span>Include Archived</span>
             </label>
           )}
           {setCustomWeightsOnly && (
@@ -146,17 +146,17 @@ const JobSearchAndFilter: React.FC<JobSearchAndFilterProps> = ({
               type="button"
               onClick={() => setCustomWeightsOnly(!customWeightsOnly)}
               aria-pressed={customWeightsOnly}
-              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                 customWeightsOnly
                   ? 'bg-[#D10043]/10 text-[#D10043] border-[#D10043]/30'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
               <Sliders size={13} />
-              <span>Custom Weights</span>
+              <span>Custom Scoring</span>
               {statusCounts && statusCounts.customWeights > 0 && (
                 <span
-                  className={`px-1.5 py-0.2 rounded text-xs font-semibold tabular-nums ${
+                  className={`px-1.5 py-0.5 rounded-md text-[11px] font-semibold tabular-nums ${
                     customWeightsOnly
                       ? 'bg-[#D10043] text-white'
                       : 'bg-slate-100 text-slate-600'
@@ -260,7 +260,7 @@ const JobSearchAndFilter: React.FC<JobSearchAndFilterProps> = ({
 
         {/* Department & Sort Selects */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:flex items-center gap-2.5 shrink-0">
-          <div className="relative md:w-52">
+          <div className="relative md:min-w-[215px]">
             <label htmlFor="job-dept-filter" className="sr-only">
               Filter by Department
             </label>
@@ -268,7 +268,7 @@ const JobSearchAndFilter: React.FC<JobSearchAndFilterProps> = ({
             <select
               id="job-dept-filter"
               aria-label="Filter by Department"
-              className="w-full h-10 bg-slate-50/70 border border-slate-200 pl-9 pr-8 rounded-xl text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:border-[#D10043] focus:bg-white focus:ring-3 focus:ring-[#D10043]/10 transition-all cursor-pointer appearance-none truncate"
+              className="w-full h-10 bg-slate-50/70 border border-slate-200 pl-9 pr-8 rounded-xl text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:border-[#D10043] focus:bg-white focus:ring-3 focus:ring-[#D10043]/10 transition-all cursor-pointer appearance-none"
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
             >
@@ -282,7 +282,7 @@ const JobSearchAndFilter: React.FC<JobSearchAndFilterProps> = ({
           </div>
 
           {setSortBy && (
-            <div className="relative md:w-44">
+            <div className="relative md:min-w-[180px]">
               <label htmlFor="job-sort-select" className="sr-only">
                 Sort positions
               </label>
@@ -290,13 +290,13 @@ const JobSearchAndFilter: React.FC<JobSearchAndFilterProps> = ({
               <select
                 id="job-sort-select"
                 aria-label="Sort positions"
-                className="w-full h-10 bg-slate-50/70 border border-slate-200 pl-9 pr-8 rounded-xl text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:border-[#D10043] focus:bg-white focus:ring-3 focus:ring-[#D10043]/10 transition-all cursor-pointer appearance-none truncate"
+                className="w-full h-10 bg-slate-50/70 border border-slate-200 pl-9 pr-8 rounded-xl text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:border-[#D10043] focus:bg-white focus:ring-3 focus:ring-[#D10043]/10 transition-all cursor-pointer appearance-none"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as JobSortOption)}
               >
-                <option value="newest">Newest First</option>
-                <option value="applicants">Most Applicants</option>
-                <option value="title">Title (A–Z)</option>
+                <option value="newest">Sort: Newest First</option>
+                <option value="applicants">Sort: Most Applicants</option>
+                <option value="title">Sort: Title (A–Z)</option>
               </select>
               <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -319,9 +319,9 @@ const JobSearchAndFilter: React.FC<JobSearchAndFilterProps> = ({
               <button
                 type="button"
                 onClick={() => setDeptFilter('All Departments')}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white text-slate-700 border border-slate-200 font-medium hover:border-slate-300 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-white text-slate-700 border border-slate-200 font-medium hover:border-slate-300 transition-colors cursor-pointer"
               >
-                <span>Dept: {deptFilter}</span>
+                <span>Department: {deptFilter}</span>
                 <X size={12} className="text-slate-400" />
               </button>
             )}
@@ -329,9 +329,9 @@ const JobSearchAndFilter: React.FC<JobSearchAndFilterProps> = ({
               <button
                 type="button"
                 onClick={() => setCustomWeightsOnly(false)}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#D10043]/10 text-[#D10043] border border-[#D10043]/20 font-medium hover:bg-[#D10043]/15 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#D10043]/10 text-[#D10043] border border-[#D10043]/20 font-medium hover:bg-[#D10043]/15 transition-colors cursor-pointer"
               >
-                <span>Custom Weights</span>
+                <span>Custom Scoring</span>
                 <X size={12} />
               </button>
             )}

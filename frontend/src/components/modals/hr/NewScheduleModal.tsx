@@ -1,6 +1,8 @@
 import InterviewVenueFields, { emptyInterviewVenue, getInterviewVenueError, validInterviewVenue, venuePayload } from './InterviewVenueFields';
 import { useGetInterviewDefaultsQuery } from '../../../redux/api/apiSlice';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { useDrawerScrollLock } from '../../../hooks/useDrawerScrollLock';
 import {
   X,
   Search,
@@ -73,6 +75,14 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
     customEmailMessage: '',
     customSmsMessage: '',
     isCustomized: false,
+  });
+
+  const backdropRef = useRef<HTMLDivElement>(null);
+
+  useDrawerScrollLock({
+    isOpen,
+    backdropRef,
+    onEscape: onClose,
   });
 
   const handleCustomMsgChange = React.useCallback((vals: CustomMessageValues) => {
@@ -366,27 +376,50 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
     return new Date(isoString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white w-full max-w-4xl max-h-[90vh] rounded-xl shadow-lg overflow-hidden flex flex-col">
-        {/* Header */}
-        <div className="px-6 sm:px-8 py-5 border-b border-slate-100 flex justify-between items-center bg-white sticky top-0 z-10">
-          <div className="flex items-center gap-3">
-            <div className="h-2.5 w-2.5 rounded-full bg-[#D10043] animate-pulse" />
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Schedule New Interview Session
-            </span>
+  const drawerMarkup = (
+    <div className="fixed inset-0 z-[60] flex justify-end overflow-hidden overscroll-none">
+      {/* Subtle Dimmed Backdrop */}
+      <div
+        ref={backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] transition-opacity touch-none overscroll-none"
+      />
+
+      {/* Right-Side Schedule Interview Drawer */}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Schedule Interview"
+        className="relative z-10 w-full max-w-[780px] h-full bg-white shadow-[-16px_0_48px_rgba(15,23,42,0.16)] border-l border-slate-200/90 flex flex-col overflow-hidden overscroll-contain animate-in slide-in-from-right duration-200"
+      >
+        {/* Executive Drawer Header */}
+        <header className="px-5 sm:px-6 py-4 border-b border-slate-200/80 flex items-start justify-between gap-4 bg-white shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-slate-950 tracking-tight leading-snug">
+              Schedule Interview
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Assign an HR interviewer, choose a conflict-free time window, and notify the candidate automatically.
+            </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-400 hover:text-slate-700"
+            aria-label="Close schedule interview drawer"
+            title="Close (Esc)"
+            className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
-        </div>
+        </header>
 
-        {/* Modal Form */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6">
+        {/* Scrollable Drawer Form */}
+        <form
+          id="new-schedule-drawer-form"
+          onSubmit={handleSubmit}
+          className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-6 bg-[#F8FAFC]/40"
+        >
           {errorMsg && (
             <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl flex items-center gap-3 text-xs font-semibold">
               <AlertCircle size={18} className="shrink-0" />
@@ -922,34 +955,41 @@ const NewScheduleModal: React.FC<NewScheduleModalProps> = ({
             </div>
           </div>
 
-          {/* Footer Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 sticky bottom-0 bg-white">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={!validInterviewVenue(venue) || isScheduling || !selectedCandidate || (!useCustomTime && !selectedSlot) || (useCustomTime && (!customStartTime || !customEndTime))}
-              className="px-6 py-2.5 bg-[#D10043] hover:bg-rose-700 text-white rounded-lg text-xs font-semibold transition-all shadow-sm shadow-[#D10043]/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-            >
-              {isScheduling ? (
-                <>
-                  <RefreshCw size={14} className="animate-spin" />
-                  Creating Schedule & Syncing...
-                </>
-              ) : (
-                'Confirm & Schedule Interview'
-              )}
-            </button>
-          </div>
         </form>
+
+        {/* Sticky Drawer Footer */}
+        <footer className="px-5 sm:px-6 py-3.5 border-t border-slate-200/85 bg-white flex items-center justify-end gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-9 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="new-schedule-drawer-form"
+            disabled={!validInterviewVenue(venue) || isScheduling || !selectedCandidate || (!useCustomTime && !selectedSlot) || (useCustomTime && (!customStartTime || !customEndTime))}
+            className="h-9 px-5 bg-[#D10043] hover:bg-[#b5003a] text-white rounded-xl text-xs font-semibold transition-colors shadow-sm shadow-[#D10043]/20 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2 cursor-pointer"
+          >
+            {isScheduling ? (
+              <>
+                <RefreshCw size={14} className="animate-spin" />
+                <span>Scheduling &amp; Syncing...</span>
+              </>
+            ) : (
+              <span>Confirm &amp; Schedule Interview</span>
+            )}
+          </button>
+        </footer>
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(drawerMarkup, document.body);
+  }
+  return drawerMarkup;
 };
 
 export default NewScheduleModal;

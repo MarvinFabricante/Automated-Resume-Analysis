@@ -2,8 +2,8 @@ import { portalPageClassName } from '@/styles/portal';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@/utils/navigation';
 import {
-  Download, FileText, AlertCircle, Briefcase, BarChart3, Calendar,
-  Users, CheckCircle2, FolderArchive, Plus, ChevronRight, TrendingUp
+  AlertCircle, Briefcase, BarChart3, Calendar,
+  Users, CheckCircle2, FolderArchive, Plus, ChevronRight, LayoutGrid
 } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import KeyMetrics, { ApplicationFlowCard } from '../../components/hr/dashboard/KeyMetrics';
@@ -245,87 +245,94 @@ const HRDashboard: React.FC = () => {
               </section>
             )}
 
-            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_360px] gap-6 mb-6 items-start">
-              <div className="min-w-0 space-y-6">
-                <RecentSubmissions candidates={applications} />
-                <section
-                  aria-label="Recruitment analytics"
-                  className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0">
-                        <TrendingUp size={18} />
-                      </div>
-                      <div>
-                        <h2 className="text-base font-semibold text-slate-900 tracking-tight">Recruitment Analytics</h2>
-                        <p className="text-xs text-slate-500 mt-0.5">Application velocity, pipeline conversion, and match distribution</p>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-2" aria-label="Export reports">
-                      <button
-                        type="button"
-                        data-testid="btn-export-csv"
-                        onClick={handleExportFullReport}
-                        className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <Download size={14} className="text-slate-500" />
-                        <span>Export CSV</span>
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="btn-export-pdf"
-                        onClick={handleExportPdfReport}
-                        disabled={isExportingPdf}
-                        className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        <FileText size={14} className="text-slate-500" />
-                        <span>{isExportingPdf ? 'Exporting…' : 'Export PDF'}</span>
-                      </button>
-                    </div>
-                  </div>
-                  <ApplicationTrends applications={applications} appStats={appStats} />
-                </section>
-              </div>
-              <div className="min-w-0 space-y-6">
+            {/* Dashboard Rows: Structured Single-Column & Balanced Multi-Card Layout */}
+            <div className="space-y-6 mb-6">
+              {/* Row 1: Recent Submissions (Solo full-width 1-column row) */}
+              <RecentSubmissions candidates={applications} />
+
+              {/* Row 2: Upcoming Interviews, Quick Actions, and Application Pipeline (3 cards in one row) */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
                 <UpcomingInterviews onScheduleClick={() => setIsScheduleModalOpen(true)} />
-                <ApplicationFlowCard appStats={appStats} applications={applications}
-                  totalApps={applications.length || ((appStats.pending || 0) + (appStats.reviewed || 0) + (appStats.accepted || 0) + (appStats.rejected || 0))}
-                  onFilterClick={(status) => navigate(`/hr/screeningportal?status=${status}`)} />
-                <section className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-4">
-                  <div className="pb-3 border-b border-slate-100">
-                    <h2 className="text-base font-semibold text-slate-900 tracking-tight">Quick Actions</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">Direct shortcuts to core recruitment tools</p>
+
+                <section
+                  aria-label="Quick Actions"
+                  className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between h-full"
+                >
+                  <div>
+                    <div className="flex items-center gap-3 pb-4 mb-4 border-b border-slate-100">
+                      <div className="w-9 h-9 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0">
+                        <LayoutGrid size={17} />
+                      </div>
+                      <div className="min-w-0">
+                        <h2 className="text-base font-semibold text-slate-900 tracking-tight leading-snug">
+                          Quick Actions
+                        </h2>
+                        <p className="text-xs text-slate-500 mt-0.5 leading-snug">
+                          Direct shortcuts to core recruitment tools
+                        </p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 divide-y divide-slate-100">
+                      {[
+                        { icon: Briefcase, title: 'Open Positions', description: 'Manage job requisitions & openings', path: '/hr/jobs' },
+                        { icon: FolderArchive, title: 'Import Resumes', description: 'Upload walk-in & physical files', path: '/hr/physical-resumes' },
+                        { icon: BarChart3, title: 'Compare Candidates', description: 'Side-by-side qualification review', path: '/hr/comparecandidates' },
+                        { icon: Calendar, title: 'Interview Calendar', description: 'View & manage interview schedule', path: '/hr/scheduling' },
+                      ].map(({ icon: Icon, title, description, path }) => (
+                        <button
+                          key={title}
+                          type="button"
+                          onClick={() => navigate(path)}
+                          className="flex items-center justify-between gap-3 py-3 px-2.5 -mx-2.5 rounded-xl hover:bg-slate-50 transition-colors group text-left cursor-pointer"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 group-hover:bg-rose-50 group-hover:text-[#D10043] group-hover:border-rose-200 flex items-center justify-center shrink-0 transition-colors">
+                              <Icon size={16} />
+                            </span>
+                            <div className="min-w-0">
+                              <h3 className="text-sm font-semibold text-slate-900 group-hover:text-[#D10043] transition-colors leading-snug">
+                                {title}
+                              </h3>
+                              <p className="text-xs text-slate-500 mt-0.5 leading-snug">
+                                {description}
+                              </p>
+                            </div>
+                          </div>
+                          <ChevronRight size={15} className="text-slate-400 group-hover:text-[#D10043] group-hover:translate-x-0.5 transition-all shrink-0" />
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-1 divide-y divide-slate-100">
-                    {[
-                      { icon: Briefcase, title: 'Open Positions', description: 'Manage requisitions', path: '/admin/jobmanagement', color: 'bg-slate-50 text-slate-500 border-slate-200' },
-                      { icon: FolderArchive, title: 'Import Resumes', description: 'Add walk-in files', path: '/hr/physical-resumes', color: 'bg-slate-50 text-slate-500 border-slate-200' },
-                      { icon: BarChart3, title: 'Compare', description: 'Side-by-side review', path: '/hr/comparecandidates', color: 'bg-slate-50 text-slate-500 border-slate-200' },
-                      { icon: Calendar, title: 'Calendar', description: 'Interview schedule', path: '/hr/scheduling', color: 'bg-slate-50 text-slate-500 border-slate-200' },
-                    ].map(({ icon: Icon, title, description, path, color }) => (
-                      <button
-                        key={title}
-                        type="button"
-                        onClick={() => navigate(path)}
-                        className="flex items-center gap-3 py-3 px-2 -mx-2 rounded-lg hover:bg-slate-50 transition-colors group text-left cursor-pointer min-w-0"
-                      >
-                        <div className="flex items-center shrink-0">
-                          <span className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${color}`}>
-                            <Icon size={16} />
-                          </span>
-                        </div>
-                        <div>
-                          <h3 className="text-xs sm:text-[13px] font-semibold text-slate-900 group-hover:text-[#D10043] transition-colors leading-tight">
-                            {title}
-                          </h3>
-                          <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{description}</p>
-                        </div>
-                      </button>
-                    ))}
+
+                  <div className="pt-4 mt-5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-500 font-medium">HR Workspace Shortcuts</span>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/hr/screeningportal')}
+                      className="font-semibold text-[#D10043] hover:text-[#b00038] flex items-center gap-1 cursor-pointer group shrink-0"
+                    >
+                      <span>Screening Portal</span>
+                      <ChevronRight size={14} className="transition-transform group-hover:translate-x-0.5" />
+                    </button>
                   </div>
                 </section>
+
+                <ApplicationFlowCard
+                  appStats={appStats}
+                  applications={applications}
+                  totalApps={applications.length || ((appStats.pending || 0) + (appStats.reviewed || 0) + (appStats.accepted || 0) + (appStats.rejected || 0))}
+                  onFilterClick={(status) => navigate(`/hr/screeningportal?status=${status}`)}
+                />
               </div>
+
+              {/* Rows 3-6: Recruitment Analytics (solo), Application Trends (solo), Fast-Track Top Matches (solo), and Position/Skills Breakdowns (1 row) */}
+              <ApplicationTrends
+                applications={applications}
+                appStats={appStats}
+                onExportCsv={handleExportFullReport}
+                onExportPdf={handleExportPdfReport}
+                isExportingPdf={isExportingPdf}
+              />
             </div>
 
 

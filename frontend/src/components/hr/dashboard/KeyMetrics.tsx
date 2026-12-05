@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import {
-  FileText, Briefcase, Zap, Sparkles, ArrowUpRight, LucideIcon
+  FileText, Briefcase, Zap, Sparkles, ArrowUpRight, ChevronRight, LucideIcon
 } from 'lucide-react';
 import { useNavigate } from '@/utils/navigation';
 import { categorizeApplicationStatus, computeAverageMatchScore } from '../../../utils/hrAnalytics';
@@ -53,7 +53,7 @@ const StatCard: React.FC<StatCardProps> = ({
       </div>
       <div className="flex flex-wrap items-center gap-2 mt-2.5 text-xs text-slate-500">
         {badge && <span className={`px-2 py-0.5 rounded-md border font-medium ${badgeColor}`}>{badge}</span>}
-        {subtext && <span className="truncate">{subtext}</span>}
+        {subtext && <span className="leading-snug">{subtext}</span>}
       </div>
     </div>
   </button>
@@ -130,121 +130,136 @@ export const ApplicationFlowCard: React.FC<ApplicationFlowCardProps> = ({
   const rejectedWidth = validTotal > 0 ? (rejected / validTotal) * 100 : 0;
 
   return (
-    <div className="relative flex flex-col justify-between p-5 sm:p-6 bg-white border border-slate-200/80 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 group col-span-1 sm:col-span-2 xl:col-span-3">
-      <div className="flex justify-between items-center pb-3.5 mb-4 border-b border-slate-100">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0">
-            <Zap className="h-4 w-4" />
+    <div className="relative flex flex-col justify-between p-5 sm:p-6 bg-white border border-slate-200/80 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 group h-full">
+      <div>
+        <div className="flex justify-between items-center pb-4 mb-4 border-b border-slate-100">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0">
+              <Zap className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <h4 className="text-base font-semibold text-slate-900 tracking-tight leading-snug">Application Pipeline</h4>
+              <p className="text-xs text-slate-500 font-medium mt-0.5 leading-snug">{validTotal.toLocaleString()} total candidates</p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h4 className="text-base font-semibold text-slate-900 tracking-tight">Application Pipeline</h4>
-            <p className="text-xs text-slate-500 font-medium">{validTotal.toLocaleString()} total candidates</p>
+        </div>
+
+        {/* Proportional Multi-Segment Progress Bar */}
+        <div className="mb-4">
+          <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden flex gap-0.5 p-[1px]">
+            {pendingWidth > 0 && (
+              <div
+                style={{ width: `${pendingWidth}%` }}
+                className="bg-amber-400 h-full rounded-full transition-all duration-700 hover:brightness-105"
+                title={`Submitted: ${pending} (${pendingPct}%)`}
+              />
+            )}
+            {reviewedWidth > 0 && (
+              <div
+                style={{ width: `${reviewedWidth}%` }}
+                className="bg-blue-500 h-full rounded-full transition-all duration-700 hover:brightness-105"
+                title={`In Review: ${reviewed} (${reviewedPct}%)`}
+              />
+            )}
+            {acceptedWidth > 0 && (
+              <div
+                style={{ width: `${acceptedWidth}%` }}
+                className="bg-emerald-500 h-full rounded-full transition-all duration-700 hover:brightness-105"
+                title={`Passed & Selected: ${accepted} (${acceptedPct}%)`}
+              />
+            )}
+            {rejectedWidth > 0 && (
+              <div
+                style={{ width: `${rejectedWidth}%` }}
+                className="bg-slate-400 h-full rounded-full transition-all duration-700 hover:brightness-105"
+                title={`Closed: ${rejected} (${rejectedPct}%)`}
+              />
+            )}
           </div>
+        </div>
+
+        {/* Breakdown Tiles with interactive filter — clean full labels with zero truncation */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => onFilterClick && onFilterClick('PENDING')}
+            className="text-left p-3.5 rounded-xl bg-slate-50/80 hover:bg-amber-50/70 border border-slate-200/70 hover:border-amber-200 transition-all group/btn flex flex-col justify-between cursor-pointer"
+          >
+            <div className="flex items-start gap-1.5 mb-2">
+              <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0 mt-1" />
+              <span className="text-xs font-semibold text-slate-700 leading-snug">Submitted</span>
+            </div>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xl font-bold text-slate-900 group-hover/btn:text-amber-700 tabular-nums leading-none">
+                {pending.toLocaleString()}
+              </span>
+              <span className="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">{pendingPct}%</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onFilterClick && onFilterClick('REVIEWED')}
+            className="text-left p-3.5 rounded-xl bg-slate-50/80 hover:bg-blue-50/70 border border-slate-200/70 hover:border-blue-200 transition-all group/btn flex flex-col justify-between cursor-pointer"
+          >
+            <div className="flex items-start gap-1.5 mb-2">
+              <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0 mt-1" />
+              <span className="text-xs font-semibold text-slate-700 leading-snug">In Review</span>
+            </div>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xl font-bold text-slate-900 group-hover/btn:text-blue-700 tabular-nums leading-none">
+                {reviewed.toLocaleString()}
+              </span>
+              <span className="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">{reviewedPct}%</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onFilterClick && onFilterClick('ACCEPTED')}
+            className="text-left p-3.5 rounded-xl bg-slate-50/80 hover:bg-emerald-50/70 border border-slate-200/70 hover:border-emerald-200 transition-all group/btn flex flex-col justify-between cursor-pointer"
+          >
+            <div className="flex items-start gap-1.5 mb-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0 mt-1" />
+              <span className="text-xs font-semibold text-slate-700 leading-snug">Passed &amp; Selected</span>
+            </div>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xl font-bold text-slate-900 group-hover/btn:text-emerald-700 tabular-nums leading-none">
+                {accepted.toLocaleString()}
+              </span>
+              <span className="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">{acceptedPct}%</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onFilterClick && onFilterClick('REJECTED')}
+            className="text-left p-3.5 rounded-xl bg-slate-50/80 hover:bg-slate-100 border border-slate-200/70 hover:border-slate-300 transition-all group/btn flex flex-col justify-between cursor-pointer"
+          >
+            <div className="flex items-start gap-1.5 mb-2">
+              <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0 mt-1" />
+              <span className="text-xs font-semibold text-slate-700 leading-snug">Closed</span>
+            </div>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xl font-bold text-slate-900 group-hover/btn:text-slate-700 tabular-nums leading-none">
+                {rejected.toLocaleString()}
+              </span>
+              <span className="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">{rejectedPct}%</span>
+            </div>
+          </button>
         </div>
       </div>
 
-      {/* Proportional Multi-Segment Progress Bar */}
-      <div className="mb-4">
-        <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden flex gap-0.5 p-[1px]">
-          {pendingWidth > 0 && (
-            <div
-              style={{ width: `${pendingWidth}%` }}
-              className="bg-amber-400 h-full rounded-full transition-all duration-700 hover:brightness-105"
-              title={`Submitted: ${pending} (${pendingPct}%)`}
-            />
-          )}
-          {reviewedWidth > 0 && (
-            <div
-              style={{ width: `${reviewedWidth}%` }}
-              className="bg-blue-500 h-full rounded-full transition-all duration-700 hover:brightness-105"
-              title={`In Review: ${reviewed} (${reviewedPct}%)`}
-            />
-          )}
-          {acceptedWidth > 0 && (
-            <div
-              style={{ width: `${acceptedWidth}%` }}
-              className="bg-emerald-500 h-full rounded-full transition-all duration-700 hover:brightness-105"
-              title={`Passed & Selected: ${accepted} (${acceptedPct}%)`}
-            />
-          )}
-          {rejectedWidth > 0 && (
-            <div
-              style={{ width: `${rejectedWidth}%` }}
-              className="bg-slate-400 h-full rounded-full transition-all duration-700 hover:brightness-105"
-              title={`Closed: ${rejected} (${rejectedPct}%)`}
-            />
-          )}
-        </div>
-      </div>
-
-      {/* Breakdown Tiles with interactive filter */}
-      <div className="grid grid-cols-2 gap-2.5">
+      {/* Footer link matching sibling cards */}
+      <div className="pt-4 mt-5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+        <span className="text-slate-500 font-medium">Tap a stage to filter</span>
         <button
           type="button"
-          onClick={() => onFilterClick && onFilterClick('PENDING')}
-          className="text-left p-3 rounded-xl bg-slate-50/70 hover:bg-amber-50/70 border border-slate-200/70 hover:border-amber-200 transition-all group/btn min-w-0 cursor-pointer"
+          onClick={() => onFilterClick && onFilterClick('ALL')}
+          className="font-semibold text-[#D10043] hover:text-[#b00038] flex items-center gap-1 cursor-pointer group shrink-0"
         >
-          <div className="flex items-center justify-between gap-1.5 mb-1 min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-              <span className="text-xs font-semibold text-slate-600 truncate">Submitted</span>
-            </div>
-            <span className="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">{pendingPct}%</span>
-          </div>
-          <span className="text-lg font-bold text-slate-900 group-hover/btn:text-amber-700 tabular-nums">
-            {pending.toLocaleString()}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onFilterClick && onFilterClick('REVIEWED')}
-          className="text-left p-3 rounded-xl bg-slate-50/70 hover:bg-blue-50/70 border border-slate-200/70 hover:border-blue-200 transition-all group/btn min-w-0 cursor-pointer"
-        >
-          <div className="flex items-center justify-between gap-1.5 mb-1 min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
-              <span className="text-xs font-semibold text-slate-600 truncate">In Review</span>
-            </div>
-            <span className="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">{reviewedPct}%</span>
-          </div>
-          <span className="text-lg font-bold text-slate-900 group-hover/btn:text-blue-700 tabular-nums">
-            {reviewed.toLocaleString()}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onFilterClick && onFilterClick('ACCEPTED')}
-          className="text-left p-3 rounded-xl bg-slate-50/70 hover:bg-emerald-50/70 border border-slate-200/70 hover:border-emerald-200 transition-all group/btn min-w-0 cursor-pointer"
-        >
-          <div className="flex items-center justify-between gap-1.5 mb-1 min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-              <span className="text-xs font-semibold text-slate-600 truncate">Passed &amp; Selected</span>
-            </div>
-            <span className="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">{acceptedPct}%</span>
-          </div>
-          <span className="text-lg font-bold text-slate-900 group-hover/btn:text-emerald-700 tabular-nums">
-            {accepted.toLocaleString()}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onFilterClick && onFilterClick('REJECTED')}
-          className="text-left p-3 rounded-xl bg-slate-50/70 hover:bg-slate-100 border border-slate-200/70 hover:border-slate-300 transition-all group/btn min-w-0 cursor-pointer"
-        >
-          <div className="flex items-center justify-between gap-1.5 mb-1 min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0" />
-              <span className="text-xs font-semibold text-slate-600 truncate">Closed</span>
-            </div>
-            <span className="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">{rejectedPct}%</span>
-          </div>
-          <span className="text-lg font-bold text-slate-900 group-hover/btn:text-slate-700 tabular-nums">
-            {rejected.toLocaleString()}
-          </span>
+          <span>View All Stages</span>
+          <ChevronRight size={14} className="transition-transform group-hover:translate-x-0.5" />
         </button>
       </div>
     </div>
@@ -298,7 +313,7 @@ const KeyMetrics: React.FC<KeyMetricsProps> = ({
         iconBg="bg-slate-50 border-slate-100"
         iconColor="text-slate-500"
         accentBar="bg-blue-500"
-        onClick={() => navigate('/admin/jobmanagement')}
+        onClick={() => navigate('/hr/jobs')}
       />
       <StatCard
         icon={Sparkles}

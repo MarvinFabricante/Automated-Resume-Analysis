@@ -52,27 +52,27 @@ const UpcomingInterviews: React.FC<UpcomingInterviewsProps> = ({ onScheduleClick
   return (
     <div
       data-testid="upcoming-interviews-card"
-      className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between"
+      className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between h-full"
     >
       {/* Header */}
       <div>
-        <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100 gap-3">
+        <div className="flex items-start justify-between pb-4 mb-4 border-b border-slate-100 gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0">
               <Calendar size={17} />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-base font-semibold text-slate-900 tracking-tight truncate">
+                <h3 className="text-base font-semibold text-slate-900 tracking-tight leading-snug">
                   Upcoming Interviews
                 </h3>
                 {upcomingInterviews.length > 0 && (
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-[#D10043] border border-rose-100 tabular-nums">
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-[#D10043] border border-rose-100 tabular-nums shrink-0">
                     {upcomingInterviews.length}
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 mt-0.5 truncate">
+              <p className="text-xs text-slate-500 mt-0.5 leading-snug">
                 Scheduled panel sessions
               </p>
             </div>
@@ -143,24 +143,24 @@ const UpcomingInterviews: React.FC<UpcomingInterviewsProps> = ({ onScheduleClick
                     </div>
 
                     {/* Candidate & Role Info */}
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <h4 className="text-sm font-semibold text-slate-900 group-hover:text-[#D10043] transition-colors truncate">
+                        <h4 className="text-sm font-semibold text-slate-900 group-hover:text-[#D10043] transition-colors leading-snug break-words">
                           {item.candidate_name || item.title || 'Applicant'}
                         </h4>
                         {isToday && (
-                          <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-rose-50 text-[#D10043] border border-rose-200/80">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-rose-50 text-[#D10043] border border-rose-200/80 shrink-0">
                             Today
                           </span>
                         )}
                       </div>
-                      <p className="text-xs font-medium text-slate-600 truncate mt-0.5">
+                      <p className="text-xs font-medium text-slate-600 leading-snug break-words mt-0.5">
                         {item.job_title || 'Position Interview'}
                       </p>
                       {item.interviewer_name && (
-                        <p className="text-[11px] text-slate-500 truncate flex items-center gap-1 mt-1">
-                          <User size={11} className="text-slate-400 shrink-0" />
-                          <span className="truncate">Panel: {item.interviewer_name}</span>
+                        <p className="text-[11px] text-slate-500 flex items-start gap-1 mt-1 leading-snug">
+                          <User size={11} className="text-slate-400 shrink-0 mt-0.5" />
+                          <span className="break-words">Panel: {item.interviewer_name}</span>
                         </p>
                       )}
                     </div>
