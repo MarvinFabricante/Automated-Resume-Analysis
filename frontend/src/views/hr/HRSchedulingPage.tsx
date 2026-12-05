@@ -2,23 +2,29 @@ import { portalPageClassName } from '@/styles/portal';
 import React, { useState, useMemo } from 'react';
 import { Helmet } from 'react-helmet-async';
 import {
+  AlertCircle,
+  Briefcase,
   Calendar as CalendarIcon,
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  Filter,
+  Lock,
+  Mail,
+  MapPin,
+  MessageSquare,
+  Phone,
   Plus,
   RefreshCw,
-  Search,
-  Filter,
-  Clock,
-  User,
-  CheckCircle2,
-  AlertCircle,
-  CalendarDays,
-  Users,
-  X,
   RotateCcw,
-  Lock,
-  MessageSquare
+  Search,
+  User,
+  Users,
+  Video,
+  X,
 } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../redux/store';
@@ -31,7 +37,7 @@ import {
   useGetCalendarFeedQuery,
   useSyncGoogleCalendarMutation,
   useGetGoogleCalendarStatusQuery,
-  useGetHRInterviewersQuery
+  useGetHRInterviewersQuery,
 } from '../../redux/api/apiSlice';
 import { API_BASE_URL } from '../../services/api';
 import {
@@ -41,21 +47,33 @@ import {
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December'
+  'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
 const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAYS_OF_WEEK_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const WORKING_HOURS = [
-  { hour: 9, label: '09:00 AM' },
-  { hour: 10, label: '10:00 AM' },
-  { hour: 11, label: '11:00 AM' },
-  { hour: 12, label: '12:00 PM', isLunch: true },
-  { hour: 13, label: '01:00 PM' },
-  { hour: 14, label: '02:00 PM' },
-  { hour: 15, label: '03:00 PM' },
-  { hour: 16, label: '04:00 PM' },
+  { hour: 9, label: '09:00 AM', rangeLabel: '9:00 AM – 10:00 AM' },
+  { hour: 10, label: '10:00 AM', rangeLabel: '10:00 AM – 11:00 AM' },
+  { hour: 11, label: '11:00 AM', rangeLabel: '11:00 AM – 12:00 PM' },
+  { hour: 12, label: '12:00 PM', rangeLabel: '12:00 PM – 1:00 PM', isLunch: true },
+  { hour: 13, label: '01:00 PM', rangeLabel: '1:00 PM – 2:00 PM' },
+  { hour: 14, label: '02:00 PM', rangeLabel: '2:00 PM – 3:00 PM' },
+  { hour: 15, label: '03:00 PM', rangeLabel: '3:00 PM – 4:00 PM' },
+  { hour: 16, label: '04:00 PM', rangeLabel: '4:00 PM – 5:00 PM' },
 ];
+
+const STATUS_FILTER_LABELS: Record<string, string> = {
+  ALL: 'All Statuses',
+  SCHEDULED: 'Scheduled',
+  CONFIRMED: 'Confirmed by Candidate',
+  RESCHEDULE_REQUESTED: 'Reschedule Requested',
+  ESCALATED_TO_HR: 'Needs HR Follow-Up',
+  COMPLETED: 'Completed',
+  CANCELED: 'Canceled',
+  NO_SHOW: 'No-Show',
+};
 
 export interface FormattedCalendarEvent {
   id: string;
@@ -95,6 +113,111 @@ export interface FormattedCalendarEvent {
   logs?: any[];
 }
 
+function getInitials(name?: string): string {
+  const parts = String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'CA';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function getInterviewStatusMeta(ev: FormattedCalendarEvent): {
+  label: string;
+  badgeClass: string;
+  dotClass: string;
+  isCanceled: boolean;
+} {
+  if (ev.isHoliday) {
+    return {
+      label: 'Public Holiday',
+      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/90',
+      dotClass: 'bg-emerald-500',
+      isCanceled: false,
+    };
+  }
+  if (ev.isGoogleEvent) {
+    return {
+      label: ev.calendarName || 'Google Calendar',
+      badgeClass: 'bg-blue-50 text-blue-700 border-blue-200/90',
+      dotClass: 'bg-blue-500',
+      isCanceled: false,
+    };
+  }
+
+  const st = (ev.status || 'SCHEDULED').toUpperCase();
+  const candResp = (ev.candidate_response || '').toUpperCase();
+
+  if (st === 'CANCELED' || st === 'CANCELLED') {
+    return {
+      label: 'Canceled',
+      badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+      dotClass: 'bg-slate-400',
+      isCanceled: true,
+    };
+  }
+  if (st === 'COMPLETED') {
+    return {
+      label: 'Completed',
+      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/90',
+      dotClass: 'bg-emerald-500',
+      isCanceled: false,
+    };
+  }
+  if (st === 'NO_SHOW') {
+    return {
+      label: 'No-Show',
+      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200/90',
+      dotClass: 'bg-amber-500',
+      isCanceled: false,
+    };
+  }
+  if (st === 'RESCHEDULE_REQUESTED' || candResp === 'RESCHEDULE_REQUESTED') {
+    return {
+      label: 'Reschedule Requested',
+      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200/90',
+      dotClass: 'bg-amber-500',
+      isCanceled: false,
+    };
+  }
+  if (st === 'ESCALATED_TO_HR' || candResp === 'ESCALATED_TO_HR') {
+    return {
+      label: 'Needs HR Follow-Up',
+      badgeClass: 'bg-orange-50 text-orange-800 border-orange-200/90',
+      dotClass: 'bg-orange-500',
+      isCanceled: false,
+    };
+  }
+  if (st === 'CONFIRMED' || candResp === 'CONFIRMED') {
+    return {
+      label: 'Confirmed',
+      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/90',
+      dotClass: 'bg-emerald-500',
+      isCanceled: false,
+    };
+  }
+  return {
+    label: 'Scheduled',
+    badgeClass: 'bg-rose-50 text-[#D10043] border-rose-200/90',
+    dotClass: 'bg-[#D10043]',
+    isCanceled: false,
+  };
+}
+
+function getFormatLabel(ev: FormattedCalendarEvent): { isOnline: boolean; text: string } {
+  if (ev.meeting_link) {
+    return {
+      isOnline: true,
+      text: ev.location ? `Online Meeting (${ev.location})` : 'Online Video Interview',
+    };
+  }
+  if (ev.location) {
+    return { isOnline: false, text: `Onsite · ${ev.location}` };
+  }
+  return { isOnline: false, text: ev.isGoogleEvent ? 'Google Calendar Event' : 'Location to be confirmed' };
+}
+
 const HRSchedulingPage: React.FC = () => {
   // Calendar view state
   const [currentDate, setCurrentDate] = useState<Date>(new Date());
@@ -126,7 +249,6 @@ const HRSchedulingPage: React.FC = () => {
   const isAdmin = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
   const currentUserId = useSelector((state: RootState) => state.auth?.user) || loggedInEmail || String(loggedInUserId);
 
-  // Scope calendar feed and Google status queries by currentUserId so switching accounts never shows a cached calendar from a previous user
   const { data: calendarFeed, isLoading, refetch } = useGetCalendarFeedQuery(
     hrFilter !== 'ALL' ? { hr_id: hrFilter, _uid: currentUserId } : { _uid: currentUserId },
     {
@@ -148,7 +270,7 @@ const HRSchedulingPage: React.FC = () => {
 
   React.useEffect(() => {
     if (typeof window !== 'undefined' && window.location.search.includes('google_linked=success')) {
-      setSyncToast('Google Calendar connected and synchronized in real time!');
+      setSyncToast('Google Calendar connected and synchronized in real time.');
       setTimeout(() => setSyncToast(''), 4500);
       try {
         window.history.replaceState({}, document.title, window.location.pathname);
@@ -242,15 +364,14 @@ const HRSchedulingPage: React.FC = () => {
     setSelectedDayForDayView(today);
   };
 
-  // Trigger manual sync
   const handleManualSync = async () => {
     try {
       await syncGoogleCalendar().unwrap();
-      setSyncToast('Calendar synchronized with Google Calendar!');
+      setSyncToast('Calendar synchronized with Google Calendar.');
       setTimeout(() => setSyncToast(''), 4000);
       refetch();
     } catch {
-      setSyncToast('Sync completed with local system.');
+      setSyncToast('Calendar refreshed with latest system schedules.');
       setTimeout(() => setSyncToast(''), 4000);
     }
   };
@@ -259,7 +380,6 @@ const HRSchedulingPage: React.FC = () => {
   const allEvents: FormattedCalendarEvent[] = useMemo(() => {
     const list: FormattedCalendarEvent[] = [];
 
-    // System interviews
     interviews.forEach((iv: any) => {
       const start = new Date(iv.start_time);
       const end = new Date(iv.end_time);
@@ -294,11 +414,10 @@ const HRSchedulingPage: React.FC = () => {
         last_call_at: iv.last_call_at,
         next_retry_at: iv.next_retry_at,
         created_at: iv.created_at,
-        logs: iv.logs || []
+        logs: iv.logs || [],
       });
     });
 
-    // Google Calendar external events
     googleEvents.forEach((ev: any) => {
       const rawStart = ev.start_datetime ? String(ev.start_datetime) : '';
       const rawEnd = ev.end_datetime ? String(ev.end_datetime) : '';
@@ -316,7 +435,6 @@ const HRSchedulingPage: React.FC = () => {
         if (rawEnd) {
           const eParts = rawEnd.slice(0, 10).split('-').map(Number);
           if (eParts.length === 3) {
-            // Google all-day end date is exclusive (next day); subtract 1 day for inclusive end
             const exclEnd = new Date(eParts[0], eParts[1] - 1, eParts[2], 0, 0, 0);
             exclEnd.setDate(exclEnd.getDate() - 1);
             exclEnd.setHours(23, 59, 59, 999);
@@ -357,7 +475,7 @@ const HRSchedulingPage: React.FC = () => {
           interviewer_id: ev.interviewer_id,
           interviewer_name: ev.interviewer_name,
           interviewer_email: ev.interviewer_email,
-          type: 'google'
+          type: 'google',
         });
       }
     });
@@ -365,24 +483,20 @@ const HRSchedulingPage: React.FC = () => {
     return list;
   }, [interviews, googleEvents]);
 
-  // Filter events based on search and filters
+  // Filter events
   const filteredEvents = useMemo(() => {
     return allEvents.filter((ev) => {
-      // HR Panelist Filter & Per-User Google Calendar Event Ownership
       if (hrFilter !== 'ALL') {
         if (!ev.interviewer_id || String(ev.interviewer_id) !== String(hrFilter)) {
           return false;
         }
       } else if (ev.isGoogleEvent && loggedInUserId && ev.interviewer_id && ev.interviewer_id !== loggedInUserId) {
-        // Strictly display only the logged-in HR user's own Google Calendar events
         return false;
       }
 
-      // Source filter
       if (sourceFilter === 'INTERVIEWS' && ev.isGoogleEvent) return false;
       if (sourceFilter === 'GOOGLE' && !ev.isGoogleEvent) return false;
 
-      // Status filter
       if (statusFilter !== 'ALL') {
         const evStatus = (ev.status || '').toUpperCase();
         const callStatus = (ev.call_status || '').toUpperCase();
@@ -396,16 +510,13 @@ const HRSchedulingPage: React.FC = () => {
           if (evStatus !== 'ESCALATED_TO_HR' && candResp !== 'ESCALATED_TO_HR' && callStatus !== 'ESCALATED_TO_HR') return false;
         } else if (ev.isGoogleEvent) {
           if (statusFilter !== 'SCHEDULED') return false;
-        } else {
-          if (statusFilter === 'CANCELED') {
-            if (evStatus !== 'CANCELED' && evStatus !== 'CANCELLED') return false;
-          } else if (evStatus !== statusFilter) {
-            return false;
-          }
+        } else if (statusFilter === 'CANCELED') {
+          if (evStatus !== 'CANCELED' && evStatus !== 'CANCELLED') return false;
+        } else if (evStatus !== statusFilter) {
+          return false;
         }
       }
 
-      // Search query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const titleMatch = (ev.title || '').toLowerCase().includes(q);
@@ -418,7 +529,7 @@ const HRSchedulingPage: React.FC = () => {
 
       return true;
     });
-  }, [allEvents, sourceFilter, statusFilter, hrFilter, searchQuery]);
+  }, [allEvents, sourceFilter, statusFilter, hrFilter, searchQuery, loggedInUserId]);
 
   const hasActiveFilters = searchQuery.trim() !== '' || statusFilter !== 'ALL' || sourceFilter !== 'ALL' || hrFilter !== 'ALL';
 
@@ -429,7 +540,7 @@ const HRSchedulingPage: React.FC = () => {
     setHrFilter('ALL');
   };
 
-  // Metrics computation dynamically from filtered interview dataset (strictly system interviews, excluding external Google events)
+  // KPI metrics (system interviews only)
   const metrics = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -466,7 +577,7 @@ const HRSchedulingPage: React.FC = () => {
     return { todayCount, weekCount, completedCount, totalScheduled, totalCount: interviewOnlyEvents.length };
   }, [filteredEvents]);
 
-  // Month View calendar grid calculation
+  // Month calendar grid (42 cells)
   const monthGridDays = useMemo(() => {
     const year = currentDate.getFullYear();
     const month = currentDate.getMonth();
@@ -477,34 +588,25 @@ const HRSchedulingPage: React.FC = () => {
 
     const days: { date: Date; isCurrentMonth: boolean }[] = [];
 
-    // Prev month overflow days
     for (let i = firstDayIndex - 1; i >= 0; i--) {
-      const d = new Date(year, month - 1, daysInPrevMonth - i);
-      days.push({ date: d, isCurrentMonth: false });
+      days.push({ date: new Date(year, month - 1, daysInPrevMonth - i), isCurrentMonth: false });
     }
-
-    // Current month days
     for (let i = 1; i <= daysInCurrentMonth; i++) {
-      const d = new Date(year, month, i);
-      days.push({ date: d, isCurrentMonth: true });
+      days.push({ date: new Date(year, month, i), isCurrentMonth: true });
     }
-
-    // Next month overflow days
     const remainingSlots = 42 - days.length;
     for (let i = 1; i <= remainingSlots; i++) {
-      const d = new Date(year, month + 1, i);
-      days.push({ date: d, isCurrentMonth: false });
+      days.push({ date: new Date(year, month + 1, i), isCurrentMonth: false });
     }
 
     return days;
   }, [currentDate]);
 
-  // Week View calculation
+  // Week view days
   const currentWeekDays = useMemo(() => {
     const curr = new Date(currentDate);
-    const day = curr.getDay(); // 0 is Sunday
     const sunday = new Date(curr);
-    sunday.setDate(curr.getDate() - day);
+    sunday.setDate(curr.getDate() - curr.getDay());
 
     const week: Date[] = [];
     for (let i = 0; i < 7; i++) {
@@ -519,12 +621,12 @@ const HRSchedulingPage: React.FC = () => {
     if (currentWeekDays.length === 0) return '';
     const start = currentWeekDays[0];
     const end = currentWeekDays[6];
-    const startM = start.toLocaleString('en-US', { month: 'short' });
-    const endM = end.toLocaleString('en-US', { month: 'short' });
+    const startM = start.toLocaleString('en-US', { month: 'long' });
+    const endM = end.toLocaleString('en-US', { month: 'long' });
     if (startM === endM) {
       return `${startM} ${start.getDate()} – ${end.getDate()}, ${start.getFullYear()}`;
     }
-    return `${startM} ${start.getDate()} – ${endM} ${end.getDate()}, ${end.getFullYear()}`;
+    return `${start.toLocaleString('en-US', { month: 'short' })} ${start.getDate()} – ${end.toLocaleString('en-US', { month: 'short' })} ${end.getDate()}, ${end.getFullYear()}`;
   }, [currentWeekDays]);
 
   const getEventsForDay = (dayDate: Date) => {
@@ -552,13 +654,12 @@ const HRSchedulingPage: React.FC = () => {
     const slots = WORKING_HOURS.filter((s) => !s.isLunch).map((slot) => {
       const slotStart = new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate(), slot.hour, 0, 0, 0);
       const slotEnd = new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate(), slot.hour + 1, 0, 0, 0);
-      const endLabel = `${slot.hour + 1 > 12 ? String(slot.hour + 1 - 12).padStart(2, '0') : String(slot.hour + 1).padStart(2, '0')}:00 ${slot.hour + 1 >= 12 ? 'PM' : 'AM'}`;
       const blockingEvent = activeTimedEvents.find((ev) => ev.start < slotEnd && ev.end > slotStart);
       return {
         hour: slot.hour,
         timeStr: `${String(slot.hour).padStart(2, '0')}:00`,
         label: slot.label,
-        rangeLabel: `${slot.label} – ${endLabel}`,
+        rangeLabel: slot.rangeLabel,
         isFree: !isWeekend && !isPast && !blockingEvent,
         blockingEvent: blockingEvent || null,
       };
@@ -591,7 +692,7 @@ const HRSchedulingPage: React.FC = () => {
 
   const handleScheduled = (info: any) => {
     const name = info?.candidateName || 'Candidate';
-    setSyncToast(`Interview scheduled for ${name}! Synchronizing calendar...`);
+    setSyncToast(`Interview scheduled for ${name}. Calendar synchronized.`);
     setTimeout(() => setSyncToast(''), 4500);
     refetch();
   };
@@ -609,13 +710,15 @@ const HRSchedulingPage: React.FC = () => {
       return list
         .filter((ev) => ev.end >= now && (statusFilter !== 'ALL' || !isInactiveInterviewStatus(ev.status)))
         .sort((a, b) => a.start.getTime() - b.start.getTime());
-    } else if (agendaFilterTab === 'month') {
+    }
+    if (agendaFilterTab === 'month') {
       const year = currentDate.getFullYear();
       const month = currentDate.getMonth();
       return list
         .filter((ev) => ev.start.getFullYear() === year && ev.start.getMonth() === month)
         .sort((a, b) => a.start.getTime() - b.start.getTime());
-    } else if (agendaFilterTab === 'week') {
+    }
+    if (agendaFilterTab === 'week') {
       if (currentWeekDays.length === 0) return list;
       const startW = new Date(currentWeekDays[0]);
       startW.setHours(0, 0, 0, 0);
@@ -624,30 +727,39 @@ const HRSchedulingPage: React.FC = () => {
       return list
         .filter((ev) => ev.start >= startW && ev.start <= endW)
         .sort((a, b) => a.start.getTime() - b.start.getTime());
-    } else if (agendaFilterTab === 'past') {
+    }
+    if (agendaFilterTab === 'past') {
       return list.filter((ev) => ev.end < now).sort((a, b) => b.start.getTime() - a.start.getTime());
     }
     return list.sort((a, b) => a.start.getTime() - b.start.getTime());
-  }, [filteredEvents, agendaFilterTab, currentDate, currentWeekDays]);
+  }, [filteredEvents, agendaFilterTab, currentDate, currentWeekDays, statusFilter]);
 
-  // Group agenda events by date
   const groupedAgendaEvents = useMemo(() => {
     const groups: Record<string, { date: Date; events: FormattedCalendarEvent[] }> = {};
     agendaEvents.forEach((ev) => {
       const dateKey = toLocalDateString(ev.start);
       if (!groups[dateKey]) {
-        groups[dateKey] = {
-          date: ev.start,
-          events: []
-        };
+        groups[dateKey] = { date: ev.start, events: [] };
       }
       groups[dateKey].events.push(ev);
     });
     return Object.values(groups);
   }, [agendaEvents]);
 
+  const activeDay = selectedDayForDayView || new Date();
+  const activeDayAvailability = useMemo(
+    () => getDaySlotAvailability(activeDay),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeDay, filteredEvents]
+  );
+  const activeDayAllDayEvents = useMemo(
+    () => getEventsForDay(activeDay).filter((e) => e.isAllDay),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeDay, filteredEvents]
+  );
+
   return (
-    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-['Inter'] flex flex-col">
+    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col selection:bg-rose-100 selection:text-[#D10043]">
       <Helmet>
         <title>Interview Scheduling | Mariwasa Recruitment HR Portal</title>
       </Helmet>
@@ -656,419 +768,601 @@ const HRSchedulingPage: React.FC = () => {
       <div className="flex flex-1">
         <Sidebar />
 
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 flex flex-col">
           <main className={`${portalPageClassName} space-y-6`}>
-            {/* Top Bar Header */}
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-2">
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <div className="w-2.5 h-2.5 rounded-full bg-[#D10043] animate-pulse" />
-                  <span className="text-xs font-semibold uppercase text-slate-400 tracking-widest">
-                    HR Scheduling Module
-                  </span>
-                </div>
-                <h2 className="text-2xl md:text-2xl font-semibold tracking-tight text-slate-900 leading-tight">
-                  Interview Scheduling Calendar
-                </h2>
-                <p className="text-sm text-slate-500 font-medium mt-0.5">
-                  Schedule interviews, prevent double-bookings, and synchronize directly with Google Calendar
-                </p>
-              </div>
+            {/* ================================================================= */}
+            {/* Page Header (Consistent with HR Dashboard Executive Architecture) */}
+            {/* ================================================================= */}
+            <header className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-medium text-slate-500">
+                <span className="inline-flex items-center gap-2">
+                  <Briefcase size={14} className="text-slate-400" />
+                  <span>Recruitment</span>
+                  <ChevronRight size={12} className="text-slate-400" />
+                  <span className="text-slate-800 font-semibold">Interview Scheduling</span>
+                </span>
 
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full lg:w-auto">
-                {/* Google Calendar Connection Status Badge */}
-                <div className="flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold shadow-sm">
-                  <div className={`w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full ${isGoogleConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`} />
-                  <span className="text-slate-700">
-                    {isGoogleConnected ? (
-                      <span className="flex items-center gap-1.5">
-                        Google: <strong className="text-emerald-600 font-semibold truncate max-w-[130px] sm:max-w-[180px]">{googleAccount || 'Connected'}</strong>
-                        <button
-                          type="button"
-                          onClick={handleConnectGoogleCalendar}
-                          className="ml-1 text-xs font-semibold text-slate-400 hover:text-[#D10043] underline cursor-pointer"
-                          title="Reconnect or switch linked Google Calendar account"
-                        >
-                          Switch
-                        </button>
+                {/* Google Calendar Account Status */}
+                <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-xs">
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      isGoogleConnected ? 'bg-emerald-500' : 'bg-amber-400'
+                    }`}
+                  />
+                  {isGoogleConnected ? (
+                    <>
+                      <span className="text-slate-600 font-medium">Google Calendar connected:</span>
+                      <span className="font-semibold text-slate-900 break-all">
+                        {googleAccount || 'Active account'}
                       </span>
-                    ) : (
-                      <span className="text-slate-500">Google: Offline</span>
-                    )}
-                  </span>
+                      <button
+                        type="button"
+                        onClick={handleConnectGoogleCalendar}
+                        className="text-[#D10043] hover:text-[#b00038] font-semibold hover:underline cursor-pointer ml-1"
+                        title="Reconnect or switch linked Google Calendar account"
+                      >
+                        Switch account
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-slate-600 font-medium">Google Calendar: Not connected</span>
+                      <button
+                        type="button"
+                        onClick={handleConnectGoogleCalendar}
+                        className="text-emerald-700 hover:text-emerald-800 font-semibold hover:underline cursor-pointer ml-1"
+                      >
+                        Connect now
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
+                <div className="min-w-0">
+                  <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-950 leading-tight">
+                    Interview Scheduling
+                  </h1>
+                  <p className="text-sm text-slate-500 mt-1.5 leading-relaxed max-w-2xl">
+                    Coordinate candidate interviews, monitor real-time HR panelist availability, and keep bookings synchronized with Google Calendar.
+                  </p>
                 </div>
 
-                {/* Connect Google Calendar Button if offline */}
-                {!isGoogleConnected && (
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                   <button
-                    onClick={handleConnectGoogleCalendar}
-                    className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-lg text-xs font-semibold transition-all shadow-sm flex items-center gap-1.5 sm:gap-2 cursor-pointer"
-                    title="Connect Google Calendar for real-time interview synchronization"
+                    type="button"
+                    onClick={handleManualSync}
+                    disabled={isSyncing}
+                    className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-950 text-[13px] font-semibold shadow-2xs transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    title="Synchronize events with Google Calendar"
                   >
-                    <CalendarIcon size={14} className="text-emerald-600" />
-                    <span>Connect Calendar</span>
+                    <RefreshCw size={15} className={isSyncing ? 'animate-spin text-[#D10043]' : 'text-slate-500'} />
+                    <span>{isSyncing ? 'Syncing...' : 'Sync Calendar'}</span>
                   </button>
-                )}
 
-                {/* Manual Sync Button */}
-                <button
-                  onClick={handleManualSync}
-                  disabled={isSyncing}
-                  className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-700 hover:text-[#D10043] rounded-lg text-xs font-semibold transition-all shadow-sm flex items-center gap-1.5 sm:gap-2"
-                  title="Synchronize events with Google Calendar"
-                >
-                  <RefreshCw size={14} className={isSyncing ? 'animate-spin text-[#D10043]' : 'text-slate-400'} />
-                  <span>{isSyncing ? 'Syncing...' : 'Sync Calendar'}</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setTemplatesModalOpen(true)}
+                    className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-950 text-[13px] font-semibold shadow-2xs transition-colors inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+                    title="Edit default Email & SMS notification templates"
+                  >
+                    <MessageSquare size={15} className="text-[#D10043]" />
+                    <span>Message Templates</span>
+                  </button>
 
-                {/* Notification Templates Button */}
-                <button
-                  type="button"
-                  onClick={() => setTemplatesModalOpen(true)}
-                  className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-700 hover:text-[#D10043] rounded-xl text-xs font-semibold transition-all shadow-sm flex items-center gap-1.5 sm:gap-2 cursor-pointer"
-                  title="Edit default Email & SMS notification templates"
-                >
-                  <MessageSquare size={14} className="text-[#D10043]" />
-                  <span>Message Templates</span>
-                </button>
-
-                {/* New Schedule Button */}
-                <button
-                  onClick={() => {
-                    const target = viewMode === 'day' ? selectedDayForDayView : new Date();
-                    handleOpenNewSchedule(isPastDate(target) ? new Date() : target);
-                  }}
-                  className="px-3.5 py-1.5 sm:px-4 sm:py-2 bg-[#D10043] hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition-all shadow-sm shadow-[#D10043]/20 flex items-center gap-1.5 sm:gap-2 ml-auto lg:ml-0"
-                >
-                  <Plus size={16} />
-                  <span>New Schedule</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = viewMode === 'day' ? selectedDayForDayView : new Date();
+                      handleOpenNewSchedule(isPastDate(target) ? new Date() : target);
+                    }}
+                    className="h-10 px-4 rounded-xl bg-[#D10043] hover:bg-[#b5003a] text-white text-[13px] font-semibold shadow-sm transition-colors inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+                  >
+                    <Plus size={16} />
+                    <span>New Schedule</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            </header>
 
             {/* Sync Toast Notification */}
             {syncToast && (
-              <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-2.5 text-xs text-emerald-800 font-semibold animate-in fade-in slide-in-from-top-2 duration-300 shadow-sm">
+              <div
+                role="status"
+                className="px-4 py-3.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-2.5 text-sm text-emerald-900 font-medium shadow-2xs"
+              >
                 <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
                 <span>{syncToast}</span>
               </div>
             )}
 
-            {/* Google Calendar Connection Prompt Banner when current HR account is not yet linked */}
+            {/* Google Calendar Connection Prompt Banner */}
             {!isLoading && !isGoogleConnected && (
-              <div className="p-4 bg-amber-50/90 border border-amber-200 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
-                <div className="flex items-start sm:items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <section className="px-5 py-4 bg-amber-50/90 border border-amber-200/90 rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-2xs">
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 border border-amber-200/80 flex items-center justify-center shrink-0 mt-0.5">
                     <CalendarIcon size={18} />
                   </div>
-                  <div>
-                    <p className="text-xs font-semibold text-amber-950">
-                      Connect Your HR Google Calendar for Real-Time Synchronization
-                    </p>
-                    <p className="text-xs font-medium text-amber-800 mt-0.5">
-                      Link your Google account ({loggedInEmail || 'HR session'}) so your personal Google Calendar events, holidays, and interview bookings sync automatically in real time.
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-semibold text-amber-950 leading-snug">
+                      Connect your Google Calendar for automatic two-way sync
+                    </h2>
+                    <p className="text-[13px] text-amber-800/90 mt-0.5 leading-relaxed">
+                      Link your Google account ({loggedInEmail || 'HR session'}) so interview invitations, personal calendar blocks, and public holidays stay updated automatically.
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={handleConnectGoogleCalendar}
-                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold transition-all shadow-sm flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  className="h-10 px-4 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-[13px] font-semibold transition-colors shadow-xs inline-flex items-center gap-2 shrink-0 cursor-pointer whitespace-nowrap"
                 >
-                  <CalendarIcon size={14} />
-                  <span>Connect Google Calendar Now</span>
+                  <CalendarIcon size={15} />
+                  <span>Connect Google Calendar</span>
                 </button>
-              </div>
+              </section>
             )}
 
-            {/* KPI Summary Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl p-3.5 sm:p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs sm:text-xs font-semibold uppercase text-slate-400 tracking-wider">Today's Sessions</span>
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-rose-50 text-[#D10043] flex items-center justify-center shrink-0">
-                    <Clock size={14} className="sm:w-4 sm:h-4" />
+            {/* ================================================================= */}
+            {/* 4 Executive KPI Summary Cards                                     */}
+            {/* ================================================================= */}
+            <section aria-label="Scheduling overview metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white border border-slate-200/85 rounded-2xl p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[13px] font-medium text-slate-500">Today's sessions</span>
+                  <div className="w-9 h-9 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0">
+                    <Clock size={17} />
                   </div>
                 </div>
-                <p className="text-xl sm:text-2xl font-semibold text-slate-900 mt-1.5 sm:mt-2">{metrics.todayCount}</p>
-                <p className="text-xs sm:text-xs text-slate-400 font-semibold mt-0.5 truncate">
-                  {hasActiveFilters ? 'Filtered sessions today' : 'Interviews scheduled today'}
-                </p>
+                <div className="mt-3">
+                  <p className="text-2xl sm:text-3xl font-bold text-slate-950 tabular-nums tracking-tight leading-none">
+                    {metrics.todayCount}
+                  </p>
+                  <p className="text-xs text-slate-500 font-medium mt-2 leading-snug">
+                    {hasActiveFilters ? 'Matching interviews scheduled for today' : 'Active interviews scheduled for today'}
+                  </p>
+                </div>
               </div>
 
-              <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl p-3.5 sm:p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs sm:text-xs font-semibold uppercase text-slate-400 tracking-wider">This Week</span>
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
-                    <CalendarDays size={14} className="sm:w-4 sm:h-4" />
+              <div className="bg-white border border-slate-200/85 rounded-2xl p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[13px] font-medium text-slate-500">This week</span>
+                  <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+                    <CalendarDays size={17} />
                   </div>
                 </div>
-                <p className="text-xl sm:text-2xl font-semibold text-slate-900 mt-1.5 sm:mt-2">{metrics.weekCount}</p>
-                <p className="text-xs sm:text-xs text-slate-400 font-semibold mt-0.5 truncate">
-                  {hasActiveFilters ? 'Filtered sessions this week' : 'Total sessions this week'}
-                </p>
+                <div className="mt-3">
+                  <p className="text-2xl sm:text-3xl font-bold text-slate-950 tabular-nums tracking-tight leading-none">
+                    {metrics.weekCount}
+                  </p>
+                  <p className="text-xs text-slate-500 font-medium mt-2 leading-snug">
+                    {hasActiveFilters ? 'Matching interviews this week' : 'Scheduled sessions Sunday through Saturday'}
+                  </p>
+                </div>
               </div>
 
-              <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl p-3.5 sm:p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs sm:text-xs font-semibold uppercase text-slate-400 tracking-wider">Active Scheduled</span>
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                    <User size={14} className="sm:w-4 sm:h-4" />
+              <div className="bg-white border border-slate-200/85 rounded-2xl p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[13px] font-medium text-slate-500">Upcoming interviews</span>
+                  <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                    <User size={17} />
                   </div>
                 </div>
-                <p className="text-xl sm:text-2xl font-semibold text-slate-900 mt-1.5 sm:mt-2">{metrics.totalScheduled}</p>
-                <p className="text-xs sm:text-xs text-slate-400 font-semibold mt-0.5 truncate">Upcoming interviews</p>
+                <div className="mt-3">
+                  <p className="text-2xl sm:text-3xl font-bold text-slate-950 tabular-nums tracking-tight leading-none">
+                    {metrics.totalScheduled}
+                  </p>
+                  <p className="text-xs text-slate-500 font-medium mt-2 leading-snug">
+                    Confirmed and pending future candidate sessions
+                  </p>
+                </div>
               </div>
 
-              <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl p-3.5 sm:p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs sm:text-xs font-semibold uppercase text-slate-400 tracking-wider">Completed</span>
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                    <CheckCircle2 size={14} className="sm:w-4 sm:h-4" />
+              <div className="bg-white border border-slate-200/85 rounded-2xl p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[13px] font-medium text-slate-500">Completed</span>
+                  <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+                    <CheckCircle2 size={17} />
                   </div>
                 </div>
-                <p className="text-xl sm:text-2xl font-semibold text-emerald-600 mt-1.5 sm:mt-2">{metrics.completedCount}</p>
-                <p className="text-xs sm:text-xs text-slate-400 font-semibold mt-0.5 truncate">Completed sessions</p>
-              </div>
-            </div>
-
-            {/* Calendar Control Toolbar */}
-            <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl p-3.5 sm:p-5 shadow-sm flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3 sm:gap-4">
-              {/* Date Navigation */}
-              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-start gap-2 sm:gap-3">
-                <div className="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-slate-50/50">
-                  <button
-                    onClick={handlePrev}
-                    className="p-1.5 sm:p-2 hover:bg-white text-slate-600 hover:text-slate-900 transition-colors"
-                    title="Previous"
-                  >
-                    <ChevronLeft size={18} />
-                  </button>
-                  <button
-                    onClick={handleToday}
-                    className="px-2.5 sm:px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-white border-x border-slate-200 transition-colors"
-                  >
-                    Today
-                  </button>
-                  <button
-                    onClick={handleNext}
-                    className="p-1.5 sm:p-2 hover:bg-white text-slate-600 hover:text-slate-900 transition-colors"
-                    title="Next"
-                  >
-                    <ChevronRight size={18} />
-                  </button>
-                </div>
-
-                <h3 className="text-base sm:text-lg md:text-xl font-semibold text-slate-900 tracking-tight">
-                  {viewMode === 'day'
-                    ? selectedDayForDayView.toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })
-                    : viewMode === 'week'
-                      ? weekTitle
-                      : viewMode === 'agenda'
-                        ? `${MONTH_NAMES[currentDate.getMonth()]} ${currentDate.getFullYear()} Agenda`
-                        : `${MONTH_NAMES[currentDate.getMonth()]} ${currentDate.getFullYear()}`}
-                </h3>
-              </div>
-
-              {/* View Mode Switcher */}
-              <div className="flex items-center gap-1 sm:gap-2 w-full md:w-auto">
-                <div className="grid grid-cols-4 sm:flex bg-slate-100 p-1 rounded-xl border border-slate-200/60 text-xs font-semibold text-slate-600 w-full md:w-auto">
-                  <button
-                    onClick={() => setViewMode('month')}
-                    className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all text-xs sm:text-xs text-center ${viewMode === 'month' ? 'bg-white text-[#D10043] shadow-sm font-semibold' : 'hover:text-slate-900'
-                      }`}
-                  >
-                    Month
-                  </button>
-                  <button
-                    onClick={() => setViewMode('week')}
-                    className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all text-xs sm:text-xs text-center ${viewMode === 'week' ? 'bg-white text-[#D10043] shadow-sm font-semibold' : 'hover:text-slate-900'
-                      }`}
-                  >
-                    Week
-                  </button>
-                  <button
-                    onClick={() => setViewMode('day')}
-                    className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all text-xs sm:text-xs text-center ${viewMode === 'day' ? 'bg-white text-[#D10043] shadow-sm font-semibold' : 'hover:text-slate-900'
-                      }`}
-                  >
-                    Day
-                  </button>
-                  <button
-                    onClick={() => setViewMode('agenda')}
-                    className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all text-xs sm:text-xs text-center ${viewMode === 'agenda' ? 'bg-white text-[#D10043] shadow-sm font-semibold' : 'hover:text-slate-900'
-                      }`}
-                  >
-                    Agenda
-                  </button>
+                <div className="mt-3">
+                  <p className="text-2xl sm:text-3xl font-bold text-emerald-700 tabular-nums tracking-tight leading-none">
+                    {metrics.completedCount}
+                  </p>
+                  <p className="text-xs text-slate-500 font-medium mt-2 leading-snug">
+                    Interview sessions finished and recorded
+                  </p>
                 </div>
               </div>
-            </div>
+            </section>
 
-            {/* Filter & Search Strip */}
-            <div className="space-y-2">
-              <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-                <div className="relative flex-1 max-w-md">
-                  <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder="Search candidate, title, role, or interviewer..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-10 pr-9 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043] shadow-sm"
-                  />
-                  {searchQuery && (
+            {/* ================================================================= */}
+            {/* Unified Calendar Navigation & Labeled Filter Workspace Card       */}
+            {/* ================================================================= */}
+            <section
+              aria-label="Calendar controls and filters"
+              className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden"
+            >
+              {/* Tier 1: Date Navigation + Active Range Heading + View Mode Switcher */}
+              <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-3.5">
+                  <div className="inline-flex items-center border border-slate-200/90 rounded-xl overflow-hidden bg-white shadow-2xs">
                     <button
-                      onClick={() => setSearchQuery('')}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                      type="button"
+                      onClick={handlePrev}
+                      className="h-9 w-9 inline-flex items-center justify-center hover:bg-slate-50 text-slate-600 hover:text-slate-950 transition-colors cursor-pointer"
+                      title="Previous period"
+                      aria-label="Previous period"
                     >
-                      <X size={14} />
+                      <ChevronLeft size={17} />
                     </button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 scrollbar-hide">
-                  {/* Status Filter */}
-                  <select
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    className={`px-3 py-2 bg-white border rounded-xl text-xs font-semibold transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 cursor-pointer ${statusFilter !== 'ALL' ? 'border-[#D10043] text-[#D10043] bg-rose-50/20' : 'border-slate-200 text-slate-700'
-                      }`}
-                  >
-                    <option value="ALL">All Status</option>
-                    <option value="SCHEDULED">Scheduled</option>
-                    <option value="CONFIRMED">Confirmed (AI Voice)</option>
-                    <option value="RESCHEDULE_REQUESTED">Reschedule Requested</option>
-                    <option value="ESCALATED_TO_HR">Escalated to HR</option>
-                    <option value="COMPLETED">Completed</option>
-                    <option value="CANCELED">Canceled</option>
-                    <option value="NO_SHOW">No Show</option>
-                  </select>
-
-                  {/* Sources Filter */}
-                  <select
-                    value={sourceFilter}
-                    onChange={(e) => setSourceFilter(e.target.value)}
-                    className={`px-3 py-2 bg-white border rounded-xl text-xs font-semibold transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 cursor-pointer ${sourceFilter !== 'ALL' ? 'border-blue-500 text-blue-700 bg-blue-50/20' : 'border-slate-200 text-slate-700'
-                      }`}
-                  >
-                    <option value="ALL">All Sources</option>
-                    <option value="INTERVIEWS">Mariwasa Interviews Only</option>
-                    <option value="GOOGLE">Google Calendar Only</option>
-                  </select>
-
-                  {/* HR Panelist Filter */}
-                  <div className={`flex items-center gap-1.5 bg-white border rounded-xl px-3 py-2 shadow-sm transition-colors ${hrFilter !== 'ALL' ? 'border-emerald-500 bg-emerald-50/20' : 'border-slate-200'
-                    }`}>
-                    <Users size={14} className={hrFilter !== 'ALL' ? 'text-emerald-600 shrink-0' : 'text-[#D10043] shrink-0'} />
-                    <select
-                      value={hrFilter}
-                      onChange={(e) => setHrFilter(e.target.value)}
-                      className={`bg-transparent text-xs font-semibold focus:outline-none cursor-pointer ${hrFilter !== 'ALL' ? 'text-emerald-700' : 'text-slate-700'
-                        }`}
+                    <button
+                      type="button"
+                      onClick={handleToday}
+                      className="h-9 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#D10043] border-x border-slate-200/90 transition-colors cursor-pointer"
                     >
-                      <option value="ALL">All HR Panelists</option>
-                      {interviewers.map((hr: any) => (
-                        <option key={hr.id} value={hr.id}>
-                          {hr.fullname}
-                        </option>
-                      ))}
-                    </select>
+                      Today
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleNext}
+                      className="h-9 w-9 inline-flex items-center justify-center hover:bg-slate-50 text-slate-600 hover:text-slate-950 transition-colors cursor-pointer"
+                      title="Next period"
+                      aria-label="Next period"
+                    >
+                      <ChevronRight size={17} />
+                    </button>
                   </div>
+
+                  <h2 className="text-lg sm:text-xl font-semibold text-slate-950 tracking-tight leading-snug">
+                    {viewMode === 'day'
+                      ? selectedDayForDayView.toLocaleDateString('en-US', {
+                          weekday: 'long',
+                          month: 'long',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })
+                      : viewMode === 'week'
+                        ? weekTitle
+                        : viewMode === 'agenda'
+                          ? `${MONTH_NAMES[currentDate.getMonth()]} ${currentDate.getFullYear()} — Agenda`
+                          : `${MONTH_NAMES[currentDate.getMonth()]} ${currentDate.getFullYear()}`}
+                  </h2>
+                </div>
+
+                {/* View Mode Segmented Switcher */}
+                <div
+                  role="tablist"
+                  aria-label="Calendar layout view"
+                  className="grid grid-cols-4 sm:inline-flex items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/75 rounded-xl self-stretch sm:self-auto"
+                >
+                  {(
+                    [
+                      { id: 'month', label: 'Month' },
+                      { id: 'week', label: 'Week' },
+                      { id: 'day', label: 'Day' },
+                      { id: 'agenda', label: 'Agenda' },
+                    ] as const
+                  ).map((mode) => {
+                    const isActive = viewMode === mode.id;
+                    return (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => setViewMode(mode.id)}
+                        className={`px-3.5 py-1.5 rounded-lg text-[13px] transition-all cursor-pointer text-center whitespace-nowrap ${
+                          isActive
+                            ? 'bg-white text-[#D10043] font-semibold shadow-2xs ring-1 ring-slate-200/80'
+                            : 'text-slate-600 font-medium hover:text-slate-900 hover:bg-white/50'
+                        }`}
+                      >
+                        {mode.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Active Filters Pill Strip */}
-              {hasActiveFilters && (
-                <div className="flex flex-wrap items-center gap-2 pt-1 pb-1">
-                  <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                    <Filter size={12} /> Active Filters:
-                  </span>
-
-                  {searchQuery.trim() && (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                      Search: "{searchQuery}"
-                      <button onClick={() => setSearchQuery('')} className="hover:text-rose-600">
-                        <X size={12} />
-                      </button>
-                    </span>
-                  )}
-
-                  {statusFilter !== 'ALL' && (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-[#D10043] border border-rose-200">
-                      Status: {statusFilter.replace('_', ' ')}
-                      <button onClick={() => setStatusFilter('ALL')} className="hover:text-rose-700">
-                        <X size={12} />
-                      </button>
-                    </span>
-                  )}
-
-                  {sourceFilter !== 'ALL' && (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                      Source: {sourceFilter === 'INTERVIEWS' ? 'Mariwasa Interviews' : 'Google Calendar'}
-                      <button onClick={() => setSourceFilter('ALL')} className="hover:text-blue-900">
-                        <X size={12} />
-                      </button>
-                    </span>
-                  )}
-
-                  {hrFilter !== 'ALL' && (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Panelist: {interviewers.find((h: any) => String(h.id) === String(hrFilter))?.fullname || 'Selected HR'}
-                      <button onClick={() => setHrFilter('ALL')} className="hover:text-emerald-900">
-                        <X size={12} />
-                      </button>
-                    </span>
-                  )}
-
-                  <button
-                    onClick={handleResetFilters}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-dashed border-slate-300 transition-colors"
-                  >
-                    <RotateCcw size={11} /> Reset All
-                  </button>
-
-                  <span className="text-xs font-semibold text-slate-400 ml-auto">
-                    Showing {filteredEvents.length} of {allEvents.length} sessions
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Loading Overlay */}
-            {isLoading && (
-              <div className="p-8 text-center bg-white rounded-xl border border-slate-100 shadow-sm">
-                <div className="w-8 h-8 border-3 border-[#D10043] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-                <p className="text-xs font-semibold text-slate-500">Loading schedules and syncing Google Calendar...</p>
-              </div>
-            )}
-
-            {/* REAL-TIME AVAILABLE SCHEDULE STRIP */}
-            {!isLoading && (() => {
-              const activeDay = selectedDayForDayView || new Date();
-              const availInfo = getDaySlotAvailability(activeDay);
-              const dayAllDayEvents = getEventsForDay(activeDay).filter((e) => e.isAllDay);
-              return (
-                <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl p-4 sm:p-5 shadow-sm space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                        Real-Time Available Schedule
-                      </span>
-                      <span className="text-xs sm:text-sm font-semibold text-slate-900">
-                        {activeDay.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}
-                      </span>
-                      {!availInfo.isWeekend && !availInfo.isPast && (
-                        <span className="text-xs font-semibold text-emerald-600">
-                          • {availInfo.freeSlots.length} of {availInfo.totalStandardSlots} standard slots available
-                        </span>
+              {/* Tier 2: Clean Labeled Search & Filter Controls */}
+              <div className="px-5 sm:px-6 py-4 bg-slate-50/50 space-y-3.5">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(190px,0.85fr)_minmax(190px,0.85fr)_minmax(190px,0.85fr)] gap-3.5">
+                  <div>
+                    <label
+                      htmlFor="scheduling-search-input"
+                      className="block text-xs font-semibold text-slate-600 mb-1.5"
+                    >
+                      Search interviews
+                    </label>
+                    <div className="relative">
+                      <Search
+                        size={15}
+                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                      />
+                      <input
+                        id="scheduling-search-input"
+                        type="text"
+                        placeholder="Candidate name, email, position, or panelist..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full h-10 pl-10 pr-9 bg-white border border-slate-200/90 rounded-xl text-[13.5px] text-slate-800 placeholder:text-slate-400 shadow-2xs hover:border-slate-300 focus:outline-none focus:border-[#D10043] focus:ring-3 focus:ring-[#D10043]/10 transition-all"
+                      />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          aria-label="Clear search"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        >
+                          <X size={14} />
+                        </button>
                       )}
                     </div>
+                  </div>
 
+                  <div>
+                    <label
+                      htmlFor="scheduling-status-filter"
+                      className="block text-xs font-semibold text-slate-600 mb-1.5"
+                    >
+                      Interview status
+                    </label>
+                    <div className="relative">
+                      <Filter
+                        size={14}
+                        className={`absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                          statusFilter !== 'ALL' ? 'text-[#D10043]' : 'text-slate-400'
+                        }`}
+                      />
+                      <select
+                        id="scheduling-status-filter"
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value)}
+                        className={`w-full h-10 pl-9 pr-9 border rounded-xl text-[13.5px] font-medium shadow-2xs focus:outline-none focus:border-[#D10043] focus:ring-3 focus:ring-[#D10043]/10 cursor-pointer appearance-none transition-all ${
+                          statusFilter !== 'ALL'
+                            ? 'bg-rose-50/40 border-rose-200 text-[#D10043]'
+                            : 'bg-white border-slate-200/90 text-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        <option value="ALL">All Statuses</option>
+                        <option value="SCHEDULED">Scheduled</option>
+                        <option value="CONFIRMED">Confirmed by Candidate</option>
+                        <option value="RESCHEDULE_REQUESTED">Reschedule Requested</option>
+                        <option value="ESCALATED_TO_HR">Needs HR Follow-Up</option>
+                        <option value="COMPLETED">Completed</option>
+                        <option value="CANCELED">Canceled</option>
+                        <option value="NO_SHOW">No-Show</option>
+                      </select>
+                      <ChevronDown
+                        size={15}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="scheduling-source-filter"
+                      className="block text-xs font-semibold text-slate-600 mb-1.5"
+                    >
+                      Calendar source
+                    </label>
+                    <div className="relative">
+                      <CalendarIcon
+                        size={14}
+                        className={`absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                          sourceFilter !== 'ALL' ? 'text-blue-600' : 'text-slate-400'
+                        }`}
+                      />
+                      <select
+                        id="scheduling-source-filter"
+                        value={sourceFilter}
+                        onChange={(e) => setSourceFilter(e.target.value)}
+                        className={`w-full h-10 pl-9 pr-9 border rounded-xl text-[13.5px] font-medium shadow-2xs focus:outline-none focus:border-[#D10043] focus:ring-3 focus:ring-[#D10043]/10 cursor-pointer appearance-none transition-all ${
+                          sourceFilter !== 'ALL'
+                            ? 'bg-blue-50/40 border-blue-200 text-blue-700'
+                            : 'bg-white border-slate-200/90 text-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        <option value="ALL">All Sources</option>
+                        <option value="INTERVIEWS">Mariwasa Interviews Only</option>
+                        <option value="GOOGLE">Google Calendar Only</option>
+                      </select>
+                      <ChevronDown
+                        size={15}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="scheduling-hr-filter"
+                      className="block text-xs font-semibold text-slate-600 mb-1.5"
+                    >
+                      Assigned HR panelist
+                    </label>
+                    <div className="relative">
+                      <Users
+                        size={14}
+                        className={`absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                          hrFilter !== 'ALL' ? 'text-emerald-600' : 'text-slate-400'
+                        }`}
+                      />
+                      <select
+                        id="scheduling-hr-filter"
+                        value={hrFilter}
+                        onChange={(e) => setHrFilter(e.target.value)}
+                        className={`w-full h-10 pl-9 pr-9 border rounded-xl text-[13.5px] font-medium shadow-2xs focus:outline-none focus:border-[#D10043] focus:ring-3 focus:ring-[#D10043]/10 cursor-pointer appearance-none transition-all ${
+                          hrFilter !== 'ALL'
+                            ? 'bg-emerald-50/40 border-emerald-200 text-emerald-800'
+                            : 'bg-white border-slate-200/90 text-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        <option value="ALL">All HR Panelists</option>
+                        {interviewers.map((hr: any) => (
+                          <option key={hr.id} value={hr.id}>
+                            {hr.fullname}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        size={15}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Active Filters Summary Strip */}
+                {hasActiveFilters && (
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-slate-200/70">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold text-slate-500 inline-flex items-center gap-1.5">
+                        <Filter size={12} /> Active filters:
+                      </span>
+
+                      {searchQuery.trim() && (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-white text-slate-700 border border-slate-200">
+                          Search: "{searchQuery}"
+                          <button
+                            type="button"
+                            onClick={() => setSearchQuery('')}
+                            className="hover:text-[#D10043] cursor-pointer"
+                            aria-label="Remove search filter"
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      )}
+
+                      {statusFilter !== 'ALL' && (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-[#D10043] border border-rose-200">
+                          Status: {STATUS_FILTER_LABELS[statusFilter] || statusFilter}
+                          <button
+                            type="button"
+                            onClick={() => setStatusFilter('ALL')}
+                            className="hover:text-rose-800 cursor-pointer"
+                            aria-label="Remove status filter"
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      )}
+
+                      {sourceFilter !== 'ALL' && (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">
+                          Source: {sourceFilter === 'INTERVIEWS' ? 'Mariwasa Interviews' : 'Google Calendar'}
+                          <button
+                            type="button"
+                            onClick={() => setSourceFilter('ALL')}
+                            className="hover:text-blue-900 cursor-pointer"
+                            aria-label="Remove source filter"
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      )}
+
+                      {hrFilter !== 'ALL' && (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          Panelist: {interviewers.find((h: any) => String(h.id) === String(hrFilter))?.fullname || 'Selected HR'}
+                          <button
+                            type="button"
+                            onClick={() => setHrFilter('ALL')}
+                            className="hover:text-emerald-900 cursor-pointer"
+                            aria-label="Remove panelist filter"
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={handleResetFilters}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold text-slate-600 hover:text-[#D10043] bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 transition-colors cursor-pointer"
+                      >
+                        <RotateCcw size={11} />
+                        <span>Reset all</span>
+                      </button>
+                    </div>
+
+                    <span className="text-xs font-medium text-slate-500 tabular-nums">
+                      Showing <strong className="font-semibold text-slate-900">{filteredEvents.length}</strong> of{' '}
+                      <strong className="font-semibold text-slate-900">{allEvents.length}</strong> calendar entries
+                    </span>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* Loading State */}
+            {isLoading && (
+              <div className="p-10 text-center bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+                <div className="w-8 h-8 border-2 border-[#D10043] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                <p className="text-sm font-medium text-slate-600">Loading interview schedules and syncing calendar...</p>
+              </div>
+            )}
+
+            {/* ================================================================= */}
+            {/* Real-Time Daily Availability & Detailed Slot Inspector (Spacious) */}
+            {/* ================================================================= */}
+            {!isLoading && (
+              <section
+                aria-label="Daily interview slot availability"
+                className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden"
+              >
+                <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0 mt-0.5">
+                      <Clock size={18} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <h3 className="text-base font-semibold text-slate-950 tracking-tight leading-snug">
+                          Daily Slot Availability
+                        </h3>
+                        {!activeDayAvailability.isWeekend && !activeDayAvailability.isPast && (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 tabular-nums">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            {activeDayAvailability.freeSlots.length} of {activeDayAvailability.totalStandardSlots} slots open
+                          </span>
+                        )}
+                        {activeDayAvailability.isWeekend && (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
+                            Weekend — Non-Working Day
+                          </span>
+                        )}
+                        {activeDayAvailability.isPast && (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                            Past Date
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[13px] text-slate-500 mt-0.5 leading-relaxed">
+                        <strong className="font-semibold text-slate-800">
+                          {activeDay.toLocaleDateString('en-US', {
+                            weekday: 'long',
+                            month: 'long',
+                            day: 'numeric',
+                            year: 'numeric',
+                          })}
+                        </strong>{' '}
+                        · Standard interview hours: Mon–Fri, 9:00 AM – 5:00 PM (12:00 PM – 1:00 PM lunch break)
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                     <div className="flex items-center gap-2">
-                      <label className="text-xs font-semibold text-slate-500">Check Date:</label>
+                      <label htmlFor="slot-check-date" className="text-xs font-semibold text-slate-600 whitespace-nowrap">
+                        Inspect date:
+                      </label>
                       <input
+                        id="slot-check-date"
                         type="date"
                         value={toLocalDateString(activeDay)}
                         onChange={(e) => {
@@ -1081,115 +1375,190 @@ const HRSchedulingPage: React.FC = () => {
                             }
                           }
                         }}
-                        className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 cursor-pointer"
+                        className="h-9 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 shadow-2xs focus:outline-none focus:border-[#D10043] focus:ring-3 focus:ring-[#D10043]/10 cursor-pointer"
                       />
                     </div>
-                  </div>
 
-                  {dayAllDayEvents.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                        Google Calendar All-Day / Holidays:
-                      </span>
-                      {dayAllDayEvents.map((ev) => (
+                    {!activeDayAvailability.isPast && !activeDayAvailability.isWeekend && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenNewSchedule(activeDay)}
+                        className="h-9 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#D10043] border border-rose-200/90 text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      >
+                        <Plus size={14} />
+                        <span>Book on this date</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="p-5 sm:p-6 space-y-4">
+                  {/* All-Day / Holiday Notices for Selected Day */}
+                  {activeDayAllDayEvents.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-slate-100">
+                      <span className="text-xs font-semibold text-slate-500">All-day &amp; holidays:</span>
+                      {activeDayAllDayEvents.map((ev) => (
                         <button
                           key={ev.id}
                           type="button"
                           onClick={() => handleEventClick(ev)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                             ev.isHoliday
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:border-emerald-400'
-                              : 'bg-blue-50 text-blue-700 border-blue-200 hover:border-blue-400'
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                              : 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100'
                           }`}
                         >
-                          <span className={`w-1.5 h-1.5 rounded-full ${ev.isHoliday ? 'bg-emerald-600' : 'bg-blue-600'}`} />
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                              ev.isHoliday ? 'bg-emerald-600' : 'bg-blue-600'
+                            }`}
+                          />
                           <span>{ev.title}</span>
                           {ev.calendarName && (
-                            <span className="text-xs opacity-75">({ev.calendarName})</span>
+                            <span className="text-slate-500 font-medium">· {ev.calendarName}</span>
                           )}
                         </button>
                       ))}
                     </div>
                   )}
 
-                  {availInfo.isPast ? (
-                    <p className="text-xs font-semibold text-slate-400">
-                      This date has already passed. Select today or an upcoming weekday to view real-time available interview slots.
-                    </p>
-                  ) : availInfo.isWeekend ? (
-                    <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200/80 px-3 py-2 rounded-xl">
-                      Weekend (Non-Working Day) — Standard HR interview hours are Monday to Friday, 9:00 AM – 5:00 PM.
-                    </p>
+                  {activeDayAvailability.isPast ? (
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center gap-3 text-[13px] text-slate-600">
+                      <AlertCircle size={17} className="text-slate-400 shrink-0" />
+                      <span>
+                        This date has already passed. Select today or an upcoming weekday above or on the calendar to inspect open booking slots.
+                      </span>
+                    </div>
+                  ) : activeDayAvailability.isWeekend ? (
+                    <div className="p-4 rounded-xl bg-amber-50/80 border border-amber-200/80 flex items-center gap-3 text-[13px] text-amber-900">
+                      <CalendarIcon size={17} className="text-amber-600 shrink-0" />
+                      <span>
+                        Weekend (Non-Working Day) — Standard Mariwasa HR interview slots run Monday through Friday, 9:00 AM to 5:00 PM.
+                      </span>
+                    </div>
                   ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-                      {availInfo.slots.map((slot) => {
+                    /* Spacious 4-column slot grid so EVERY slot shows complete, detailed text with ZERO truncation */
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                      {activeDayAvailability.slots.map((slot) => {
                         if (slot.isFree) {
                           return (
                             <button
                               key={slot.hour}
                               type="button"
                               onClick={() => handleOpenNewSchedule(activeDay, slot.timeStr)}
-                              className="p-2.5 rounded-xl bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-200 hover:border-emerald-400 text-left transition-all group cursor-pointer"
-                              title={`Click to schedule an interview at ${slot.rangeLabel}`}
+                              className="p-4 rounded-xl bg-emerald-50/45 hover:bg-emerald-50 border border-emerald-200/85 hover:border-emerald-400 text-left transition-all group cursor-pointer flex flex-col justify-between gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30"
                             >
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs font-semibold text-emerald-900">{slot.label}</span>
-                                <span className="text-xs font-semibold uppercase px-1.5 py-0.5 rounded bg-emerald-200/70 text-emerald-800 group-hover:bg-[#D10043] group-hover:text-white transition-colors">
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="text-[13px] font-semibold text-slate-900 tabular-nums leading-snug">
+                                  {slot.rangeLabel}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200/80 group-hover:bg-[#D10043] group-hover:text-white group-hover:border-[#D10043] transition-colors shrink-0">
                                   Available
                                 </span>
                               </div>
-                              <p className="text-xs font-semibold text-emerald-700 mt-1 truncate">
-                                Click to book slot
-                              </p>
+                              <div className="flex items-center justify-between gap-2 text-xs font-medium text-emerald-700 group-hover:text-[#D10043] transition-colors">
+                                <span>Open for interview booking</span>
+                                <Plus size={14} className="shrink-0" />
+                              </div>
                             </button>
                           );
                         }
+
                         const blk = slot.blockingEvent;
-                        const isGoogleBlk = blk?.isGoogleEvent;
+                        const isGoogleBlk = Boolean(blk?.isGoogleEvent);
+                        const statusMeta = blk ? getInterviewStatusMeta(blk) : null;
+                        const readOnly = blk ? isEventReadOnly(blk) : false;
+                        const isOwner = blk ? isEventOwnedByCurrentUser(blk) : false;
+
                         return (
                           <button
                             key={slot.hour}
                             type="button"
                             onClick={() => blk && handleEventClick(blk)}
-                            className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                            className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30 ${
                               isGoogleBlk
-                                ? 'bg-blue-50/70 border-blue-200 text-blue-900 hover:border-blue-400'
-                                : 'bg-rose-50/70 border-rose-200 text-rose-900 hover:border-[#D10043]'
+                                ? 'bg-blue-50/50 hover:bg-blue-50 border-blue-200/90 hover:border-blue-400'
+                                : 'bg-rose-50/40 hover:bg-rose-50/80 border-rose-200/90 hover:border-[#D10043]'
                             }`}
-                            title={blk ? `Busy: ${blk.title}` : 'Busy'}
                           >
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-semibold">{slot.label}</span>
-                              <span className={`text-xs font-semibold uppercase px-1.5 py-0.5 rounded ${
-                                isGoogleBlk ? 'bg-blue-200/70 text-blue-800' : 'bg-rose-200/70 text-[#D10043]'
-                              }`}>
-                                {isGoogleBlk ? 'G-Cal' : 'Booked'}
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="text-[13px] font-semibold text-slate-900 tabular-nums leading-snug">
+                                {slot.rangeLabel}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${
+                                  statusMeta
+                                    ? statusMeta.badgeClass
+                                    : isGoogleBlk
+                                      ? 'bg-blue-100 text-blue-800 border-blue-200'
+                                      : 'bg-rose-100 text-[#D10043] border-rose-200'
+                                }`}
+                              >
+                                {isGoogleBlk ? 'Google Calendar' : statusMeta?.label || 'Booked'}
                               </span>
                             </div>
-                            <p className="text-xs font-semibold mt-1 truncate">
-                              {blk ? (blk.candidate_name && !blk.isGoogleEvent ? blk.candidate_name : blk.title) : 'Occupied'}
-                            </p>
+
+                            <div className="space-y-1">
+                              <p className="text-[13px] font-semibold text-slate-950 leading-snug break-words">
+                                {blk
+                                  ? blk.candidate_name && !blk.isGoogleEvent
+                                    ? blk.candidate_name
+                                    : blk.title
+                                  : 'Slot occupied'}
+                              </p>
+                              {blk && !isGoogleBlk && blk.job_title && (
+                                <p className="text-xs text-slate-600 leading-snug break-words">
+                                  {blk.job_title}
+                                </p>
+                              )}
+                              {blk && !isGoogleBlk && (
+                                <p className="text-[11.5px] font-medium text-slate-500 inline-flex items-center gap-1.5 pt-0.5">
+                                  {readOnly ? (
+                                    <>
+                                      <Lock size={11} className="text-amber-600 shrink-0" />
+                                      <span>Panelist: {blk.interviewer_name || 'Other HR'} (Read-only)</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Users size={11} className="text-[#D10043] shrink-0" />
+                                      <span>Panelist: {isOwner ? 'You' : (blk.interviewer_name || 'Assigned HR')}</span>
+                                    </>
+                                  )}
+                                </p>
+                              )}
+                            </div>
                           </button>
                         );
                       })}
                     </div>
                   )}
                 </div>
-              );
-            })()}
+              </section>
+            )}
 
-            {/* VIEW 1: MONTH VIEW */}
+            {/* ================================================================= */}
+            {/* VIEW 1: MONTH CALENDAR VIEW                                       */}
+            {/* ================================================================= */}
             {!isLoading && viewMode === 'month' && (
-              <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl shadow-sm overflow-hidden">
-                <div className="md:hidden text-center py-1.5 text-xs text-slate-400 font-semibold bg-slate-50 border-b border-slate-100 uppercase tracking-wider">
-                  ↔ Swipe horizontally to explore full week
+              <section
+                aria-label="Monthly interview calendar"
+                className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden"
+              >
+                <div className="lg:hidden text-center py-2 text-xs text-slate-500 font-medium bg-slate-50 border-b border-slate-100">
+                  Swipe horizontally to view the full 7-day calendar week
                 </div>
-                <div className="overflow-x-auto scrollbar-hide">
-                  <div className="min-w-[700px] md:min-w-0">
+
+                <div className="overflow-x-auto">
+                  <div className="min-w-[980px]">
                     {/* Days of Week Header */}
-                    <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/70 text-center">
-                      {DAYS_OF_WEEK.map((d, i) => (
-                        <div key={i} className="py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <div className="grid grid-cols-7 border-b border-slate-200/80 bg-slate-50/80 text-left divide-x divide-slate-100">
+                      {DAYS_OF_WEEK_FULL.map((d, i) => (
+                        <div
+                          key={d}
+                          className={`py-3 px-3.5 text-xs font-semibold ${
+                            i === 0 || i === 6 ? 'text-slate-400' : 'text-slate-600'
+                          }`}
+                        >
                           {d}
                         </div>
                       ))}
@@ -1198,7 +1567,9 @@ const HRSchedulingPage: React.FC = () => {
                     {/* 7-column Calendar Grid */}
                     <div className="grid grid-cols-7 auto-rows-fr divide-x divide-y divide-slate-100">
                       {monthGridDays.map((dayObj, index) => {
-                        const dayEvents = getEventsForDay(dayObj.date);
+                        const dayEvents = getEventsForDay(dayObj.date).sort(
+                          (a, b) => a.start.getTime() - b.start.getTime()
+                        );
                         const dayIsToday = isToday(dayObj.date);
                         const isPast = isPastDate(dayObj.date);
                         const dayAvail = getDaySlotAvailability(dayObj.date);
@@ -1207,135 +1578,127 @@ const HRSchedulingPage: React.FC = () => {
                         return (
                           <div
                             key={index}
-                            onClick={() => {
-                              setSelectedDayForDayView(dayObj.date);
-                              if (!isPast && !dayAvail.isWeekend) {
-                                handleOpenNewSchedule(dayObj.date);
-                              }
-                            }}
-                            className={`min-h-[135px] p-2 flex flex-col justify-between transition-colors ${isPast
-                              ? 'bg-slate-100/50 text-slate-400 cursor-pointer select-none'
-                              : isSelectedDay
-                                ? 'bg-rose-50/20 ring-1 ring-inset ring-[#D10043]/30 cursor-pointer group'
-                                : dayObj.isCurrentMonth
-                                  ? 'bg-white hover:bg-slate-50/50 cursor-pointer group'
-                                  : 'bg-slate-50/30 text-slate-300 cursor-pointer group'
-                              }`}
-                            title={isPast ? 'Past date — click to inspect schedule' : dayAvail.isWeekend ? 'Weekend' : `Click to schedule (${dayAvail.freeSlots.length} slots open)`}
+                            onClick={() => setSelectedDayForDayView(dayObj.date)}
+                            className={`min-h-[156px] p-2.5 flex flex-col transition-colors cursor-pointer group ${
+                              isSelectedDay
+                                ? 'bg-rose-50/35 ring-2 ring-inset ring-[#D10043]/40'
+                                : isPast
+                                  ? 'bg-slate-50/75 hover:bg-slate-100/60'
+                                  : dayObj.isCurrentMonth
+                                    ? 'bg-white hover:bg-slate-50/60'
+                                    : 'bg-slate-50/40 hover:bg-slate-50/80'
+                            }`}
                           >
-                            {/* Day Number Header */}
-                            <div className="flex items-center justify-between mb-1.5">
-                              {isPast ? (
-                                <span
-                                  className="text-xs font-semibold w-6 h-6 rounded-full flex items-center justify-center text-slate-400 select-none"
-                                  title="Date has passed"
-                                >
-                                  {dayObj.date.getDate()}
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setSelectedDayForDayView(dayObj.date);
-                                    setViewMode('day');
-                                  }}
-                                  className={`text-xs font-semibold w-6 h-6 rounded-full flex items-center justify-center transition-all hover:scale-110 ${dayIsToday
-                                    ? 'bg-[#D10043] text-white shadow-sm shadow-[#D10043]/30'
-                                    : dayObj.isCurrentMonth
-                                      ? 'text-slate-800 hover:bg-rose-50 hover:text-[#D10043]'
-                                      : 'text-slate-300'
-                                    }`}
-                                  title="Open Day View"
-                                >
-                                  {dayObj.date.getDate()}
-                                </button>
-                              )}
+                            {/* Day Cell Top Bar */}
+                            <div className="flex items-center justify-between gap-1.5 mb-2">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedDayForDayView(dayObj.date);
+                                  setViewMode('day');
+                                }}
+                                className={`w-7 h-7 rounded-full text-xs font-semibold inline-flex items-center justify-center transition-colors cursor-pointer ${
+                                  dayIsToday
+                                    ? 'bg-[#D10043] text-white shadow-xs'
+                                    : isPast
+                                      ? 'text-slate-400 hover:bg-slate-200/70'
+                                      : dayObj.isCurrentMonth
+                                        ? 'text-slate-900 hover:bg-rose-50 hover:text-[#D10043]'
+                                        : 'text-slate-400 hover:bg-slate-100'
+                                }`}
+                                title="Open detailed Day View"
+                              >
+                                {dayObj.date.getDate()}
+                              </button>
 
-                              {isPast ? (
-                                <span
-                                  className="text-xs font-semibold tracking-tight text-slate-400 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded select-none"
-                                  title="This date is unavailable because it is in the past"
-                                >
-                                  Unavailable
-                                </span>
-                              ) : dayAvail.isWeekend ? (
-                                <span className="text-xs font-semibold tracking-tight text-slate-400 bg-slate-50 border border-slate-200/60 px-1.5 py-0.5 rounded select-none">
-                                  Weekend
-                                </span>
-                              ) : (
-                                <div className="flex items-center gap-1">
-                                  <span
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setSelectedDayForDayView(dayObj.date);
-                                    }}
-                                    className={`text-xs font-semibold px-1.5 py-0.5 rounded border ${
-                                      dayAvail.freeSlots.length > 0
-                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
-                                        : 'bg-amber-50 text-amber-700 border-amber-200/80'
-                                    }`}
-                                    title={`${dayAvail.freeSlots.length} of ${dayAvail.totalStandardSlots} standard 1-hour slots available`}
-                                  >
-                                    {dayAvail.freeSlots.length > 0 ? `${dayAvail.freeSlots.length} open` : 'Full'}
-                                  </span>
-                                  <span className="hidden group-hover:inline text-[#D10043] text-xs font-semibold transition-opacity">
-                                    + Add
-                                  </span>
-                                </div>
-                              )}
+                              <div className="flex items-center gap-1">
+                                {!isPast && !dayAvail.isWeekend && (
+                                  <>
+                                    <span
+                                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border tabular-nums ${
+                                        dayAvail.freeSlots.length > 0
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                                          : 'bg-amber-50 text-amber-800 border-amber-200/80'
+                                      }`}
+                                      title={`${dayAvail.freeSlots.length} of ${dayAvail.totalStandardSlots} standard 1-hour slots available`}
+                                    >
+                                      {dayAvail.freeSlots.length > 0 ? `${dayAvail.freeSlots.length} open` : 'Full'}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setSelectedDayForDayView(dayObj.date);
+                                        handleOpenNewSchedule(dayObj.date);
+                                      }}
+                                      className="w-6 h-6 rounded-md bg-rose-50 hover:bg-[#D10043] text-[#D10043] hover:text-white opacity-0 group-hover:opacity-100 focus:opacity-100 inline-flex items-center justify-center transition-all cursor-pointer"
+                                      title="Schedule interview on this date"
+                                      aria-label={`Schedule interview on ${dayObj.date.toDateString()}`}
+                                    >
+                                      <Plus size={13} />
+                                    </button>
+                                  </>
+                                )}
+                                {!isPast && dayAvail.isWeekend && (
+                                  <span className="text-[11px] font-medium text-slate-400">Weekend</span>
+                                )}
+                              </div>
                             </div>
 
-                            {/* Events List in Day Cell */}
-                            <div className="space-y-1 flex-1 overflow-y-auto max-h-[90px] scrollbar-hide">
+                            {/* Events List in Day Cell — Multi-line readable cards, ZERO "..." truncation */}
+                            <div className="space-y-1.5 flex-1">
                               {dayEvents.slice(0, 3).map((ev) => {
                                 const isGoogle = ev.isGoogleEvent;
                                 const isHoliday = Boolean(ev.isHoliday);
                                 const isAllDay = Boolean(ev.isAllDay);
-                                const isCompleted = ev.status === 'COMPLETED';
-                                const isCanceled = ev.status === 'CANCELED' || ev.status === 'CANCELLED';
-                                const isNoShow = ev.status === 'NO_SHOW';
+                                const statusMeta = getInterviewStatusMeta(ev);
                                 const readOnly = isEventReadOnly(ev);
 
-                                let badgeStyle = 'bg-rose-50 text-[#D10043] border border-rose-200/80 hover:border-[#D10043]';
+                                let cardStyle =
+                                  'bg-rose-50/75 text-slate-900 border-l-[3px] border-l-[#D10043] border-y border-r border-rose-200/80 hover:bg-rose-50';
                                 if (isHoliday) {
-                                  badgeStyle = 'bg-emerald-600 text-white border border-emerald-700 hover:bg-emerald-700';
+                                  cardStyle =
+                                    'bg-emerald-50 text-emerald-950 border-l-[3px] border-l-emerald-600 border-y border-r border-emerald-200 hover:bg-emerald-100/70';
                                 } else if (isGoogle) {
-                                  badgeStyle = isAllDay
-                                    ? 'bg-sky-500 text-white border border-sky-600 hover:bg-sky-600'
-                                    : 'bg-blue-50 text-blue-700 border border-blue-200/80 hover:border-blue-400';
-                                } else if (isCompleted) {
-                                  badgeStyle = 'bg-emerald-50 text-emerald-700 border border-emerald-200/80';
-                                } else if (isCanceled) {
-                                  badgeStyle = 'bg-slate-100 text-slate-400 line-through border border-slate-200';
-                                } else if (isNoShow) {
-                                  badgeStyle = 'bg-amber-50 text-amber-700 border border-amber-200';
+                                  cardStyle =
+                                    'bg-blue-50/80 text-blue-950 border-l-[3px] border-l-blue-600 border-y border-r border-blue-200 hover:bg-blue-100/60';
+                                } else if (ev.status === 'COMPLETED') {
+                                  cardStyle =
+                                    'bg-emerald-50/70 text-emerald-950 border-l-[3px] border-l-emerald-500 border-y border-r border-emerald-200/80 hover:bg-emerald-50';
+                                } else if (statusMeta.isCanceled) {
+                                  cardStyle =
+                                    'bg-slate-100/80 text-slate-500 line-through border-l-[3px] border-l-slate-400 border-y border-r border-slate-200';
                                 } else if (readOnly) {
-                                  badgeStyle = 'bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-400';
+                                  cardStyle =
+                                    'bg-slate-50 text-slate-800 border-l-[3px] border-l-amber-500 border-y border-r border-slate-200 hover:bg-slate-100/80';
                                 }
 
                                 return (
-                                  <div
+                                  <button
                                     key={ev.id}
+                                    type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       handleEventClick(ev);
                                     }}
-                                    className={`px-2 py-1 rounded-lg text-xs font-semibold truncate flex items-center gap-1 transition-transform hover:scale-101 cursor-pointer ${badgeStyle}`}
-                                    title={`${ev.title} (${isAllDay ? 'All Day' : formatEventTime(ev.start)})${readOnly && ev.interviewer_name ? ` • Assigned to ${ev.interviewer_name} (Read-Only)` : ''}`}
+                                    className={`w-full text-left px-2 py-1.5 rounded-lg text-[11.5px] transition-colors cursor-pointer ${cardStyle}`}
                                   >
-                                    {isGoogle ? (
-                                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isHoliday || isAllDay ? 'bg-white' : 'bg-blue-500'}`} />
-                                    ) : readOnly ? (
-                                      <Lock size={10} className="shrink-0 text-amber-600" />
-                                    ) : (
-                                      <CalendarIcon size={10} className="shrink-0" />
+                                    <div className="flex items-center justify-between gap-1 text-[10.5px] font-semibold opacity-80 leading-tight">
+                                      <span className="tabular-nums">
+                                        {isAllDay ? 'All day' : formatEventTime(ev.start)}
+                                      </span>
+                                      {readOnly && <Lock size={10} className="text-amber-600 shrink-0" />}
+                                    </div>
+                                    <p className="font-semibold leading-snug mt-0.5 break-words">
+                                      {!isGoogle && ev.candidate_name ? ev.candidate_name : ev.title}
+                                    </p>
+                                    {!isGoogle && ev.job_title && (
+                                      <p className="text-[10.5px] text-slate-600 font-medium leading-tight mt-0.5 break-words">
+                                        {ev.job_title}
+                                      </p>
                                     )}
-                                    {!isAllDay && (
-                                      <span className="shrink-0 font-medium opacity-80">{formatEventTime(ev.start)}</span>
-                                    )}
-                                    <span className="truncate">{!isGoogle && ev.candidate_name ? ev.candidate_name : ev.title}</span>
-                                  </div>
+                                  </button>
                                 );
                               })}
 
@@ -1347,9 +1710,9 @@ const HRSchedulingPage: React.FC = () => {
                                     setSelectedDayForDayView(dayObj.date);
                                     setViewMode('day');
                                   }}
-                                  className="text-xs font-semibold text-slate-500 hover:text-[#D10043] px-1 block hover:underline"
+                                  className="w-full text-left text-xs font-semibold text-[#D10043] hover:text-[#b00038] hover:underline px-1.5 py-0.5 cursor-pointer"
                                 >
-                                  +{dayEvents.length - 3} more
+                                  View {dayEvents.length - 3} more {dayEvents.length - 3 === 1 ? 'session' : 'sessions'} →
                                 </button>
                               )}
                             </div>
@@ -1359,178 +1722,205 @@ const HRSchedulingPage: React.FC = () => {
                     </div>
                   </div>
                 </div>
-              </div>
+
+                {/* Calendar Legend Footer */}
+                <div className="px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <span className="w-2.5 h-2.5 rounded-xs bg-[#D10043]" />
+                      Scheduled Interview
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" />
+                      Completed / Holiday
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <span className="w-2.5 h-2.5 rounded-xs bg-blue-600" />
+                      Google Calendar
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <span className="w-2.5 h-2.5 rounded-xs bg-amber-500" />
+                      Other Panelist (Read-Only)
+                    </span>
+                  </div>
+                  <span className="text-slate-500 font-medium">
+                    Click any date to inspect open slots, or click a day number to open Day View
+                  </span>
+                </div>
+              </section>
             )}
 
-            {/* VIEW 2: WEEK VIEW */}
+            {/* ================================================================= */}
+            {/* VIEW 2: WEEK VIEW (Spacious Columns, Full Detailed Cards)         */}
+            {/* ================================================================= */}
             {!isLoading && viewMode === 'week' && (
-              <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl shadow-sm overflow-hidden">
-                <div className="md:hidden text-center py-1.5 text-xs text-slate-400 font-semibold bg-slate-50 border-b border-slate-100 uppercase tracking-wider">
-                  ↔ Swipe horizontally to explore full week
+              <section
+                aria-label="Weekly interview calendar"
+                className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden"
+              >
+                <div className="xl:hidden text-center py-2 text-xs text-slate-500 font-medium bg-slate-50 border-b border-slate-100">
+                  Swipe horizontally to view all 7 days of the week
                 </div>
-                <div className="overflow-x-auto scrollbar-hide">
-                  <div className="min-w-[700px] md:min-w-0">
-                    {/* 7-column header */}
-                    <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/70 text-center divide-x divide-slate-100">
+
+                <div className="overflow-x-auto">
+                  <div className="min-w-[1180px]">
+                    {/* 7-column Header (wider Monday–Friday workweek columns) */}
+                    <div className="grid grid-cols-[minmax(120px,0.72fr)_repeat(5,minmax(190px,1fr))_minmax(120px,0.72fr)] border-b border-slate-200/80 bg-slate-50/80 text-center divide-x divide-slate-100">
                       {currentWeekDays.map((d, i) => {
                         const isTod = isToday(d);
                         const isPast = isPastDate(d);
+                        const isWknd = d.getDay() === 0 || d.getDay() === 6;
                         const dayEvents = getEventsForDay(d);
+
                         return (
-                          <div key={i} className={`py-3 px-2 ${isPast ? 'bg-slate-100/30' : ''}`}>
-                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                          <div key={i} className={`py-3.5 px-2.5 ${isPast || isWknd ? 'bg-slate-50/60' : ''}`}>
+                            <p className="text-xs font-semibold text-slate-500">
                               {DAYS_OF_WEEK[d.getDay()]}
                             </p>
-                            {isPast ? (
-                              <span
-                                className="text-base font-semibold mt-0.5 inline-block px-2.5 py-0.5 text-slate-400 select-none cursor-not-allowed"
-                                title="Unavailable: Date has passed"
-                              >
-                                {d.getDate()}
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedDayForDayView(d);
-                                  setViewMode('day');
-                                }}
-                                className={`text-base font-semibold mt-0.5 inline-block px-2.5 py-0.5 rounded-full transition-all hover:scale-105 ${isTod ? 'bg-[#D10043] text-white shadow-sm' : 'text-slate-900 hover:text-[#D10043]'
-                                  }`}
-                                title="View Day Schedule"
-                              >
-                                {d.getDate()}
-                              </button>
-                            )}
-                            <div className="mt-1 flex items-center justify-center gap-1">
-                              {isPast ? (
-                                <span
-                                  className="text-xs font-semibold text-slate-400 bg-slate-100 border border-slate-200/60 px-1.5 py-0.5 rounded select-none"
-                                  title="Date is unavailable because it has passed"
-                                >
-                                  Unavailable
-                                </span>
-                              ) : (
-                                <span className={`text-xs font-semibold px-1.5 py-0.2 rounded-md ${dayEvents.length > 0 ? 'bg-rose-100 text-[#D10043]' : 'text-slate-400'
-                                  }`}>
-                                  {dayEvents.length} {dayEvents.length === 1 ? 'session' : 'sessions'}
-                                </span>
-                              )}
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedDayForDayView(d);
+                                setViewMode('day');
+                              }}
+                              className={`mt-1 w-8 h-8 rounded-full text-sm font-bold inline-flex items-center justify-center transition-colors cursor-pointer ${
+                                isTod
+                                  ? 'bg-[#D10043] text-white shadow-xs'
+                                  : isPast
+                                    ? 'text-slate-400 hover:bg-slate-200/70'
+                                    : 'text-slate-950 hover:bg-rose-50 hover:text-[#D10043]'
+                              }`}
+                              title="Open Day View"
+                            >
+                              {d.getDate()}
+                            </button>
+                            <p className="mt-1 text-[11.5px] font-medium text-slate-500 tabular-nums">
+                              {dayEvents.length === 0
+                                ? isWknd
+                                  ? 'Weekend'
+                                  : 'No sessions'
+                                : `${dayEvents.length} ${dayEvents.length === 1 ? 'session' : 'sessions'}`}
+                            </p>
                           </div>
                         );
                       })}
                     </div>
 
-                    {/* 7-column Week Schedule Canvas */}
-                    <div className="grid grid-cols-7 divide-x divide-slate-100 min-h-[550px]">
+                    {/* 7-column Week Schedule Body */}
+                    <div className="grid grid-cols-[minmax(120px,0.72fr)_repeat(5,minmax(190px,1fr))_minmax(120px,0.72fr)] divide-x divide-slate-100 min-h-[520px]">
                       {currentWeekDays.map((dayDate, colIdx) => {
                         const isPast = isPastDate(dayDate);
+                        const isWknd = dayDate.getDay() === 0 || dayDate.getDay() === 6;
                         const dayEvents = getEventsForDay(dayDate).sort((a, b) => a.start.getTime() - b.start.getTime());
+
                         return (
                           <div
                             key={colIdx}
-                            className={`p-2.5 flex flex-col justify-between transition-colors ${isPast ? 'bg-slate-50/50' : 'hover:bg-slate-50/30'
-                              }`}
+                            className={`p-3 flex flex-col justify-between gap-3 ${
+                              isPast || isWknd ? 'bg-slate-50/55' : 'bg-white'
+                            }`}
                           >
-                            <div className="space-y-2 flex-1">
+                            <div className="space-y-2.5 flex-1">
                               {dayEvents.length === 0 ? (
-                                <div className="h-36 flex flex-col items-center justify-center text-center p-2 text-slate-300">
-                                  <CalendarIcon size={20} className="mb-1 opacity-50" />
-                                  <span className="text-xs font-medium">No sessions</span>
-                                  {isPast ? (
-                                    <span
-                                      className="mt-2 text-xs font-semibold text-slate-400 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded select-none cursor-not-allowed"
-                                      title="This date is unavailable because it is in the past"
-                                    >
-                                      Unavailable (Past)
-                                    </span>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleOpenNewSchedule(dayDate)}
-                                      className="mt-2 text-xs font-semibold text-[#D10043] hover:underline"
-                                    >
-                                      + Schedule
-                                    </button>
-                                  )}
+                                <div className="py-10 px-2 text-center flex flex-col items-center justify-center text-slate-400">
+                                  <CalendarIcon size={18} className="mb-1.5 opacity-45" />
+                                  <span className="text-xs font-medium">
+                                    {isWknd ? 'Non-working day' : isPast ? 'No past sessions' : 'Open schedule'}
+                                  </span>
                                 </div>
                               ) : (
                                 dayEvents.map((ev) => {
                                   const isGoogle = ev.isGoogleEvent;
-                                  const isCompleted = ev.status === 'COMPLETED';
-                                  const isCanceled = ev.status === 'CANCELED' || ev.status === 'CANCELLED';
+                                  const statusMeta = getInterviewStatusMeta(ev);
+                                  const formatInfo = getFormatLabel(ev);
                                   const readOnly = isEventReadOnly(ev);
                                   const isOwner = isEventOwnedByCurrentUser(ev);
 
                                   return (
-                                    <div
+                                    <button
                                       key={ev.id}
+                                      type="button"
                                       onClick={() => handleEventClick(ev)}
-                                      className={`p-2.5 rounded-xl border text-xs cursor-pointer shadow-sm hover:shadow-sm transition-all group ${isGoogle
-                                        ? 'bg-blue-50/60 border-blue-200 text-blue-900'
-                                        : isCompleted
-                                          ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900'
-                                          : isCanceled
-                                            ? 'bg-slate-100 border-slate-200 text-slate-400 line-through'
+                                      className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer shadow-2xs hover:shadow-xs space-y-2 ${
+                                        isGoogle
+                                          ? 'bg-blue-50/60 border-blue-200 hover:border-blue-400'
+                                          : statusMeta.isCanceled
+                                            ? 'bg-slate-100/80 border-slate-200 opacity-75'
                                             : readOnly
-                                              ? 'bg-slate-50/70 border-slate-200 text-slate-800 hover:border-slate-300'
-                                              : 'bg-white border-rose-200/90 text-slate-900 hover:border-[#D10043]'
-                                        }`}
+                                              ? 'bg-slate-50 border-slate-200 hover:border-slate-400'
+                                              : 'bg-white border-slate-200 hover:border-[#D10043]/60'
+                                      }`}
                                     >
-                                      <div className="flex items-center justify-between text-xs font-semibold text-slate-500 mb-1">
-                                        <span>{ev.isAllDay ? 'All Day' : `${formatEventTime(ev.start)} – ${formatEventTime(ev.end)}`}</span>
-                                        <div className="flex items-center gap-1 flex-wrap justify-end">
-                                          {readOnly && (
-                                            <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-amber-700 bg-amber-50 px-1 py-0.5 rounded border border-amber-200" title="Read-Only">
-                                              <Lock size={8} /> Read-Only
-                                            </span>
-                                          )}
-                                        </div>
+                                      <div className="flex items-start justify-between gap-1.5 flex-wrap">
+                                        <span className="text-[11.5px] font-semibold text-slate-600 tabular-nums">
+                                          {ev.isAllDay
+                                            ? 'All day'
+                                            : `${formatEventTime(ev.start)} – ${formatEventTime(ev.end)}`}
+                                        </span>
+                                        <span
+                                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold border ${statusMeta.badgeClass}`}
+                                        >
+                                          <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
+                                          <span>{statusMeta.label}</span>
+                                        </span>
                                       </div>
-                                      <h5 className="font-semibold text-xs truncate group-hover:text-[#D10043] transition-colors">
-                                        {ev.candidate_name && !isGoogle ? ev.candidate_name : ev.title}
-                                      </h5>
-                                      <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
-                                        {ev.job_title || (isGoogle ? 'External Google Event' : ev.title)}
-                                      </p>
-                                      {!isGoogle && (
-                                        <p className={`text-xs font-semibold truncate mt-1 flex items-center gap-1 ${readOnly ? 'text-slate-600' : 'text-[#D10043]'
-                                          }`}>
-                                          {readOnly ? (
-                                            <>
-                                              <Lock size={10} className="text-amber-600 shrink-0" />
-                                              <span>Panelist: {ev.interviewer_name || 'HR'} • Read-Only</span>
-                                            </>
-                                          ) : (
-                                            <>
-                                              <Users size={10} className="shrink-0" />
-                                              <span>Panelist: {isOwner ? 'You' : (ev.interviewer_name || 'Assigned')}</span>
-                                            </>
-                                          )}
+
+                                      <div className="space-y-0.5">
+                                        <h5
+                                          className={`text-[13px] font-semibold leading-snug break-words ${
+                                            statusMeta.isCanceled ? 'text-slate-500 line-through' : 'text-slate-950'
+                                          }`}
+                                        >
+                                          {ev.candidate_name && !isGoogle ? ev.candidate_name : ev.title}
+                                        </h5>
+                                        <p className="text-xs text-slate-600 font-medium leading-snug break-words">
+                                          {ev.job_title || (isGoogle ? 'Google Calendar' : ev.title)}
                                         </p>
-                                      )}
-                                    </div>
+                                      </div>
+
+                                      <div className="pt-1.5 border-t border-slate-100 space-y-1 text-[11.5px] text-slate-600">
+                                        <p className="flex items-start gap-1.5 leading-snug break-words">
+                                          {formatInfo.isOnline ? (
+                                            <Video size={12} className="text-blue-600 shrink-0 mt-0.5" />
+                                          ) : (
+                                            <MapPin size={12} className="text-slate-400 shrink-0 mt-0.5" />
+                                          )}
+                                          <span>{formatInfo.text}</span>
+                                        </p>
+                                        {!isGoogle && (
+                                          <p className="flex items-start gap-1.5 font-medium leading-snug break-words">
+                                            {readOnly ? (
+                                              <>
+                                                <Lock size={11} className="text-amber-600 shrink-0 mt-0.5" />
+                                                <span className="text-amber-800">
+                                                  Panelist: {ev.interviewer_name || 'Other HR'} (Read-only)
+                                                </span>
+                                              </>
+                                            ) : (
+                                              <>
+                                                <Users size={11} className="text-[#D10043] shrink-0 mt-0.5" />
+                                                <span className="text-slate-700">
+                                                  Panelist: {isOwner ? 'You' : (ev.interviewer_name || 'Assigned HR')}
+                                                </span>
+                                              </>
+                                            )}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </button>
                                   );
                                 })
                               )}
                             </div>
 
-                            {/* Quick Add footer button for this day */}
-                            {isPast ? (
-                              <div
-                                className="mt-3 w-full py-1.5 border border-dashed border-slate-200 bg-slate-100/50 text-slate-400 rounded-xl text-xs font-medium flex items-center justify-center gap-1 cursor-not-allowed select-none"
-                                title="This date is unavailable because it is in the past"
-                              >
-                                <Clock size={11} className="text-slate-400" /> Unavailable (Past)
-                              </div>
-                            ) : (
+                            {!isPast && !isWknd && (
                               <button
                                 type="button"
                                 onClick={() => handleOpenNewSchedule(dayDate)}
-                                className="mt-3 w-full py-1.5 border border-dashed border-slate-200 hover:border-[#D10043] text-slate-400 hover:text-[#D10043] hover:bg-rose-50/30 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1"
+                                className="w-full py-2 border border-dashed border-slate-200 hover:border-[#D10043] text-slate-500 hover:text-[#D10043] hover:bg-rose-50/40 rounded-xl text-xs font-semibold transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
                               >
-                                <Plus size={12} /> Add
+                                <Plus size={13} />
+                                <span>Schedule</span>
                               </button>
                             )}
                           </div>
@@ -1539,69 +1929,80 @@ const HRSchedulingPage: React.FC = () => {
                     </div>
                   </div>
                 </div>
-              </div>
+              </section>
             )}
 
-            {/* VIEW 3: DAY VIEW */}
+            {/* ================================================================= */}
+            {/* VIEW 3: DAY TIMELINE VIEW (Full Details, Zero Truncation)         */}
+            {/* ================================================================= */}
             {!isLoading && viewMode === 'day' && (() => {
               const isDayPast = isPastDate(selectedDayForDayView);
+              const isDayWeekend = selectedDayForDayView.getDay() === 0 || selectedDayForDayView.getDay() === 6;
+              const dayTotalCount = getEventsForDay(selectedDayForDayView).length;
+
               return (
-                <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl shadow-sm p-4 sm:p-6 space-y-6">
-                  {/* Day Header with Quick Date Selector */}
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                <section
+                  aria-label="Daily interview timeline"
+                  className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden"
+                >
+                  <div className="px-5 sm:px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="text-lg sm:text-xl font-semibold text-slate-900">
-                          {selectedDayForDayView.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
-                        </h4>
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <h3 className="text-lg sm:text-xl font-semibold text-slate-950 tracking-tight">
+                          {selectedDayForDayView.toLocaleDateString('en-US', {
+                            weekday: 'long',
+                            month: 'long',
+                            day: 'numeric',
+                            year: 'numeric',
+                          })}
+                        </h3>
                         {isDayPast && (
-                          <span className="px-2 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200 select-none">
-                            Unavailable (Past Date)
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                            Past Date
+                          </span>
+                        )}
+                        {isDayWeekend && !isDayPast && (
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                            Weekend
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-500 font-medium mt-0.5">
-                        {getEventsForDay(selectedDayForDayView).length} scheduled session(s) on this date
+                      <p className="text-[13px] text-slate-500 mt-1">
+                        {dayTotalCount} scheduled {dayTotalCount === 1 ? 'session' : 'sessions'} on this date
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-3 w-full sm:w-auto">
-                      {/* Inline Date Input Picker */}
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <input
                         type="date"
+                        aria-label="Choose day view date"
                         value={toLocalDateString(selectedDayForDayView)}
                         onChange={(e) => {
                           if (e.target.value) {
                             const parts = e.target.value.split('-');
-                            const newD = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-                            setSelectedDayForDayView(newD);
+                            setSelectedDayForDayView(
+                              new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10))
+                            );
                           }
                         }}
-                        className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 cursor-pointer shadow-sm"
+                        className="h-9 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 shadow-2xs focus:outline-none focus:border-[#D10043] cursor-pointer"
                       />
 
-                      {isDayPast ? (
+                      {!isDayPast && !isDayWeekend && (
                         <button
-                          disabled
-                          className="px-4 py-2 bg-slate-100 border border-slate-200 text-slate-400 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-not-allowed select-none"
-                          title="Cannot schedule interviews on past dates"
-                        >
-                          <AlertCircle size={14} className="text-slate-400" />
-                          <span>Unavailable (Past Date)</span>
-                        </button>
-                      ) : (
-                        <button
+                          type="button"
                           onClick={() => handleOpenNewSchedule(selectedDayForDayView)}
-                          className="px-4 py-2 bg-[#D10043] hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm shadow-[#D10043]/20"
+                          className="h-9 px-4 bg-[#D10043] hover:bg-[#b5003a] text-white rounded-xl text-xs font-semibold transition-colors inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
                         >
-                          <Plus size={14} /> Schedule for this day
+                          <Plus size={14} />
+                          <span>Schedule on this day</span>
                         </button>
                       )}
                     </div>
                   </div>
 
-                  {/* Day Hourly Schedule Timeline (9:00 AM - 5:00 PM) */}
-                  <div className="space-y-3">
+                  {/* Hourly Timeline Rows */}
+                  <div className="divide-y divide-slate-100">
                     {WORKING_HOURS.map((slot) => {
                       const slotStart = new Date(
                         selectedDayForDayView.getFullYear(),
@@ -1629,108 +2030,163 @@ const HRSchedulingPage: React.FC = () => {
                       return (
                         <div
                           key={slot.hour}
-                          className="flex items-start gap-4 p-3.5 rounded-xl border border-slate-100 hover:border-slate-200 transition-colors bg-slate-50/20"
+                          className="px-5 sm:px-6 py-4 flex flex-col md:flex-row md:items-start gap-4 hover:bg-slate-50/40 transition-colors"
                         >
-                          {/* Hour marker */}
-                          <div className="w-20 shrink-0 text-center py-1">
-                            <span className="text-xs font-semibold text-slate-700 block">{slot.label}</span>
+                          {/* Time Column */}
+                          <div className="md:w-40 shrink-0 pt-0.5">
+                            <span className="text-[13px] font-semibold text-slate-900 tabular-nums block">
+                              {slot.rangeLabel}
+                            </span>
                             {slot.isLunch && (
-                              <span className="text-xs font-semibold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-md mt-0.5 inline-block">
+                              <span className="inline-flex items-center mt-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
                                 Lunch Break
                               </span>
                             )}
                           </div>
 
-                          {/* Hourly Content */}
+                          {/* Slot Content */}
                           <div className="flex-1 min-w-0">
                             {hourEvents.length === 0 ? (
-                              <div className="flex items-center justify-between p-3 bg-white border border-dashed border-slate-200 rounded-xl hover:border-rose-300 transition-colors group">
-                                <span className="text-xs text-slate-400 font-medium">
-                                  {slot.isLunch ? 'Lunch break window (12:00 PM – 1:00 PM)' : 'No interviews scheduled — Slot available'}
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3.5 bg-slate-50/60 border border-dashed border-slate-200 rounded-xl">
+                                <span className="text-[13px] text-slate-500 font-medium">
+                                  {slot.isLunch
+                                    ? 'Protected lunch break window — no interviews booked'
+                                    : isDayWeekend
+                                      ? 'Weekend — non-working hours'
+                                      : isDayPast
+                                        ? 'No interview recorded during this hour'
+                                        : 'Available time slot — open for scheduling'}
                                 </span>
-                                {slot.isLunch ? (
-                                  <span className="px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-xs font-semibold select-none flex items-center gap-1.5">
-                                    <Clock size={12} className="text-amber-500" /> Lunch Break (Protected)
-                                  </span>
-                                ) : isDayPast ? (
-                                  <span className="px-3 py-1 bg-slate-100 text-slate-400 border border-slate-200 rounded-lg text-xs font-semibold cursor-not-allowed select-none">
-                                    Unavailable (Past)
-                                  </span>
-                                ) : (
+                                {!slot.isLunch && !isDayPast && !isDayWeekend && (
                                   <button
                                     type="button"
-                                    onClick={() => handleOpenNewSchedule(selectedDayForDayView, `${String(slot.hour).padStart(2, '0')}:00`)}
-                                    className="px-3 py-1 bg-slate-50 hover:bg-rose-50 text-slate-600 hover:text-[#D10043] border border-slate-200 hover:border-rose-200 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 group-hover:border-[#D10043]/40"
+                                    onClick={() =>
+                                      handleOpenNewSchedule(
+                                        selectedDayForDayView,
+                                        `${String(slot.hour).padStart(2, '0')}:00`
+                                      )
+                                    }
+                                    className="h-8 px-3 bg-white hover:bg-rose-50 text-slate-700 hover:text-[#D10043] border border-slate-200 hover:border-rose-200 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
                                   >
-                                    <Plus size={12} /> Schedule at {slot.label}
+                                    <Plus size={13} />
+                                    <span>Schedule at {slot.label}</span>
                                   </button>
                                 )}
                               </div>
                             ) : (
-                              <div className="space-y-2">
+                              <div className="space-y-3">
                                 {hourEvents.map((ev) => {
                                   const isGoogle = ev.isGoogleEvent;
+                                  const statusMeta = getInterviewStatusMeta(ev);
+                                  const formatInfo = getFormatLabel(ev);
                                   const readOnly = isEventReadOnly(ev);
                                   const isOwner = isEventOwnedByCurrentUser(ev);
+
                                   return (
                                     <div
                                       key={ev.id}
                                       onClick={() => handleEventClick(ev)}
-                                      className="p-3.5 bg-white hover:bg-rose-50/30 border border-slate-200 hover:border-[#D10043]/40 rounded-xl cursor-pointer transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm"
+                                      className="p-4 bg-white hover:bg-rose-50/25 border border-slate-200/90 hover:border-[#D10043]/50 rounded-xl cursor-pointer transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-2xs"
                                     >
-                                      <div className="flex items-center gap-3 min-w-0">
-                                        <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-200 flex items-center justify-center font-semibold text-sm shrink-0">
-                                          {isGoogle ? 'G' : (ev.candidate_name || 'C').charAt(0)}
+                                      <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                                        <div
+                                          className={`w-10 h-10 rounded-xl border flex items-center justify-center font-semibold text-xs shrink-0 mt-0.5 ${
+                                            isGoogle
+                                              ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                              : 'bg-rose-50 text-[#D10043] border-rose-200/80'
+                                          }`}
+                                        >
+                                          {isGoogle ? 'GC' : getInitials(ev.candidate_name || ev.title)}
                                         </div>
-                                        <div className="truncate">
+
+                                        <div className="min-w-0 flex-1 space-y-1.5">
                                           <div className="flex items-center gap-2 flex-wrap">
-                                            <h5 className="text-sm font-semibold text-slate-900 truncate">
+                                            <h4
+                                              className={`text-sm font-semibold leading-snug break-words ${
+                                                statusMeta.isCanceled ? 'text-slate-500 line-through' : 'text-slate-950'
+                                              }`}
+                                            >
                                               {ev.candidate_name && !isGoogle ? ev.candidate_name : ev.title}
-                                            </h5>
-                                            {isGoogle ? (
-                                              <span className="bg-blue-100 text-blue-700 text-xs font-semibold px-2 py-0.5 rounded-full uppercase">Google</span>
-                                            ) : (
-                                              <>
-                                                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full uppercase ${ev.status === 'COMPLETED'
-                                                  ? 'bg-emerald-100 text-emerald-700'
-                                                  : ev.status === 'CANCELED' || ev.status === 'CANCELLED'
-                                                    ? 'bg-rose-100 text-rose-700 line-through'
-                                                    : 'bg-rose-100 text-[#D10043]'
-                                                  }`}>
-                                                  {ev.status}
-                                                </span>
-                                                {readOnly && (
-                                                  <span className="bg-amber-100 text-amber-800 text-xs font-semibold px-2 py-0.5 rounded-full uppercase inline-flex items-center gap-1">
-                                                    <Lock size={9} /> Read-Only ({ev.interviewer_name ? `Assigned to ${ev.interviewer_name}` : 'Other HR'})
-                                                  </span>
-                                                )}
-                                              </>
+                                            </h4>
+                                            <span
+                                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusMeta.badgeClass}`}
+                                            >
+                                              <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
+                                              <span>{statusMeta.label}</span>
+                                            </span>
+                                            {readOnly && (
+                                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                                <Lock size={11} />
+                                                <span>Read-only ({ev.interviewer_name || 'Other HR'})</span>
+                                              </span>
                                             )}
                                           </div>
-                                          <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
-                                            {ev.job_title ? `${ev.job_title} • ` : ''}{ev.title} ({formatEventTime(ev.start)} – {formatEventTime(ev.end)})
+
+                                          <p className="text-[13px] text-slate-700 font-medium leading-snug break-words">
+                                            {ev.job_title ? `${ev.job_title} — ` : ''}
+                                            <span className="text-slate-500">{ev.title}</span>
                                           </p>
-                                          {!isGoogle && (
-                                            <p className="text-xs text-[#D10043] font-semibold mt-0.5 flex items-center gap-1.5">
-                                              <Users size={12} /> Panelist: {isOwner ? 'You' : (ev.interviewer_name || 'Assigned HR')}
-                                            </p>
-                                          )}
+
+                                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 pt-0.5">
+                                            <span className="inline-flex items-center gap-1.5 font-medium tabular-nums">
+                                              <Clock size={13} className="text-slate-400 shrink-0" />
+                                              {formatEventTime(ev.start)} – {formatEventTime(ev.end)}
+                                            </span>
+
+                                            <span className="inline-flex items-center gap-1.5">
+                                              {formatInfo.isOnline ? (
+                                                <Video size={13} className="text-blue-600 shrink-0" />
+                                              ) : (
+                                                <MapPin size={13} className="text-slate-400 shrink-0" />
+                                              )}
+                                              <span className="break-words">{formatInfo.text}</span>
+                                            </span>
+
+                                            {!isGoogle && (
+                                              <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                                                <Users size={13} className="text-[#D10043] shrink-0" />
+                                                <span>
+                                                  Panelist: {isOwner ? 'You' : (ev.interviewer_name || 'Assigned HR')}
+                                                </span>
+                                              </span>
+                                            )}
+
+                                            {!isGoogle && ev.candidate_email && !ev.candidate_email.endsWith('.local') && (
+                                              <span className="inline-flex items-center gap-1.5 text-slate-500 break-all">
+                                                <Mail size={13} className="text-slate-400 shrink-0" />
+                                                <span>{ev.candidate_email}</span>
+                                              </span>
+                                            )}
+
+                                            {!isGoogle && ev.candidate_phone && (
+                                              <span className="inline-flex items-center gap-1.5 text-slate-500">
+                                                <Phone size={13} className="text-slate-400 shrink-0" />
+                                                <span>{ev.candidate_phone}</span>
+                                              </span>
+                                            )}
+                                          </div>
                                         </div>
                                       </div>
 
-                                      <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                                      <div className="flex items-center justify-end shrink-0">
                                         <button
                                           type="button"
-                                          onClick={() => handleEventClick(ev)}
-                                          className="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleEventClick(ev);
+                                          }}
+                                          className="h-9 px-3.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-[#D10043] border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-semibold shadow-2xs transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                                         >
                                           {readOnly ? (
                                             <>
                                               <Lock size={12} className="text-amber-600" />
-                                              <span>View (Read-Only)</span>
+                                              <span>View Details</span>
                                             </>
                                           ) : (
-                                            <span>Manage</span>
+                                            <>
+                                              <span>Manage Interview</span>
+                                              <ChevronRight size={14} />
+                                            </>
                                           )}
                                         </button>
                                       </div>
@@ -1744,186 +2200,239 @@ const HRSchedulingPage: React.FC = () => {
                       );
                     })}
                   </div>
-                </div>
+                </section>
               );
             })()}
 
-            {/* VIEW 4: AGENDA / LIST VIEW */}
+            {/* ================================================================= */}
+            {/* VIEW 4: AGENDA LIST VIEW (Full Details, Zero Truncation)          */}
+            {/* ================================================================= */}
             {!isLoading && viewMode === 'agenda' && (
-              <div className="bg-white border border-slate-100 rounded-xl sm:rounded-xl shadow-sm p-4 sm:p-6 space-y-6">
-                {/* Agenda Header & Sub-filter tabs */}
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+              <section
+                aria-label="Interview agenda list"
+                className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden"
+              >
+                <div className="px-5 sm:px-6 py-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div>
-                    <h4 className="text-lg sm:text-xl font-semibold text-slate-900">Upcoming Schedule Agenda</h4>
-                    <p className="text-xs text-slate-500 font-medium mt-0.5">
-                      All scheduled candidate interviews and synchronized Google Calendar commitments
+                    <h3 className="text-lg font-semibold text-slate-950 tracking-tight">
+                      Schedule Agenda
+                    </h3>
+                    <p className="text-[13px] text-slate-500 mt-1">
+                      Complete chronological list of candidate interviews and synchronized calendar events.
                     </p>
                   </div>
 
-                  {/* Filter Tabs within Agenda */}
-                  <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">
-                    <button
-                      onClick={() => setAgendaFilterTab('upcoming')}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${agendaFilterTab === 'upcoming' ? 'bg-white text-[#D10043] shadow-sm font-semibold' : 'hover:text-slate-900'
-                        }`}
-                    >
-                      All Upcoming
-                    </button>
-                    <button
-                      onClick={() => setAgendaFilterTab('month')}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${agendaFilterTab === 'month' ? 'bg-white text-[#D10043] shadow-sm font-semibold' : 'hover:text-slate-900'
-                        }`}
-                    >
-                      This Month
-                    </button>
-                    <button
-                      onClick={() => setAgendaFilterTab('week')}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${agendaFilterTab === 'week' ? 'bg-white text-[#D10043] shadow-sm font-semibold' : 'hover:text-slate-900'
-                        }`}
-                    >
-                      This Week
-                    </button>
-                    <button
-                      onClick={() => setAgendaFilterTab('past')}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${agendaFilterTab === 'past' ? 'bg-white text-[#D10043] shadow-sm font-semibold' : 'hover:text-slate-900'
-                        }`}
-                    >
-                      Past Sessions
-                    </button>
-                  </div>
-                </div>
-
-                {groupedAgendaEvents.length === 0 ? (
-                  <div className="py-16 text-center text-slate-400 space-y-3">
-                    <CalendarIcon size={36} className="mx-auto text-slate-300" />
-                    <p className="text-sm font-semibold text-slate-700">No scheduled sessions found for this agenda view</p>
-                    <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                      Adjust your filter settings or click "New Schedule" to create a new candidate interview session.
-                    </p>
-                    <button
-                      onClick={() => handleOpenNewSchedule(new Date())}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#D10043] hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition-all shadow-sm"
-                    >
-                      <Plus size={14} /> Schedule Interview
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-6">
-                    {groupedAgendaEvents.map((group) => {
-                      const isGroupToday = isToday(group.date);
-                      const isGroupPast = isPastDate(group.date);
+                  <div
+                    role="tablist"
+                    aria-label="Agenda time filter"
+                    className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/75 rounded-xl self-start lg:self-auto"
+                  >
+                    {(
+                      [
+                        { id: 'upcoming', label: 'All Upcoming' },
+                        { id: 'month', label: 'This Month' },
+                        { id: 'week', label: 'This Week' },
+                        { id: 'past', label: 'Past Sessions' },
+                      ] as const
+                    ).map((tab) => {
+                      const isActive = agendaFilterTab === tab.id;
                       return (
-                        <div key={toLocalDateString(group.date)} className="space-y-3">
-                          {/* Date Section Header */}
-                          <div className="flex items-center gap-3">
-                            <div className={`px-3 py-1 rounded-xl text-xs font-semibold uppercase tracking-wider ${isGroupToday
-                              ? 'bg-[#D10043] text-white shadow-sm'
-                              : isGroupPast
-                                ? 'bg-slate-100 text-slate-500 border border-slate-200'
-                                : 'bg-slate-100 text-slate-700 border border-slate-200'
-                              }`}>
-                              {isGroupToday ? 'Today — ' : ''}
-                              {group.date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
-                              {isGroupPast && !isGroupToday && (
-                                <span className="ml-2 text-xs text-slate-400 font-semibold lowercase tracking-normal">
-                                  (past)
-                                </span>
-                              )}
-                            </div>
-                            <div className="h-px bg-slate-100 flex-1" />
-                            <span className="text-xs font-semibold text-slate-400">
-                              {group.events.length} session{group.events.length > 1 ? 's' : ''}
-                            </span>
-                          </div>
-
-                          {/* Sessions in this Date */}
-                          <div className="space-y-2.5">
-                            {group.events.map((ev) => {
-                              const isGoogle = ev.isGoogleEvent;
-                              const readOnly = isEventReadOnly(ev);
-                              const isOwner = isEventOwnedByCurrentUser(ev);
-                              return (
-                                <div
-                                  key={ev.id}
-                                  onClick={() => handleEventClick(ev)}
-                                  className="p-4 bg-white hover:bg-rose-50/20 border border-slate-200 hover:border-[#D10043]/40 rounded-xl cursor-pointer transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm"
-                                >
-                                  <div className="flex items-center gap-4 min-w-0">
-                                    <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-200 text-center flex flex-col items-center justify-center shrink-0">
-                                      <span className="text-xs font-semibold uppercase text-slate-400">
-                                        {ev.start.toLocaleString('en-US', { month: 'short' })}
-                                      </span>
-                                      <span className="text-lg font-semibold text-slate-900 leading-none">
-                                        {ev.start.getDate()}
-                                      </span>
-                                    </div>
-
-                                    <div className="truncate">
-                                      <div className="flex items-center gap-2 flex-wrap">
-                                        <h5 className="text-sm font-semibold text-slate-900 truncate">
-                                          {ev.candidate_name && !isGoogle ? ev.candidate_name : ev.title}
-                                        </h5>
-                                        {isGoogle ? (
-                                          <span className="bg-blue-100 text-blue-700 text-xs font-semibold px-2 py-0.5 rounded-full uppercase">Google Calendar</span>
-                                        ) : (
-                                          <>
-                                            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full uppercase ${ev.status === 'COMPLETED'
-                                              ? 'bg-emerald-100 text-emerald-700'
-                                              : ev.status === 'CANCELED' || ev.status === 'CANCELLED'
-                                                ? 'bg-rose-100 text-rose-700'
-                                                : 'bg-rose-100 text-[#D10043]'
-                                              }`}>
-                                              {ev.status}
-                                            </span>
-                                            {readOnly && (
-                                              <span className="bg-amber-100 text-amber-800 text-xs font-semibold px-2 py-0.5 rounded-full uppercase inline-flex items-center gap-1">
-                                                <Lock size={9} /> Read-Only ({ev.interviewer_name ? `Assigned to ${ev.interviewer_name}` : 'Other HR'})
-                                              </span>
-                                            )}
-                                          </>
-                                        )}
-                                      </div>
-                                      <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
-                                        {ev.job_title ? `${ev.job_title} • ` : ''}{ev.title}
-                                      </p>
-                                      <p className="text-xs text-slate-400 font-semibold mt-1 flex items-center gap-1.5">
-                                        <Clock size={12} className="text-[#D10043]" />
-                                        {ev.isAllDay ? 'All Day Event' : `${formatEventTime(ev.start)} – ${formatEventTime(ev.end)}`}
-                                      </p>
-                                      {!isGoogle && (
-                                        <p className="text-xs text-[#D10043] font-semibold mt-1 flex items-center gap-1.5">
-                                          <Users size={12} /> Assigned Panelist: {isOwner ? 'You' : (ev.interviewer_name || 'Assigned HR')}
-                                        </p>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  <div className="flex items-center gap-2 w-full md:w-auto justify-end">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleEventClick(ev)}
-                                      className="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5"
-                                    >
-                                      {readOnly ? (
-                                        <>
-                                          <Lock size={12} className="text-amber-600" />
-                                          <span>View (Read-Only)</span>
-                                        </>
-                                      ) : (
-                                        <span>Manage</span>
-                                      )}
-                                    </button>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          onClick={() => setAgendaFilterTab(tab.id)}
+                          className={`px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer whitespace-nowrap ${
+                            isActive
+                              ? 'bg-white text-[#D10043] font-semibold shadow-2xs ring-1 ring-slate-200/80'
+                              : 'text-slate-600 font-medium hover:text-slate-900'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
                       );
                     })}
                   </div>
-                )}
-              </div>
+                </div>
+
+                <div className="p-5 sm:p-6">
+                  {groupedAgendaEvents.length === 0 ? (
+                    <div className="py-16 text-center flex flex-col items-center justify-center">
+                      <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3.5">
+                        <CalendarIcon size={22} />
+                      </div>
+                      <h4 className="text-base font-semibold text-slate-900">
+                        No sessions found for this agenda view
+                      </h4>
+                      <p className="text-sm text-slate-500 mt-1 max-w-md leading-relaxed">
+                        Try adjusting your status or panelist filters, or click below to schedule a new candidate interview.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenNewSchedule(new Date())}
+                        className="mt-4 h-10 px-4 bg-[#D10043] hover:bg-[#b5003a] text-white rounded-xl text-xs font-semibold transition-colors inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+                      >
+                        <Plus size={15} />
+                        <span>Schedule Interview</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      {groupedAgendaEvents.map((group) => {
+                        const isGroupToday = isToday(group.date);
+                        const isGroupPast = isPastDate(group.date);
+
+                        return (
+                          <div key={toLocalDateString(group.date)} className="space-y-3">
+                            {/* Date Group Divider */}
+                            <div className="flex items-center gap-3">
+                              <span
+                                className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${
+                                  isGroupToday
+                                    ? 'bg-[#D10043] text-white shadow-2xs'
+                                    : isGroupPast
+                                      ? 'bg-slate-100 text-slate-600 border border-slate-200'
+                                      : 'bg-slate-100 text-slate-800 border border-slate-200'
+                                }`}
+                              >
+                                {isGroupToday ? 'Today · ' : ''}
+                                {group.date.toLocaleDateString('en-US', {
+                                  weekday: 'long',
+                                  month: 'long',
+                                  day: 'numeric',
+                                  year: 'numeric',
+                                })}
+                                {isGroupPast && !isGroupToday ? ' (Past)' : ''}
+                              </span>
+                              <div className="h-px bg-slate-200/70 flex-1" />
+                              <span className="text-xs font-semibold text-slate-500 tabular-nums shrink-0">
+                                {group.events.length} {group.events.length === 1 ? 'session' : 'sessions'}
+                              </span>
+                            </div>
+
+                            {/* Detailed Session Cards */}
+                            <div className="space-y-3">
+                              {group.events.map((ev) => {
+                                const isGoogle = ev.isGoogleEvent;
+                                const statusMeta = getInterviewStatusMeta(ev);
+                                const formatInfo = getFormatLabel(ev);
+                                const readOnly = isEventReadOnly(ev);
+                                const isOwner = isEventOwnedByCurrentUser(ev);
+
+                                return (
+                                  <div
+                                    key={ev.id}
+                                    onClick={() => handleEventClick(ev)}
+                                    className="p-4 sm:p-5 bg-white hover:bg-rose-50/20 border border-slate-200/90 hover:border-[#D10043]/50 rounded-xl cursor-pointer transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-2xs"
+                                  >
+                                    <div className="flex items-start gap-4 min-w-0 flex-1">
+                                      <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-200/90 text-center flex flex-col items-center justify-center shrink-0">
+                                        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                          {ev.start.toLocaleString('en-US', { month: 'short' })}
+                                        </span>
+                                        <span className="text-lg font-bold text-slate-950 leading-none mt-0.5 tabular-nums">
+                                          {ev.start.getDate()}
+                                        </span>
+                                      </div>
+
+                                      <div className="min-w-0 flex-1 space-y-1.5">
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                          <h4
+                                            className={`text-[15px] font-semibold leading-snug break-words ${
+                                              statusMeta.isCanceled ? 'text-slate-500 line-through' : 'text-slate-950'
+                                            }`}
+                                          >
+                                            {ev.candidate_name && !isGoogle ? ev.candidate_name : ev.title}
+                                          </h4>
+                                          <span
+                                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusMeta.badgeClass}`}
+                                          >
+                                            <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
+                                            <span>{statusMeta.label}</span>
+                                          </span>
+                                          {readOnly && (
+                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                              <Lock size={11} />
+                                              <span>Read-only ({ev.interviewer_name || 'Other HR'})</span>
+                                            </span>
+                                          )}
+                                        </div>
+
+                                        <p className="text-[13px] text-slate-700 font-medium leading-snug break-words">
+                                          {ev.job_title ? `${ev.job_title} — ` : ''}
+                                          <span className="text-slate-500">{ev.title}</span>
+                                        </p>
+
+                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 pt-1">
+                                          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 tabular-nums">
+                                            <Clock size={13} className="text-[#D10043] shrink-0" />
+                                            {ev.isAllDay
+                                              ? 'All-day event'
+                                              : `${formatEventTime(ev.start)} – ${formatEventTime(ev.end)}`}
+                                          </span>
+
+                                          <span className="inline-flex items-center gap-1.5">
+                                            {formatInfo.isOnline ? (
+                                              <Video size={13} className="text-blue-600 shrink-0" />
+                                            ) : (
+                                              <MapPin size={13} className="text-slate-400 shrink-0" />
+                                            )}
+                                            <span className="break-words">{formatInfo.text}</span>
+                                          </span>
+
+                                          {!isGoogle && (
+                                            <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                                              <Users size={13} className="text-[#D10043] shrink-0" />
+                                              <span>
+                                                Assigned panelist: {isOwner ? 'You' : (ev.interviewer_name || 'Assigned HR')}
+                                              </span>
+                                            </span>
+                                          )}
+
+                                          {!isGoogle && ev.candidate_email && !ev.candidate_email.endsWith('.local') && (
+                                            <span className="inline-flex items-center gap-1.5 text-slate-500 break-all">
+                                              <Mail size={13} className="text-slate-400 shrink-0" />
+                                              <span>{ev.candidate_email}</span>
+                                            </span>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center justify-end shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleEventClick(ev);
+                                        }}
+                                        className="h-9 px-4 bg-white hover:bg-slate-50 text-slate-700 hover:text-[#D10043] border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-semibold shadow-2xs transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                      >
+                                        {readOnly ? (
+                                          <>
+                                            <Lock size={12} className="text-amber-600" />
+                                            <span>View Details</span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <span>Manage Interview</span>
+                                            <ChevronRight size={14} />
+                                          </>
+                                        )}
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </section>
             )}
           </main>
         </div>
