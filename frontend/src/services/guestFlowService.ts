@@ -1,4 +1,5 @@
 import api from './api';
+import { ReapplicationCooldownInfo } from '../types';
 import {
   AcknowledgeBelowMinimumResponse,
   ApplicantJobSummary,
@@ -120,6 +121,7 @@ export interface AttachedDraftResponse {
   ai_consent_given: boolean;
   ai_consent_at?: string | null;
   already_applied: boolean;
+  reapplication_cooldown?: ReapplicationCooldownInfo | null;
   active_applications_count: number;
   max_active_applications: number;
   at_application_limit: boolean;

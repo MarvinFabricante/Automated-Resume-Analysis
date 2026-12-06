@@ -1367,11 +1367,20 @@ async def serialize_draft_response(
     active_apps = [a for a in cand_apps if is_application_active(getattr(a, "status", None))]
 
     already_applied = False
+    reapplication_cooldown = None
     if job_obj is not None:
-        for a in cand_apps:
-            if int(getattr(a, "job_id", 0) or 0) == int(job_obj.id) and not is_withdrawn_status(getattr(a, "status", None)):
-                already_applied = True
-                break
+        existing_active = await job_application_service.check_duplicate(
+            db, job_obj.id, account_email or "", user_id=user_id
+        )
+        already_applied = existing_active is not None
+        if not already_applied:
+            reapplication_cooldown = await job_application_service.get_not_selected_cooldown_status(
+                db,
+                job_obj.id,
+                user_id=user_id,
+                candidate_email=account_email,
+                job_title=job_obj.job_title,
+            )
 
     elig = copy.deepcopy(draft.eligibility_snapshot) if isinstance(draft.eligibility_snapshot, dict) else None
     if isinstance(elig, dict):
@@ -1403,6 +1412,7 @@ async def serialize_draft_response(
         "ai_consent_given": bool(draft.ai_consent_given),
         "ai_consent_at": draft.ai_consent_at.isoformat() if draft.ai_consent_at else None,
         "already_applied": already_applied,
+        "reapplication_cooldown": reapplication_cooldown,
         "active_applications_count": len(active_apps),
         "max_active_applications": max_active,
         "at_application_limit": len(active_apps) >= max_active,
@@ -1873,15 +1883,31 @@ async def send_application_draft(
         )
 
     from app.repositories.job_application_repository import JobApplicationRepository
-    existing_app = await JobApplicationRepository.get_by_job_and_user_id(
-        db, job.id, user_id, fallback_email=account_email
+    existing_app = await job_application_service.check_duplicate(
+        db, job.id, account_email or "", user_id=user_id
     )
-    if existing_app and not is_withdrawn_status(getattr(existing_app, "status", None)):
+    if existing_app is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={
                 "code": "ALREADY_APPLIED",
                 "message": "You already have an active application for this position.",
+                "draft_kept": True,
+            },
+        )
+
+    cooldown_info = await job_application_service.get_not_selected_cooldown_status(
+        db,
+        job.id,
+        user_id=user_id,
+        candidate_email=account_email,
+        job_title=job.job_title,
+    )
+    if cooldown_info is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                **cooldown_info,
                 "draft_kept": True,
             },
         )

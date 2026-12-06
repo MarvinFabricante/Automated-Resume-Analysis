@@ -51,7 +51,7 @@ from app.services.job_matching_service import (
 from app.services.requirement_confirmation import apply_confirmations, evaluate_requirements
 from app.services.requirement_rules import is_no_value, normalize_requirement_text
 from app.services.retention_service import is_application_active
-from app.services.status_management_service import is_withdrawn_status
+from app.services.status_management_service import is_not_selected_status, is_withdrawn_status
 from app.services.system_config_service import get_matching_parameters, system_config_service
 
 logger = logging.getLogger(__name__)
@@ -424,6 +424,19 @@ async def start_specific_job_flow(
             detail="You have already submitted an application for this position.",
         )
 
+    cooldown_info = await job_application_service.get_not_selected_cooldown_status(
+        db,
+        job.id,
+        user_id=user_id,
+        candidate_email=account_email or "",
+        job_title=job.job_title,
+    )
+    if cooldown_info is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=cooldown_info,
+        )
+
     max_active = await system_config_service.get_max_active_applications(db)
     cand_apps = await JobApplicationRepository.get_by_user_id(
         db, user_id, fallback_email=account_email
@@ -458,6 +471,8 @@ async def build_job_followup_questions(
     job_identifier: str | int,
     form_snapshot: Dict[str, Any],
     existing_answers: Optional[List[Dict[str, Any]]] = None,
+    user_id: Optional[int] = None,
+    account_email: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Inspect every job requirement against the applicant's structured form:
@@ -469,6 +484,21 @@ async def build_job_followup_questions(
     """
     job = await resolve_job(db, job_identifier)
     await check_job_accepting_applications(db, job)
+
+    if user_id or account_email:
+        from app.services import job_application_service
+        cooldown_info = await job_application_service.get_not_selected_cooldown_status(
+            db,
+            job.id,
+            user_id=user_id,
+            candidate_email=account_email,
+            job_title=job.job_title,
+        )
+        if cooldown_info is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=cooldown_info["message"],
+            )
 
     try:
         matching_config = await get_matching_parameters(db)
@@ -825,6 +855,21 @@ async def run_eligibility_check(
     """
     job = await resolve_job(db, job_identifier)
     await check_job_accepting_applications(db, job)
+
+    if user_id or account_email:
+        from app.services import job_application_service
+        cooldown_info = await job_application_service.get_not_selected_cooldown_status(
+            db,
+            job.id,
+            user_id=user_id,
+            candidate_email=account_email,
+            job_title=job.job_title,
+        )
+        if cooldown_info is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=cooldown_info["message"],
+            )
 
     try:
         matching_config = await get_matching_parameters(db)
@@ -1465,16 +1510,22 @@ async def recommend_jobs_for_general_application(
         prof_obj = await structured_profile_service.get_or_create_profile(db, user_id)
         serialized_profile = await structured_profile_service.serialize_profile(db, prof_obj)
 
+    from app.services import job_application_service
     max_active = await system_config_service.get_max_active_applications(db)
     cand_apps = await JobApplicationRepository.get_by_user_id(
         db, user_id, fallback_email=account_email
     )
     active_apps = [a for a in cand_apps if is_application_active(getattr(a, "status", None))]
+    cooldowns_by_job = await job_application_service.get_candidate_not_selected_cooldowns(
+        db, user_id=user_id, candidate_email=account_email
+    )
     applied_job_pks = {
         int(a.job_id)
         for a in cand_apps
-        if getattr(a, "job_id", None) is not None and not is_withdrawn_status(getattr(a, "status", None))
-    }
+        if getattr(a, "job_id", None) is not None
+        and not is_withdrawn_status(getattr(a, "status", None))
+        and not is_not_selected_status(getattr(a, "status", None))
+    } | set(cooldowns_by_job.keys())
 
     saved_ids = {str(x) for x in (serialized_profile.get("saved_job_ids") or [])}
     notify_enabled = bool(serialized_profile.get("notify_new_openings"))

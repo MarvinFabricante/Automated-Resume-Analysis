@@ -95,16 +95,27 @@ async def check_duplicate_application(
     Uses authenticated user_id first when available.
     """
     effective_user_id = user_id
+    effective_email = email or ""
     if current_user and (current_user.get("role") or "CANDIDATE").upper() == "CANDIDATE":
         effective_user_id = current_user.get("id")
+        if not effective_email:
+            effective_email = (current_user.get("sub") or current_user.get("email") or "").strip()
     existing = await job_application_service.check_duplicate(
-        db, job_id, email or "", user_id=effective_user_id
+        db, job_id, effective_email, user_id=effective_user_id
     )
+    cooldown_info = None
+    if existing is None:
+        cooldown_info = await job_application_service.get_not_selected_cooldown_status(
+            db, job_id, user_id=effective_user_id, candidate_email=effective_email
+        )
     return {
         "is_duplicate": existing is not None,
-        "existing_application_id": existing.id if existing else None,
-        "status": existing.status if existing else None,
+        "existing_application_id": existing.id if existing else (cooldown_info.get("application_id") if cooldown_info else None),
+        "status": existing.status if existing else ("NOT SELECTED" if cooldown_info else None),
         "applied_at": existing.created_at.isoformat() if existing and existing.created_at else None,
+        "reapplication_blocked": cooldown_info is not None,
+        "reapplication_cooldown": cooldown_info,
+        "message": cooldown_info.get("message") if cooldown_info else None,
     }
 
 

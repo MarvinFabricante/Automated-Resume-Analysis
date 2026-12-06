@@ -183,11 +183,19 @@ async def get_specific_job_followup_questions(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_optional_current_user),
 ):
+    uid = current_user.get("id") if current_user else None
+    account_email = (
+        (current_user.get("sub") or current_user.get("email") or "").strip()
+        if current_user
+        else None
+    )
     return await eligibility_flow_service.build_job_followup_questions(
         db,
         job_identifier=job_id,
         form_snapshot=body.form_snapshot,
         existing_answers=body.existing_answers,
+        user_id=int(uid) if uid else None,
+        account_email=account_email,
     )
 
 

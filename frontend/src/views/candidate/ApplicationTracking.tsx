@@ -638,11 +638,16 @@ const ApplicationTracking: React.FC = () => {
             {isNotSelected && (
               <div className="mt-5 p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-3">
                 <AlertCircle size={20} className="text-slate-500 shrink-0 mt-0.5" />
-                <div className="space-y-1 text-xs">
+                <div className="space-y-1.5 text-xs">
                   <p className="font-black text-slate-900 text-sm">Not selected</p>
                   <p className="text-slate-600 leading-relaxed">
                     Thank you for applying. Your feedback report remains viewable, this application no longer counts toward your 3-active-application limit, and your account stays active to apply for other open roles.
                   </p>
+                  {activeApplication?.originalData?.reapplication_cooldown?.blocked && (
+                    <p className="text-amber-900 bg-amber-50 border border-amber-200/80 rounded-xl px-3 py-2 leading-relaxed font-medium">
+                      {activeApplication.originalData.reapplication_cooldown.message}
+                    </p>
+                  )}
                 </div>
               </div>
             )}

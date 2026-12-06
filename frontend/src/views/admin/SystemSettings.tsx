@@ -98,7 +98,7 @@ const DEFAULT_THRESHOLDS: MatchingThresholds = {
 const DEFAULT_POLICY: RecruitmentPolicyState = {
   maxActiveApps: 3,
   retentionMonths: 12,
-  reapplicationCooldownDays: 0,
+  reapplicationCooldownDays: 90,
   messagingClosureDays: 30,
   allowHiredElsewhere: false,
   eligibilityThreshold: 80,
@@ -254,7 +254,7 @@ const SystemSettings: React.FC = () => {
   const [maxActiveAppsInput, setMaxActiveAppsInput] = useState<string>('3');
   const [maxActiveAppsError, setMaxActiveAppsError] = useState<string | null>(null);
   const [retentionMonths, setRetentionMonths] = useState<number>(12);
-  const [reapplicationCooldownDays, setReapplicationCooldownDays] = useState<number>(0);
+  const [reapplicationCooldownDays, setReapplicationCooldownDays] = useState<number>(90);
   const [messagingClosureDays, setMessagingClosureDays] = useState<number>(30);
   const [allowHiredElsewhere, setAllowHiredElsewhere] = useState<boolean>(false);
   const [eligibilityThreshold, setEligibilityThreshold] = useState<number>(80);
@@ -296,8 +296,8 @@ const SystemSettings: React.FC = () => {
                 : 12,
             reapplicationCooldownDays:
               res.data.reapplication_cooldown_days !== undefined
-                ? Number(res.data.reapplication_cooldown_days) || 0
-                : 0,
+                ? Number(res.data.reapplication_cooldown_days)
+                : 90,
             messagingClosureDays:
               res.data.messaging_closure_days !== undefined
                 ? Number(res.data.messaging_closure_days) || 30
@@ -1514,10 +1514,10 @@ const SystemSettings: React.FC = () => {
                                   htmlFor="reapp-cooldown-days"
                                   className="block text-sm font-semibold text-slate-900"
                                 >
-                                  Waiting Period Before Reapplying (Days)
+                                  Waiting Period Before Reapplying After Not Selected (Days)
                                 </label>
                                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                                  Number of days a candidate must wait before applying again. Set to 0 for no waiting period.
+                                  Number of days an applicant marked Not Selected must wait before reapplying to the same position. Default is 90 days (3 months). Set to 0 for no waiting period.
                                 </p>
                               </div>
                               <div className="flex flex-wrap items-center gap-2.5">
@@ -1534,7 +1534,7 @@ const SystemSettings: React.FC = () => {
                                   }
                                   className={NUMBER_INPUT_CLS}
                                 />
-                                <span className="text-xs text-slate-500">days (0 = None)</span>
+                                <span className="text-xs text-slate-500">days (90 = 3 months, 0 = None)</span>
                               </div>
                             </div>
 

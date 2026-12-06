@@ -164,6 +164,10 @@ const CandidateJobDetailsModal: React.FC<CandidateJobDetailsModalProps> = ({
     String(displayJob.status || 'ACTIVE').toUpperCase() === 'ACTIVE';
   const closingDateFormatted = formatClosingDate((displayJob as any).closing_at);
   const isClosingSoon = Boolean((displayJob as any).closing_soon) && isPositionActive;
+  const cooldown = displayJob.reapplication_cooldown?.blocked
+    ? displayJob.reapplication_cooldown
+    : null;
+  const cooldownEligibleFormatted = formatClosingDate(cooldown?.eligible_at);
 
   const hasExtraSkills = skillsArray.length > INITIAL_DRAWER_SKILLS;
   const visibleSkills = skillsExpanded
@@ -311,6 +315,18 @@ const CandidateJobDetailsModal: React.FC<CandidateJobDetailsModalProps> = ({
               >
                 {jobTitle}
               </h2>
+
+              {cooldown && (
+                <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 flex items-start gap-2.5 text-amber-950">
+                  <CalendarClock size={17} className="text-amber-700 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5 text-xs sm:text-[13px]">
+                    <p className="font-semibold text-amber-950">
+                      Cannot reapply within {cooldown.period_label || '3 months'}
+                    </p>
+                    <p className="text-amber-900 leading-relaxed">{cooldown.message}</p>
+                  </div>
+                </div>
+              )}
 
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 <span className="font-semibold text-slate-800">Mariwasa Siam Ceramics</span>
@@ -552,11 +568,15 @@ const CandidateJobDetailsModal: React.FC<CandidateJobDetailsModalProps> = ({
               Close
             </button>
             <span className="text-xs text-slate-500 hidden md:inline">
-              {isPositionActive
-                ? closingDateFormatted
-                  ? `Accepting applications until ${closingDateFormatted}`
-                  : 'Currently accepting applications'
-                : 'This role is no longer accepting applications'}
+              {!isPositionActive
+                ? 'This role is no longer accepting applications'
+                : cooldown
+                  ? cooldownEligibleFormatted
+                    ? `Eligible to reapply starting ${cooldownEligibleFormatted}`
+                    : `${cooldown.period_label || '3-month'} reapplication waiting period active`
+                  : closingDateFormatted
+                    ? `Accepting applications until ${closingDateFormatted}`
+                    : 'Currently accepting applications'}
             </span>
           </div>
 
@@ -565,18 +585,25 @@ const CandidateJobDetailsModal: React.FC<CandidateJobDetailsModalProps> = ({
             onClick={() => onApply(resolvedJobId)}
             disabled={!isPositionActive}
             className={`px-6 py-2.5 rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors ${
-              isPositionActive
-                ? 'bg-[#D10043] text-white hover:bg-[#b00038] shadow-sm cursor-pointer'
-                : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+              !isPositionActive
+                ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                : cooldown
+                  ? 'bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 cursor-pointer'
+                  : 'bg-[#D10043] text-white hover:bg-[#b00038] shadow-sm cursor-pointer'
             }`}
           >
-            {isPositionActive ? (
+            {!isPositionActive ? (
+              <span>This position is closed</span>
+            ) : cooldown ? (
+              <>
+                <Clock size={15} />
+                <span>Cannot Reapply Yet</span>
+              </>
+            ) : (
               <>
                 <span>Apply for this Position</span>
                 <ArrowRight size={15} />
               </>
-            ) : (
-              <span>This position is closed</span>
             )}
           </button>
         </footer>

@@ -205,6 +205,7 @@ class JobApplicationResponse(JobApplicationBase):
     has_other_active_applications: Optional[bool] = False
     other_applications: Optional[List[OtherApplicationSummary]] = None
     recommended_positions: Optional[List[RecommendedPositionSummary]] = None
+    reapplication_cooldown: Optional[Any] = None
 
     @computed_field
     @property

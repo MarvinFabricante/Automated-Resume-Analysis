@@ -13,6 +13,8 @@ import {
   MapPin,
 } from 'lucide-react';
 
+import { ReapplicationCooldownInfo } from '../../types';
+
 export interface JobOfferingItem {
   id: string | number;
   job_id?: string;
@@ -31,6 +33,7 @@ export interface JobOfferingItem {
   status?: string;
   closing_at?: string | null;
   closing_soon?: boolean;
+  reapplication_cooldown?: ReapplicationCooldownInfo | null;
 }
 
 interface JobOfferingCardProps<T extends JobOfferingItem> {
@@ -125,6 +128,8 @@ function JobOfferingCard<T extends JobOfferingItem>({
     job.is_active !== false && String(job.status || 'ACTIVE').toUpperCase() === 'ACTIVE';
   const closingDateFormatted = formatClosingDate(job.closing_at);
   const isClosingSoon = Boolean(job.closing_soon) && isPositionActive;
+  const cooldown = job.reapplication_cooldown?.blocked ? job.reapplication_cooldown : null;
+  const cooldownEligibleFormatted = formatClosingDate(cooldown?.eligible_at);
 
   const skills = useMemo(
     () => parseUniqueSkills(job.skills_requirements),
@@ -192,7 +197,26 @@ function JobOfferingCard<T extends JobOfferingItem>({
                 <span>Closing soon</span>
               </span>
             )}
+
+            {cooldown && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200/90">
+                <Clock size={12} className="shrink-0 text-amber-700" />
+                <span>
+                  {cooldownEligibleFormatted
+                    ? `Reapply after ${cooldownEligibleFormatted}`
+                    : `${cooldown.period_label || '3-month'} waiting period`}
+                </span>
+              </span>
+            )}
           </div>
+
+          {cooldown && (
+            <p className="text-xs text-amber-900 bg-amber-50/90 border border-amber-200/80 rounded-xl px-3 py-2 leading-relaxed">
+              Previously not selected — you cannot reapply for this position within{' '}
+              <strong>{cooldown.period_label || '3 months'}</strong>
+              {cooldownEligibleFormatted ? ` (eligible starting ${cooldownEligibleFormatted}).` : '.'}
+            </p>
+          )}
 
           {/* Role Title */}
           <div>
@@ -323,18 +347,25 @@ function JobOfferingCard<T extends JobOfferingItem>({
             }}
             disabled={!isPositionActive}
             className={`sm:flex-1 xl:flex-none px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors ${
-              isPositionActive
-                ? 'bg-[#D10043] text-white hover:bg-[#b00038] shadow-2xs cursor-pointer'
-                : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+              !isPositionActive
+                ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                : cooldown
+                  ? 'bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 cursor-pointer'
+                  : 'bg-[#D10043] text-white hover:bg-[#b00038] shadow-2xs cursor-pointer'
             }`}
           >
-            {isPositionActive ? (
+            {!isPositionActive ? (
+              <span>Position Closed</span>
+            ) : cooldown ? (
+              <>
+                <Clock size={14} />
+                <span>Cannot Reapply Yet</span>
+              </>
+            ) : (
               <>
                 <span>Apply Now</span>
                 <ArrowRight size={14} />
               </>
-            ) : (
-              <span>Position Closed</span>
             )}
           </button>
 
@@ -405,6 +436,17 @@ function JobOfferingCard<T extends JobOfferingItem>({
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200/90">
               <CalendarClock size={12} className="shrink-0" />
               <span>Closing soon</span>
+            </span>
+          )}
+
+          {cooldown && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200/90">
+              <Clock size={12} className="shrink-0 text-amber-700" />
+              <span>
+                {cooldownEligibleFormatted
+                  ? `Reapply ${cooldownEligibleFormatted}`
+                  : '3-month cooldown'}
+              </span>
             </span>
           )}
         </div>
@@ -544,6 +586,14 @@ function JobOfferingCard<T extends JobOfferingItem>({
         </div>
       )}
 
+      {cooldown && (
+        <p className="text-xs text-amber-900 bg-amber-50/90 border border-amber-200/80 rounded-xl px-3 py-2 mb-4 leading-relaxed">
+          Previously not selected — you cannot reapply for this position within{' '}
+          <strong>{cooldown.period_label || '3 months'}</strong>
+          {cooldownEligibleFormatted ? ` (eligible starting ${cooldownEligibleFormatted}).` : '.'}
+        </p>
+      )}
+
       {/* Action Footer pinned cleanly to card bottom */}
       <div className="mt-auto pt-4 border-t border-slate-200/80 grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex items-center gap-2.5">
         <button
@@ -566,18 +616,25 @@ function JobOfferingCard<T extends JobOfferingItem>({
           }}
           disabled={!isPositionActive}
           className={`sm:flex-1 py-2.5 px-3.5 rounded-xl font-semibold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
-            isPositionActive
-              ? 'bg-[#D10043] text-white hover:bg-[#b00038] shadow-2xs cursor-pointer'
-              : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+            !isPositionActive
+              ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+              : cooldown
+                ? 'bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 cursor-pointer'
+                : 'bg-[#D10043] text-white hover:bg-[#b00038] shadow-2xs cursor-pointer'
           }`}
         >
-          {isPositionActive ? (
+          {!isPositionActive ? (
+            <span>Closed</span>
+          ) : cooldown ? (
+            <>
+              <Clock size={14} className="shrink-0" />
+              <span>Cannot Reapply Yet</span>
+            </>
+          ) : (
             <>
               <span>Apply Now</span>
               <ArrowRight size={14} className="shrink-0" />
             </>
-          ) : (
-            <span>Closed</span>
           )}
         </button>
       </div>

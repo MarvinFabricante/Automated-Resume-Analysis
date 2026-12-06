@@ -438,28 +438,324 @@ async def resolve_application_notification_email(
     return getattr(application, "candidate_email", None)
 
 
+async def _get_candidate_apps_for_job(
+    db: AsyncSession,
+    db_job_id: int,
+    *,
+    user_id: Optional[int] = None,
+    candidate_email: Optional[str] = None,
+) -> list[JobApplication]:
+    """Return all applications by this candidate for `db_job_id`, ordered newest first."""
+    if not db_job_id:
+        return []
+
+    from sqlalchemy import and_, func, or_, select
+    from sqlalchemy.orm import selectinload
+    from app.models.user import User
+    from app.services.retention_service import compute_email_hash
+
+    resolved_uid = int(user_id) if user_id else None
+    norm_email = (candidate_email or "").strip().lower()
+    if not resolved_uid and norm_email:
+        if norm_email.isdigit():
+            resolved_uid = int(norm_email)
+            norm_email = ""
+        else:
+            u_res = await db.execute(select(User.id).where(func.lower(User.email) == norm_email))
+            matched_uid = u_res.scalar_one_or_none()
+            if matched_uid is not None:
+                resolved_uid = int(matched_uid)
+    elif resolved_uid and not norm_email:
+        u_res = await db.execute(select(User.email).where(User.id == resolved_uid))
+        acct_email = u_res.scalar_one_or_none()
+        if acct_email:
+            norm_email = acct_email.strip().lower()
+
+    conds = []
+    if resolved_uid is not None:
+        conds.append(JobApplication.user_id == resolved_uid)
+    if norm_email:
+        ehash = compute_email_hash(norm_email)
+        conds.append(
+            and_(
+                JobApplication.user_id.is_(None),
+                func.lower(JobApplication.candidate_email) == norm_email,
+            )
+        )
+        if ehash:
+            conds.append(
+                and_(
+                    JobApplication.user_id.is_(None),
+                    JobApplication.email_hash == ehash,
+                )
+            )
+
+    if not conds:
+        return []
+
+    res = await db.execute(
+        select(JobApplication)
+        .options(selectinload(JobApplication.job))
+        .where(JobApplication.job_id == db_job_id, or_(*conds))
+        .order_by(JobApplication.created_at.desc())
+    )
+    return list(res.scalars().all())
+
+
+def _to_naive_utc_dt(dt):
+    from datetime import datetime, timezone
+    if dt is None or not isinstance(dt, datetime):
+        return None
+    if dt.tzinfo is not None:
+        return dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
+
+
+def _format_human_date(dt) -> str:
+    return f"{dt.strftime('%b')} {dt.day}, {dt.year}"
+
+
+def _not_selected_decision_timestamp(app: JobApplication):
+    return _to_naive_utc_dt(
+        getattr(app, "resolved_at", None)
+        or getattr(app, "hr_decision_at", None)
+        or getattr(app, "updated_at", None)
+        or getattr(app, "created_at", None)
+    )
+
+
+def build_not_selected_cooldown_info(
+    app: Optional[JobApplication],
+    cooldown_days: int,
+    *,
+    job_title: Optional[str] = None,
+    now=None,
+) -> Optional[dict]:
+    """
+    Build structured reapplication cooldown metadata when `app` has canonical status
+    'Not Selected' and is still within `cooldown_days` (default 90 days = 3 months).
+    Returns None if not blocked.
+    """
+    import math
+    from datetime import datetime, timedelta
+    from app.services.status_management_service import is_not_selected_status
+
+    if app is None or not cooldown_days or int(cooldown_days) <= 0:
+        return None
+    if not is_not_selected_status(getattr(app, "status", None)):
+        return None
+
+    decision_dt = _not_selected_decision_timestamp(app)
+    if decision_dt is None:
+        return None
+
+    now_dt = _to_naive_utc_dt(now) or datetime.utcnow()
+    days_int = int(cooldown_days)
+    eligible_dt = decision_dt + timedelta(days=days_int)
+    if now_dt >= eligible_dt:
+        return None
+
+    remaining_seconds = max(1.0, (eligible_dt - now_dt).total_seconds())
+    remaining_days = max(1, math.ceil(remaining_seconds / 86400.0))
+
+    months_val = days_int // 30 if days_int >= 30 and days_int % 30 == 0 else None
+    if months_val is not None:
+        period_label = f"{months_val} month{'s' if months_val != 1 else ''}"
+    else:
+        period_label = f"{days_int} day{'s' if days_int != 1 else ''}"
+
+    loaded_job = getattr(app, "__dict__", {}).get("job")
+    resolved_title = (
+        (job_title or "").strip()
+        or (getattr(loaded_job, "job_title", None) or "").strip()
+        or (getattr(app, "job_title", None) or "").strip()
+        or None
+    )
+    role_phrase = resolved_title or "this position"
+    decided_label = _format_human_date(decision_dt)
+    eligible_label = _format_human_date(eligible_dt)
+
+    message = (
+        f"You were previously not selected for {role_phrase} on {decided_label}. "
+        f"You cannot reapply for this position within {period_label} of that decision. "
+        f"You may reapply starting {eligible_label} "
+        f"({remaining_days} day{'s' if remaining_days != 1 else ''} remaining)."
+    )
+
+    return {
+        "blocked": True,
+        "code": "REAPPLICATION_COOLDOWN",
+        "application_id": getattr(app, "id", None),
+        "job_id": getattr(app, "job_id", None),
+        "job_title": resolved_title,
+        "status": "Not Selected",
+        "cooldown_days": days_int,
+        "cooldown_months": months_val,
+        "period_label": period_label,
+        "decided_at": decision_dt.isoformat(),
+        "eligible_at": eligible_dt.isoformat(),
+        "remaining_days": remaining_days,
+        "message": message,
+    }
+
+
+async def get_not_selected_cooldown_status(
+    db: AsyncSession,
+    db_job_id: int,
+    *,
+    user_id: Optional[int] = None,
+    candidate_email: Optional[str] = None,
+    job_title: Optional[str] = None,
+) -> Optional[dict]:
+    """
+    Check whether the candidate is within the reapplication waiting period (default 3 months / 90 days)
+    following a 'Not Selected' decision for `db_job_id`. Returns structured info if blocked, else None.
+    """
+    if not db_job_id:
+        return None
+    from app.services.system_config_service import system_config_service
+    from app.services.status_management_service import is_not_selected_status
+
+    cooldown_days = await system_config_service.get_reapplication_cooldown_days(db)
+    if not cooldown_days or cooldown_days <= 0:
+        return None
+
+    apps = await _get_candidate_apps_for_job(
+        db, db_job_id, user_id=user_id, candidate_email=candidate_email
+    )
+    not_selected_apps = [a for a in apps if is_not_selected_status(getattr(a, "status", None))]
+    if not not_selected_apps:
+        return None
+
+    from datetime import datetime
+    latest_ns = max(
+        not_selected_apps,
+        key=lambda a: _not_selected_decision_timestamp(a) or datetime.min,
+    )
+    return build_not_selected_cooldown_info(latest_ns, cooldown_days, job_title=job_title)
+
+
+async def get_candidate_not_selected_cooldowns(
+    db: AsyncSession,
+    *,
+    user_id: Optional[int] = None,
+    candidate_email: Optional[str] = None,
+) -> dict[int, dict]:
+    """
+    Batch lookup returning `{job_pk: cooldown_info}` for every job where the candidate
+    was marked 'Not Selected' and is currently within the reapplication cooldown window.
+    """
+    from datetime import datetime
+    from sqlalchemy import and_, func, or_, select
+    from sqlalchemy.orm import selectinload
+    from app.models.user import User
+    from app.services.retention_service import compute_email_hash
+    from app.services.status_management_service import is_not_selected_status, is_withdrawn_status
+    from app.services.system_config_service import system_config_service
+
+    cooldown_days = await system_config_service.get_reapplication_cooldown_days(db)
+    if not cooldown_days or cooldown_days <= 0:
+        return {}
+
+    resolved_uid = int(user_id) if user_id else None
+    norm_email = (candidate_email or "").strip().lower()
+    if resolved_uid and not norm_email:
+        u_res = await db.execute(select(User.email).where(User.id == resolved_uid))
+        acct_email = u_res.scalar_one_or_none()
+        if acct_email:
+            norm_email = acct_email.strip().lower()
+    elif not resolved_uid and norm_email:
+        u_res = await db.execute(select(User.id).where(func.lower(User.email) == norm_email))
+        matched_uid = u_res.scalar_one_or_none()
+        if matched_uid is not None:
+            resolved_uid = int(matched_uid)
+
+    conds = []
+    if resolved_uid is not None:
+        conds.append(JobApplication.user_id == resolved_uid)
+    if norm_email:
+        ehash = compute_email_hash(norm_email)
+        conds.append(
+            and_(
+                JobApplication.user_id.is_(None),
+                func.lower(JobApplication.candidate_email) == norm_email,
+            )
+        )
+        if ehash:
+            conds.append(
+                and_(
+                    JobApplication.user_id.is_(None),
+                    JobApplication.email_hash == ehash,
+                )
+            )
+
+    if not conds:
+        return {}
+
+    res = await db.execute(
+        select(JobApplication)
+        .options(selectinload(JobApplication.job))
+        .where(or_(*conds))
+        .order_by(JobApplication.created_at.desc())
+    )
+    apps = list(res.scalars().all())
+    if not apps:
+        return {}
+
+    active_or_hired_jobs = {
+        int(a.job_id)
+        for a in apps
+        if getattr(a, "job_id", None) is not None
+        and not is_withdrawn_status(getattr(a, "status", None))
+        and not is_not_selected_status(getattr(a, "status", None))
+    }
+
+    latest_ns_by_job: dict[int, JobApplication] = {}
+    for a in apps:
+        jpk = getattr(a, "job_id", None)
+        if jpk is None or int(jpk) in active_or_hired_jobs:
+            continue
+        if not is_not_selected_status(getattr(a, "status", None)):
+            continue
+        prev = latest_ns_by_job.get(int(jpk))
+        if prev is None or (
+            (_not_selected_decision_timestamp(a) or datetime.min)
+            > (_not_selected_decision_timestamp(prev) or datetime.min)
+        ):
+            latest_ns_by_job[int(jpk)] = a
+
+    out: dict[int, dict] = {}
+    for jpk, ns_app in latest_ns_by_job.items():
+        info = build_not_selected_cooldown_info(ns_app, cooldown_days)
+        if info:
+            out[jpk] = info
+    return out
+
+
 async def check_duplicate(
     db: AsyncSession,
     db_job_id: int,
     candidate_email: str,
     user_id: Optional[int] = None,
 ) -> Optional[JobApplication]:
-    """Check if an applicant has an existing non-withdrawn application for a specific job (by user_id first, then email)."""
+    """
+    Check if an applicant has an existing active/blocking duplicate application for a specific job
+    (by user_id first, then email). Withdrawn and Not Selected applications do NOT count as active
+    duplicates — Not Selected is governed separately by the 3-month reapplication cooldown.
+    """
     if not db_job_id:
         return None
-    from app.services.status_management_service import is_withdrawn_status
+    from app.services.status_management_service import is_not_selected_status, is_withdrawn_status
 
-    existing = None
-    if user_id:
-        existing = await JobApplicationRepository.get_by_job_and_user_id(
-            db, db_job_id, user_id, fallback_email=candidate_email
-        )
-    elif candidate_email:
-        existing = await JobApplicationRepository.get_by_job_and_email(db, db_job_id, candidate_email)
-
-    if existing and is_withdrawn_status(getattr(existing, "status", None)):
-        return None
-    return existing
+    apps = await _get_candidate_apps_for_job(
+        db, db_job_id, user_id=user_id, candidate_email=candidate_email
+    )
+    for app in apps:
+        st = getattr(app, "status", None)
+        if is_withdrawn_status(st) or is_not_selected_status(st):
+            continue
+        return app
+    return None
 
 
 async def create_job_application(
@@ -515,18 +811,14 @@ async def create_job_application(
                     resume_ownership_service.raise_for_ownership_failure(name_check)
 
     # ── Duplicate Detection (REQ: Limit / TC-RES-016) ───────────────────────────
-    # Withdrawn applications do NOT count as active duplicates (reapplication cooldown still applies below).
-    from app.services.status_management_service import is_withdrawn_status as _is_wd_status
-    if auth_user_id:
-        existing_app = await JobApplicationRepository.get_by_job_and_user_id(
-            db, db_job_id, auth_user_id, fallback_email=account_email
-        )
-    else:
-        existing_app = await JobApplicationRepository.get_by_job_and_email(
-            db, db_job_id, application_in.candidate_email
-        )
-    if existing_app and _is_wd_status(getattr(existing_app, "status", None)):
-        existing_app = None
+    # Withdrawn and Not Selected applications do NOT count as active duplicates;
+    # Not Selected applications are instead governed by the 3-month reapplication cooldown below.
+    existing_app = await check_duplicate(
+        db,
+        db_job_id,
+        account_email or application_in.candidate_email or "",
+        user_id=auth_user_id,
+    )
     job_desc = None
     try:
         from app.repositories.job_description_repository import JobDescriptionRepository
@@ -614,28 +906,21 @@ async def create_job_application(
                 detail=f"Active application limit reached: You currently have {len(active_apps)} active applications (maximum allowed: {max_active}). You cannot submit a new application until one of your active applications is resolved or withdrawn."
             )
 
-        # Optional configurable reapplication cooldown (default 0 = none)
-        cooldown_days = await system_config_service.get_reapplication_cooldown_days(db)
-        if cooldown_days and cooldown_days > 0:
-            from datetime import datetime, timedelta
-            from sqlalchemy import select
-            ehash = compute_email_hash(account_email or application_in.candidate_email)
-            if ehash:
-                cutoff = datetime.utcnow() - timedelta(days=int(cooldown_days))
-                recent_res = await db.execute(
-                    select(JobApplication).where(
-                        JobApplication.job_id == db_job_id,
-                        JobApplication.email_hash == ehash,
-                        JobApplication.resolved_at.isnot(None),
-                        JobApplication.resolved_at >= cutoff,
-                    ).limit(1)
+        # Not Selected reapplication cooldown (default 90 days = 3 months; configurable in System Settings)
+        if not is_imported:
+            cooldown_info = await get_not_selected_cooldown_status(
+                db,
+                db_job_id,
+                user_id=auth_user_id,
+                candidate_email=account_email or application_in.candidate_email,
+                job_title=getattr(job_desc, "job_title", None) if job_desc else None,
+            )
+            if cooldown_info:
+                from fastapi import HTTPException, status
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=cooldown_info["message"],
                 )
-                if recent_res.scalar_one_or_none() is not None:
-                    from fastapi import HTTPException, status
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail=f"Reapplication cooldown active: please wait {cooldown_days} day(s) after a previous decision before reapplying to this position.",
-                    )
     except HTTPException:
         raise
     except Exception as limit_err:
@@ -1040,9 +1325,26 @@ async def get_applications_by_job(
     return _enrich_applications(applications, bulk_mode=len(applications) > 25)
 
 
+async def _attach_reapplication_cooldowns(db: AsyncSession, applications: list) -> None:
+    if not applications:
+        return
+    try:
+        from app.services.system_config_service import system_config_service
+        cooldown_days = await system_config_service.get_reapplication_cooldown_days(db)
+        if not cooldown_days or cooldown_days <= 0:
+            return
+        for app in applications:
+            info = build_not_selected_cooldown_info(app, cooldown_days)
+            if info:
+                setattr(app, "reapplication_cooldown", info)
+    except Exception as exc:
+        logger.debug(f"Could not attach reapplication cooldown metadata: {exc}")
+
+
 async def get_applications_by_email(db: AsyncSession, email: str):
     """Get all applications for a specific candidate email (or user_id)."""
     applications = await JobApplicationRepository.get_by_email(db, email)
+    await _attach_reapplication_cooldowns(db, applications)
     return _enrich_applications(applications, bulk_mode=False)
 
 
@@ -1055,6 +1357,7 @@ async def get_applications_for_user(
     applications = await JobApplicationRepository.get_by_user_id(
         db, user_id, fallback_email=fallback_email
     )
+    await _attach_reapplication_cooldowns(db, applications)
     return _enrich_applications(applications, bulk_mode=False)
 
 

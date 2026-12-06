@@ -12,8 +12,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from '@/utils/navigation';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
-import { ArrowLeft, Loader2, AlertCircle, CheckCircle2, Info } from 'lucide-react';
+import { ArrowLeft, Loader2, AlertCircle, CheckCircle2, Info, CalendarClock, Clock } from 'lucide-react';
 import { RootState } from '../../redux/store';
+import { ReapplicationCooldownInfo } from '../../types';
 import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
 import { portalPageClassName } from '@/styles/portal';
@@ -50,7 +51,29 @@ const ANSWER_LABELS: Record<string, string> = {
 const errorDetail = (err: any, fallback: string) => {
   const d = err?.response?.data?.detail;
   if (typeof d === 'string') return stripApplicantPercentages(d);
+  if (d && typeof d === 'object' && typeof d.message === 'string') {
+    return stripApplicantPercentages(d.message);
+  }
   return fallback;
+};
+
+const extractCooldownDetail = (err: any): ReapplicationCooldownInfo | null => {
+  const d = err?.response?.data?.detail;
+  if (d && typeof d === 'object' && d.code === 'REAPPLICATION_COOLDOWN' && d.blocked) {
+    return d as ReapplicationCooldownInfo;
+  }
+  return null;
+};
+
+const formatDisplayDate = (iso?: string | null): string | null => {
+  if (!iso) return null;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
 };
 
 const SubmitAnywayConfirmModal: React.FC<{
@@ -126,6 +149,7 @@ const SpecificJobApplyFlow: React.FC = () => {
 
   const [stage, setStage] = useState<Stage>('loading');
   const [blockedMessage, setBlockedMessage] = useState('');
+  const [blockedCooldown, setBlockedCooldown] = useState<ReapplicationCooldownInfo | null>(null);
   const [job, setJob] = useState<ApplicantJobSummary | null>(null);
   const [profile, setProfile] = useState<ApplicantProfileData | null>(null);
   const [keepCarriedDocuments, setKeepCarriedDocuments] = useState(false);
@@ -257,7 +281,11 @@ const SpecificJobApplyFlow: React.FC = () => {
           navigate(`/login?redirect=${encodeURIComponent(`/candidate/apply/${jobId}`)}`);
           return;
         }
-        setBlockedMessage(errorDetail(err, 'This position cannot accept your application right now.'));
+        const cd = extractCooldownDetail(err);
+        setBlockedCooldown(cd);
+        setBlockedMessage(
+          cd?.message || errorDetail(err, 'This position cannot accept your application right now.')
+        );
         setStage('blocked');
       });
     return () => {
@@ -435,28 +463,122 @@ const SpecificJobApplyFlow: React.FC = () => {
           )}
 
           {stage === 'blocked' && (
-            <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
-              <div className="flex items-start gap-2.5 text-sm text-slate-800">
-                <AlertCircle className="w-5 h-5 text-slate-500 shrink-0" />
-                <p>{blockedMessage}</p>
+            blockedCooldown ? (
+              <div
+                data-testid="reapplication-cooldown-card"
+                className="rounded-2xl border border-amber-200 bg-white shadow-2xs overflow-hidden"
+              >
+                <div className="bg-amber-50/90 border-b border-amber-200/80 px-5 py-4 flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+                    <CalendarClock className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200/80 mb-1">
+                      {blockedCooldown.period_label
+                        ? `${blockedCooldown.period_label.charAt(0).toUpperCase()}${blockedCooldown.period_label.slice(1)} Reapplication Waiting Period`
+                        : '3-Month Reapplication Waiting Period'}
+                    </span>
+                    <h2 className="text-base sm:text-lg font-semibold text-slate-900 leading-snug">
+                      You cannot reapply for{' '}
+                      {blockedCooldown.job_title ? `"${blockedCooldown.job_title}"` : 'this position'}{' '}
+                      within {blockedCooldown.period_label || '3 months'}
+                    </h2>
+                  </div>
+                </div>
+
+                <div className="p-5 sm:p-6 space-y-5">
+                  <p className="text-sm text-slate-700 leading-relaxed">
+                    {blockedCooldown.message}
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
+                      <span className="block text-[11px] font-medium text-slate-500">
+                        Previous Outcome
+                      </span>
+                      <span className="block text-sm font-semibold text-slate-900 mt-0.5">
+                        Not Selected
+                      </span>
+                      {formatDisplayDate(blockedCooldown.decided_at) && (
+                        <span className="block text-xs text-slate-500 mt-0.5">
+                          Decided on {formatDisplayDate(blockedCooldown.decided_at)}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
+                      <span className="block text-[11px] font-medium text-slate-500">
+                        Waiting Period
+                      </span>
+                      <span className="block text-sm font-semibold text-slate-900 mt-0.5">
+                        {blockedCooldown.period_label || '3 months'} ({blockedCooldown.cooldown_days} days)
+                      </span>
+                      <span className="block text-xs text-slate-500 mt-0.5">
+                        Applies to this position only
+                      </span>
+                    </div>
+
+                    <div className="rounded-xl bg-amber-50/70 border border-amber-200/80 p-3.5">
+                      <span className="flex items-center gap-1 text-[11px] font-medium text-amber-800">
+                        <Clock className="w-3.5 h-3.5 shrink-0" />
+                        <span>Eligible to Reapply On</span>
+                      </span>
+                      <span className="block text-sm font-semibold text-slate-900 mt-0.5">
+                        {formatDisplayDate(blockedCooldown.eligible_at) || 'After waiting period'}
+                      </span>
+                      <span className="block text-xs text-amber-800 font-medium mt-0.5">
+                        {blockedCooldown.remaining_days}{' '}
+                        {blockedCooldown.remaining_days === 1 ? 'day' : 'days'} remaining
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    This waiting period applies only to this specific role. Your account remains active and you are welcome to apply for other open positions at Mariwasa right away.
+                  </p>
+
+                  <div className="flex flex-wrap gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => navigate('/candidate/findjobs')}
+                      className="px-4 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-sm font-semibold transition-colors cursor-pointer"
+                    >
+                      Browse other open positions
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/candidate/applicationtracking')}
+                      className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 transition-colors cursor-pointer"
+                    >
+                      View my applications
+                    </button>
+                  </div>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => navigate('/candidate/findjobs')}
-                  className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm"
-                >
-                  See other positions
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/candidate/applicationtracking')}
-                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700"
-                >
-                  My applications
-                </button>
+            ) : (
+              <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+                <div className="flex items-start gap-2.5 text-sm text-slate-800">
+                  <AlertCircle className="w-5 h-5 text-slate-500 shrink-0" />
+                  <p>{blockedMessage}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/candidate/findjobs')}
+                    className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm cursor-pointer"
+                  >
+                    See other positions
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/candidate/applicationtracking')}
+                    className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700 cursor-pointer"
+                  >
+                    My applications
+                  </button>
+                </div>
               </div>
-            </div>
+            )
           )}
 
           {stage === 'form' && profile && (

@@ -45,7 +45,7 @@ class MatchingWeightsUpdate(BaseModel):
 class RecruitmentConfigResponse(BaseModel):
     max_active_applications: int = 3
     retention_months: int = 12
-    reapplication_cooldown_days: int = 0
+    reapplication_cooldown_days: int = 90
     messaging_closure_days: int = 30
     allow_hired_elsewhere_withdrawal: bool = False
     eligibility_threshold: float = 80.0

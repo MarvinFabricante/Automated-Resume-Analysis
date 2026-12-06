@@ -120,7 +120,7 @@ const GuestAttachReview: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!draft || draft.already_applied || !comparisonConfirmed || dismissedDraftAutofill) return;
+    if (!draft || draft.already_applied || draft.reapplication_cooldown?.blocked || !comparisonConfirmed || dismissedDraftAutofill) return;
     if (!draft.extracted_data) return;
     const analysis = analyzeExtractedResume(draftToProfile(draft), draft.extracted_data, {
       allowContactEmail: false,
@@ -540,8 +540,48 @@ const GuestAttachReview: React.FC = () => {
                 </div>
               )}
 
+              {draft.reapplication_cooldown?.blocked && !draft.already_applied && (
+                <div
+                  data-testid="guest-reapplication-cooldown-banner"
+                  className="rounded-xl border border-amber-200 bg-amber-50 p-5 space-y-3"
+                >
+                  <div className="flex items-start gap-2.5 text-sm text-amber-950">
+                    <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="font-semibold">
+                        Cannot reapply for this position within{' '}
+                        {draft.reapplication_cooldown.period_label || '3 months'}
+                      </p>
+                      <p className="text-xs sm:text-sm text-amber-900 leading-relaxed">
+                        {draft.reapplication_cooldown.message}
+                      </p>
+                      <p className="text-xs text-amber-800">
+                        Your draft details have been saved safely so you can apply for other open positions.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => navigate('/candidate/findjobs')}
+                      className="px-4 py-2 rounded-lg bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Browse other open positions
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/candidate/applicationtracking')}
+                      className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-medium cursor-pointer"
+                    >
+                      View my applications
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Field-by-field comparison when existing account has a saved profile */}
               {!draft.already_applied &&
+                !draft.reapplication_cooldown?.blocked &&
                 draft.profile_comparison?.has_existing_profile &&
                 draft.profile_comparison?.has_differences &&
                 !comparisonConfirmed && (
@@ -669,7 +709,7 @@ const GuestAttachReview: React.FC = () => {
                 )}
 
               {/* Final Review & Send Application */}
-              {!draft.already_applied && comparisonConfirmed && (
+              {!draft.already_applied && !draft.reapplication_cooldown?.blocked && comparisonConfirmed && (
                 <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
                   <div className="flex items-start justify-between gap-3">
                     <div>

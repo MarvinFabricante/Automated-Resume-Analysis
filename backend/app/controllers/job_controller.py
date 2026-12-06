@@ -170,6 +170,18 @@ async def list_jobs_handler(
             if not is_withdrawn_status(st):
                 counts_map[int(jpk)] = counts_map.get(int(jpk), 0) + 1
 
+    cooldowns_map: Dict[int, Dict[str, Any]] = {}
+    if not staff and current_user and (current_user.get("role") or "").strip().upper() == "CANDIDATE":
+        try:
+            from app.services import job_application_service
+            cooldowns_map = await job_application_service.get_candidate_not_selected_cooldowns(
+                db,
+                user_id=current_user.get("id"),
+                candidate_email=(current_user.get("sub") or current_user.get("email") or "").strip() or None,
+            )
+        except Exception as cd_err:
+            logger.debug("Could not compute candidate reapplication cooldowns for job list: %s", cd_err)
+
     payloads: List[Dict[str, Any]] = []
     for j in jobs:
         if staff:
@@ -179,7 +191,10 @@ async def list_jobs_handler(
             payloads.append(JobResponse.model_validate(j).model_dump(mode="json"))
         else:
             raw_dict = JobResponse.model_validate(j).model_dump(mode="json")
-            payloads.append(sanitize_job_dict_for_applicant(raw_dict))
+            sanitized = sanitize_job_dict_for_applicant(raw_dict)
+            if j.id in cooldowns_map:
+                sanitized["reapplication_cooldown"] = cooldowns_map[j.id]
+            payloads.append(sanitized)
     return payloads
 
 
@@ -207,7 +222,22 @@ async def get_single_job_handler(
         return JobResponse.model_validate(db_job).model_dump(mode="json")
 
     raw_dict = JobResponse.model_validate(db_job).model_dump(mode="json")
-    return sanitize_job_dict_for_applicant(raw_dict)
+    sanitized = sanitize_job_dict_for_applicant(raw_dict)
+    if current_user and (current_user.get("role") or "").strip().upper() == "CANDIDATE":
+        try:
+            from app.services import job_application_service
+            cd = await job_application_service.get_not_selected_cooldown_status(
+                db,
+                db_job.id,
+                user_id=current_user.get("id"),
+                candidate_email=(current_user.get("sub") or current_user.get("email") or "").strip() or None,
+                job_title=db_job.job_title,
+            )
+            if cd:
+                sanitized["reapplication_cooldown"] = cd
+        except Exception as cd_err:
+            logger.debug("Could not compute candidate reapplication cooldown for job detail: %s", cd_err)
+    return sanitized
 
 
 async def create_job_handler(

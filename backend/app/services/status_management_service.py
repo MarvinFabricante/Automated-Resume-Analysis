@@ -166,6 +166,10 @@ def is_withdrawn_status(status: Optional[str]) -> bool:
     return normalize_status(status) in WITHDRAWN_CANONICAL_STATUSES
 
 
+def is_not_selected_status(status: Optional[str]) -> bool:
+    return normalize_status(status) == "Not Selected"
+
+
 def is_passed_status(status: Optional[str]) -> bool:
     return normalize_status(status) in {
         "Passed initial interview",

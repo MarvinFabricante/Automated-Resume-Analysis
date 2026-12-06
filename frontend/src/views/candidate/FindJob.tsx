@@ -132,6 +132,7 @@ const FindJob: React.FC = () => {
           status: job.status,
           closing_at: job.closing_at || null,
           closing_soon: Boolean(job.closing_soon),
+          reapplication_cooldown: job.reapplication_cooldown || null,
         }));
 
         setJobs(transformedData);

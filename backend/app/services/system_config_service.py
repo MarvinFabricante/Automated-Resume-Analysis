@@ -43,7 +43,7 @@ DEFAULT_THRESHOLDS = {
 DEFAULT_RECRUITMENT_CONFIG = {
     "max_active_applications": 3,
     "retention_months": 12,
-    "reapplication_cooldown_days": 0,
+    "reapplication_cooldown_days": 90,
     "messaging_closure_days": 30,
     "allow_hired_elsewhere_withdrawal": False,
     "eligibility_threshold": 80.0,
@@ -178,8 +178,8 @@ async def get_retention_months(db: AsyncSession) -> int:
 
 
 async def get_reapplication_cooldown_days(db: AsyncSession) -> int:
-    """Reapplication cooldown in days after decision (default 0 = none)."""
-    return await _get_int_config(db, "reapplication_cooldown_days", 0, 0, 365)
+    """Reapplication cooldown in days after a Not Selected decision (default 90 = 3 months; 0 = none)."""
+    return await _get_int_config(db, "reapplication_cooldown_days", 90, 0, 365)
 
 
 async def get_messaging_closure_days(db: AsyncSession) -> int:
@@ -245,7 +245,7 @@ async def update_recruitment_config(
         await update_config(db, "retention_months", str(val), "recruitment", "Data retention window in months before anonymization", user_id)
     if updates.get("reapplication_cooldown_days") is not None:
         val = max(0, min(365, int(updates["reapplication_cooldown_days"])))
-        await update_config(db, "reapplication_cooldown_days", str(val), "recruitment", "Reapplication cooldown period in days (0 = none)", user_id)
+        await update_config(db, "reapplication_cooldown_days", str(val), "recruitment", "Reapplication cooldown period in days after Not Selected (default 90 = 3 months; 0 = none)", user_id)
     if updates.get("messaging_closure_days") is not None:
         val = max(1, min(365, int(updates["messaging_closure_days"])))
         await update_config(db, "messaging_closure_days", str(val), "recruitment", "Days after resolution before application messaging closes", user_id)

@@ -35,6 +35,22 @@ export const DEFAULT_JOB_SCORING_WEIGHTS: JobScoringWeights = {
   completeness_weight: 0.05,
 };
 
+export interface ReapplicationCooldownInfo {
+  blocked: boolean;
+  code: string;
+  application_id?: number | null;
+  job_id?: number | null;
+  job_title?: string | null;
+  status?: string;
+  cooldown_days: number;
+  cooldown_months?: number | null;
+  period_label?: string;
+  decided_at?: string | null;
+  eligible_at?: string | null;
+  remaining_days: number;
+  message: string;
+}
+
 export interface Job {
   id: number | string;
   job_id?: string;
@@ -77,6 +93,7 @@ export interface Job {
   required_documents?: string[] | null;
   require_resume_upload?: boolean;
   job_has_assessment?: boolean;
+  reapplication_cooldown?: ReapplicationCooldownInfo | null;
   final_score_weights?: {
     job_match: number;
     assessment: number;
