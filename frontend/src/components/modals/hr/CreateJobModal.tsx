@@ -913,7 +913,7 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSucc
                   <div className="p-4 rounded-xl border border-slate-200/90 bg-slate-50/70 flex items-center justify-between gap-4">
                     <div>
                       <p className="text-xs font-semibold text-slate-900">
-                        Require resume / CV upload
+                        Require resume/CV upload
                       </p>
                       <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
                         Applicants must upload a valid resume or CV before moving past Step 1 or submitting.

@@ -416,7 +416,7 @@ const ViewJobDetailsModal: React.FC<ViewJobDetailsModalProps> = ({
                         : 'bg-white text-slate-600 border-slate-200'
                     }`}
                   >
-                    {displayJob.require_resume_upload ? 'Required' : 'Optional'}
+                    {displayJob.require_resume_upload ? 'Required' : 'Not required'}
                   </span>
                 </p>
               </div>

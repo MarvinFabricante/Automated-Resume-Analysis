@@ -171,9 +171,26 @@ test('no optional wording remains on resume upload UI and no Gemini labels appea
     'utf8'
   );
 
+  const viewJobSrc = fs.readFileSync(
+    path.resolve(__dirname, '../src/components/modals/hr/ViewJobDetailsModal.tsx'),
+    'utf8'
+  );
+
   assert.equal(/upload resume \(optional\)/i.test(wizardSrc), false);
   assert.equal(/uploading a resume is optional/i.test(reminderSrc), false);
   assert.equal(/uploading a resume is optional/i.test(tipsSrc), false);
   assert.equal(/upload a resume optionally/i.test(profileFormSrc), false);
   assert.equal(/gemini/i.test(modalSrc), false);
+
+  // HR job summary uses "Not required" (never "Optional") next to Resume/CV upload
+  assert.ok(viewJobSrc.includes("'Required' : 'Not required'"));
+  // Applicant upload uses exact non-required helper text and conditional * Required legend
+  assert.ok(wizardSrc.includes('Upload your resume to help fill in this form'));
+  assert.ok(wizardSrc.includes('{requireResumeUpload && ('));
+  // AutofillConfirmModal uses exact brief prompt, button copy, Escape -> onDecline, and stable picker state
+  assert.ok(modalSrc.includes('We found information in your resume that we can use to fill in parts of this form.'));
+  assert.ok(modalSrc.includes('Fill in my form'));
+  assert.ok(modalSrc.includes('Choose what to fill'));
+  assert.ok(modalSrc.includes("Don&apos;t fill in"));
+  assert.ok(modalSrc.includes('wasOpenRef'));
 });

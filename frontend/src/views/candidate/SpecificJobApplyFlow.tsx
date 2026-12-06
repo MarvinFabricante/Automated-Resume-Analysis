@@ -189,16 +189,16 @@ const SpecificJobApplyFlow: React.FC = () => {
         setJob(loadedJob);
         setProfile(loadedProfile);
 
-        const requestedStage =
-          typeof window !== 'undefined'
-            ? new URLSearchParams(window.location.search).get('stage')
-            : null;
+        const searchParams =
+          typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+        const requestedStage = searchParams ? searchParams.get('stage') : null;
+        const fromDraft = searchParams?.get('from') === 'draft';
         const hasPopulatedForm = Boolean(
           loadedProfile?.personal_info?.full_name?.trim() &&
             (loadedProfile?.personal_info?.contact_email?.trim() || loadedProfile?.account_email?.trim())
         );
 
-        if (requestedStage === 'followups') {
+        if (requestedStage === 'followups' || fromDraft) {
           setKeepCarriedDocuments(hasAttachedResume(loadedProfile));
         }
 

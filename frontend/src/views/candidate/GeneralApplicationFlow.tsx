@@ -304,6 +304,18 @@ const GeneralApplicationFlow: React.FC = () => {
               submittingFinal={findingJobs}
               startWithEmptyDocuments={true}
               applicationSessionKey="general_application"
+              onPendingExtractedChange={(extracted) => {
+                if (typeof sessionStorage === 'undefined') return;
+                try {
+                  if (extracted) {
+                    sessionStorage.setItem('mariwasa_pending_general_extracted', JSON.stringify(extracted));
+                  } else {
+                    sessionStorage.removeItem('mariwasa_pending_general_extracted');
+                  }
+                } catch {
+                  // ignore storage errors
+                }
+              }}
               onProfileChange={(next) => setProfile(next)}
               onComplete={handleWizardComplete}
             />
