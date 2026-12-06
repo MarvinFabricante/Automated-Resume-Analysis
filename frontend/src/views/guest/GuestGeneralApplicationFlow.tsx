@@ -44,6 +44,7 @@ const GuestGeneralApplicationFlow: React.FC = () => {
   const [discarding, setDiscarding] = useState(false);
 
   const [recommendations, setRecommendations] = useState<RecommendedJobCardItem[]>([]);
+  const [hasFetchedRecommendations, setHasFetchedRecommendations] = useState(false);
   const [emptyMessage, setEmptyMessage] = useState<string>(NO_SUITABLE_JOBS_MESSAGE);
   const [detailsJob, setDetailsJob] = useState<ApplicantJobSummary | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
@@ -148,6 +149,7 @@ const GuestGeneralApplicationFlow: React.FC = () => {
     try {
       const res = await guestFlowService.getRecommendations(buildFormSnapshot(targetProfile), tok);
       setRecommendations(res.data.recommendations || []);
+      setHasFetchedRecommendations(true);
       setEmptyMessage(
         res.data.empty_message ? stripApplicantPercentages(res.data.empty_message) : NO_SUITABLE_JOBS_MESSAGE
       );
@@ -273,7 +275,10 @@ const GuestGeneralApplicationFlow: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => setStage('form')}
+                onClick={() => {
+                  setHasFetchedRecommendations(false);
+                  setStage('form');
+                }}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
               >
                 <Edit3 className="w-3.5 h-3.5 shrink-0" />
@@ -281,7 +286,7 @@ const GuestGeneralApplicationFlow: React.FC = () => {
               </button>
             </div>
 
-            {config?.turnstile_enabled && recommendations.length === 0 && (
+            {config?.turnstile_enabled && !hasFetchedRecommendations && (
               <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3.5 shadow-2xs">
                 <p className="text-xs sm:text-sm font-semibold text-slate-800 leading-relaxed">
                   Complete the verification check below to generate your personalized job suggestions:
@@ -311,7 +316,7 @@ const GuestGeneralApplicationFlow: React.FC = () => {
                 <Loader2 className="w-4 h-4 animate-spin text-[#D10043]" />
                 <span>Finding open roles that best fit your background</span>
               </div>
-            ) : recommendations.length === 0 && !config?.turnstile_enabled ? (
+            ) : recommendations.length === 0 && (hasFetchedRecommendations || !config?.turnstile_enabled) ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4 shadow-2xs">
                 <div className="flex items-start gap-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
                   <Info className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />

@@ -245,10 +245,19 @@ const Register: React.FC = () => {
 
       if (response.status === 200 || response.status === 201) {
         let signedIn = false;
+        let detectedGuestSession = false;
         try {
           justRegisteredRef.current = true;
           const loginRes = await authService.login(payload.email, payload.password);
-          const { access_token, role: verifiedRole, fullname, user_id, profile_image_url } = loginRes.data;
+          const {
+            access_token,
+            role: verifiedRole,
+            fullname,
+            user_id,
+            profile_image_url,
+            has_guest_session,
+          } = loginRes.data;
+          detectedGuestSession = Boolean(has_guest_session);
           dispatch(apiSlice.util.resetApiState());
           dispatch(setCredentials({
             user: payload.email,
@@ -268,6 +277,14 @@ const Register: React.FC = () => {
           }
           broadcastAuthLogin(user_id, payload.email, verifiedRole);
           signedIn = true;
+          if (detectedGuestSession && !pendingRedirect) {
+            setPendingRedirect('/candidate/guest-attach');
+            try {
+              sessionStorage.setItem('post_auth_redirect', '/candidate/guest-attach');
+            } catch {
+              // ignore
+            }
+          }
         } catch {
           justRegisteredRef.current = false;
         }
@@ -276,8 +293,8 @@ const Register: React.FC = () => {
           isOpen: true,
           type: 'success',
           title: 'Account Created!',
-          message: signedIn && pendingRedirect
-            ? 'Your Candidate account has been created! Click continue to proceed to your selected job application.'
+          message: signedIn && (pendingRedirect || detectedGuestSession)
+            ? 'Your Candidate account has been created! Click continue to review your saved application details.'
             : 'Your Candidate account has been registered successfully.'
         });
       }

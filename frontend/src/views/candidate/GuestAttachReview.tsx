@@ -252,6 +252,16 @@ const GuestAttachReview: React.FC = () => {
         nextChoices[f.key] = f.default_choice;
         if (f.kind === 'scalar') {
           nextEdits[f.key] = String(f.guest_value || f.saved_value || '');
+        } else if (f.key === 'skills') {
+          const sourceSkills = Array.isArray(f.guest_value) && f.guest_value.length > 0
+            ? f.guest_value
+            : Array.isArray(f.saved_value)
+              ? f.saved_value
+              : [];
+          nextEdits[f.key] = sourceSkills
+            .map((s: any) => (typeof s === 'string' ? s : s?.name))
+            .filter(Boolean)
+            .join(', ');
         }
       }
     });
@@ -310,6 +320,31 @@ const GuestAttachReview: React.FC = () => {
           resolvedVal = f.saved_value;
         } else if (choice === 'edit' && f.kind === 'scalar') {
           resolvedVal = editedScalars[f.key] ?? f.guest_value ?? '';
+        } else if (choice === 'edit' && f.key === 'skills') {
+          const existingPool = [
+            ...(Array.isArray(f.guest_value) ? f.guest_value : []),
+            ...(Array.isArray(f.saved_value) ? f.saved_value : []),
+          ];
+          const existingByName = new Map<string, any>();
+          existingPool.forEach((item: any) => {
+            const nm = typeof item === 'string' ? item : item?.name;
+            if (nm && !existingByName.has(nm.trim().toLowerCase())) {
+              existingByName.set(nm.trim().toLowerCase(), typeof item === 'string' ? { name: item, proficiency: 'Intermediate', years: null } : item);
+            }
+          });
+          const rawNames = (editedScalars[f.key] ?? '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          const seen = new Set<string>();
+          resolvedVal = rawNames
+            .filter((nm) => {
+              const key = nm.toLowerCase();
+              if (seen.has(key)) return false;
+              seen.add(key);
+              return true;
+            })
+            .map((nm) => existingByName.get(nm.toLowerCase()) || { name: nm, proficiency: 'Intermediate', years: null });
         }
 
         if (f.key.startsWith('personal.')) {
@@ -550,7 +585,7 @@ const GuestAttachReview: React.FC = () => {
                                   >
                                     Use new
                                   </button>
-                                  {f.kind === 'scalar' && (
+                                  {(f.kind === 'scalar' || f.key === 'skills') && (
                                     <button
                                       type="button"
                                       onClick={() => setChoices((prev) => ({ ...prev, [f.key]: 'edit' }))}
@@ -582,15 +617,27 @@ const GuestAttachReview: React.FC = () => {
                                 </div>
                               </div>
 
-                              {choice === 'edit' && f.kind === 'scalar' && (
-                                <input
-                                  type="text"
-                                  value={editedScalars[f.key] ?? ''}
-                                  onChange={(e) =>
-                                    setEditedScalars((prev) => ({ ...prev, [f.key]: e.target.value }))
-                                  }
-                                  className="w-full rounded-lg border border-blue-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                />
+                              {choice === 'edit' && (f.kind === 'scalar' || f.key === 'skills') && (
+                                <div className="space-y-1">
+                                  <input
+                                    type="text"
+                                    value={editedScalars[f.key] ?? ''}
+                                    onChange={(e) =>
+                                      setEditedScalars((prev) => ({ ...prev, [f.key]: e.target.value }))
+                                    }
+                                    placeholder={
+                                      f.key === 'skills'
+                                        ? 'Comma-separated skills, e.g. AutoCAD, Quality Assurance, Welding'
+                                        : `Enter ${f.label.toLowerCase()}`
+                                    }
+                                    className="w-full rounded-lg border border-blue-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200"
+                                  />
+                                  {f.key === 'skills' && (
+                                    <p className="text-[11px] text-slate-500">
+                                      Separate skills with commas. Existing skill details are preserved automatically.
+                                    </p>
+                                  )}
+                                </div>
                               )}
                             </div>
                           );

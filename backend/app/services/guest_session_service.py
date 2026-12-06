@@ -344,6 +344,15 @@ def cleanup_expired_guest_artifacts(ttl_hours: int = 24) -> Dict[str, int]:
     now = time.time()
     ttl_sec = max(60, int(ttl_hours) * 3600)
 
+    sync_redis = None
+    try:
+        from app.utils.redis_client import get_sync_redis
+        cand_r = get_sync_redis()
+        cand_r.ping()
+        sync_redis = cand_r
+    except Exception:
+        sync_redis = None
+
     if os.path.isdir(GUEST_TMP_UPLOAD_DIR):
         for fname in os.listdir(GUEST_TMP_UPLOAD_DIR):
             fpath = os.path.join(GUEST_TMP_UPLOAD_DIR, fname)
@@ -356,8 +365,15 @@ def cleanup_expired_guest_artifacts(ttl_hours: int = 24) -> Dict[str, int]:
                     with open(sidecar, "r", encoding="utf-8") as fh:
                         meta = json.load(fh)
                     exp_ts = float(meta.get("expires_at") or 0)
+                    file_sid = str(meta.get("sid") or "").strip()
                     if exp_ts <= now:
                         is_expired = True
+                    elif sync_redis is not None and file_sid:
+                        try:
+                            if not sync_redis.exists(_session_key(file_sid)) and file_sid not in _MEM_SESSIONS:
+                                is_expired = True
+                        except Exception:
+                            pass
                 except Exception:
                     is_expired = True
             else:

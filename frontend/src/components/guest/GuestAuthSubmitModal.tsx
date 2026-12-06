@@ -58,11 +58,45 @@ const GuestAuthSubmitModal: React.FC<GuestAuthSubmitModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    const prevFocused = document.activeElement as HTMLElement | null;
+    const focusTimer = window.setTimeout(() => {
+      const container = dialogRef.current;
+      if (!container) return;
+      const first = container.querySelector<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      first?.focus();
+    }, 0);
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) onClose();
+      if (e.key === 'Escape' && !busy) {
+        onClose();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKey);
+      prevFocused?.focus?.();
+    };
   }, [open, busy, onClose]);
 
   if (!open) return null;
@@ -100,9 +134,11 @@ const GuestAuthSubmitModal: React.FC<GuestAuthSubmitModalProps> = ({
       // ignore
     }
     const clientOrigin = window.location.origin;
+    const hintEmail = (signupEmail || loginEmail || defaultEmail || '').trim().toLowerCase();
+    const hintParam = hintEmail && hintEmail.includes('@') ? `&login_hint=${encodeURIComponent(hintEmail)}` : '';
     window.location.href = `${API_BASE_URL}/auth/google/candidate-register?origin=${encodeURIComponent(
       clientOrigin
-    )}&return_to=${encodeURIComponent('/candidate/guest-attach')}`;
+    )}&return_to=${encodeURIComponent('/candidate/guest-attach')}${hintParam}`;
   };
 
   const handleRequestOtp = async (e: React.FormEvent) => {

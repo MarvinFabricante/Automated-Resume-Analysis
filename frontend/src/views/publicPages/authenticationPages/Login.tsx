@@ -311,6 +311,7 @@ const Login: React.FC = () => {
         fullname,
         user_id,
         profile_image_url,
+        has_guest_session,
       } = response.data;
 
       // Invalidate old query cache so new user gets fresh state
@@ -348,7 +349,7 @@ const Login: React.FC = () => {
         userName: fullname || null,
         userEmail: normalizedEmail,
       });
-      handleRedirect(verifiedRole);
+      handleRedirect(verifiedRole, Boolean(has_guest_session));
 
     } catch (err: any) {
       setAuthTransition(null);
@@ -377,7 +378,7 @@ const Login: React.FC = () => {
     }
   };
 
-  const handleRedirect = (roleToUse?: string) => {
+  const handleRedirect = (roleToUse?: string, hasGuestSession = false) => {
     const targetRole = roleToUse || verifiedUserRole || localStorage.getItem('role') || '';
     const norm = targetRole.toUpperCase();
     if (norm === 'ADMIN') {
@@ -396,7 +397,7 @@ const Login: React.FC = () => {
         getSafeCandidateRedirect(redirectParam) ||
         pendingRedirect ||
         getSafeCandidateRedirect(typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('post_auth_redirect') : '') ||
-        '/candidate/dashboard';
+        (hasGuestSession ? '/candidate/guest-attach' : '/candidate/dashboard');
       if (typeof sessionStorage !== 'undefined') {
         sessionStorage.removeItem('post_auth_redirect');
       }

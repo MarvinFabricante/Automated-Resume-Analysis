@@ -105,6 +105,7 @@ class GuestRecommendationsRequest(BaseModel):
 class GuestFollowupQuestionsRequest(BaseModel):
     form_snapshot: Dict[str, Any]
     existing_answers: Optional[List[Dict[str, Any]]] = None
+    turnstile_token: Optional[str] = None
 
 
 class GuestEligibilityCheckRequest(BaseModel):
@@ -381,6 +382,8 @@ async def get_guest_job_followups(
     db: AsyncSession = Depends(get_db),
 ):
     sid, session, ttl_hours = await _require_active_guest_session(request, db)
+    remote_ip = request.client.host if request.client else None
+    await verify_turnstile_token(body.turnstile_token, remote_ip=remote_ip)
     await guest_session_service.enforce_guest_session_rate_limit(sid, "followups", limit=30, window_seconds=3600)
 
     res = await eligibility_flow_service.build_job_followup_questions(
