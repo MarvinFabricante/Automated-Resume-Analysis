@@ -134,7 +134,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
       <div className={styles.emptyState} role="status">
         <Users size={32} />
         <h1>Choose candidates to compare</h1>
-        <p>Select two or three candidates from the directory to run a Gemini AI comparison.</p>
+        <p>Select two or three candidates from the directory to start a side-by-side comparison.</p>
         <button type="button" onClick={onBackToSelection}>
           Back to Candidate Selection
         </button>
@@ -153,7 +153,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
     winner.preferredJob ||
     'Target Position';
 
-  const isGeminiPowered = Boolean(aiComparison?.ai_powered);
+  const isEnhancedAnalysis = Boolean(aiComparison?.ai_powered);
 
   const recommendedCandidate =
     (aiComparison?.recommended_application_id
@@ -325,7 +325,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
                 <HelpTooltip text="All selected candidates are scored and compared strictly against the requirements of this job offer." />
               </label>
               <p className="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
-                Select another job offer to re-run the Gemini AI comparison against that role.
+                Select another job offer to re-evaluate the selected candidates against that role.
               </p>
             </div>
           </div>
@@ -423,10 +423,10 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
           <div className="flex items-start gap-3 min-w-0">
             <AlertTriangle className="w-5 h-5 text-[#D10043] shrink-0 mt-0.5" />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-rose-950">Could not refresh AI comparison</p>
+              <p className="text-sm font-semibold text-rose-950">Could not refresh comparison</p>
               <p className="text-xs sm:text-sm text-rose-800 mt-0.5">
                 {(serverCompareError as any)?.data?.detail ||
-                  'Showing local fallback scores. Try running the Gemini AI comparison again.'}
+                  'Showing baseline scores. Try running the comparison again.'}
               </p>
             </div>
           </div>
@@ -436,14 +436,14 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#D10043] hover:bg-[#B90038] text-white text-xs font-semibold cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>Retry AI Analysis</span>
+            <span>Retry Comparison</span>
           </button>
         </div>
       )}
 
-      {/* Unified Executive Gemini AI Hiring Verdict Card */}
+      {/* Unified Executive Hiring Verdict Card */}
       <section
-        aria-label="Gemini AI hiring verdict"
+        aria-label="Hiring comparison verdict"
         className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden"
       >
         <div className="h-1 bg-gradient-to-r from-[#D10043] via-rose-500 to-indigo-600" />
@@ -457,20 +457,20 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-semibold text-slate-900">
-                  {isGeminiPowered ? 'Gemini AI Hiring Verdict' : 'Automated Hiring Verdict'}
+                  Hiring Recommendation Summary
                 </h2>
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                    isGeminiPowered
+                    isEnhancedAnalysis
                       ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
                       : 'bg-slate-100 text-slate-700 border-slate-200'
                   }`}
                 >
-                  {isGeminiPowered ? 'Powered by Gemini AI' : 'ATS Structured Review'}
+                  {isEnhancedAnalysis ? 'Role Fit Analysis' : 'Structured Review'}
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Plain-English hiring summary based on candidate resumes and job requirements
+                Clear hiring summary based on candidate resumes and job requirements
               </p>
             </div>
           </div>
@@ -891,7 +891,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
                     </div>
                   </div>
 
-                  {/* 3. Gemini AI Review */}
+                  {/* 3. Candidate Evaluation Review */}
                   {(candidate.key_differentiator ||
                     candidate.ai_reasoning ||
                     candidate.onboarding_note ||
@@ -900,7 +900,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
                       <div className="flex items-center gap-1.5">
                         <Sparkles className="w-4 h-4 text-[#D10043]" />
                         <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                          Gemini AI Assessment
+                          Candidate Evaluation
                         </h4>
                       </div>
 
@@ -1357,10 +1357,10 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
                   ))}
                 </tr>
 
-                {/* Gemini Reasoning */}
+                {/* Ranking Explanation */}
                 <tr>
                   <td className="sticky left-0 z-10 p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
-                    Gemini AI Ranking Reason
+                    Ranking Explanation
                   </td>
                   {selectedCandidatesData.map((c) => (
                     <td key={c.id} className="p-4 text-xs sm:text-sm text-slate-700 leading-relaxed">

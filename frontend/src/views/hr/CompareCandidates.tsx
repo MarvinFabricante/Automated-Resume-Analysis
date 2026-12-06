@@ -440,7 +440,7 @@ const CompareCandidates: React.FC = () => {
   const effectiveRefJobId = selectedRefJobId || selectedJobId || '';
   const currentRequestKey = `${activeIdsKey}::${effectiveRefJobId}::${compareTriggerNonce}`;
 
-  // Trigger server-side Gemini AI + ATS comparison with smooth animated loading stage
+  // Trigger server-side candidate comparison with smooth animated loading stage
   useEffect(() => {
     if (
       !isComparing ||
@@ -904,7 +904,7 @@ const CompareCandidates: React.FC = () => {
         ? [['Recommended Candidate', esc(serverComparison.ai_comparison.recommended_candidate)]]
         : []),
       ...(serverComparison?.ai_comparison?.overall_summary
-        ? [['Gemini AI Summary', esc(serverComparison.ai_comparison.overall_summary)]]
+        ? [['Comparison Executive Summary', esc(serverComparison.ai_comparison.overall_summary)]]
         : []),
       ...(serverComparison?.ai_comparison?.decision_rationale
         ? [['Why Recommended Leads', esc(serverComparison.ai_comparison.decision_rationale)]]
@@ -949,7 +949,7 @@ const CompareCandidates: React.FC = () => {
         'What Sets Candidate Apart',
         ...selectedCandidatesData.map((c) => esc(c.key_differentiator || '')),
       ],
-      ['Gemini AI Reasoning', ...selectedCandidatesData.map((c) => esc(c.ai_reasoning || ''))],
+      ['Ranking Reasoning', ...selectedCandidatesData.map((c) => esc(c.ai_reasoning || ''))],
       ['Onboarding Outlook', ...selectedCandidatesData.map((c) => esc(c.onboarding_note || ''))],
       [
         'Key Strengths',
@@ -1116,13 +1116,13 @@ const CompareCandidates: React.FC = () => {
           <p className={styles.eyebrow}>Mariwasa Talent Acquisition</p>
           <h1>Compare Candidates</h1>
           <p className={styles.intro}>
-            Select two or three candidates to run a detailed Gemini AI comparison in plain English
+            Select two or three candidates to run a detailed side-by-side suitability comparison
             against your target job offer.
           </p>
         </div>
         <span className={styles.workspaceBadge}>
           <Sparkles size={16} />
-          <span>Gemini AI Comparison</span>
+          <span>Talent Comparison</span>
         </span>
       </header>
 
@@ -1144,11 +1144,11 @@ const CompareCandidates: React.FC = () => {
                 {selectedCandidateIds.length < 2
                   ? `Select ${2 - selectedCandidateIds.length} more ${
                       selectedCandidateIds.length === 1 ? 'candidate' : 'candidates'
-                    } to run your Gemini AI comparison.`
+                    } to start comparing candidates.`
                   : selectedCandidateIds.length >= MAX_COMPARE_CANDIDATES
                     ? `Maximum of ${MAX_COMPARE_CANDIDATES} candidates selected${
                         selectedJob ? ` for ${selectedJob.title || selectedJob.job_title}` : ''
-                      }. Ready to run Gemini AI comparison.`
+                      }. Ready to compare candidates.`
                     : `Ready to compare ${selectedCandidateIds.length} candidates${
                         selectedJob ? ` for ${selectedJob.title || selectedJob.job_title}` : ''
                       }. You can add 1 more candidate if needed.`}
@@ -1209,7 +1209,7 @@ const CompareCandidates: React.FC = () => {
           >
             <Scale size={17} />
             <span>
-              Run AI Comparison ({selectedCandidateIds.length}/{MAX_COMPARE_CANDIDATES})
+              Compare Candidates ({selectedCandidateIds.length}/{MAX_COMPARE_CANDIDATES})
             </span>
           </button>
         </div>
@@ -1953,7 +1953,7 @@ const CompareCandidates: React.FC = () => {
             </span>
             <div>
               <p className="text-xs font-semibold text-white">Candidates Ready</p>
-              <p className="text-xs text-slate-300 mt-0.5">Run Gemini AI comparison now</p>
+              <p className="text-xs text-slate-300 mt-0.5">Compare candidates side by side</p>
             </div>
           </div>
           <button

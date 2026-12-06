@@ -25,8 +25,8 @@ const ANALYSIS_STEPS = [
     detail: 'Checking required skills, years of experience, degree alignment, and credentials',
   },
   {
-    title: 'Running Gemini AI head-to-head review',
-    detail: 'Comparing strengths, gaps, and day-one readiness in clear everyday English',
+    title: 'Evaluating head-to-head role fit',
+    detail: 'Comparing strengths, gaps, and day-one readiness across every category',
   },
   {
     title: 'Preparing your comparison report',
@@ -105,7 +105,7 @@ const CompareAnalysisLoader: React.FC<CompareAnalysisLoaderProps> = ({
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#D10043]" />
                 </span>
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Gemini AI Comparison in Progress</span>
+                <span>Candidate Comparison in Progress</span>
               </div>
 
               <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">
@@ -113,8 +113,8 @@ const CompareAnalysisLoader: React.FC<CompareAnalysisLoaderProps> = ({
               </h1>
               <p className="mt-2 text-sm text-slate-600 max-w-2xl leading-relaxed">
                 {targetJobTitle
-                  ? `Running a detailed side-by-side Gemini AI review of ${candidates.length} candidates for ${targetJobTitle}.`
-                  : `Running a detailed side-by-side Gemini AI review of ${candidates.length} candidates against the target job requirements.`}
+                  ? `Running a detailed side-by-side evaluation of ${candidates.length} candidates for ${targetJobTitle}.`
+                  : `Running a detailed side-by-side evaluation of ${candidates.length} candidates against the target job requirements.`}
               </p>
             </div>
 
