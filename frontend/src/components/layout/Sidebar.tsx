@@ -42,6 +42,7 @@ import {
 } from '../../utils/notificationUtils';
 import { NotificationItem } from '../../types';
 import UniversalSearch from '../common/UniversalSearch';
+import SignOutConfirmModal from '../common/SignOutConfirmModal';
 import NotificationDetailModal from '../modals/shared/NotificationDetailModal';
 import { buildCleanTextPreview } from '../../utils/textPreview';
 import styles from './Sidebar.module.css';
@@ -71,6 +72,8 @@ const Sidebar: React.FC = () => {
   );
 
   const [isMobileNotifsOpen, setIsMobileNotifsOpen] = useState(false);
+  const [isSignOutConfirmOpen, setIsSignOutConfirmOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const [selectedNotif, setSelectedNotif] = useState<NotificationItem | null>(null);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
 
@@ -152,9 +155,17 @@ const Sidebar: React.FC = () => {
   );
 
   const handleLogout = () => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      dispatch(closeSidebar());
+    }
+    setIsSignOutConfirmOpen(true);
+  };
+
+  const handleConfirmLogout = async () => {
+    setIsSigningOut(true);
     dispatch(apiSlice.util.resetApiState());
     dispatch(logoutAction());
-    performUserLogout();
+    await performUserLogout();
   };
 
   const workspaceTitle = isHR
@@ -657,6 +668,14 @@ const Sidebar: React.FC = () => {
           navigate(path);
           if (window.innerWidth < 768) dispatch(closeSidebar());
         }}
+      />
+      <SignOutConfirmModal
+        open={isSignOutConfirmOpen}
+        onCancel={() => setIsSignOutConfirmOpen(false)}
+        onConfirm={handleConfirmLogout}
+        signingOut={isSigningOut}
+        userEmail={userEmail}
+        userRole={userRole}
       />
     </>
   );

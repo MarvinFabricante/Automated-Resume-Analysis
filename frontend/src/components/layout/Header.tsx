@@ -39,6 +39,7 @@ import { apiSlice } from '../../redux/api/apiSlice';
 import { emitRealtimeUpdate, getTagsForRealtimeEvent, subscribeAtsUpdates } from '../../utils/realtimeSync';
 import { clearAllAuthSessions, performUserLogout } from '../../utils/token';
 import UniversalSearch from '../common/UniversalSearch';
+import SignOutConfirmModal from '../common/SignOutConfirmModal';
 import { buildCleanTextPreview } from '../../utils/textPreview';
 
 const BRAND_RED = "#D60041";
@@ -55,6 +56,8 @@ const Header: React.FC = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobileNotifsOpen, setIsMobileNotifsOpen] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
+  const [isSignOutConfirmOpen, setIsSignOutConfirmOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const [selectedMobileNotif, setSelectedMobileNotif] = useState<NotificationItem | null>(null);
   const [notifReturnTarget, setNotifReturnTarget] = useState<'dropdown' | 'mobile' | null>(null);
   const [mobileExpandedIds, setMobileExpandedIds] = useState<Record<string | number, boolean>>({});
@@ -411,9 +414,16 @@ const Header: React.FC = () => {
   const hasSidebar = !isGuest && !isPublicSitePage && !isApplicationPage;
 
   const handleLogout = () => {
+    setIsProfileOpen(false);
+    setIsMobileMenuOpen(false);
+    setIsSignOutConfirmOpen(true);
+  };
+
+  const handleConfirmLogout = async () => {
+    setIsSigningOut(true);
     dispatch(apiSlice.util.resetApiState());
     dispatch(logoutAction());
-    void performUserLogout();
+    await performUserLogout();
   };
 
   // Close menus on route navigation
@@ -1352,6 +1362,14 @@ const Header: React.FC = () => {
           setSelectedMobileNotif(null);
           navigate(path);
         }}
+      />
+      <SignOutConfirmModal
+        open={isSignOutConfirmOpen}
+        onCancel={() => setIsSignOutConfirmOpen(false)}
+        onConfirm={handleConfirmLogout}
+        signingOut={isSigningOut}
+        userEmail={userEmail}
+        userRole={userRole}
       />
     </>
   );
