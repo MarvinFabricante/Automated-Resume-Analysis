@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Upload,
@@ -25,6 +26,7 @@ import {
   Search,
   ChevronDown
 } from 'lucide-react';
+import { useDrawerScrollLock, useDrawerTransition } from '../../../hooks/useDrawerScrollLock';
 import { useUploadPhysicalResumeMutation, useGetJobsQuery, useLazyCheckImportDuplicateQuery } from '../../../redux/api/apiSlice';
 import { API_BASE_URL } from '../../../services/api';
 import HelpTooltip from '../../common/HelpTooltip';
@@ -102,11 +104,20 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
 
-  if (!isOpen) return null;
+  // Step 3: Searchable job combobox state (declared unconditionally before any early return)
+  const [jobSearchQuery, setJobSearchQuery] = useState<string>('');
+  const [isJobDropdownOpen, setIsJobDropdownOpen] = useState<boolean>(false);
+  const jobDropdownRef = useRef<HTMLDivElement>(null);
 
-  const handleReset = () => {
+  // Drawer transition & scroll lock
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const { shouldRender, isVisible } = useDrawerTransition(isOpen, 300);
+
+  const handleReset = useCallback(() => {
     setCurrentStep(1);
     setSelectedFile(null);
+    setJobSearchQuery('');
+    setIsJobDropdownOpen(false);
     setFormData({
       candidate_name: '',
       candidate_email: '',
@@ -127,12 +138,55 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
     setErrorMessage(null);
     setDuplicateWarning(null);
     setIsExtracting(false);
-  };
+  }, []);
 
-  const handleClose = () => {
-    handleReset();
+  const handleClose = useCallback(() => {
     onClose();
-  };
+  }, [onClose]);
+
+  // Reset form cleanly after the slide-out transition finishes unmounting
+  useEffect(() => {
+    if (!shouldRender && !isOpen) {
+      handleReset();
+    }
+  }, [shouldRender, isOpen, handleReset]);
+
+  useDrawerScrollLock({
+    isOpen,
+    isRendered: shouldRender,
+    backdropRef,
+    onEscape: handleClose,
+    disableEscape: isUploading,
+  });
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (jobDropdownRef.current && !jobDropdownRef.current.contains(event.target as Node)) {
+        setIsJobDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const selectedJobObj = useMemo(
+    () => activeJobs.find((j: any) => String(j.id) === String(formData.target_job_id)) || null,
+    [activeJobs, formData.target_job_id]
+  );
+
+  const filteredActiveJobs = useMemo(() => {
+    const q = jobSearchQuery.trim().toLowerCase();
+    if (!q) return activeJobs;
+    return activeJobs.filter((job: any) => {
+      const title = String(job.job_title || job.title || '').toLowerCase();
+      const dept = String(job.department || '').toLowerCase();
+      const code = String(job.job_id || '').toLowerCase();
+      const loc = String(job.location || '').toLowerCase();
+      return title.includes(q) || dept.includes(q) || code.includes(q) || loc.includes(q);
+    });
+  }, [activeJobs, jobSearchQuery]);
+
+  if (!shouldRender) return null;
 
   // Step 1: File selection & auto-extraction
   const handleFileSelected = async (file: File) => {
@@ -288,38 +342,6 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
     setCurrentStep(3);
   };
 
-  // Step 3: Searchable job combobox state
-  const [jobSearchQuery, setJobSearchQuery] = useState<string>('');
-  const [isJobDropdownOpen, setIsJobDropdownOpen] = useState<boolean>(false);
-  const jobDropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (jobDropdownRef.current && !jobDropdownRef.current.contains(event.target as Node)) {
-        setIsJobDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  const selectedJobObj = useMemo(
-    () => activeJobs.find((j: any) => String(j.id) === String(formData.target_job_id)) || null,
-    [activeJobs, formData.target_job_id]
-  );
-
-  const filteredActiveJobs = useMemo(() => {
-    const q = jobSearchQuery.trim().toLowerCase();
-    if (!q) return activeJobs;
-    return activeJobs.filter((job: any) => {
-      const title = String(job.job_title || job.title || '').toLowerCase();
-      const dept = String(job.department || '').toLowerCase();
-      const code = String(job.job_id || '').toLowerCase();
-      const loc = String(job.location || '').toLowerCase();
-      return title.includes(q) || dept.includes(q) || code.includes(q) || loc.includes(q);
-    });
-  }, [activeJobs, jobSearchQuery]);
-
   // Step 3: Check duplicate on job/email change
   const handleJobSelect = async (jobId: string) => {
     const selected = activeJobs.find((j: any) => String(j.id) === String(jobId));
@@ -418,24 +440,46 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 animate-in fade-in duration-200">
-      <div className="bg-white rounded-xl sm:rounded-xl shadow-lg max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200">
+  const drawerMarkup = (
+    <div
+      className={`fixed inset-0 z-[60] flex justify-end overflow-hidden overscroll-none ${
+        isVisible ? 'pointer-events-auto' : 'pointer-events-none'
+      }`}
+    >
+      {/* Dimmed Backdrop */}
+      <div
+        ref={backdropRef}
+        aria-hidden="true"
+        onClick={isUploading ? undefined : handleClose}
+        className={`fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] transition-opacity duration-300 ease-out touch-none overscroll-none ${
+          isVisible ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
 
-        {/* MODAL HEADER */}
-        <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-slate-50 to-white shrink-0">
+      {/* Right-Side Slide-Over Drawer */}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Import resume drawer"
+        className={`relative z-10 w-full max-w-[680px] h-full bg-white shadow-[-16px_0_48px_rgba(15,23,42,0.16)] border-l border-slate-200/90 flex flex-col overflow-hidden overscroll-contain transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+          isVisible ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
+
+        {/* DRAWER HEADER */}
+        <header className="px-5 sm:px-6 py-4 border-b border-slate-200/80 flex items-center justify-between bg-white shrink-0">
           <div className="flex items-center space-x-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#D10043] to-[#b00038] text-white flex items-center justify-center shadow-xs shrink-0">
               <FolderArchive size={20} />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h3 className="text-sm sm:text-base font-semibold text-slate-900 tracking-tight truncate">
+                <h3 className="text-sm sm:text-base font-semibold text-slate-950 tracking-tight truncate">
                   Import Resumes
                 </h3>
                 <HelpTooltip text="Add resumes that did not come through this website, such as resumes from other job sites, emails or walk-ins, so they can be screened with the others." />
               </div>
-              <p className="text-xs sm:text-xs text-slate-500 font-medium truncate">
+              <p className="text-xs text-slate-500 font-medium truncate">
                 Screen walk-in, emailed, or job board applicants with the same automated matching.
               </p>
             </div>
@@ -443,15 +487,17 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
           <button
             type="button"
             onClick={handleClose}
-            className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer shrink-0 ml-2"
-            aria-label="Close modal"
+            disabled={isUploading}
+            title="Close (Esc)"
+            className="h-8 w-8 inline-flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer shrink-0 ml-2 disabled:opacity-50"
+            aria-label="Close import resume drawer"
           >
             <X size={18} />
           </button>
-        </div>
+        </header>
 
         {/* STEP PROGRESS INDICATOR */}
-        <div className="bg-slate-50/80 px-6 py-3 border-b border-slate-100 shrink-0">
+        <div className="bg-slate-50/90 px-4 sm:px-6 py-3 border-b border-slate-200/75 shrink-0">
           <div className="flex items-center justify-between">
             {STEPS.map((s, idx) => {
               const isPassed = currentStep > s.step;
@@ -460,10 +506,10 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                 <React.Fragment key={s.step}>
                   <div className="flex items-center gap-2">
                     <div
-                      className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold transition-all ${isPassed
+                      className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold transition-all shrink-0 ${isPassed
                         ? 'bg-emerald-500 text-white shadow-xs'
                         : isCurrent
-                          ? 'bg-[#D10043] text-white ring-4 ring-[#D10043]/20 shadow-xs'
+                          ? 'bg-[#D10043] text-white ring-4 ring-[#D10043]/15 shadow-xs'
                           : 'bg-slate-200 text-slate-500'
                         }`}
                     >
@@ -473,7 +519,7 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
                       <p className={`text-xs font-semibold leading-tight ${isCurrent ? 'text-slate-900' : 'text-slate-400'}`}>
                         {s.title}
                       </p>
-                      <p className="text-xs text-slate-400 font-medium">{s.desc}</p>
+                      <p className="text-[11px] text-slate-400 font-medium">{s.desc}</p>
                     </div>
                   </div>
                   {idx < STEPS.length - 1 && (
@@ -488,8 +534,8 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
           </div>
         </div>
 
-        {/* MODAL BODY: ONLY CURRENT STEP CONTENT */}
-        <div className="p-5 sm:p-6 overflow-y-auto flex-1 custom-scrollbar">
+        {/* DRAWER BODY: ONLY CURRENT STEP CONTENT */}
+        <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain flex-1 custom-scrollbar">
           {errorMessage && (
             <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2.5 text-xs text-rose-700 font-semibold animate-in shake duration-300">
               <AlertCircle size={16} className="shrink-0 text-rose-600 mt-0.5" />
@@ -1132,6 +1178,9 @@ const UploadPhysicalResumeModal: React.FC<UploadPhysicalResumeModalProps> = ({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return null;
+  return createPortal(drawerMarkup, document.body);
 };
 
 export default UploadPhysicalResumeModal;

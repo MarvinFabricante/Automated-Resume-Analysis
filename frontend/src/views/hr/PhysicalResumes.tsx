@@ -99,11 +99,15 @@ const PhysicalResumes: React.FC = () => {
   };
 
   const handleOpenView = (resume: any) => {
+    setUploadModalOpen(false);
+    setEditModalOpen(false);
     setSelectedResume(resume);
     setViewModalOpen(true);
   };
 
   const handleOpenEdit = (resume: any) => {
+    setUploadModalOpen(false);
+    setViewModalOpen(false);
     setSelectedResume(resume);
     setEditModalOpen(true);
   };
