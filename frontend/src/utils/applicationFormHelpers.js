@@ -55,10 +55,14 @@ export function markProfileFieldTyped(profile, fieldKey) {
   const nextUncertain = Array.isArray(profile.uncertain_fields)
     ? profile.uncertain_fields.filter((f) => f !== canon && f !== legacy)
     : [];
+  const nextPrefilled = Array.isArray(profile.account_prefilled_fields)
+    ? profile.account_prefilled_fields.filter((f) => f !== canon && f !== legacy)
+    : [];
   return {
     ...profile,
     field_sources: nextSources,
     uncertain_fields: nextUncertain,
+    account_prefilled_fields: nextPrefilled,
   };
 }
 

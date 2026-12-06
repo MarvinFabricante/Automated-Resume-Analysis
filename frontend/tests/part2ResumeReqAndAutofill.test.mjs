@@ -194,3 +194,70 @@ test('no optional wording remains on resume upload UI and no Gemini labels appea
   assert.ok(modalSrc.includes("Don&apos;t fill in"));
   assert.ok(modalSrc.includes('wasOpenRef'));
 });
+
+test('applySelectedAutofill replaces untyped Google account full_name default with resume extracted full_name', () => {
+  const googlePrefilledProfile = {
+    account_email: 'marvin@gmail.com',
+    account_fullname: 'Marvin Fabricante',
+    account_prefilled_fields: ['personal.full_name'],
+    personal_info: {
+      full_name: 'Marvin Fabricante',
+      contact_email: 'marvin@gmail.com',
+      phone: '',
+      location: '',
+    },
+    education_entries: [],
+    work_experience_entries: [],
+    skills: [],
+    certifications_trainings: [],
+    languages: [],
+    availability: {},
+    field_sources: {},
+    uncertain_fields: [],
+  };
+  const extracted = {
+    personal_info: {
+      full_name: 'Marvin Angeles Fabricante',
+      phone: '09171234567',
+      location: 'Sto. Tomas, Batangas',
+    },
+    education_entries: [],
+    work_experience_entries: [],
+    skills: [],
+  };
+
+  // Untyped Google default should be counted as fillable (NOT already filled by user)
+  const summary = analyzeExtractedResume(googlePrefilledProfile, extracted, {
+    allowContactEmail: false,
+  });
+  assert.equal(summary.totalAlreadyFilled, 0);
+  assert.equal(summary.totalWillFill, 3);
+
+  // Applying auto-fill replaces the Google display name with the resume's extracted full name
+  const { profile: updated, filledCount, skippedCount } = applySelectedAutofill(
+    googlePrefilledProfile,
+    extracted,
+    ['personal'],
+    { allowContactEmail: false }
+  );
+  assert.equal(filledCount, 3);
+  assert.equal(skippedCount, 0);
+  assert.equal(updated.personal_info.full_name, 'Marvin Angeles Fabricante');
+  assert.equal(updated.field_sources['personal.full_name'], 'filled_from_resume');
+  assert.equal(updated.account_prefilled_fields.includes('personal.full_name'), false);
+
+  // If the user explicitly typed a Full Name instead, auto-fill still NEVER overwrites it
+  const manuallyTypedProfile = {
+    ...googlePrefilledProfile,
+    account_prefilled_fields: [],
+    field_sources: { 'personal.full_name': 'typed' },
+  };
+  const { profile: kept } = applySelectedAutofill(
+    manuallyTypedProfile,
+    extracted,
+    ['personal'],
+    { allowContactEmail: false }
+  );
+  assert.equal(kept.personal_info.full_name, 'Marvin Fabricante');
+  assert.equal(kept.field_sources['personal.full_name'], 'typed');
+});

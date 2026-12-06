@@ -39,6 +39,33 @@ function hasAvailabilityValue(avail) {
   );
 }
 
+function isUntypedAccountDefault(profileObj, fieldKey, currentVal) {
+  const sources =
+    profileObj && profileObj.field_sources && typeof profileObj.field_sources === 'object'
+      ? profileObj.field_sources
+      : {};
+  const legacyKey = fieldKey.startsWith('personal.')
+    ? fieldKey.replace('personal.', 'personal_info.')
+    : fieldKey;
+  const src = sources[fieldKey] || sources[legacyKey];
+  if (src === 'typed' || src === 'filled_from_resume' || src === 'resume') {
+    return false;
+  }
+  const prefilled = Array.isArray(profileObj?.account_prefilled_fields)
+    ? profileObj.account_prefilled_fields
+    : [];
+  if (prefilled.includes(fieldKey) || prefilled.includes(legacyKey)) {
+    return true;
+  }
+  if (fieldKey === 'personal.full_name') {
+    const accName = cleanStr(profileObj?.account_fullname);
+    if (accName && cleanStr(currentVal) === accName) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Summarize what was found in `extractedData` and compare against `currentProfile`
  * without mutating `currentProfile`.
@@ -60,7 +87,9 @@ export function analyzeExtractedResume(currentProfile, extractedData, opts = {})
     const extVal = cleanStr(extPersonal[k]);
     if (!extVal) continue;
     personalFound += 1;
-    if (cleanStr(curPersonal[k])) {
+    const fieldKey = `personal.${k}`;
+    const curVal = cleanStr(curPersonal[k]);
+    if (curVal && !isUntypedAccountDefault(cur, fieldKey, curVal)) {
       personalAlreadyFilled += 1;
     } else {
       personalWillFill += 1;
@@ -216,6 +245,9 @@ export function applySelectedAutofill(
     languages: Array.isArray(currentProfile?.languages) ? [...currentProfile.languages] : [],
     availability: { ...((currentProfile && currentProfile.availability) || {}) },
     field_sources: { ...((currentProfile && currentProfile.field_sources) || {}) },
+    account_prefilled_fields: Array.isArray(currentProfile?.account_prefilled_fields)
+      ? [...currentProfile.account_prefilled_fields]
+      : [],
     uncertain_fields: Array.isArray(currentProfile?.uncertain_fields)
       ? [...currentProfile.uncertain_fields]
       : [],
@@ -230,11 +262,14 @@ export function applySelectedAutofill(
       if (k === 'contact_email' && !allowContactEmail) continue;
       const val = cleanStr(extPersonal[k]);
       if (!val) continue;
-      if (cleanStr(next.personal_info[k])) {
+      const fieldKey = `personal.${k}`;
+      const curVal = cleanStr(next.personal_info[k]);
+      if (curVal && !isUntypedAccountDefault(next, fieldKey, curVal)) {
         skippedCount += 1;
       } else {
         next.personal_info[k] = val;
-        next.field_sources[`personal.${k}`] = 'filled_from_resume';
+        next.field_sources[fieldKey] = 'filled_from_resume';
+        next.account_prefilled_fields = next.account_prefilled_fields.filter((f) => f !== fieldKey);
         filledCount += 1;
       }
     }

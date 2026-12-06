@@ -88,16 +88,20 @@ async def serialize_profile(db: AsyncSession, profile: ApplicantProfile) -> Dict
 
     personal = dict(profile.personal_info or {})
     sources = dict(profile.field_sources or {})
+    account_prefilled_fields: List[str] = []
     if account_email:
         personal["contact_email"] = account_email
 
-    # Real-time account identity sync: ensure Full Name in the form always reflects
-    # the registered candidate account when empty or stale/mismatched.
+    # Real-time account identity sync: pre-populate Full Name from the registered account
+    # when empty or stale/mismatched, while explicitly flagging untyped account defaults so
+    # resume auto-fill replaces them with the resume's own extracted full name.
     if account_fullname and not resume_ownership_service._is_placeholder_name(account_fullname):
         existing_name = str(personal.get("full_name") or "").strip()
+        name_src = sources.get("personal.full_name") or sources.get("personal_info.full_name")
         if not existing_name:
             personal["full_name"] = account_fullname
             sources.pop("personal.full_name", None)
+            account_prefilled_fields.append("personal.full_name")
         else:
             det_verdict, _, _ = resume_ownership_service.compare_names_deterministic(
                 account_fullname, existing_name
@@ -105,18 +109,33 @@ async def serialize_profile(db: AsyncSession, profile: ApplicantProfile) -> Dict
             if det_verdict == "mismatch":
                 personal["full_name"] = account_fullname
                 sources.pop("personal.full_name", None)
+                account_prefilled_fields.append("personal.full_name")
+            elif (
+                existing_name == account_fullname
+                and name_src not in ("typed", "filled_from_resume", "resume")
+            ):
+                account_prefilled_fields.append("personal.full_name")
 
-    if not str(personal.get("phone") or "").strip() and account_phone:
-        personal["phone"] = account_phone
-    if not str(personal.get("location") or "").strip() and account_location:
-        personal["location"] = account_location
-    if not str(personal.get("summary") or "").strip() and account_bio:
-        personal["summary"] = account_bio
+    for pi_key, acc_val in (
+        ("phone", account_phone),
+        ("location", account_location),
+        ("summary", account_bio),
+    ):
+        fk = f"personal.{pi_key}"
+        cur_val = str(personal.get(pi_key) or "").strip()
+        cur_src = sources.get(fk) or sources.get(f"personal_info.{pi_key}")
+        if not cur_val and acc_val:
+            personal[pi_key] = acc_val
+            account_prefilled_fields.append(fk)
+        elif cur_val and acc_val and cur_val == acc_val and cur_src not in ("typed", "filled_from_resume", "resume"):
+            account_prefilled_fields.append(fk)
 
     return {
         "id": profile.id,
         "user_id": profile.user_id,
         "account_email": account_email,
+        "account_fullname": account_fullname,
+        "account_prefilled_fields": account_prefilled_fields,
         "personal_info": personal,
         "education_entries": list(profile.education_entries or []),
         "work_experience_entries": list(profile.work_experience_entries or []),
@@ -218,16 +237,34 @@ async def upsert_profile(
 
         old_personal = dict(profile.personal_info or {})
         merged_personal = dict(old_personal)
+        account_defaults = {
+            "full_name": (getattr(user, "fullname", "") or "").strip() if user else "",
+            "phone": (getattr(user, "phone", "") or "").strip() if user else "",
+            "location": (getattr(user, "location", "") or "").strip() if user else "",
+            "summary": (getattr(user, "bio", "") or "").strip() if user else "",
+        }
+        incoming_canon_sources = {
+            (sk.replace("personal_info.", "personal.", 1) if str(sk).startswith("personal_info.") else str(sk)): str(sv)
+            for sk, sv in (incoming_sources or {}).items()
+        } if isinstance(incoming_sources, dict) else {}
         for k, v in incoming_personal.items():
             if k == "contact_email":
                 continue  # Never overwrite login account email
             str_v = str(v or "")
+            canon_k = f"personal.{k}"
             if not str_v.strip():
-                existing_sources.pop(f"personal.{k}", None)
+                existing_sources.pop(canon_k, None)
                 existing_sources.pop(f"personal_info.{k}", None)
             elif str_v != str(old_personal.get(k) or ""):
-                canon_k = f"personal.{k}"
-                if not incoming_sources or canon_k not in incoming_sources:
+                # Do NOT stamp untyped account defaults (e.g. Google display name prefilled by
+                # serialize_profile and echoed back by autosave) as "typed" unless explicitly marked.
+                is_untyped_account_default = (
+                    bool(account_defaults.get(k))
+                    and str_v.strip() == account_defaults[k]
+                    and existing_sources.get(canon_k) not in ("typed", "filled_from_resume", "resume")
+                    and incoming_canon_sources.get(canon_k) not in ("typed", "filled_from_resume", "resume")
+                )
+                if not is_untyped_account_default and (not incoming_sources or canon_k not in incoming_canon_sources):
                     existing_sources[canon_k] = "typed"
             merged_personal[k] = v
         if account_email:
@@ -748,6 +785,19 @@ async def autofill_profile_from_resume(
         for k in ("full_name", "phone", "location", "address", "summary", "linkedin_url", "portfolio_url")
         if str(ext_personal.get(k) or "").strip()
     }
+    has_other_extracted = bool(
+        clean_personal
+        or ext_edu
+        or ext_work
+        or merged_skills
+        or ext_certs
+        or ext_langs
+        or any(v not in ("", None, False, []) for v in clean_avail.values())
+    )
+    # If Gemini extracted resume content but left full_name blank on a stylized header,
+    # fall back to the name extracted from the resume itself during ownership verification.
+    if has_other_extracted and not clean_personal.get("full_name") and (ownership.extracted_name or "").strip():
+        clean_personal["full_name"] = ownership.extracted_name.strip()
     canon_uncertain = []
     for u in list(extracted.get("uncertain_fields") or []):
         cu = u.replace("personal_info.", "personal.", 1) if str(u).startswith("personal_info.") else str(u)
@@ -845,26 +895,38 @@ async def autofill_profile_from_resume(
             return any(v not in ("", None, False, []) for v in val.values())
         return True
 
+    account_defaults_autofill = {
+        "personal.full_name": (registered_name or "").strip(),
+        "personal.phone": (registered_phone or "").strip(),
+        "personal.location": (getattr(user, "location", "") or "").strip() if user else "",
+        "personal.summary": (getattr(user, "bio", "") or "").strip() if user else "",
+    }
+
     def _can_fill(field_key: str, current_val: Any) -> bool:
         """
         Strict rule: NEVER overwrite non-empty typed input!
         - If current_val is empty ("" / [] / None), allow auto-fill even if a stale
           `typed` flag remained after the user cleared/deleted entries.
+        - If current_val is only an untyped account default (e.g. Google display name
+          with no `typed` source), allow the resume's extracted value to fill it.
         - If current_val is non-empty and `typed` or not previously auto-filled from resume,
           skip and keep the existing value.
         """
         if not _has_non_empty_value(current_val):
             return True
         src = existing_sources.get(field_key)
+        if src is None and field_key in account_defaults_autofill:
+            acc_def = account_defaults_autofill[field_key]
+            if acc_def and isinstance(current_val, str) and current_val.strip() == acc_def:
+                return True
         if src == "typed" or src != "filled_from_resume":
             skipped_typed_fields.append(field_key)
             return False
         return True
 
     # 1. Personal fields (NEVER overwrite login account email)
-    ext_personal = extracted.get("personal") or {}
     for k in ("full_name", "phone", "location", "address", "summary", "linkedin_url", "portfolio_url"):
-        val = str(ext_personal.get(k) or "").strip()
+        val = str(clean_personal.get(k) or "").strip()
         if not val:
             continue
         fk = f"personal.{k}"

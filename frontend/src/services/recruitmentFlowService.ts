@@ -83,6 +83,8 @@ export interface ApplicantProfileData {
   id?: number;
   user_id?: number;
   account_email: string;
+  account_fullname?: string;
+  account_prefilled_fields?: string[];
   personal_info: PersonalInfo;
   education_entries: EducationEntry[];
   work_experience_entries: WorkExperienceEntry[];

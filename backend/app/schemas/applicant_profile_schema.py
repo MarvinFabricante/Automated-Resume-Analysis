@@ -138,6 +138,8 @@ class ApplicantProfileResponse(BaseModel):
     id: int
     user_id: int
     account_email: str = ""
+    account_fullname: str = ""
+    account_prefilled_fields: List[str] = Field(default_factory=list)
     personal_info: Dict[str, Any] = Field(default_factory=dict)
     education_entries: List[Dict[str, Any]] = Field(default_factory=list)
     work_experience_entries: List[Dict[str, Any]] = Field(default_factory=list)

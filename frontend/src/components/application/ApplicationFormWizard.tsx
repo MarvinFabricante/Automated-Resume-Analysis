@@ -130,6 +130,10 @@ export const mergeApplicantProfile = (
     ...EMPTY_PROFILE,
     ...incoming,
     account_email: email,
+    account_fullname: incoming?.account_fullname || '',
+    account_prefilled_fields: Array.isArray(incoming?.account_prefilled_fields)
+      ? [...incoming!.account_prefilled_fields]
+      : [],
     personal_info: {
       ...EMPTY_PROFILE.personal_info,
       ...(incoming?.personal_info || {}),

@@ -615,3 +615,111 @@ async def test_extract_only_autofill_does_not_mutate_profile_and_reupload_and_di
     assert empty_body["extracted_data"] is None
     assert empty_body["resume_document"]["filename"] == "maria_blank_extract.pdf"
     assert [s["name"] for s in empty_body["profile"]["skills"]] == ["Six Sigma"]
+
+
+@pytest.mark.asyncio
+async def test_google_account_default_fullname_is_replaced_by_resume_extracted_name(client, db_session):
+    _, cand_headers = await _seed_user(
+        db_session,
+        email="marvin.google@gmail.com",
+        fullname="Marvin Fabricante",
+    )
+    await client.post(
+        "/applicant-profile/consent",
+        json={"consent_given": True, "version": "v1"},
+        headers=cand_headers,
+    )
+
+    # 1. Initial load pre-populates Google account name as an untyped account default
+    r_me = await client.get("/applicant-profile/me", headers=cand_headers)
+    assert r_me.status_code == 200
+    prof_init = r_me.json()
+    assert prof_init["personal_info"]["full_name"] == "Marvin Fabricante"
+    assert prof_init["account_fullname"] == "Marvin Fabricante"
+    assert "personal.full_name" in prof_init["account_prefilled_fields"]
+    assert "personal.full_name" not in prof_init["field_sources"]
+
+    # 2. Pre-upload autosave echoing the Google default must NOT stamp personal.full_name as "typed"
+    r_autosave = await client.put(
+        "/applicant-profile/me",
+        json={
+            "personal_info": prof_init["personal_info"],
+            "field_sources": prof_init["field_sources"],
+            "draft_step": 1,
+        },
+        headers=cand_headers,
+    )
+    assert r_autosave.status_code == 200
+    after_autosave = r_autosave.json()
+    assert "personal.full_name" not in after_autosave["field_sources"]
+    assert "personal.full_name" in after_autosave["account_prefilled_fields"]
+
+    # 3. Uploading resume extracts full formal name from the resume (NOT Google display name)
+    extraction_json = {
+        "is_resume": True,
+        "document_type": "resume",
+        "personal": {
+            "full_name": "Marvin Angeles Fabricante",
+            "email": "marvin.google@gmail.com",
+            "phone": "09171234567",
+            "location": "Sto. Tomas, Batangas",
+        },
+        "education_entries": [],
+        "work_experience_entries": [],
+        "skills": ["Python"],
+        "certifications_trainings": [],
+        "languages": [],
+        "availability": {},
+        "uncertain_fields": [],
+    }
+    norm_json = {
+        "canonical_skills": ["Python"],
+        "skill_synonyms_map": {},
+        "highest_education_level": 0,
+        "highest_education_label": "",
+        "normalized_education": [],
+        "canonical_certifications": [],
+        "education_needs_manual_review": False,
+    }
+    fake_client = MagicMock()
+    fake_client.generate_content.side_effect = [
+        _mock_gemini_response(extraction_json),
+        _mock_gemini_response(norm_json),
+    ]
+    pdf_bytes = _make_pdf_bytes(
+        "Marvin Angeles Fabricante\nmarvin.google@gmail.com\nSto. Tomas, Batangas\nPython"
+    )
+    with patch.object(gemini_service, "is_gemini_enabled", return_value=True), \
+         patch.object(gemini_service, "get_gemini_client", return_value=fake_client):
+        r_ext = await client.post(
+            "/applicant-profile/autofill-from-resume",
+            data={"extract_only": "true"},
+            files={"file": ("marvin_cv.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
+            headers=cand_headers,
+        )
+    assert r_ext.status_code == 200
+    body = r_ext.json()
+    assert body["autofill_ok"] is True
+    assert body["extracted_data"]["personal_info"]["full_name"] == "Marvin Angeles Fabricante"
+    assert "personal.full_name" in body["profile"]["account_prefilled_fields"]
+    assert "personal.full_name" not in body["profile"]["field_sources"]
+
+    # 4. Also verify extract_only=false fills the resume's full name over the untyped Google default
+    fake_client2 = MagicMock()
+    fake_client2.generate_content.side_effect = [
+        _mock_gemini_response(extraction_json),
+        _mock_gemini_response(norm_json),
+    ]
+    with patch.object(gemini_service, "is_gemini_enabled", return_value=True), \
+         patch.object(gemini_service, "get_gemini_client", return_value=fake_client2):
+        r_auto = await client.post(
+            "/applicant-profile/autofill-from-resume",
+            data={"extract_only": "false"},
+            files={"file": ("marvin_cv_2.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
+            headers=cand_headers,
+        )
+    assert r_auto.status_code == 200
+    auto_body = r_auto.json()
+    assert auto_body["profile"]["personal_info"]["full_name"] == "Marvin Angeles Fabricante"
+    assert auto_body["profile"]["field_sources"]["personal.full_name"] == "filled_from_resume"
+    assert "personal.full_name" not in auto_body["profile"]["account_prefilled_fields"]
