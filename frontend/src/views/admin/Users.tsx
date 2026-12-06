@@ -611,8 +611,8 @@ const UsersPage: React.FC = () => {
 
         <main className="flex-1 min-w-0 w-full">
           {/* Executive Page Header */}
-          <section className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-6">
-            <div className="max-w-[1440px] mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <section className="bg-white border-b border-slate-200 px-4 sm:px-6 xl:px-8 py-5 sm:py-6">
+            <div className="w-full max-w-none flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-100 text-xs font-semibold text-[#D10043]">
                   <ShieldCheck size={13} />
@@ -650,7 +650,7 @@ const UsersPage: React.FC = () => {
           </section>
 
           {/* Page Content */}
-          <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+          <section className="w-full max-w-none px-4 sm:px-6 xl:px-8 py-5 sm:py-6 space-y-6">
             {/* Interactive KPI Filter Cards (5-Up) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
               {/* Total Accounts */}
