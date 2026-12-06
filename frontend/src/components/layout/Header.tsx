@@ -5,7 +5,7 @@ import {
   Settings, Menu, X, FileText, Search, User, Building2, Info, Briefcase, LogIn, UserPlus,
   Bell, Clock, CheckCircle2, AlertCircle, MessageSquare, ChevronRight,
   TrendingUp, Zap, Radio, Edit3, Calendar, Home, Scale,
-  PanelLeft, PanelLeftClose, Maximize2, ChevronUp
+  PanelLeft, PanelLeftClose, Maximize2, ChevronUp, FolderArchive, Sliders, FileUp
 } from 'lucide-react';
 import NotificationDropdown from './NotificationDropdown';
 import NotificationDetailModal from '../modals/shared/NotificationDetailModal';
@@ -70,6 +70,18 @@ const Header: React.FC = () => {
   const notificationsRef = useRef<HTMLDivElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const hamburgerBtnRef = useRef<HTMLButtonElement>(null);
+  const prevViewportWidthRef = useRef<number>(
+    typeof window !== 'undefined' ? window.innerWidth : 1280
+  );
+
+  const closeAllHeaderPopovers = React.useCallback(() => {
+    setIsProfileOpen(false);
+    setIsAccessPortalOpen(false);
+    setIsNotificationsOpen(false);
+    setIsMobileMenuOpen(false);
+    setIsMobileNotifsOpen(false);
+    setIsMobileSearchOpen(false);
+  }, []);
 
   const dispatch = useDispatch();
   const { user: userEmail, role: userRole, profileImageUrl } = useSelector((state: RootState) => state.auth);
@@ -417,8 +429,18 @@ const Header: React.FC = () => {
       }
     };
     const handleResize = () => {
-      if (window.innerWidth >= 1024) {
+      const nextWidth = window.innerWidth;
+      const prevWidth = prevViewportWidthRef.current;
+      prevViewportWidthRef.current = nextWidth;
+
+      if (nextWidth >= 1024) {
         setIsMobileMenuOpen(false);
+        setIsMobileSearchOpen(false);
+      }
+      // Auto-close sidebar drawer when resizing down across the mobile breakpoint
+      // so an open desktop sidebar never abruptly covers a mobile viewport.
+      if (prevWidth >= 768 && nextWidth < 768) {
+        dispatch(closeSidebar());
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -463,21 +485,26 @@ const Header: React.FC = () => {
     ];
     if (isAdminRole) return [
       { label: 'Dashboard', path: '/admin/dashboard', icon: <LayoutDashboard size={18} /> },
-      { label: 'User Management', path: '/admin/users', icon: <Users size={18} /> },
-      { label: 'Jobs', path: '/admin/jobmanagement', icon: <Settings size={18} /> },
+      { label: 'User Directory', path: '/admin/users', icon: <Users size={18} /> },
+      { label: 'Job Oversight', path: '/admin/jobmanagement', icon: <Briefcase size={18} /> },
+      { label: 'System Config', path: '/admin/system-config', icon: <Sliders size={18} /> },
       { label: 'Messages', path: '/admin/messages', icon: <MessageSquare size={18} />, isMessages: true },
     ];
     if (isHRRole || isHRPage) return [
-      { label: 'Dashboard', path: '/hr/dashboard', icon: <Building2 size={18} /> },
+      { label: 'Dashboard', path: '/hr/dashboard', icon: <LayoutDashboard size={18} /> },
+      { label: 'Job Postings', path: '/hr/jobs', icon: <Briefcase size={18} /> },
+      { label: 'Applicants', path: '/hr/applicants', icon: <Users size={18} /> },
       { label: 'Screening', path: '/hr/screeningportal', icon: <User size={18} /> },
-      { label: 'Scheduling', path: '/hr/scheduling', icon: <Calendar size={18} /> },
-      { label: 'Compare Candidates', path: '/hr/comparecandidates', icon: <Scale size={18} /> },
+      { label: 'Import Resumes', path: '/hr/physical-resumes', icon: <FolderArchive size={18} /> },
+      { label: 'Interview Scheduling', path: '/hr/scheduling', icon: <Calendar size={18} /> },
+      { label: 'Candidate Comparison', path: '/hr/comparecandidates', icon: <Scale size={18} /> },
       { label: 'Messages', path: '/hr/messages', icon: <MessageSquare size={18} />, isMessages: true },
     ];
     if (isCandidateRole) return [
       { label: 'Dashboard', path: '/candidate/dashboard', icon: <LayoutDashboard size={18} /> },
       { label: 'Open Positions', path: '/candidate/findjobs', icon: <Briefcase size={18} /> },
-      { label: 'Applications', path: '/candidate/applicationtracking', icon: <FileText size={18} /> },
+      { label: 'Apply Now', path: '/candidate/apply', icon: <FileUp size={18} /> },
+      { label: 'Application Tracking', path: '/candidate/applicationtracking', icon: <FileText size={18} /> },
       { label: 'Messages', path: '/candidate/messages', icon: <MessageSquare size={18} />, isMessages: true },
     ];
     return [
@@ -488,54 +515,72 @@ const Header: React.FC = () => {
   };
 
   const navItems = getNavItems();
+  const compactRoleLabel = isAdminRole
+    ? 'Administrator'
+    : isHRRole || isHRPage
+      ? 'HR Staff'
+      : isCandidateRole
+        ? 'Candidate'
+        : userRole || 'Account';
 
   return (
     <>
-      <header className="main-header w-full bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-4 sm:px-6 xl:px-8 h-[73px] flex items-center sticky top-0 z-50 font-sans shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors duration-200">
-        <div className={`w-full ${hasSidebar ? 'max-w-none' : 'max-w-[1400px] mx-auto'} flex items-center justify-between gap-3 sm:gap-4`}>
+      <header className="main-header w-full bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-3 sm:px-5 lg:px-6 xl:px-8 h-[64px] md:h-[73px] flex items-center sticky top-0 z-50 font-sans shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors duration-200">
+        <div className={`w-full ${hasSidebar ? 'max-w-none' : 'max-w-[1400px] mx-auto'} flex items-center justify-between gap-2 sm:gap-3 lg:gap-4 min-w-0`}>
 
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 shrink-0">
-            {/* Mobile Drawer Trigger (Mobile only < 768px when Sidebar is present) */}
+          {/* LEFT: Navigation Trigger + Responsive Brand Identity */}
+          <div className="flex items-center gap-2 sm:gap-2.5 lg:gap-3 min-w-0 flex-1 lg:flex-initial">
+            {/* Mobile Drawer Trigger (< 768px when Sidebar is present) or Mobile Menu Trigger (< 1024px when no Sidebar) */}
             {hasSidebar ? (
               <button
                 type="button"
-                onClick={() => dispatch(toggleSidebar())}
-                className={`md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center p-2 sm:p-2.5 rounded-xl transition-all duration-200 active:scale-95 border cursor-pointer touch-manipulation ${isSidebarOpen
+                onClick={() => {
+                  closeAllHeaderPopovers();
+                  dispatch(toggleSidebar());
+                }}
+                className={`md:hidden w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl transition-all duration-200 active:scale-95 border cursor-pointer touch-manipulation shrink-0 ${isSidebarOpen
                   ? 'bg-rose-50 text-[#D60041] border-rose-200'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  : 'bg-white text-slate-700 border-slate-200/90 hover:bg-slate-50 hover:border-slate-300'
                   }`}
-                title="Toggle navigation"
-                aria-label="Toggle navigation"
+                title={isSidebarOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-label={isSidebarOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-expanded={isSidebarOpen}
               >
-                <Menu size={20} className="transition-transform duration-200" />
+                {isSidebarOpen ? (
+                  <X size={19} className="transition-transform duration-200" />
+                ) : (
+                  <Menu size={19} className="transition-transform duration-200" />
+                )}
               </button>
             ) : (
               <button
                 ref={hamburgerBtnRef}
                 type="button"
-                className={`lg:hidden relative min-w-[44px] min-h-[44px] flex items-center justify-center p-2 sm:p-2.5 rounded-xl transition-all active:scale-95 -ml-1 cursor-pointer touch-manipulation ${isMobileMenuOpen
-                  ? 'bg-red-50 text-[#D60041]'
-                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                className={`lg:hidden relative w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl border transition-all active:scale-95 cursor-pointer touch-manipulation shrink-0 ${isMobileMenuOpen
+                  ? 'bg-rose-50 text-[#D60041] border-rose-200'
+                  : 'bg-white text-slate-700 border-slate-200/90 hover:bg-slate-50 hover:border-slate-300'
                   }`}
                 onClick={() => {
-                  setIsAccessPortalOpen(false);
-                  setIsMobileMenuOpen(!isMobileMenuOpen);
+                  const next = !isMobileMenuOpen;
+                  closeAllHeaderPopovers();
+                  setIsMobileMenuOpen(next);
                 }}
-                aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+                aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
                 aria-expanded={isMobileMenuOpen}
               >
                 {isMobileMenuOpen ? (
-                  <X size={22} className="transition-transform duration-200" />
+                  <X size={19} className="transition-transform duration-200" />
                 ) : (
-                  <Menu size={22} className="transition-transform duration-200" />
+                  <Menu size={19} className="transition-transform duration-200" />
                 )}
               </button>
             )}
 
             <button
               type="button"
-              className="flex items-center gap-2.5 sm:gap-3 min-h-[44px] py-1 text-left bg-transparent border-0 cursor-pointer group touch-manipulation"
-              onClick={() =>
+              className="flex items-center gap-2 sm:gap-2.5 min-h-[40px] min-w-0 py-1 text-left bg-transparent border-0 cursor-pointer group touch-manipulation"
+              onClick={() => {
+                closeAllHeaderPopovers();
                 navigate(
                   isGuest
                     ? '/'
@@ -544,26 +589,55 @@ const Header: React.FC = () => {
                       : isHRRole || isHRPage
                         ? '/hr/dashboard'
                         : '/candidate/dashboard'
-                )
-              }
+                );
+              }}
             >
               <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center overflow-hidden transition-all duration-300 shrink-0 ${!isGuest && 'group-hover:shadow-[0_0_15px_rgba(209,0,67,0.28)]'}`}>
                 <img src={(logo as any)?.src || logo} alt="Mariwasa Logo" className="w-full h-full object-contain" />
               </div>
+
               <div className="min-w-0">
-                <h1 className="text-sm sm:text-[15px] font-bold tracking-tight text-slate-950 leading-tight sm:whitespace-nowrap">
-                  {isPublicSitePage
-                    ? "Mariwasa"
-                    : isAdminRole
-                      ? "Mariwasa Recruitment Admin Portal"
-                      : isHRRole
-                        ? "Mariwasa Recruitment HR Portal"
-                        : "Mariwasa Recruitment"}
-                </h1>
-                {(isPublicSitePage || isGuest || (!isHRRole && !isAdminRole)) && (
-                  <p className={`text-[10px] font-semibold tracking-wide mt-0.5 sm:whitespace-nowrap ${isGuest || isPublicSitePage ? 'text-slate-500' : 'text-[#D60041]'}`}>
-                    {isGuest || isPublicSitePage ? "Siam Ceramics Inc." : "Careers Portal"}
-                  </p>
+                {isPublicSitePage ? (
+                  <>
+                    <h1 className="text-sm sm:text-[15px] font-bold tracking-tight text-slate-950 leading-tight whitespace-nowrap">
+                      Mariwasa
+                    </h1>
+                    <p className="text-[10px] font-semibold tracking-wide mt-0.5 text-slate-500 leading-tight whitespace-nowrap">
+                      Siam Ceramics Inc.
+                    </p>
+                  </>
+                ) : isAdminRole ? (
+                  <>
+                    <h1 className="text-sm sm:text-[15px] font-bold tracking-tight text-slate-950 leading-tight whitespace-nowrap">
+                      <span className="sm:hidden">Mariwasa</span>
+                      <span className="hidden sm:inline xl:hidden">Mariwasa Recruitment</span>
+                      <span className="hidden xl:inline">Mariwasa Recruitment Admin Portal</span>
+                    </h1>
+                    <p className="xl:hidden text-[10px] font-semibold tracking-wide mt-0.5 text-[#D60041] leading-tight whitespace-nowrap">
+                      Admin Portal
+                    </p>
+                  </>
+                ) : isHRRole ? (
+                  <>
+                    <h1 className="text-sm sm:text-[15px] font-bold tracking-tight text-slate-950 leading-tight whitespace-nowrap">
+                      <span className="sm:hidden">Mariwasa</span>
+                      <span className="hidden sm:inline xl:hidden">Mariwasa Recruitment</span>
+                      <span className="hidden xl:inline">Mariwasa Recruitment HR Portal</span>
+                    </h1>
+                    <p className="xl:hidden text-[10px] font-semibold tracking-wide mt-0.5 text-[#D60041] leading-tight whitespace-nowrap">
+                      HR Portal
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h1 className="text-sm sm:text-[15px] font-bold tracking-tight text-slate-950 leading-tight whitespace-nowrap">
+                      <span className="sm:hidden">Mariwasa</span>
+                      <span className="hidden sm:inline">Mariwasa Recruitment</span>
+                    </h1>
+                    <p className={`text-[10px] font-semibold tracking-wide mt-0.5 leading-tight whitespace-nowrap ${isGuest ? 'text-slate-500' : 'text-[#D60041]'}`}>
+                      {isGuest ? 'Siam Ceramics Inc.' : 'Careers Portal'}
+                    </p>
+                  </>
                 )}
               </div>
             </button>
@@ -599,117 +673,145 @@ const Header: React.FC = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5 relative shrink-0" ref={dropdownRef}>
+          <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-2.5 relative shrink-0" ref={dropdownRef}>
 
             {isGuest ? (
-              <div className="hidden sm:block relative">
+              <>
+                {/* Mobile Guest Direct Sign In Action (< 640px) */}
                 <button
-                  ref={accessPortalBtnRef}
                   type="button"
                   onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    setIsAccessPortalOpen(prev => !prev);
+                    closeAllHeaderPopovers();
+                    navigate('/login');
                   }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'ArrowDown') {
-                      e.preventDefault();
-                      setIsMobileMenuOpen(false);
-                      setIsAccessPortalOpen(true);
-                      requestAnimationFrame(() => {
-                        const firstItem = accessPortalMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]');
-                        firstItem?.focus();
-                      });
-                    }
-                  }}
-                  aria-haspopup="menu"
-                  aria-expanded={isAccessPortalOpen}
-                  aria-controls="access-portal-menu"
-                  className="flex items-center space-x-2 bg-[#D60041] text-white px-4 sm:px-6 min-h-[44px] min-w-[44px] py-2.5 sm:py-3 rounded-full text-xs sm:text-sm font-bold hover:bg-[#b50037] transition-all shadow-md shadow-pink-200 cursor-pointer touch-manipulation select-none"
+                  className="sm:hidden inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#D60041] hover:bg-[#b50037] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer touch-manipulation whitespace-nowrap"
                 >
-                  <span>Access Portal</span>
-                  <ChevronDown size={16} className={`transition-transform duration-300 ${isAccessPortalOpen ? 'rotate-180' : ''}`} />
+                  <LogIn size={14} className="shrink-0" />
+                  <span>Sign In</span>
                 </button>
-                {isAccessPortalOpen && (
-                  <div
-                    ref={accessPortalMenuRef}
-                    id="access-portal-menu"
-                    role="menu"
+
+                {/* Tablet / Desktop Guest Access Portal Menu (>= 640px) */}
+                <div className="hidden sm:block relative">
+                  <button
+                    ref={accessPortalBtnRef}
+                    type="button"
+                    onClick={() => {
+                      const next = !isAccessPortalOpen;
+                      closeAllHeaderPopovers();
+                      setIsAccessPortalOpen(next);
+                    }}
                     onKeyDown={(e) => {
-                      const items = Array.from(
-                        accessPortalMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') || []
-                      );
-                      if (items.length === 0) return;
-                      const idx = items.indexOf(document.activeElement as HTMLElement);
                       if (e.key === 'ArrowDown') {
                         e.preventDefault();
-                        items[(idx + 1) % items.length]?.focus();
-                      } else if (e.key === 'ArrowUp') {
-                        e.preventDefault();
-                        items[(idx - 1 + items.length) % items.length]?.focus();
-                      } else if (e.key === 'Home') {
-                        e.preventDefault();
-                        items[0]?.focus();
-                      } else if (e.key === 'End') {
-                        e.preventDefault();
-                        items[items.length - 1]?.focus();
+                        closeAllHeaderPopovers();
+                        setIsAccessPortalOpen(true);
+                        requestAnimationFrame(() => {
+                          const firstItem = accessPortalMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]');
+                          firstItem?.focus();
+                        });
                       }
                     }}
-                    className="desktop-dropdown pointer-events-auto absolute right-0 top-[calc(100%+10px)] w-64 bg-white border border-gray-100 rounded-[24px] shadow-2xl py-3 z-[60] animate-in fade-in slide-in-from-top-2 duration-150"
+                    aria-haspopup="menu"
+                    aria-expanded={isAccessPortalOpen}
+                    aria-controls="access-portal-menu"
+                    className="flex items-center space-x-2 bg-[#D60041] text-white px-4 sm:px-5 lg:px-6 min-h-[42px] py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-bold hover:bg-[#b50037] transition-all shadow-md shadow-pink-200 cursor-pointer touch-manipulation select-none whitespace-nowrap"
                   >
-                    <div className="px-5 py-2 mb-2 border-b border-gray-50">
-                      <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Select Portal</p>
+                    <span>Access Portal</span>
+                    <ChevronDown size={16} className={`transition-transform duration-300 ${isAccessPortalOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                  {isAccessPortalOpen && (
+                    <div
+                      ref={accessPortalMenuRef}
+                      id="access-portal-menu"
+                      role="menu"
+                      onKeyDown={(e) => {
+                        const items = Array.from(
+                          accessPortalMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') || []
+                        );
+                        if (items.length === 0) return;
+                        const idx = items.indexOf(document.activeElement as HTMLElement);
+                        if (e.key === 'ArrowDown') {
+                          e.preventDefault();
+                          items[(idx + 1) % items.length]?.focus();
+                        } else if (e.key === 'ArrowUp') {
+                          e.preventDefault();
+                          items[(idx - 1 + items.length) % items.length]?.focus();
+                        } else if (e.key === 'Home') {
+                          e.preventDefault();
+                          items[0]?.focus();
+                        } else if (e.key === 'End') {
+                          e.preventDefault();
+                          items[items.length - 1]?.focus();
+                        }
+                      }}
+                      className="desktop-dropdown pointer-events-auto absolute right-0 top-[calc(100%+10px)] w-64 max-w-[calc(100vw-2rem)] bg-white border border-slate-200/90 rounded-2xl shadow-xl py-2.5 z-[60] animate-in fade-in slide-in-from-top-2 duration-150"
+                    >
+                      <div className="px-4 py-2 mb-1 border-b border-slate-100">
+                        <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Select Portal</p>
+                      </div>
+                      <div className="px-1.5 space-y-0.5">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setIsAccessPortalOpen(false);
+                            navigate('/login');
+                          }}
+                          className="w-full min-h-[42px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-rose-50 hover:text-[#D60041] transition-colors cursor-pointer touch-manipulation"
+                        >
+                          <LogIn size={17} className="text-slate-400 shrink-0" />
+                          <span>Login to Account</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setIsAccessPortalOpen(false);
+                            navigate('/register');
+                          }}
+                          className="w-full min-h-[42px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-rose-50 hover:text-[#D60041] transition-colors cursor-pointer touch-manipulation"
+                        >
+                          <UserPlus size={17} className="text-slate-400 shrink-0" />
+                          <span>Register Candidate</span>
+                        </button>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setIsAccessPortalOpen(false);
-                        navigate('/login');
-                      }}
-                      className="w-full min-h-[44px] flex items-center space-x-4 px-5 py-3.5 text-sm font-bold text-gray-700 hover:bg-pink-50 hover:text-[#D60041] transition-colors cursor-pointer touch-manipulation"
-                    >
-                      <LogIn size={18} className="text-gray-400" />
-                      <span>Login to Account</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setIsAccessPortalOpen(false);
-                        navigate('/register');
-                      }}
-                      className="w-full min-h-[44px] flex items-center space-x-4 px-5 py-3.5 text-sm font-bold text-gray-700 hover:bg-pink-50 hover:text-[#D60041] transition-colors cursor-pointer touch-manipulation"
-                    >
-                      <UserPlus size={18} className="text-gray-400" />
-                      <span>Register Candidate</span>
-                    </button>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              </>
             ) : (
               <>
-                {/* Mobile / Tablet Universal Search Toggle (hidden on < md when Sidebar handles it) */}
+                {/* Mobile / Tablet Universal Search Toggle (< lg) */}
                 {(isCandidateRole || isCandidateRoute || isApplicationPage || isHRRole || isAdminRole || location.pathname.startsWith('/hr')) && (
                   <button
                     type="button"
-                    onClick={() => setIsMobileSearchOpen(!isMobileSearchOpen)}
-                    className={`${hasSidebar ? 'hidden md:flex' : 'flex'} lg:hidden w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl items-center justify-center transition-all duration-200 border cursor-pointer touch-manipulation ${isMobileSearchOpen
+                    onClick={() => {
+                      const next = !isMobileSearchOpen;
+                      closeAllHeaderPopovers();
+                      if (window.innerWidth < 768) dispatch(closeSidebar());
+                      setIsMobileSearchOpen(next);
+                    }}
+                    className={`flex lg:hidden w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-xl items-center justify-center transition-all duration-200 border cursor-pointer touch-manipulation shrink-0 ${isMobileSearchOpen
                       ? 'bg-slate-900 border-slate-900 text-white shadow-sm'
                       : 'bg-white border-slate-200/90 text-slate-600 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900'
                       }`}
-                    title="Universal Search"
-                    aria-label="Universal Search"
+                    title="Search"
+                    aria-label="Toggle search"
+                    aria-expanded={isMobileSearchOpen}
                   >
-                    <Search size={17} />
+                    {isMobileSearchOpen ? <X size={16} /> : <Search size={16} />}
                   </button>
                 )}
 
-                {/* Nav Bar Messages Button with Unread Count Badge (hidden on < md when Sidebar handles it) */}
+                {/* Nav Bar Messages Button with Unread Count Badge (hidden on < sm when Sidebar shows Messages with badge) */}
                 {(isCandidateRole || isHRRole || isAdminRole || isHRPage) && (
                   <button
                     type="button"
-                    onClick={() => navigate(getMessagesPathForRole(userRole, location.pathname))}
-                    className={`relative desktop-icon-btn w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl ${hasSidebar ? 'hidden md:flex' : 'flex'} items-center justify-center transition-all duration-200 border cursor-pointer touch-manipulation ${location.pathname.endsWith('/messages')
+                    onClick={() => {
+                      closeAllHeaderPopovers();
+                      navigate(getMessagesPathForRole(userRole, location.pathname));
+                    }}
+                    className={`relative desktop-icon-btn w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-xl ${hasSidebar ? 'hidden sm:flex' : 'flex'} items-center justify-center transition-all duration-200 border cursor-pointer touch-manipulation shrink-0 ${location.pathname.endsWith('/messages')
                       ? 'bg-slate-900 border-slate-900 text-white shadow-sm'
                       : 'bg-white border-slate-200/90 text-slate-600 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900 active:scale-95'
                       }`}
@@ -719,7 +821,7 @@ const Header: React.FC = () => {
                     <MessageSquare size={17} />
                     {unreadMessagesCount > 0 && (
                       <span
-                        className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 bg-[#D60041] text-white text-[10px] font-bold tabular-nums rounded-full border-2 border-white flex items-center justify-center shadow-xs"
+                        className="absolute -top-1.5 -right-1.5 min-w-[19px] h-[19px] px-1 bg-[#D60041] text-white text-[10px] font-bold tabular-nums rounded-full border-2 border-white flex items-center justify-center shadow-xs"
                         aria-label={`${unreadMessagesCount} unread messages`}
                       >
                         {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
@@ -728,21 +830,27 @@ const Header: React.FC = () => {
                   </button>
                 )}
 
-                {/* Notifications Bell (hidden on < md when Sidebar handles it) */}
-                <div className={`relative ${hasSidebar ? 'hidden md:block' : 'block'}`} ref={notificationsRef}>
+                {/* Notifications Bell (Accessible across all screen sizes) */}
+                <div className="relative shrink-0" ref={notificationsRef}>
                   <button
                     type="button"
-                    onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
-                    className={`desktop-icon-btn w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center transition-all duration-200 border cursor-pointer touch-manipulation ${pulse ? 'ring-4 ring-rose-100 scale-105' : ''} ${isNotificationsOpen
+                    onClick={() => {
+                      const next = !isNotificationsOpen;
+                      closeAllHeaderPopovers();
+                      if (window.innerWidth < 768) dispatch(closeSidebar());
+                      setIsNotificationsOpen(next);
+                    }}
+                    className={`desktop-icon-btn w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-xl flex items-center justify-center transition-all duration-200 border cursor-pointer touch-manipulation ${pulse ? 'ring-4 ring-rose-100 scale-105' : ''} ${isNotificationsOpen
                       ? 'bg-slate-900 border-slate-900 shadow-sm'
                       : 'bg-white border-slate-200/90 hover:bg-slate-50 hover:border-slate-300 active:scale-95'
                       }`}
                     title={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
                     aria-label="Notifications"
+                    aria-expanded={isNotificationsOpen}
                   >
                     <Bell size={17} className={`${pulse ? 'animate-bounce text-[#D60041]' : ''} ${isNotificationsOpen ? 'text-white' : 'text-slate-600'}`} />
                     {unreadCount > 0 && (
-                      <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 bg-[#D60041] text-white text-[10px] font-bold tabular-nums rounded-full border-2 border-white flex items-center justify-center shadow-xs animate-in zoom-in duration-200">
+                      <span className="absolute -top-1.5 -right-1.5 min-w-[19px] h-[19px] px-1 bg-[#D60041] text-white text-[10px] font-bold tabular-nums rounded-full border-2 border-white flex items-center justify-center shadow-xs animate-in zoom-in duration-200">
                         {unreadCount > 99 ? '99+' : unreadCount}
                       </span>
                     )}
@@ -760,52 +868,18 @@ const Header: React.FC = () => {
                   )}
                 </div>
 
-                {/* Mobile Clean Actions when Sidebar is present: Profile + Logout only */}
-                {hasSidebar && (
-                  <div className="flex md:hidden items-center space-x-1.5">
-                    <button
-                      type="button"
-                      onClick={() => navigate(isAdminRole ? '/admin/profile' : (isHRRole || isHRPage) ? '/hr/profile' : '/candidate/profile')}
-                      className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center border border-gray-200/80 bg-white hover:border-pink-200 active:scale-95 transition-all overflow-hidden cursor-pointer touch-manipulation"
-                      title="My Profile"
-                      aria-label="My Profile"
-                    >
-                      {profileImageUrl ? (
-                        <img
-                          src={profileImageUrl}
-                          alt="Profile"
-                          className="w-full h-full object-cover"
-                          onError={(e) => {
-                            const img = e.currentTarget;
-                            img.style.display = 'none';
-                            if (img.nextElementSibling) {
-                              (img.nextElementSibling as HTMLElement).style.display = 'flex';
-                            }
-                          }}
-                        />
-                      ) : null}
-                      <div className={`items-center justify-center w-full h-full ${profileImageUrl ? 'hidden' : 'flex'}`}>
-                        {isAdminRole ? <ShieldCheck className="h-4 w-4 text-gray-600" /> : <User className="h-4 w-4 text-gray-600" />}
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center border border-rose-200/80 bg-rose-50/80 text-[#D60041] hover:bg-rose-100 active:scale-95 transition-all cursor-pointer touch-manipulation"
-                      title="Sign Out"
-                      aria-label="Sign Out"
-                    >
-                      <LogOut size={17} />
-                    </button>
-                  </div>
-                )}
-
+                {/* Unified Responsive Profile Menu Trigger (Avatar on Mobile, Role Pill on Tablet/Small Laptop, Full Email Pill on xl+ Desktop) */}
                 <button
                   type="button"
-                  onClick={() => setIsProfileOpen(!isProfileOpen)}
+                  onClick={() => {
+                    const next = !isProfileOpen;
+                    closeAllHeaderPopovers();
+                    if (window.innerWidth < 768) dispatch(closeSidebar());
+                    setIsProfileOpen(next);
+                  }}
                   aria-haspopup="menu"
                   aria-expanded={isProfileOpen}
-                  className={`desktop-profile-pill min-h-[42px] min-w-[42px] ${hasSidebar ? 'hidden md:flex' : 'flex'} items-center gap-2.5 border p-1 sm:pl-1.5 sm:pr-3.5 sm:py-1.5 rounded-full cursor-pointer touch-manipulation transition-all duration-200 group ${isProfileOpen ? 'bg-slate-50 border-slate-300 shadow-2xs' : 'bg-white border-slate-200/90 hover:border-slate-300 hover:bg-slate-50/80'}`}
+                  className={`desktop-profile-pill h-9 w-9 sm:h-10 sm:w-10 md:w-auto md:min-h-[42px] md:min-w-[42px] flex items-center justify-center md:justify-start gap-2.5 border p-0.5 md:pl-1.5 md:pr-3.5 md:py-1.5 rounded-full cursor-pointer touch-manipulation transition-all duration-200 group shrink-0 ${isProfileOpen ? 'bg-slate-50 border-slate-300 shadow-2xs' : 'bg-white border-slate-200/90 hover:border-slate-300 hover:bg-slate-50/80'}`}
                   title="Account menu"
                   aria-label="Account menu"
                 >
@@ -828,17 +902,23 @@ const Header: React.FC = () => {
                       {isAdminRole ? <ShieldCheck className={`h-4 w-4 ${isProfileOpen ? 'text-white' : 'text-slate-600 group-hover:text-[#D60041]'}`} /> : <User className={`h-4 w-4 ${isProfileOpen ? 'text-white' : 'text-slate-600 group-hover:text-[#D60041]'}`} />}
                     </div>
                   </div>
-                  <div className="hidden sm:flex flex-col items-start">
+                  {/* Tablet & Small Laptop (md to < xl): Crisp Role Label without Email Overflow */}
+                  <div className="hidden md:flex xl:hidden flex-col items-start">
+                    <span className="text-[10px] text-[#D60041] font-semibold uppercase tracking-wider leading-none mb-0.5">Account</span>
+                    <span className="text-xs font-semibold text-slate-900 leading-tight whitespace-nowrap">{compactRoleLabel}</span>
+                  </div>
+                  {/* Desktop (xl+): Full Role + Email Pill preserved verbatim */}
+                  <div className="hidden xl:flex flex-col items-start">
                     <span className="text-[10px] text-[#D60041] font-semibold uppercase tracking-wider leading-none mb-0.5">{userRole}</span>
                     <span className="text-xs font-semibold text-slate-900 leading-tight whitespace-nowrap">{userEmail}</span>
                   </div>
-                  <ChevronDown size={14} className={`hidden sm:block text-slate-400 transition-transform duration-200 shrink-0 ${isProfileOpen ? 'rotate-180 text-[#D60041]' : 'group-hover:text-slate-600'}`} />
+                  <ChevronDown size={14} className={`hidden md:block text-slate-400 transition-transform duration-200 shrink-0 ${isProfileOpen ? 'rotate-180 text-[#D60041]' : 'group-hover:text-slate-600'}`} />
                 </button>
               </>
             )}
 
             {isProfileOpen && !isGuest && (
-              <div className="desktop-dropdown pointer-events-auto absolute right-0 top-[calc(100%+10px)] w-[calc(100vw-2rem)] sm:w-auto sm:min-w-[280px] sm:max-w-[340px] bg-white border border-slate-200/90 rounded-2xl shadow-xl py-2 z-[60] animate-in fade-in slide-in-from-top-3 duration-150">
+              <div className="desktop-dropdown pointer-events-auto fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[70px] sm:top-[calc(100%+10px)] w-auto sm:min-w-[280px] sm:max-w-[340px] bg-white border border-slate-200/90 rounded-2xl shadow-xl py-2 z-[70] animate-in fade-in slide-in-from-top-3 duration-150">
                 <div className="px-4 py-3.5 border-b border-slate-100 mb-1 flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl overflow-hidden border border-slate-200/80 shrink-0 bg-slate-50 flex items-center justify-center">
                     {profileImageUrl ? (
@@ -874,13 +954,19 @@ const Header: React.FC = () => {
         {isMobileMenuOpen && (
           <div
             ref={mobileMenuRef}
-            className="lg:hidden absolute top-full left-0 w-full bg-white border-b border-gray-200/90 shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[calc(100vh-73px)] supports-[height:100dvh]:max-h-[calc(100dvh-73px)] overflow-y-auto"
+            className="lg:hidden absolute top-full left-0 w-full bg-white border-b border-slate-200/90 shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[calc(100vh-64px)] md:max-h-[calc(100vh-73px)] supports-[height:100dvh]:max-h-[calc(100dvh-64px)] md:supports-[height:100dvh]:max-h-[calc(100dvh-73px)] overflow-y-auto overscroll-contain"
           >
-            <div className="flex flex-col py-3 divide-y divide-gray-100">
+            <div className="flex flex-col py-3 divide-y divide-slate-100">
               {/* 1. Primary Navigation Links */}
               <div className="px-4 py-2">
-                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 px-2">
-                  {isHRRole || isHRPage ? "HR Management Menu" : "Navigation"}
+                <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2 px-2">
+                  {isAdminRole
+                    ? 'Admin Portal Navigation'
+                    : isHRRole || isHRPage
+                      ? 'HR Workspace Navigation'
+                      : isCandidateRole
+                        ? 'Candidate Portal Navigation'
+                        : 'Navigation'}
                 </p>
                 <nav className="space-y-1">
                   {navItems.map((item, index) => {
@@ -893,25 +979,22 @@ const Header: React.FC = () => {
                           navigate(item.path);
                           setIsMobileMenuOpen(false);
                         }}
-                        className={`w-full min-h-[44px] flex items-center justify-between px-4 py-3 rounded-2xl transition-all duration-200 text-left cursor-pointer touch-manipulation ${isActive
-                          ? 'bg-red-50 text-[#D60041] font-bold shadow-xs border border-red-100/70'
-                          : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900 font-semibold'
+                        className={`w-full min-h-[44px] flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl transition-all duration-200 text-left cursor-pointer touch-manipulation ${isActive
+                          ? 'bg-rose-50 text-[#D60041] font-semibold shadow-2xs border border-rose-200/80'
+                          : 'text-slate-700 hover:bg-slate-50 hover:text-slate-950 font-medium border border-transparent'
                           }`}
                       >
-                        <div className="flex items-center space-x-3.5">
-                          <span className={`${isActive ? 'text-[#D60041]' : 'text-gray-400'}`}>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={`shrink-0 ${isActive ? 'text-[#D60041]' : 'text-slate-400'}`}>
                             {item.icon}
                           </span>
-                          <span className="text-sm tracking-tight">{item.label}</span>
+                          <span className="text-sm tracking-tight break-words">{item.label}</span>
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           {(item as any).isMessages && unreadMessagesCount > 0 && (
-                            <>
-                              <span className="w-2 h-2 rounded-full bg-[#D60041] animate-pulse" />
-                              <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#D60041] text-white">
-                                {unreadMessagesCount}
-                              </span>
-                            </>
+                            <span className="text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-full bg-[#D60041] text-white">
+                              {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
+                            </span>
                           )}
                           {isActive && (
                             <span className="w-2 h-2 rounded-full bg-[#D60041]" />
@@ -1072,10 +1155,10 @@ const Header: React.FC = () => {
 
               {/* 3. Access Portal (Login Account, Register User) */}
               {isGuest ? (
-                <div className="px-4 py-3 bg-gray-50/60">
-                  <div className="flex items-center space-x-2 mb-3 px-2">
+                <div className="px-4 py-3.5 bg-slate-50/70">
+                  <div className="flex items-center gap-2 mb-3 px-2">
                     <ShieldCheck size={15} className="text-[#D60041]" />
-                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
                       Access Portal
                     </p>
                   </div>
@@ -1086,18 +1169,18 @@ const Header: React.FC = () => {
                         navigate('/login');
                         setIsMobileMenuOpen(false);
                       }}
-                      className="w-full min-h-[44px] flex items-center justify-between px-4 py-3 rounded-2xl bg-[#D60041] hover:bg-[#b50037] text-white text-sm font-bold transition-all shadow-md shadow-pink-500/20 active:scale-[0.99] group cursor-pointer touch-manipulation"
+                      className="w-full min-h-[44px] flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#D60041] hover:bg-[#b50037] text-white text-sm font-semibold transition-all shadow-sm active:scale-[0.99] group cursor-pointer touch-manipulation"
                     >
-                      <div className="flex items-center space-x-3">
-                        <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center">
-                          <LogIn size={18} className="text-white" />
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+                          <LogIn size={17} className="text-white" />
                         </div>
-                        <div className="text-left">
+                        <div className="text-left min-w-0">
                           <p className="leading-tight">Login to Account</p>
-                          <p className="text-[11px] text-pink-100 font-normal">Candidate & HR Login</p>
+                          <p className="text-[11px] text-rose-100 font-normal mt-0.5">Candidate, HR &amp; Admin Sign In</p>
                         </div>
                       </div>
-                      <ChevronRight size={18} className="text-white/80 group-hover:translate-x-1 transition-transform" />
+                      <ChevronRight size={17} className="text-white/80 group-hover:translate-x-0.5 transition-transform shrink-0" />
                     </button>
 
                     <button
@@ -1106,41 +1189,41 @@ const Header: React.FC = () => {
                         navigate('/register');
                         setIsMobileMenuOpen(false);
                       }}
-                      className="w-full min-h-[44px] flex items-center justify-between px-4 py-3 rounded-2xl bg-white text-gray-800 border border-gray-200 text-sm font-bold transition-all hover:bg-gray-50 shadow-xs active:scale-[0.99] group cursor-pointer touch-manipulation"
+                      className="w-full min-h-[44px] flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-white text-slate-800 border border-slate-200/90 text-sm font-semibold transition-all hover:bg-slate-50 shadow-2xs active:scale-[0.99] group cursor-pointer touch-manipulation"
                     >
-                      <div className="flex items-center space-x-3">
-                        <div className="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center text-gray-600">
-                          <UserPlus size={18} />
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600 shrink-0">
+                          <UserPlus size={17} />
                         </div>
-                        <div className="text-left">
+                        <div className="text-left min-w-0">
                           <p className="leading-tight">Register Candidate</p>
-                          <p className="text-[11px] text-gray-500 font-normal">Create Candidate Account</p>
+                          <p className="text-[11px] text-slate-500 font-normal mt-0.5">Create a new applicant account</p>
                         </div>
                       </div>
-                      <ChevronRight size={18} className="text-gray-400 group-hover:translate-x-1 transition-transform" />
+                      <ChevronRight size={17} className="text-slate-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
                     </button>
                   </div>
                 </div>
               ) : (
-                <div className="px-4 py-3 bg-gray-50/60">
-                  <div className="flex items-center space-x-2 mb-3 px-2">
+                <div className="px-4 py-3.5 bg-slate-50/70">
+                  <div className="flex items-center gap-2 mb-3 px-2">
                     <ShieldCheck size={15} className="text-[#D60041]" />
-                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
                       Active Portal Session
                     </p>
                   </div>
 
-                  <div className="bg-white p-3 rounded-2xl border border-gray-200/80 mb-3 flex items-center space-x-3">
-                    <div className="w-10 h-10 rounded-xl overflow-hidden bg-gray-100 flex items-center justify-center text-[#D60041] shrink-0 border border-gray-200">
+                  <div className="bg-white p-3 rounded-xl border border-slate-200/90 mb-3 flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-100 flex items-center justify-center text-[#D60041] shrink-0 border border-slate-200">
                       {profileImageUrl ? (
                         <img src={profileImageUrl} alt="Profile" className="w-full h-full object-cover" />
                       ) : (
-                        <User size={20} />
+                        <User size={18} />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#D60041] block">{userRole} Portal</span>
-                      <p className="text-xs font-semibold text-gray-900 break-all leading-snug">{userEmail}</p>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#D60041] block">{compactRoleLabel}</span>
+                      <p className="text-xs font-semibold text-slate-900 break-all leading-snug mt-0.5">{userEmail}</p>
                     </div>
                   </div>
 
@@ -1151,9 +1234,9 @@ const Header: React.FC = () => {
                         navigate(isAdminRole ? '/admin/dashboard' : (isHRRole || isHRPage) ? '/hr/dashboard' : '/candidate/dashboard');
                         setIsMobileMenuOpen(false);
                       }}
-                      className="w-full min-h-[44px] flex items-center space-x-3 px-4 py-2.5 rounded-2xl bg-[#D60041] hover:bg-[#b50037] text-white text-sm font-bold shadow-md shadow-pink-500/20 transition-all cursor-pointer touch-manipulation"
+                      className="w-full min-h-[44px] flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#D60041] hover:bg-[#b50037] text-white text-sm font-semibold shadow-sm transition-all cursor-pointer touch-manipulation"
                     >
-                      <LayoutDashboard size={18} /> <span>Open Portal Dashboard</span>
+                      <LayoutDashboard size={17} className="shrink-0" /> <span>Open Portal Dashboard</span>
                     </button>
                     <button
                       type="button"
@@ -1161,9 +1244,9 @@ const Header: React.FC = () => {
                         navigate(isAdminRole ? '/admin/profile' : (isHRRole || isHRPage) ? '/hr/profile' : '/candidate/profile');
                         setIsMobileMenuOpen(false);
                       }}
-                      className="w-full min-h-[44px] flex items-center space-x-3 px-4 py-2.5 rounded-2xl bg-white text-gray-700 border border-gray-200 text-sm font-bold hover:bg-gray-50 transition-all cursor-pointer touch-manipulation"
+                      className="w-full min-h-[44px] flex items-center gap-3 px-4 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200/90 text-sm font-semibold hover:bg-slate-50 transition-all cursor-pointer touch-manipulation"
                     >
-                      <User size={18} className="text-gray-400" /> <span>My Profile</span>
+                      <User size={17} className="text-slate-400 shrink-0" /> <span>My Profile</span>
                     </button>
                     <button
                       type="button"
@@ -1171,9 +1254,9 @@ const Header: React.FC = () => {
                         navigate(isAdminRole ? '/admin/settings' : (isHRRole || isHRPage) ? '/hr/settings' : '/candidate/settings');
                         setIsMobileMenuOpen(false);
                       }}
-                      className="w-full min-h-[44px] flex items-center space-x-3 px-4 py-2.5 rounded-2xl bg-white text-gray-700 border border-gray-200 text-sm font-bold hover:bg-gray-50 transition-all cursor-pointer touch-manipulation"
+                      className="w-full min-h-[44px] flex items-center gap-3 px-4 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200/90 text-sm font-semibold hover:bg-slate-50 transition-all cursor-pointer touch-manipulation"
                     >
-                      <Settings size={18} className="text-gray-400" /> <span>Account Settings</span>
+                      <Settings size={17} className="text-slate-400 shrink-0" /> <span>Account Settings</span>
                     </button>
                     {(isHRRole || isHRPage) && (
                       <button
@@ -1182,9 +1265,9 @@ const Header: React.FC = () => {
                           navigate('/careerspage');
                           setIsMobileMenuOpen(false);
                         }}
-                        className="w-full min-h-[44px] flex items-center space-x-3 px-4 py-2.5 rounded-2xl bg-white text-gray-700 border border-gray-200 text-sm font-bold hover:bg-gray-50 transition-all cursor-pointer touch-manipulation"
+                        className="w-full min-h-[44px] flex items-center gap-3 px-4 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200/90 text-sm font-semibold hover:bg-slate-50 transition-all cursor-pointer touch-manipulation"
                       >
-                        <Briefcase size={18} className="text-gray-400" /> <span>View Careers Portal</span>
+                        <Briefcase size={17} className="text-slate-400 shrink-0" /> <span>View Careers Portal</span>
                       </button>
                     )}
                     <button
@@ -1193,9 +1276,9 @@ const Header: React.FC = () => {
                         handleLogout();
                         setIsMobileMenuOpen(false);
                       }}
-                      className="w-full min-h-[44px] flex items-center space-x-3 px-4 py-2.5 rounded-2xl bg-red-50 text-red-600 text-sm font-bold border border-red-100 hover:bg-red-100 transition-all cursor-pointer touch-manipulation"
+                      className="w-full min-h-[44px] flex items-center gap-3 px-4 py-2.5 rounded-xl bg-rose-50 text-rose-700 text-sm font-semibold border border-rose-200/80 hover:bg-rose-100 transition-all cursor-pointer touch-manipulation"
                     >
-                      <LogOut size={18} /> <span>Sign Out</span>
+                      <LogOut size={17} className="shrink-0" /> <span>Sign Out</span>
                     </button>
                   </div>
                 </div>
@@ -1207,7 +1290,7 @@ const Header: React.FC = () => {
 
       {/* Mobile / Tablet Universal Search Overlay */}
       {isMobileSearchOpen && (
-        <div className="lg:hidden w-full bg-white border-b border-gray-200 px-4 py-3 shadow-md sticky top-[73px] z-40 animate-in slide-in-from-top-2 duration-150">
+        <div className="lg:hidden w-full bg-white border-b border-slate-200 px-3 sm:px-5 py-3 shadow-md sticky top-[64px] md:top-[73px] z-40 animate-in slide-in-from-top-2 duration-150">
           <UniversalSearch
             isMobileExpanded
             onCloseMobile={() => setIsMobileSearchOpen(false)}

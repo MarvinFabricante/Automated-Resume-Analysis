@@ -1,4 +1,4 @@
-import React, { ReactNode, useMemo, useState } from 'react';
+import React, { ReactNode, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from '@/utils/navigation';
 import {
   LayoutDashboard,
@@ -72,6 +72,29 @@ const Sidebar: React.FC = () => {
 
   const [isMobileNotifsOpen, setIsMobileNotifsOpen] = useState(false);
   const [selectedNotif, setSelectedNotif] = useState<NotificationItem | null>(null);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+  useEffect(() => {
+    const syncViewport = () => {
+      setIsMobileViewport(window.innerWidth < 768);
+    };
+    syncViewport();
+    window.addEventListener('resize', syncViewport);
+    return () => window.removeEventListener('resize', syncViewport);
+  }, []);
+
+  // Lock background page scroll on mobile while the slide-over sidebar drawer is open
+  useEffect(() => {
+    if (!isMobileViewport || !isSidebarOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isMobileViewport, isSidebarOpen]);
+
+  // Keep mobile drawer content expanded during slide-out transition so labels never flash to icons
+  const showExpanded = isSidebarOpen || isMobileViewport;
 
   const normRole = (userRole || '').toUpperCase();
   const isAdminRole = normRole === 'ADMIN';
@@ -252,7 +275,7 @@ const Sidebar: React.FC = () => {
     <>
       {/* Mobile Drawer Backdrop (< 768px) */}
       <div
-        className={`md:hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-[55] transition-opacity duration-300 ${
+        className={`md:hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-[55] touch-none transition-opacity duration-300 ${
           isSidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
         onClick={() => dispatch(closeSidebar())}
@@ -263,11 +286,12 @@ const Sidebar: React.FC = () => {
         data-sidebar="true"
         data-hr-theme="true"
         data-role-theme={isAdminRole ? 'admin' : isHR ? 'hr' : isCandidateRole ? 'candidate' : 'guest'}
+        aria-hidden={isMobileViewport && !isSidebarOpen ? true : undefined}
         className={`
           desktop-sidebar flex flex-col ${styles.sidebarRoot}
           transition-[width,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
           fixed top-0 bottom-0 left-0 z-[60]
-          w-72 max-w-[85vw] h-full ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
+          w-72 max-w-[85vw] h-full supports-[height:100dvh]:h-[100dvh] ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
           md:sticky md:top-[73px] md:bottom-auto md:left-auto md:self-start md:h-[calc(100vh-73px)] md:z-40
           md:translate-x-0 md:shrink-0
           ${isSidebarOpen ? 'md:w-[256px]' : 'md:w-[68px]'}
@@ -276,14 +300,14 @@ const Sidebar: React.FC = () => {
         {/* TOP SIDEBAR HEADER: Inner Minimalist Open / Close Control */}
         <div
           data-slot="workspace-header"
-          className={`h-12 px-3 flex items-center shrink-0 ${
-            isSidebarOpen ? 'justify-between gap-2' : 'justify-center'
+          className={`h-14 md:h-12 px-4 md:px-3 flex items-center shrink-0 ${
+            showExpanded ? 'justify-between gap-2' : 'justify-center'
           }`}
         >
-          {isSidebarOpen && (
+          {showExpanded && (
             <div className="flex items-center gap-2 min-w-0 pl-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-              <span className="text-xs font-semibold text-slate-300 tracking-tight leading-none">
+              <span className="text-xs font-semibold text-slate-200 md:text-slate-300 tracking-tight leading-none whitespace-nowrap">
                 {workspaceTitle}
               </span>
             </div>
@@ -312,21 +336,21 @@ const Sidebar: React.FC = () => {
             type="button"
             onClick={() => dispatch(closeSidebar())}
             data-slot="sidebar-control"
-            className="md:hidden w-8 h-8 rounded-lg inline-flex items-center justify-center cursor-pointer shrink-0"
-            title="Close sidebar"
-            aria-label="Close sidebar"
+            className="md:hidden w-9 h-9 rounded-lg inline-flex items-center justify-center cursor-pointer shrink-0 touch-manipulation"
+            title="Close navigation"
+            aria-label="Close navigation"
           >
-            <X size={17} strokeWidth={1.8} />
+            <X size={18} strokeWidth={1.8} />
           </button>
         </div>
 
         {/* NAVIGATION BODY: Vertically Centered Inside Available Space (Safe Scroll on Short Screens) */}
         <div
           data-slot="nav-body"
-          className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar px-3 py-4 flex flex-col"
+          className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain custom-scrollbar px-3 py-4 flex flex-col"
         >
           {/* Mobile Search inside Sidebar (< md) */}
-          {isSidebarOpen && (isCandidateRole || isHR || isAdminRole) && (
+          {showExpanded && (isCandidateRole || isHR || isAdminRole) && (
             <div className="md:hidden pb-4">
               <UniversalSearch
                 isMobileExpanded
@@ -339,7 +363,7 @@ const Sidebar: React.FC = () => {
           <div className="my-auto w-full space-y-6 py-1">
             {navSections.map((section, sIdx) => (
               <div key={sIdx} className="space-y-1.5">
-                {isSidebarOpen ? (
+                {showExpanded ? (
                   <div className="px-3 pb-1">
                     <p data-slot="section-label" className="uppercase">
                       {section.title}
@@ -363,7 +387,7 @@ const Sidebar: React.FC = () => {
                       (item.path === '/hr/jobs' && pathname.startsWith('/hr/jobs/')) ||
                       (item.path === '/admin/jobmanagement' && pathname.startsWith('/admin/jobmanagement'));
 
-                    if (isSidebarOpen) {
+                    if (showExpanded) {
                       return (
                         <button
                           key={index}
@@ -450,7 +474,7 @@ const Sidebar: React.FC = () => {
             ))}
 
             {/* Mobile Notifications inside Sidebar (< md) */}
-            {isSidebarOpen && (isCandidateRole || isHR || isAdminRole) && (
+            {showExpanded && (isCandidateRole || isHR || isAdminRole) && (
               <div className="md:hidden space-y-1.5 pt-2">
                 <div className="px-3 pb-1">
                   <p data-slot="section-label" className="uppercase">
@@ -552,7 +576,7 @@ const Sidebar: React.FC = () => {
 
         {/* MINIMALIST FOOTER SECTION */}
         <div data-slot="sidebar-footer" className="p-3 shrink-0">
-          {isSidebarOpen ? (
+          {showExpanded ? (
             <div className="space-y-1">
               <button
                 type="button"
