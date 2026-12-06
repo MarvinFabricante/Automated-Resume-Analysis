@@ -433,22 +433,22 @@ export const ViewUserAccountDrawer: React.FC<ViewUserAccountDrawerProps> = ({
         </div>
 
         {/* Sticky Drawer Footer */}
-        <footer className="shrink-0 px-5 sm:px-6 py-4 border-t border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-2.5">
+        <footer className="shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-200/80 bg-white flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+            className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer text-center"
           >
             Close
           </button>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
             {!isCurrentUser &&
               (displayUser.is_archived ? (
                 <button
                   type="button"
                   onClick={() => onRestore(displayUser)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <RotateCcw size={14} />
                   <span>Restore Access</span>
@@ -457,7 +457,7 @@ export const ViewUserAccountDrawer: React.FC<ViewUserAccountDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onSuspend(displayUser)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Archive size={14} />
                   <span>Suspend Access</span>
@@ -471,7 +471,7 @@ export const ViewUserAccountDrawer: React.FC<ViewUserAccountDrawerProps> = ({
                 onClose();
                 onEdit(target);
               }}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
             >
               <Edit size={14} />
               <span>Edit Account</span>
@@ -786,18 +786,18 @@ export const UserAccountFormDrawer: React.FC<UserAccountFormDrawerProps> = ({
           </div>
 
           {/* Sticky Footer */}
-          <footer className="shrink-0 px-5 sm:px-6 py-4 border-t border-slate-200/80 bg-white flex items-center justify-end gap-2.5">
+          <footer className="shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-200/80 bg-white grid grid-cols-2 sm:flex items-center sm:justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+              className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer text-center"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs disabled:opacity-50 cursor-pointer text-center"
             >
               {isSubmitting
                 ? isCreate
@@ -992,12 +992,12 @@ export const ConfirmUserActionDrawer: React.FC<ConfirmUserActionDrawerProps> = (
           </div>
         </div>
 
-        <footer className="shrink-0 px-5 sm:px-6 py-4 border-t border-slate-200/80 bg-white flex items-center justify-end gap-2.5">
+        <footer className="shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-200/80 bg-white grid grid-cols-2 sm:flex items-center sm:justify-end gap-2.5">
           <button
             type="button"
             disabled={isProcessing}
             onClick={onClose}
-            className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-40"
+            className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-40 text-center"
           >
             Cancel
           </button>
@@ -1005,7 +1005,7 @@ export const ConfirmUserActionDrawer: React.FC<ConfirmUserActionDrawerProps> = (
             type="button"
             disabled={isProcessing}
             onClick={handleConfirmClick}
-            className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors shadow-2xs disabled:opacity-50 cursor-pointer ${toneConfig.btnClass}`}
+            className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors shadow-2xs disabled:opacity-50 cursor-pointer text-center ${toneConfig.btnClass}`}
           >
             {isProcessing ? 'Processing' : display.confirmText}
           </button>

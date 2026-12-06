@@ -261,17 +261,17 @@ const AdminDashboard: React.FC = () => {
     perf?.inactive_jobs ?? (jobs as Job[]).filter((j) => !j.is_active).length;
 
   return (
-    <div className="bg-slate-50 text-slate-900 antialiased min-h-screen font-['Inter',_sans-serif] flex flex-col">
+    <div className="bg-slate-50 text-slate-900 antialiased min-h-screen font-['Inter',_sans-serif] flex flex-col overflow-x-clip">
       <Helmet>
         <title>Executive Dashboard | Mariwasa Recruitment Admin Portal</title>
       </Helmet>
 
       <Header />
 
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-w-0">
         <Sidebar />
 
-        <main className="flex-1 min-w-0 w-full">
+        <main className="flex-1 min-w-0 w-full overflow-x-clip">
           {/* Top Page Header Bar */}
           <section className="bg-white border-b border-slate-200 px-4 sm:px-6 xl:px-8 py-5 sm:py-6">
             <div className="w-full max-w-none flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -302,9 +302,9 @@ const AdminDashboard: React.FC = () => {
           </section>
 
           {/* Dashboard Body */}
-          <section className="w-full max-w-none px-4 sm:px-6 xl:px-8 py-5 sm:py-6 space-y-6">
+          <section className="w-full max-w-none px-4 sm:px-6 xl:px-8 py-5 sm:py-6 space-y-5 sm:space-y-6">
             {/* ROW 1: Core System KPI Cards (4-Up) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-5">
               {/* KPI 1: Total Users */}
               <div
                 onClick={() => navigate('/admin/users')}
@@ -316,7 +316,7 @@ const AdminDashboard: React.FC = () => {
                     navigate('/admin/users');
                   }
                 }}
-                className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs hover:border-slate-300 hover:shadow-sm transition-all cursor-pointer group flex flex-col justify-between"
+                className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-2xs hover:border-slate-300 hover:shadow-sm transition-all cursor-pointer group flex flex-col justify-between min-w-0"
               >
                 <div>
                   <div className="flex justify-between items-start mb-3.5">
@@ -357,7 +357,7 @@ const AdminDashboard: React.FC = () => {
                     navigate('/admin/jobmanagement');
                   }
                 }}
-                className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs hover:border-slate-300 hover:shadow-sm transition-all cursor-pointer group flex flex-col justify-between"
+                className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-2xs hover:border-slate-300 hover:shadow-sm transition-all cursor-pointer group flex flex-col justify-between min-w-0"
               >
                 <div>
                   <div className="flex justify-between items-start mb-3.5">
@@ -387,13 +387,13 @@ const AdminDashboard: React.FC = () => {
               </div>
 
               {/* KPI 3: Applications Processed */}
-              <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-2xs flex flex-col justify-between min-w-0">
                 <div>
-                  <div className="flex justify-between items-start mb-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center">
+                  <div className="flex justify-between items-start gap-2 mb-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
                       <FileText size={19} />
                     </div>
-                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100">
+                    <span className="text-[11px] sm:text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100 whitespace-nowrap">
                       Candidate Pool
                     </span>
                   </div>
@@ -427,11 +427,11 @@ const AdminDashboard: React.FC = () => {
                     navigate('/admin/system-config');
                   }
                 }}
-                className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs hover:border-slate-300 hover:shadow-sm transition-all cursor-pointer group flex flex-col justify-between"
+                className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-2xs hover:border-slate-300 hover:shadow-sm transition-all cursor-pointer group flex flex-col justify-between min-w-0"
               >
                 <div>
-                  <div className="flex justify-between items-start mb-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center">
+                  <div className="flex justify-between items-start gap-2 mb-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
                       <Cpu size={19} />
                     </div>
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 group-hover:text-indigo-700 transition-colors">
@@ -460,13 +460,13 @@ const AdminDashboard: React.FC = () => {
             </div>
 
             {/* ROW 2 (FULL-WIDTH): Application & Resume Intake Trend */}
-            <section className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs space-y-5">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-                <div className="flex items-start gap-3">
+            <section className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 shadow-2xs space-y-5">
+              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                <div className="flex items-start gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0 mt-0.5">
                     <BarChart3 size={18} />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h2 className="text-base sm:text-lg font-semibold text-slate-950 tracking-tight">
                       Application &amp; Resume Intake Trend
                     </h2>
@@ -477,8 +477,8 @@ const AdminDashboard: React.FC = () => {
                 </div>
 
                 {/* Inline Trend Summary Metrics */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
-                  <div className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80">
+                <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-4 gap-2.5 w-full xl:w-auto shrink-0">
+                  <div className="px-3 sm:px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80 min-w-0">
                     <span className="block text-[11px] font-medium text-slate-500">
                       7-Day Total
                     </span>
@@ -486,7 +486,7 @@ const AdminDashboard: React.FC = () => {
                       {total7DayApps}
                     </span>
                   </div>
-                  <div className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <div className="px-3 sm:px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80 min-w-0">
                     <span className="block text-[11px] font-medium text-slate-500">
                       Daily Average
                     </span>
@@ -494,15 +494,15 @@ const AdminDashboard: React.FC = () => {
                       {dailyAverage} / day
                     </span>
                   </div>
-                  <div className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <div className="px-3 sm:px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80 min-w-0">
                     <span className="block text-[11px] font-medium text-slate-500">
                       Peak Day
                     </span>
-                    <span className="block text-sm font-semibold text-slate-950 tabular-nums mt-0.5">
+                    <span className="block text-sm font-semibold text-slate-950 tabular-nums mt-0.5 break-words">
                       {peakDay ? `${peakDay.count} (${peakDay.date})` : 'None'}
                     </span>
                   </div>
-                  <div className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <div className="px-3 sm:px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80 min-w-0">
                     <span className="block text-[11px] font-medium text-slate-500">
                       Recent Sign-Ins
                     </span>
@@ -514,8 +514,8 @@ const AdminDashboard: React.FC = () => {
               </div>
 
               {/* Full-Width Bar Chart Area */}
-              <div className="rounded-xl bg-slate-50/70 border border-slate-200/75 p-4 sm:p-6">
-                <div className="flex items-center justify-between gap-2 mb-4 text-xs text-slate-500">
+              <div className="rounded-xl bg-slate-50/70 border border-slate-200/75 p-3.5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4 text-xs text-slate-500">
                   <span className="font-medium">Submissions per day</span>
                   <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
                     <span className="w-2.5 h-2.5 rounded-sm bg-[#D10043]" />
@@ -524,56 +524,58 @@ const AdminDashboard: React.FC = () => {
                 </div>
 
                 {trendPoints.length > 0 ? (
-                  <div className="relative pt-4">
-                    {/* Subtle Horizontal Reference Lines */}
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 top-4 bottom-9 flex flex-col justify-between"
-                    >
-                      <div className="border-t border-dashed border-slate-200/90" />
-                      <div className="border-t border-dashed border-slate-200/90" />
-                      <div className="border-t border-dashed border-slate-200/90" />
-                    </div>
+                  <div className="overflow-x-auto pb-1">
+                    <div className="relative pt-4 min-w-[290px]">
+                      {/* Subtle Horizontal Reference Lines */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-4 bottom-9 flex flex-col justify-between"
+                      >
+                        <div className="border-t border-dashed border-slate-200/90" />
+                        <div className="border-t border-dashed border-slate-200/90" />
+                        <div className="border-t border-dashed border-slate-200/90" />
+                      </div>
 
-                    <div className="relative z-10 grid grid-cols-7 gap-2.5 sm:gap-5 items-end h-56 border-b border-slate-200 pb-3">
-                      {trendPoints.map((day, idx) => {
-                        const hasVolume = day.count > 0;
-                        const heightPct = hasVolume
-                          ? Math.max(14, Math.round((day.count / maxTrendCount) * 100))
-                          : 0;
+                      <div className="relative z-10 grid grid-cols-7 gap-1.5 sm:gap-5 items-end h-48 sm:h-56 border-b border-slate-200 pb-3">
+                        {trendPoints.map((day, idx) => {
+                          const hasVolume = day.count > 0;
+                          const heightPct = hasVolume
+                            ? Math.max(14, Math.round((day.count / maxTrendCount) * 100))
+                            : 0;
 
-                        return (
-                          <div
-                            key={`${day.date}-${idx}`}
-                            className="flex flex-col items-center h-full justify-end group"
-                          >
-                            <span
-                              className={`text-xs font-semibold tabular-nums mb-1.5 transition-colors ${
-                                hasVolume
-                                  ? 'text-slate-800 group-hover:text-[#D10043]'
-                                  : 'text-slate-400'
-                              }`}
+                          return (
+                            <div
+                              key={`${day.date}-${idx}`}
+                              className="flex flex-col items-center h-full justify-end group min-w-0"
                             >
-                              {day.count}
-                            </span>
+                              <span
+                                className={`text-[11px] sm:text-xs font-semibold tabular-nums mb-1 sm:mb-1.5 transition-colors ${
+                                  hasVolume
+                                    ? 'text-slate-800 group-hover:text-[#D10043]'
+                                    : 'text-slate-400'
+                                }`}
+                              >
+                                {day.count}
+                              </span>
 
-                            <div className="w-full max-w-[64px] bg-white/80 border border-slate-200/70 rounded-xl overflow-hidden flex items-end h-full p-1">
-                              {hasVolume ? (
-                                <div
-                                  style={{ height: `${heightPct}%` }}
-                                  className="w-full bg-gradient-to-t from-[#B00038] to-[#D10043] rounded-lg group-hover:brightness-110 transition-all duration-300"
-                                />
-                              ) : (
-                                <div className="w-full h-1.5 bg-slate-200 rounded-full" />
-                              )}
+                              <div className="w-full max-w-[64px] bg-white/80 border border-slate-200/70 rounded-lg sm:rounded-xl overflow-hidden flex items-end h-full p-0.5 sm:p-1">
+                                {hasVolume ? (
+                                  <div
+                                    style={{ height: `${heightPct}%` }}
+                                    className="w-full bg-gradient-to-t from-[#B00038] to-[#D10043] rounded-md sm:rounded-lg group-hover:brightness-110 transition-all duration-300"
+                                  />
+                                ) : (
+                                  <div className="w-full h-1.5 bg-slate-200 rounded-full" />
+                                )}
+                              </div>
+
+                              <span className="text-[10px] sm:text-xs font-medium text-slate-600 mt-2 sm:mt-2.5 text-center leading-tight group-hover:text-slate-950 transition-colors whitespace-nowrap">
+                                {day.date}
+                              </span>
                             </div>
-
-                            <span className="text-[11px] sm:text-xs font-medium text-slate-600 mt-2.5 text-center leading-tight group-hover:text-slate-950 transition-colors">
-                              {day.date}
-                            </span>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                 ) : (
@@ -585,7 +587,7 @@ const AdminDashboard: React.FC = () => {
             </section>
 
             {/* ROW 3 (FULL-WIDTH, DIRECTLY BELOW TREND): Candidate Pipeline & Review Funnel */}
-            <section className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs space-y-5">
+            <section className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 shadow-2xs space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
                 <div className="flex items-start gap-3">
                   <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0 mt-0.5">
@@ -643,7 +645,7 @@ const AdminDashboard: React.FC = () => {
               </div>
 
               {/* 4-Column Stage Cards in One Clean Row */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
                 {funnelStages.map((stage) => (
                   <div
                     key={stage.label}
@@ -679,9 +681,9 @@ const AdminDashboard: React.FC = () => {
             </section>
 
             {/* ROW 4 (UNIFIED 3-COLUMN ROW): Highest Applicant Volume + Infrastructure & Services + Active Staff & Governance */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 sm:gap-6 items-stretch">
               {/* Column 1: Highest Applicant Volume */}
-              <section className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs flex flex-col justify-between h-full">
+              <section className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 shadow-2xs flex flex-col justify-between h-full min-w-0">
                 <div>
                   <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100 mb-4">
                     <div className="flex items-start gap-2.5">
@@ -768,9 +770,9 @@ const AdminDashboard: React.FC = () => {
               </section>
 
               {/* Column 2: Infrastructure & Services */}
-              <section className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs flex flex-col justify-between h-full">
+              <section className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 shadow-2xs flex flex-col justify-between h-full min-w-0">
                 <div>
-                  <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100 mb-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100 mb-4">
                     <div className="flex items-start gap-2.5">
                       <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
                         <Server size={16} />
@@ -815,7 +817,7 @@ const AdminDashboard: React.FC = () => {
                     ].map((svc) => (
                       <div
                         key={svc.name}
-                        className="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/80 flex items-start justify-between gap-3"
+                        className="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/80 flex flex-col min-[420px]:flex-row items-start justify-between gap-2 min-[420px]:gap-3"
                       >
                         <div className="flex items-start gap-2.5 min-w-0">
                           <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0 mt-1.5" />
@@ -828,7 +830,7 @@ const AdminDashboard: React.FC = () => {
                             </p>
                           </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[11px] font-semibold shrink-0 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[11px] font-semibold shrink-0 whitespace-nowrap ml-4.5 min-[420px]:ml-0">
                           {svc.status}
                         </span>
                       </div>
@@ -845,7 +847,7 @@ const AdminDashboard: React.FC = () => {
               </section>
 
               {/* Column 3: Active Staff & Governance */}
-              <section className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs flex flex-col justify-between h-full">
+              <section className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 shadow-2xs flex flex-col justify-between h-full min-w-0">
                 <div>
                   <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100 mb-4">
                     <div className="flex items-start gap-2.5">
@@ -949,10 +951,10 @@ const AdminDashboard: React.FC = () => {
             </div>
 
             {/* ROW 5: Platform Control Hub */}
-            <section className="bg-slate-900 rounded-2xl p-6 sm:p-7 text-white relative overflow-hidden">
+            <section className="bg-slate-900 rounded-2xl p-5 sm:p-7 text-white relative overflow-hidden">
               <div className="absolute top-0 right-0 w-72 h-72 bg-[#D10043]/20 rounded-full blur-3xl -mr-24 -mt-24 pointer-events-none" />
 
-              <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5">
+              <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-5">
                 <div className="space-y-1">
                   <span className="text-xs font-semibold text-rose-300 block">
                     Quick Administration Actions
@@ -965,31 +967,31 @@ const AdminDashboard: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-2.5 w-full lg:w-auto">
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-3 xl:flex xl:flex-wrap gap-2.5 w-full xl:w-auto">
                   <button
                     type="button"
                     onClick={() => navigate('/admin/system-config')}
-                    className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full xl:w-auto px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
                   >
-                    <Sliders size={15} />
+                    <Sliders size={15} className="shrink-0" />
                     <span>System Config</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => navigate('/admin/jobmanagement')}
-                    className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full xl:w-auto px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
                   >
-                    <Briefcase size={15} />
+                    <Briefcase size={15} className="shrink-0" />
                     <span>Job Oversight</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => navigate('/admin/users')}
-                    className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full xl:w-auto px-4 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
                   >
-                    <Users size={15} />
+                    <Users size={15} className="shrink-0" />
                     <span>User Directory</span>
                   </button>
                 </div>

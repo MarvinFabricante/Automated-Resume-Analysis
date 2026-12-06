@@ -156,12 +156,12 @@ const RecalculateConfirmDrawer: React.FC<RecalculateConfirmDrawerProps> = ({
           isVisible ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
-        <header className="shrink-0 px-6 py-4 border-b border-slate-200/80 flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
+        <header className="shrink-0 px-4 sm:px-6 py-4 border-b border-slate-200/80 flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0 mt-0.5">
               <RefreshCw size={18} />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2
                 id="recalc-drawer-title"
                 className="text-base sm:text-lg font-semibold text-slate-950 leading-snug"
@@ -184,7 +184,7 @@ const RecalculateConfirmDrawer: React.FC<RecalculateConfirmDrawerProps> = ({
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto bg-[#F8FAFC] px-6 py-5 space-y-4">
+        <div className="flex-1 overflow-y-auto bg-[#F8FAFC] px-4 sm:px-6 py-5 space-y-4">
           <div className="rounded-xl bg-white border border-slate-200/85 p-4 space-y-2">
             <h3 className="text-xs font-semibold text-slate-500">What This Does</h3>
             <p className="text-sm text-slate-700 leading-relaxed">
@@ -207,18 +207,18 @@ const RecalculateConfirmDrawer: React.FC<RecalculateConfirmDrawerProps> = ({
           </div>
         </div>
 
-        <footer className="shrink-0 px-6 py-4 border-t border-slate-200/80 bg-white flex items-center justify-end gap-2.5">
+        <footer className="shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-200/80 bg-white grid grid-cols-2 sm:flex items-center sm:justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+            className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer text-center"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="px-5 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer text-center"
           >
             Start Recalculation
           </button>
@@ -742,17 +742,17 @@ const SystemSettings: React.FC = () => {
   const showMainSaveBar = activeTab === 'scoring' || activeTab === 'policies';
 
   return (
-    <div className="bg-slate-50 text-slate-900 antialiased min-h-screen font-['Inter',_sans-serif] flex flex-col">
+    <div className="bg-slate-50 text-slate-900 antialiased min-h-screen font-['Inter',_sans-serif] flex flex-col overflow-x-clip">
       <Helmet>
         <title>System Settings | Mariwasa Recruitment Admin Portal</title>
       </Helmet>
 
       <Header />
 
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-w-0">
         <Sidebar />
 
-        <main className="flex-1 min-w-0 w-full">
+        <main className="flex-1 min-w-0 w-full overflow-x-clip">
           {/* Executive Page Header */}
           <section className="bg-white border-b border-slate-200 px-4 sm:px-6 xl:px-8 py-5 sm:py-6">
             <div className="w-full max-w-none flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -790,8 +790,8 @@ const SystemSettings: React.FC = () => {
               </div>
             ) : (
               <>
-                {/* Mobile / Tablet Horizontal Category Tabs (< lg) */}
-                <div className="lg:hidden mb-6 overflow-x-auto pb-1">
+                {/* Mobile / Tablet / Small-Laptop Horizontal Category Tabs (< xl) */}
+                <div className="xl:hidden mb-5 overflow-x-auto pb-1 max-w-full">
                   <div className="flex items-center gap-2 min-w-max">
                     {NAV_TABS.map((tab) => {
                       const isActive = activeTab === tab.id;
@@ -800,7 +800,7 @@ const SystemSettings: React.FC = () => {
                           key={tab.id}
                           type="button"
                           onClick={() => setActiveTab(tab.id)}
-                          className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                          className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                             isActive
                               ? 'bg-slate-900 text-white border-slate-900'
                               : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -817,9 +817,9 @@ const SystemSettings: React.FC = () => {
                 </div>
 
                 {/* Desktop 2-Column Workspace (Sticky Left Section Menu + Clean Right Panel) */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
                   {/* Left Section Menu */}
-                  <aside className="hidden lg:block lg:col-span-3">
+                  <aside className="hidden xl:block xl:col-span-3">
                     <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs sticky top-24 space-y-3">
                       <div className="px-2 pb-2 border-b border-slate-100">
                         <p className="text-xs font-semibold text-slate-500">
@@ -873,7 +873,7 @@ const SystemSettings: React.FC = () => {
                   </aside>
 
                   {/* Right Active Section Content */}
-                  <div className="lg:col-span-9 min-w-0 space-y-6">
+                  <div className="xl:col-span-9 min-w-0 space-y-5 sm:space-y-6">
                     {/* ─── TAB 1: RESUME SCORING ─── */}
                     {activeTab === 'scoring' && (
                       <div className="space-y-6">
@@ -897,7 +897,7 @@ const SystemSettings: React.FC = () => {
                             <button
                               type="button"
                               onClick={handleAutoBalance}
-                              className="self-start sm:self-center px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-semibold transition-colors shrink-0 cursor-pointer inline-flex items-center gap-1.5"
+                              className="w-full sm:w-auto sm:self-center px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-semibold transition-colors shrink-0 cursor-pointer inline-flex items-center justify-center gap-1.5"
                             >
                               <Scale size={14} />
                               <span>Balance to 100%</span>
@@ -906,7 +906,7 @@ const SystemSettings: React.FC = () => {
                         )}
 
                         {/* Card 1: Resume Scoring Weights */}
-                        <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5">
+                        <section className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-5">
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
                             <div className="flex items-start gap-3">
                               <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0 mt-0.5">
@@ -1019,28 +1019,28 @@ const SystemSettings: React.FC = () => {
                           </div>
 
                           {/* Weight Utility Buttons */}
-                          <div className="pt-4 border-t border-slate-100 flex flex-wrap justify-end gap-2.5">
+                          <div className="pt-4 border-t border-slate-100 grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex sm:flex-wrap sm:justify-end gap-2.5">
                             <button
                               type="button"
                               onClick={handleAutoBalance}
-                              className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                              className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                             >
-                              <Scale size={14} className="text-slate-500" />
+                              <Scale size={14} className="text-slate-500 shrink-0" />
                               <span>Balance to 100%</span>
                             </button>
                             <button
                               type="button"
                               onClick={handleResetDefaults}
-                              className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                              className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                             >
-                              <RefreshCw size={14} className="text-slate-500" />
+                              <RefreshCw size={14} className="text-slate-500 shrink-0" />
                               <span>Reset to Defaults</span>
                             </button>
                           </div>
                         </section>
 
                         {/* Card 2: Matching Rules & Cutoffs */}
-                        <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5">
+                        <section className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-5">
                           <div className="flex items-start gap-3 pb-4 border-b border-slate-100">
                             <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0 mt-0.5">
                               <SlidersHorizontal size={18} />
@@ -1091,7 +1091,7 @@ const SystemSettings: React.FC = () => {
                                   }
                                   className="w-full accent-[#D10043] cursor-pointer"
                                 />
-                                <div className="flex justify-between text-[11px] text-slate-500 mt-1">
+                                <div className="flex justify-between gap-1 text-[10px] sm:text-[11px] text-slate-500 mt-1">
                                   <span>50% (Flexible)</span>
                                   <span>75% (Recommended)</span>
                                   <span>100% (Exact)</span>
@@ -1131,7 +1131,7 @@ const SystemSettings: React.FC = () => {
                                   }
                                   className="w-full accent-[#D10043] cursor-pointer"
                                 />
-                                <div className="flex justify-between text-[11px] text-slate-500 mt-1">
+                                <div className="flex justify-between gap-1 text-[10px] sm:text-[11px] text-slate-500 mt-1">
                                   <span>0%</span>
                                   <span>80% (Default)</span>
                                   <span>100%</span>
@@ -1174,7 +1174,7 @@ const SystemSettings: React.FC = () => {
                                   }
                                   className="w-full accent-[#D10043] cursor-pointer"
                                 />
-                                <div className="flex justify-between text-[11px] text-slate-500 mt-1">
+                                <div className="flex justify-between gap-1 text-[10px] sm:text-[11px] text-slate-500 mt-1">
                                   <span>10% (Open)</span>
                                   <span>30% (Standard)</span>
                                   <span>80% (Strict)</span>
@@ -1318,7 +1318,7 @@ const SystemSettings: React.FC = () => {
                     {activeTab === 'policies' && (
                       <div className="space-y-6">
                         {/* Card 1: Application Limits */}
-                        <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5">
+                        <section className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-5">
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
                             <div className="flex items-start gap-3">
                               <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0 mt-0.5">
@@ -1354,7 +1354,7 @@ const SystemSettings: React.FC = () => {
                               </div>
 
                               <div>
-                                <div className="flex items-center gap-3">
+                                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                                   <input
                                     id="max-active-apps"
                                     type="number"
@@ -1431,7 +1431,7 @@ const SystemSettings: React.FC = () => {
                         </section>
 
                         {/* Card 2: Hiring, Chat & Guest Rules */}
-                        <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5">
+                        <section className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-5">
                           <div className="pb-4 border-b border-slate-100">
                             <h2 className="text-base font-semibold text-slate-950">
                               Hiring, Messaging &amp; Guest Rules
@@ -1454,7 +1454,7 @@ const SystemSettings: React.FC = () => {
                                   How long to keep deactivated accounts and finished applications before removing personal details. Active applicants are never removed.
                                 </p>
                               </div>
-                              <div className="flex items-center gap-2.5">
+                              <div className="flex flex-wrap items-center gap-2.5">
                                 <input
                                   id="retention-months"
                                   type="number"
@@ -1487,7 +1487,7 @@ const SystemSettings: React.FC = () => {
                                   Days after an application finishes before messages become read-only. Withdrawn applications close immediately.
                                 </p>
                               </div>
-                              <div className="flex items-center gap-2.5">
+                              <div className="flex flex-wrap items-center gap-2.5">
                                 <input
                                   id="messaging-closure-days"
                                   type="number"
@@ -1520,7 +1520,7 @@ const SystemSettings: React.FC = () => {
                                   Number of days a candidate must wait before applying again. Set to 0 for no waiting period.
                                 </p>
                               </div>
-                              <div className="flex items-center gap-2.5">
+                              <div className="flex flex-wrap items-center gap-2.5">
                                 <input
                                   id="reapp-cooldown-days"
                                   type="number"
@@ -1574,7 +1574,7 @@ const SystemSettings: React.FC = () => {
                                   Temporary guest forms and uploaded resume files are automatically removed after this many hours of no activity.
                                 </p>
                               </div>
-                              <div className="flex items-center gap-2.5">
+                              <div className="flex flex-wrap items-center gap-2.5">
                                 <input
                                   id="guest-ttl-hours"
                                   type="number"
@@ -1607,7 +1607,7 @@ const SystemSettings: React.FC = () => {
                                   Limits how many times a guest visitor can check their resume before creating an account or signing in.
                                 </p>
                               </div>
-                              <div className="flex items-center gap-2.5">
+                              <div className="flex flex-wrap items-center gap-2.5">
                                 <input
                                   id="guest-max-ai-calls"
                                   type="number"
@@ -1628,7 +1628,7 @@ const SystemSettings: React.FC = () => {
                         </section>
 
                         {/* Card 3: Old Data Cleanup & Run History */}
-                        <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-4">
+                        <section className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-4">
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                             <div className="flex items-start gap-3">
                               <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0 mt-0.5">
@@ -1645,12 +1645,12 @@ const SystemSettings: React.FC = () => {
                               </div>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
                               <button
                                 type="button"
                                 disabled={isRunningRetention}
                                 onClick={() => handleRunCleanup(true)}
-                                className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 cursor-pointer disabled:opacity-50"
+                                className="w-full sm:w-auto px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 cursor-pointer disabled:opacity-50 text-center whitespace-nowrap"
                               >
                                 Preview Cleanup (Test Run)
                               </button>
@@ -1658,7 +1658,7 @@ const SystemSettings: React.FC = () => {
                                 type="button"
                                 disabled={isRunningRetention}
                                 onClick={() => setConfirmLiveCleanup(true)}
-                                className="px-4 py-2 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                className="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold cursor-pointer disabled:opacity-50 text-center whitespace-nowrap"
                               >
                                 Run Cleanup Now
                               </button>
@@ -1677,11 +1677,11 @@ const SystemSettings: React.FC = () => {
                                   {retentionMonths === 1 ? 'month' : 'months'} will be permanently removed while keeping overall hiring statistics.
                                 </span>
                               </div>
-                              <div className="flex items-center gap-2 shrink-0">
+                              <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto shrink-0">
                                 <button
                                   type="button"
                                   onClick={() => setConfirmLiveCleanup(false)}
-                                  className="px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                                  className="px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer text-center"
                                 >
                                   Cancel
                                 </button>
@@ -1689,7 +1689,7 @@ const SystemSettings: React.FC = () => {
                                   type="button"
                                   disabled={isRunningRetention}
                                   onClick={() => handleRunCleanup(false)}
-                                  className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                  className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 text-center whitespace-nowrap"
                                 >
                                   {isRunningRetention ? 'Running Cleanup' : 'Yes, Run Cleanup'}
                                 </button>
@@ -1697,57 +1697,113 @@ const SystemSettings: React.FC = () => {
                             </div>
                           )}
 
-                          {/* Cleanup History Table */}
+                          {/* Cleanup History: Responsive Cards (< xl) + Full Table (xl+) */}
                           {retentionLogs.length > 0 ? (
-                            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-                              <table className="w-full text-left text-xs">
-                                <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
-                                  <tr>
-                                    <th className="py-2.5 px-3.5">Date</th>
-                                    <th className="py-2.5 px-3.5">Run Type</th>
-                                    <th className="py-2.5 px-3.5">Keep Period</th>
-                                    <th className="py-2.5 px-3.5">Checked</th>
-                                    <th className="py-2.5 px-3.5">Cleaned</th>
-                                    <th className="py-2.5 px-3.5">Files Removed</th>
-                                    <th className="py-2.5 px-3.5">Active Skipped</th>
-                                    <th className="py-2.5 px-3.5">Status</th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100">
-                                  {retentionLogs.slice(0, 5).map((log: any) => (
-                                    <tr key={log.id} className="hover:bg-slate-50/70">
-                                      <td className="py-2.5 px-3.5 text-slate-700 whitespace-nowrap">
-                                        {log.started_at
-                                          ? new Date(log.started_at).toLocaleString()
-                                          : '—'}
-                                      </td>
-                                      <td className="py-2.5 px-3.5 font-semibold text-slate-800 whitespace-nowrap">
-                                        {log.dry_run ? 'Test Run' : 'Live Cleanup'}
-                                      </td>
-                                      <td className="py-2.5 px-3.5 tabular-nums">
-                                        {log.retention_months} months
-                                      </td>
-                                      <td className="py-2.5 px-3.5 tabular-nums">
-                                        {log.candidates_evaluated}
-                                      </td>
-                                      <td className="py-2.5 px-3.5 tabular-nums">
-                                        {log.candidates_anonymized} accounts /{' '}
-                                        {log.applications_anonymized} apps
-                                      </td>
-                                      <td className="py-2.5 px-3.5 tabular-nums">
-                                        {log.files_deleted}
-                                      </td>
-                                      <td className="py-2.5 px-3.5 tabular-nums">
-                                        {log.skipped_active}
-                                      </td>
-                                      <td className="py-2.5 px-3.5 font-semibold text-emerald-700">
+                            <>
+                              <div className="xl:hidden space-y-2.5">
+                                {retentionLogs.slice(0, 5).map((log: any) => (
+                                  <div
+                                    key={log.id}
+                                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5 text-xs"
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <span className="font-semibold text-slate-900">
+                                          {log.dry_run ? 'Test Run' : 'Live Cleanup'}
+                                        </span>
+                                        <span className="text-slate-500 tabular-nums">
+                                          · {log.retention_months} months
+                                        </span>
+                                      </div>
+                                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[11px]">
                                         {log.status}
-                                      </td>
+                                      </span>
+                                    </div>
+                                    <p className="text-[11px] text-slate-500">
+                                      {log.started_at
+                                        ? new Date(log.started_at).toLocaleString()
+                                        : '—'}
+                                    </p>
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-200/70">
+                                      <div>
+                                        <span className="block text-[11px] text-slate-500">Checked</span>
+                                        <span className="font-semibold text-slate-900 tabular-nums">
+                                          {log.candidates_evaluated}
+                                        </span>
+                                      </div>
+                                      <div>
+                                        <span className="block text-[11px] text-slate-500">Cleaned</span>
+                                        <span className="font-semibold text-slate-900 tabular-nums">
+                                          {log.candidates_anonymized} acct / {log.applications_anonymized} app
+                                        </span>
+                                      </div>
+                                      <div>
+                                        <span className="block text-[11px] text-slate-500">Files Removed</span>
+                                        <span className="font-semibold text-slate-900 tabular-nums">
+                                          {log.files_deleted}
+                                        </span>
+                                      </div>
+                                      <div>
+                                        <span className="block text-[11px] text-slate-500">Active Skipped</span>
+                                        <span className="font-semibold text-slate-900 tabular-nums">
+                                          {log.skipped_active}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+
+                              <div className="hidden xl:block overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                                <table className="w-full text-left text-xs">
+                                  <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                                    <tr>
+                                      <th className="py-2.5 px-3.5">Date</th>
+                                      <th className="py-2.5 px-3.5">Run Type</th>
+                                      <th className="py-2.5 px-3.5">Keep Period</th>
+                                      <th className="py-2.5 px-3.5">Checked</th>
+                                      <th className="py-2.5 px-3.5">Cleaned</th>
+                                      <th className="py-2.5 px-3.5">Files Removed</th>
+                                      <th className="py-2.5 px-3.5">Active Skipped</th>
+                                      <th className="py-2.5 px-3.5">Status</th>
                                     </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100">
+                                    {retentionLogs.slice(0, 5).map((log: any) => (
+                                      <tr key={log.id} className="hover:bg-slate-50/70">
+                                        <td className="py-2.5 px-3.5 text-slate-700 whitespace-nowrap">
+                                          {log.started_at
+                                            ? new Date(log.started_at).toLocaleString()
+                                            : '—'}
+                                        </td>
+                                        <td className="py-2.5 px-3.5 font-semibold text-slate-800 whitespace-nowrap">
+                                          {log.dry_run ? 'Test Run' : 'Live Cleanup'}
+                                        </td>
+                                        <td className="py-2.5 px-3.5 tabular-nums">
+                                          {log.retention_months} months
+                                        </td>
+                                        <td className="py-2.5 px-3.5 tabular-nums">
+                                          {log.candidates_evaluated}
+                                        </td>
+                                        <td className="py-2.5 px-3.5 tabular-nums">
+                                          {log.candidates_anonymized} accounts /{' '}
+                                          {log.applications_anonymized} apps
+                                        </td>
+                                        <td className="py-2.5 px-3.5 tabular-nums">
+                                          {log.files_deleted}
+                                        </td>
+                                        <td className="py-2.5 px-3.5 tabular-nums">
+                                          {log.skipped_active}
+                                        </td>
+                                        <td className="py-2.5 px-3.5 font-semibold text-emerald-700">
+                                          {log.status}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </>
                           ) : (
                             <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-3">
                               No cleanup runs recorded yet. Click Preview Cleanup (Test Run) to check how many old records are ready.
@@ -1762,7 +1818,7 @@ const SystemSettings: React.FC = () => {
 
                     {/* ─── TAB 4: EMAIL & SMS TEMPLATES ─── */}
                     {activeTab === 'templates' && (
-                      <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5">
+                      <section className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-5">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
                           <div className="flex items-start gap-3">
                             <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0 mt-0.5">
@@ -1788,7 +1844,7 @@ const SystemSettings: React.FC = () => {
 
                     {/* ─── TAB 5: APPLICANT RESUME TIPS ─── */}
                     {activeTab === 'tips' && (
-                      <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5">
+                      <section className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-5">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
                           <div className="flex items-start gap-3">
                             <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0 mt-0.5">
@@ -1814,7 +1870,7 @@ const SystemSettings: React.FC = () => {
 
                     {/* Scoped Sticky Save Bar (ONLY on tabs that use the main Save Settings action) */}
                     {showMainSaveBar && (
-                      <div className="sticky bottom-4 z-30 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl p-4 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="sticky bottom-3 sm:bottom-4 z-30 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl p-3.5 sm:p-4 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-start sm:items-center gap-2.5 text-xs sm:text-[13px] text-slate-600">
                           <CheckCircle2
                             size={16}
@@ -1825,13 +1881,13 @@ const SystemSettings: React.FC = () => {
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-2.5 shrink-0">
+                        <div className="grid grid-cols-2 sm:flex items-center gap-2.5 w-full sm:w-auto shrink-0">
                           <button
                             type="button"
                             onClick={handleDiscard}
-                            className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                            className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                           >
-                            <RotateCcw size={14} />
+                            <RotateCcw size={14} className="shrink-0" />
                             <span>Discard</span>
                           </button>
 
@@ -1839,9 +1895,9 @@ const SystemSettings: React.FC = () => {
                             type="button"
                             onClick={handleSave}
                             disabled={isSaving || Boolean(maxActiveAppsError)}
-                            className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs cursor-pointer whitespace-nowrap"
+                            className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs cursor-pointer whitespace-nowrap"
                           >
-                            <Save size={14} />
+                            <Save size={14} className="shrink-0" />
                             <span>{isSaving ? 'Saving Settings' : 'Save Settings'}</span>
                           </button>
                         </div>

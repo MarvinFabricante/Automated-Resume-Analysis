@@ -87,7 +87,7 @@ const AdminJobOversight: React.FC = () => {
   }, [jobList, search, statusFilter]);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col text-slate-900 antialiased">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col text-slate-900 antialiased overflow-x-clip">
       <Helmet>
         <title>Job Oversight | Mariwasa Recruitment Admin</title>
       </Helmet>
@@ -97,7 +97,7 @@ const AdminJobOversight: React.FC = () => {
       <div className="flex flex-1 min-w-0">
         <Sidebar />
 
-        <main className="flex-1 min-w-0 w-full">
+        <main className="flex-1 min-w-0 w-full overflow-x-clip">
           {/* Full-Width Executive Page Header */}
           <section className="bg-white border-b border-slate-200 px-4 sm:px-6 xl:px-8 py-5 sm:py-6">
             <div className="w-full max-w-none flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -117,9 +117,9 @@ const AdminJobOversight: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/admin/system-config')}
-                className="self-start md:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-800 transition-colors cursor-pointer shrink-0 shadow-2xs"
+                className="w-full md:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-800 transition-colors cursor-pointer shrink-0 shadow-2xs"
               >
-                <Sliders className="w-4 h-4 text-[#D10043]" />
+                <Sliders className="w-4 h-4 text-[#D10043] shrink-0" />
                 <span>System Settings &amp; Rules</span>
               </button>
             </div>
@@ -128,7 +128,7 @@ const AdminJobOversight: React.FC = () => {
           {/* Full-Width Workspace Body */}
           <section className="w-full max-w-none px-4 sm:px-6 xl:px-8 py-5 sm:py-6 space-y-5">
             {/* Summary Metrics Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
               <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs flex items-center gap-3.5">
                 <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
                   <Briefcase className="w-5 h-5" />
@@ -179,7 +179,7 @@ const AdminJobOversight: React.FC = () => {
             </div>
 
             {/* Search & Status Filter Toolbar */}
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-2xs flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
               <div className="relative flex-1 min-w-0">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
@@ -201,23 +201,27 @@ const AdminJobOversight: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {STATUS_TABS.map(({ key, label }) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setStatusFilter(key)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                      statusFilter === key
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-2 min-w-0">
+                <div className="overflow-x-auto max-w-full pb-0.5 sm:overflow-visible sm:pb-0">
+                  <div className="flex items-center gap-1.5 sm:gap-2 min-w-max sm:flex-wrap">
+                    {STATUS_TABS.map(({ key, label }) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setStatusFilter(key)}
+                        className={`px-3 sm:px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                          statusFilter === key
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 ml-1 px-2 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer select-none">
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 sm:ml-1 px-1 sm:px-2 py-1 rounded-lg hover:bg-slate-50 cursor-pointer select-none w-fit shrink-0">
                   <input
                     type="checkbox"
                     checked={showArchived}
@@ -229,9 +233,9 @@ const AdminJobOversight: React.FC = () => {
               </div>
             </div>
 
-            {/* Full-Width Job Oversight Table */}
+            {/* Full-Width Job Oversight List / Table */}
             <div className="rounded-2xl border border-slate-200/90 bg-white shadow-2xs overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
+              <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
                 <p className="text-xs font-semibold text-slate-600">
                   Showing{' '}
                   <span className="text-slate-950 tabular-nums">{filtered.length}</span> of{' '}
@@ -251,7 +255,142 @@ const AdminJobOversight: React.FC = () => {
                 )}
               </div>
 
-              <div className="overflow-x-auto">
+              {/* Mobile / Tablet / Small-Laptop Responsive Card List (< xl) */}
+              <div className="xl:hidden divide-y divide-slate-100">
+                {isLoading ? (
+                  <div className="py-12 px-4 text-center text-slate-500">
+                    <div className="w-7 h-7 border-2 border-[#D10043] border-t-transparent rounded-full animate-spin mx-auto mb-2.5" />
+                    <p className="text-xs font-medium text-slate-600">Loading job postings</p>
+                  </div>
+                ) : filtered.length === 0 ? (
+                  <div className="py-12 px-4 text-center text-slate-500">
+                    <p className="text-sm font-semibold text-slate-800">No matching job postings</p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Try clearing your search or selecting a different status filter.
+                    </p>
+                  </div>
+                ) : (
+                  filtered.map((job) => {
+                    const st = String(job.status || (job.is_active ? 'ACTIVE' : 'ARCHIVED')).toUpperCase();
+                    const closedLabel = formatClosedReasonLabel(job.closed_reason);
+                    return (
+                      <article
+                        key={String(job.id || job.job_id)}
+                        className="p-4 sm:p-5 space-y-3.5 hover:bg-slate-50/60 transition-colors"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                          <div className="min-w-0 flex-1">
+                            <h2 className="text-sm sm:text-base font-semibold text-slate-900 leading-snug break-words">
+                              {job.job_title || job.title}
+                            </h2>
+                            <p className="text-xs text-slate-500 font-mono mt-0.5">{job.job_id}</p>
+                          </div>
+
+                          <div className="flex flex-col items-start sm:items-end gap-1 shrink-0">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${
+                                st === 'ACTIVE'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                                  : st === 'CLOSED'
+                                    ? 'bg-amber-50 text-amber-800 border-amber-200/90'
+                                    : st === 'DRAFT'
+                                      ? 'bg-blue-50 text-blue-700 border-blue-200/80'
+                                      : 'bg-slate-100 text-slate-600 border-slate-200'
+                              }`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  st === 'ACTIVE'
+                                    ? 'bg-emerald-500'
+                                    : st === 'CLOSED'
+                                      ? 'bg-amber-500'
+                                      : st === 'DRAFT'
+                                        ? 'bg-blue-500'
+                                        : 'bg-slate-400'
+                                }`}
+                              />
+                              <span>{st.charAt(0) + st.slice(1).toLowerCase()}</span>
+                            </span>
+                            {st === 'CLOSED' && closedLabel && (
+                              <span className="text-[11px] text-slate-500">{closedLabel}</span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-xl bg-slate-50/85 border border-slate-200/75 text-xs">
+                          <div className="min-w-0">
+                            <span className="block text-[11px] font-medium text-slate-500">
+                              Department &amp; Location
+                            </span>
+                            <span className="block font-semibold text-slate-800 mt-0.5 break-words">
+                              {job.department || '—'}
+                            </span>
+                            <span className="block text-slate-500 break-words">
+                              {job.location || '—'}
+                            </span>
+                          </div>
+
+                          <div className="min-w-0">
+                            <span className="block text-[11px] font-medium text-slate-500">
+                              Applicants / Limit
+                            </span>
+                            <span className="mt-0.5 inline-flex items-center gap-1.5 font-semibold text-slate-800 tabular-nums">
+                              <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span>
+                                {Number(job.applicant_count ?? 0)}
+                                {job.max_applications ? ` / ${job.max_applications}` : ''}
+                              </span>
+                            </span>
+                          </div>
+
+                          <div className="min-w-0">
+                            <span className="block text-[11px] font-medium text-slate-500">
+                              Auto-Close Deadline
+                            </span>
+                            <span className="mt-0.5 inline-flex items-center gap-1.5 text-slate-700 font-medium break-words">
+                              <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span>
+                                {job.closing_at
+                                  ? new Date(job.closing_at).toLocaleString('en-US', {
+                                      month: 'short',
+                                      day: 'numeric',
+                                      year: 'numeric',
+                                      hour: 'numeric',
+                                      minute: '2-digit',
+                                    })
+                                  : 'No deadline'}
+                              </span>
+                            </span>
+                          </div>
+
+                          <div className="min-w-0">
+                            <span className="block text-[11px] font-medium text-slate-500">
+                              Matching Priorities
+                            </span>
+                            <span className="block text-slate-700 mt-0.5 leading-relaxed break-words">
+                              {formatPrioritySummary(job.scoring_weights)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedJob(job)}
+                            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-xs font-semibold text-slate-700 hover:text-slate-950 transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View Details</span>
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Desktop 7-Column Table (xl+) */}
+              <div className="hidden xl:block overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
