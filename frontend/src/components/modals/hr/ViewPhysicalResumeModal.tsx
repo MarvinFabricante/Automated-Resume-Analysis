@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Download,
@@ -9,24 +10,23 @@ import {
   Maximize2,
   Minimize2,
   FileText,
-  Building2,
-  Calendar,
   Mail,
   Phone,
   FolderArchive,
   Copy,
   Check,
   User,
-  ExternalLink,
   Sparkles,
   Info,
-  Clock,
   Briefcase,
-  Layers,
   Loader2,
   AlertCircle,
-  RefreshCw
+  RefreshCw,
+  GraduationCap,
+  Edit3,
+  ChevronRight,
 } from 'lucide-react';
+import { useDrawerScrollLock, useDrawerTransition } from '../../../hooks/useDrawerScrollLock';
 import {
   downloadProtectedFile,
   fetchProtectedFileBlob,
@@ -43,9 +43,25 @@ interface ViewPhysicalResumeModalProps {
 const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
   isOpen,
   onClose,
-  resume,
+  resume: incomingResume,
   onEdit,
 }) => {
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const lastResumeRef = useRef<any>(incomingResume);
+  if (incomingResume) {
+    lastResumeRef.current = incomingResume;
+  }
+  const resume = incomingResume || lastResumeRef.current;
+  const isDrawerOpen = Boolean(isOpen && incomingResume);
+  const { shouldRender, isVisible } = useDrawerTransition(isDrawerOpen, 300);
+
+  useDrawerScrollLock({
+    isOpen: isDrawerOpen,
+    isRendered: shouldRender,
+    backdropRef,
+    onEscape: onClose,
+  });
+
   const [zoom, setZoom] = useState<number>(100);
   const [rotation, setRotation] = useState<number>(0);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
@@ -58,8 +74,16 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
 
-  // Determine file type safely even before early return so hooks stay unconditional
+  // Reset per-resume viewer controls when opening a different record
   const resumeId = resume?.id;
+  useEffect(() => {
+    if (isDrawerOpen) {
+      setActiveTab('document');
+      setZoom(100);
+      setRotation(0);
+    }
+  }, [isDrawerOpen, resumeId]);
+
   const filename = resume?.filename || 'resume_document.pdf';
   const ext = (filename.split('.').pop() || '').toLowerCase();
   const isPdf = ext === 'pdf' || Boolean(resume?.file_type && resume.file_type.includes('pdf'));
@@ -73,7 +97,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
   // Fetch inline preview via authenticated Bearer request -> Blob URL
   // so stale guest cookies can never trigger GUEST_FORBIDDEN inside <iframe> or <img>.
   useEffect(() => {
-    if (!isOpen || !resumeId || (!isPdf && !isImage)) {
+    if (!isDrawerOpen || !resumeId || (!isPdf && !isImage)) {
       setDocBlobUrl(null);
       setDocError(null);
       setIsDocLoading(false);
@@ -121,9 +145,9 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
         URL.revokeObjectURL(createdBlobUrl);
       }
     };
-  }, [isOpen, resumeId, isPdf, isImage, inlineViewEndpoint, ext, resume?.file_type, reloadNonce]);
+  }, [isDrawerOpen, resumeId, isPdf, isImage, inlineViewEndpoint, ext, resume?.file_type, reloadNonce]);
 
-  if (!isOpen || !resume) return null;
+  if (!shouldRender || !resume) return null;
 
   const formatDate = (dateStr?: string | null) => {
     if (!dateStr) return 'N/A';
@@ -209,52 +233,92 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-1.5 sm:p-4 animate-in fade-in duration-200">
+  // Extract clean structured fields for the Extracted Details tab
+  const parsed = resume.parsed_data && typeof resume.parsed_data === 'object' ? resume.parsed_data : null;
+  const parsedSkills: string[] = Array.isArray(parsed?.skills_list)
+    ? parsed.skills_list
+    : Array.isArray(parsed?.skills)
+      ? parsed.skills
+      : typeof parsed?.skills === 'string'
+        ? parsed.skills
+            .split(/[,;\n|]+/)
+            .map((s: string) => s.trim())
+            .filter(Boolean)
+        : [];
+  const parsedDegree = parsed?.degree || parsed?.highest_degree || parsed?.highest_educational_attainment || '';
+  const parsedCollege = parsed?.college || parsed?.institution || '';
+  const parsedWorkExperiences: any[] = Array.isArray(parsed?.work_experiences) ? parsed.work_experiences : [];
+
+  const drawerMarkup = (
+    <div
+      className={`fixed inset-0 z-[60] flex justify-end overflow-hidden overscroll-none ${
+        isVisible ? 'pointer-events-auto' : 'pointer-events-none'
+      }`}
+    >
+      {/* Dimmed Backdrop */}
       <div
-        className={`bg-white rounded-xl shadow-lg flex flex-col overflow-hidden transition-all duration-200 border border-slate-200 ${
-          isFullscreen ? 'w-full h-full rounded-none' : 'w-full max-w-7xl h-[95vh] sm:h-[94vh]'
+        ref={backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] transition-opacity duration-300 ease-out touch-none overscroll-none ${
+          isVisible ? 'opacity-100' : 'opacity-0'
         }`}
+      />
+
+      {/* Right-Side Slide-Over Drawer Panel */}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`View imported resume for ${resume.candidate_name || 'candidate'}`}
+        className={`relative z-10 w-full h-full bg-white shadow-[-16px_0_48px_rgba(15,23,42,0.16)] border-l border-slate-200/90 flex flex-col overflow-hidden overscroll-contain transform transition-[transform,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+          isFullscreen ? 'max-w-none' : 'max-w-[1160px]'
+        } ${isVisible ? 'translate-x-0' : 'translate-x-full'}`}
       >
         {/* TOP TOOLBAR */}
-        <header className="px-3 sm:px-6 py-2.5 sm:py-3.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-[#D10043] to-[#b00038] text-white flex items-center justify-center shadow-xs shrink-0">
+        <header className="px-4 sm:px-6 py-3 sm:py-3.5 bg-white border-b border-slate-200/85 flex items-center justify-between gap-2.5 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-[#D10043] to-[#b00038] text-white flex items-center justify-center shadow-xs shrink-0">
               <FolderArchive size={18} className="sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center space-x-1.5 sm:space-x-2">
-                <h2 className="text-xs sm:text-base font-semibold text-slate-900 truncate">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-sm sm:text-base font-semibold text-slate-950 tracking-tight truncate">
                   {resume.candidate_name || 'Imported Resume'}
                 </h2>
                 <span
-                  className={`text-xs sm:text-xs font-semibold uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full border shrink-0 ${statusBadgeColor(
+                  className={`text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border shrink-0 ${statusBadgeColor(
                     resume.status
                   )}`}
                 >
-                  {resume.status || 'RECEIVED'}
+                  {(resume.status || 'SUBMITTED').replace(/_/g, ' ')}
                 </span>
               </div>
-              <p className="text-xs sm:text-xs text-slate-500 font-medium truncate flex items-center gap-1 sm:gap-1.5 mt-0.5">
-                <span className="font-semibold text-slate-700 truncate max-w-[120px] sm:max-w-none">{resume.filename}</span>
+              <p className="text-xs text-slate-500 font-medium truncate flex items-center gap-1.5 mt-0.5">
+                <span className="font-semibold text-slate-700 truncate max-w-[140px] sm:max-w-[260px]">
+                  {resume.filename}
+                </span>
                 <span>•</span>
-                <span className="shrink-0">{resume.formatted_file_size || 'Doc'}</span>
+                <span className="shrink-0">{resume.formatted_file_size || 'Document'}</span>
                 <span className="hidden sm:inline">•</span>
-                <span className="hidden sm:inline text-[#D10043] font-semibold truncate">{resume.target_job_title || 'General Applicant'}</span>
+                <span className="hidden sm:inline text-[#D10043] font-semibold truncate">
+                  {resume.target_job_title || 'Unassigned Requisition'}
+                </span>
               </p>
             </div>
           </div>
 
           {/* Controls & Actions */}
-          <div className="flex items-center space-x-1 sm:space-x-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Desktop Tabs (lg+) */}
-            {resume.parsed_data && (
-              <div className="hidden lg:flex bg-slate-100 p-0.5 rounded-lg border border-slate-200 mr-1">
+            {parsed && (
+              <div className="hidden lg:flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/80 mr-1">
                 <button
                   type="button"
                   onClick={() => setActiveTab('document')}
-                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                    activeTab === 'document' || activeTab === 'info' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    activeTab === 'document' || activeTab === 'info'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   Document View
@@ -262,8 +326,10 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveTab('parsed')}
-                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer ${
-                    activeTab === 'parsed' ? 'bg-white text-[#D10043] shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer ${
+                    activeTab === 'parsed'
+                      ? 'bg-white text-[#D10043] shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   <Sparkles size={12} />
@@ -272,7 +338,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
               </div>
             )}
 
-            {/* Desktop Image Zoom / Rotate Controls (active when image) */}
+            {/* Desktop Image Zoom / Rotate Controls */}
             {isImage && (
               <div className="hidden md:flex items-center bg-slate-100 rounded-lg p-0.5 border border-slate-200 space-x-0.5">
                 <button
@@ -311,18 +377,18 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
               </div>
             )}
 
-            {/* Desktop Toggle Details Panel */}
+            {/* Desktop Toggle Filing Details Panel */}
             <button
               type="button"
               onClick={() => setShowDetails(!showDetails)}
               title={showDetails ? 'Hide filing details panel' : 'Show filing details panel'}
-              className={`hidden lg:flex p-2 rounded-xl text-xs font-semibold border transition-colors items-center gap-1.5 cursor-pointer ${
+              className={`hidden lg:inline-flex h-8 px-3 rounded-lg text-xs font-semibold border transition-colors items-center gap-1.5 cursor-pointer ${
                 showDetails
                   ? 'bg-slate-100 border-slate-300 text-slate-800'
                   : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}
             >
-              <Info size={16} />
+              <Info size={14} />
               <span>{showDetails ? 'Hide Info' : 'Show Info'}</span>
             </button>
 
@@ -331,58 +397,58 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
               type="button"
               onClick={handlePrint}
               title="Print document"
-              className="p-1.5 sm:p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors cursor-pointer"
+              aria-label="Print document"
+              className="h-8 w-8 inline-flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors cursor-pointer"
             >
-              <Printer size={16} />
+              <Printer size={15} />
             </button>
 
-            {/* Fullscreen Toggle */}
+            {/* Expand Width Toggle */}
             <button
               type="button"
               onClick={() => setIsFullscreen(!isFullscreen)}
-              title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-              className="hidden sm:flex p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors cursor-pointer"
+              title={isFullscreen ? 'Restore drawer width' : 'Expand full width'}
+              aria-label={isFullscreen ? 'Restore drawer width' : 'Expand full width'}
+              className="hidden sm:inline-flex h-8 w-8 items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors cursor-pointer"
             >
-              {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+              {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
             </button>
 
-            {/* DOWNLOAD BUTTON */}
+            {/* Download Button */}
             <button
               type="button"
               onClick={handleDownload}
               disabled={isDownloading}
-              title="Download file"
-              className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 bg-[#D10043] hover:bg-[#b00038] disabled:opacity-60 text-white rounded-lg text-xs font-semibold shadow-xs hover:shadow-sm hover:shadow-rose-500/25 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+              title="Download resume file"
+              className="h-8 px-2.5 sm:px-3.5 bg-[#D10043] hover:bg-[#b00038] disabled:opacity-60 text-white rounded-lg text-xs font-semibold shadow-xs transition-all inline-flex items-center gap-1.5 cursor-pointer"
             >
-              {isDownloading ? (
-                <Loader2 size={14} className="animate-spin sm:w-[15px] sm:h-[15px]" />
-              ) : (
-                <Download size={14} className="sm:w-[15px] sm:h-[15px]" />
-              )}
+              {isDownloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
               <span className="hidden sm:inline">{isDownloading ? 'Downloading...' : 'Download'}</span>
             </button>
 
-            {/* Close Button */}
+            {/* Close Drawer Button */}
             <button
               type="button"
               onClick={onClose}
-              title="Close viewer"
-              aria-label="Close viewer"
-              className="p-1.5 sm:p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+              title="Close (Esc)"
+              aria-label="Close resume drawer"
+              className="h-8 w-8 inline-flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
             >
               <X size={18} />
             </button>
           </div>
         </header>
 
-        {/* MOBILE SUB-NAVIGATION BAR (< lg) */}
-        <div className="lg:hidden flex items-center justify-between px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-xs shrink-0">
-          <div className="flex items-center space-x-1 bg-slate-200/70 p-0.5 rounded-lg w-full max-w-sm">
+        {/* MOBILE / TABLET SUB-NAVIGATION BAR (< lg) */}
+        <div className="lg:hidden flex items-center justify-between px-3 sm:px-4 py-2 bg-slate-50 border-b border-slate-200 text-xs shrink-0 gap-2">
+          <div className="flex items-center gap-1 bg-slate-200/75 p-0.5 rounded-lg flex-1 max-w-sm">
             <button
               type="button"
               onClick={() => setActiveTab('document')}
-              className={`flex-1 py-1 px-2 rounded-md font-semibold text-center transition-all cursor-pointer text-xs ${
-                activeTab === 'document' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              className={`flex-1 py-1.5 px-2.5 rounded-md font-semibold text-center transition-all cursor-pointer text-xs ${
+                activeTab === 'document'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Document
@@ -390,18 +456,22 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('info')}
-              className={`flex-1 py-1 px-2 rounded-md font-semibold text-center transition-all cursor-pointer text-xs ${
-                activeTab === 'info' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              className={`flex-1 py-1.5 px-2.5 rounded-md font-semibold text-center transition-all cursor-pointer text-xs ${
+                activeTab === 'info'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Filing Info
             </button>
-            {resume.parsed_data && (
+            {parsed && (
               <button
                 type="button"
                 onClick={() => setActiveTab('parsed')}
-                className={`flex-1 py-1 px-2 rounded-md font-semibold text-center transition-all cursor-pointer text-xs flex items-center justify-center gap-1 ${
-                  activeTab === 'parsed' ? 'bg-white text-[#D10043] shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                className={`flex-1 py-1.5 px-2.5 rounded-md font-semibold text-center transition-all cursor-pointer text-xs flex items-center justify-center gap-1 ${
+                  activeTab === 'parsed'
+                    ? 'bg-white text-[#D10043] shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <Sparkles size={11} />
@@ -409,12 +479,13 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
               </button>
             )}
           </div>
+
           {isImage && activeTab === 'document' && (
-            <div className="flex items-center space-x-1 pl-2">
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={handleZoomOut}
-                className="p-1 text-slate-600 hover:text-slate-900 bg-white rounded border border-slate-200"
+                className="p-1.5 text-slate-600 hover:text-slate-900 bg-white rounded-md border border-slate-200"
               >
                 <ZoomOut size={13} />
               </button>
@@ -422,14 +493,14 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
               <button
                 type="button"
                 onClick={handleZoomIn}
-                className="p-1 text-slate-600 hover:text-slate-900 bg-white rounded border border-slate-200"
+                className="p-1.5 text-slate-600 hover:text-slate-900 bg-white rounded-md border border-slate-200"
               >
                 <ZoomIn size={13} />
               </button>
               <button
                 type="button"
                 onClick={handleRotate}
-                className="p-1 text-slate-600 hover:text-slate-900 bg-white rounded border border-slate-200"
+                className="p-1.5 text-slate-600 hover:text-slate-900 bg-white rounded-md border border-slate-200"
               >
                 <RotateCw size={13} />
               </button>
@@ -437,21 +508,21 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
           )}
         </div>
 
-        {/* MAIN BODY AREA */}
-        <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden bg-slate-100">
-          {/* DOCUMENT VIEWER CANVAS */}
+        {/* MAIN SPLIT BODY */}
+        <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden bg-slate-100/80">
+          {/* LEFT / PRIMARY DOCUMENT CANVAS */}
           <section
-            className={`flex-1 flex flex-col min-w-0 bg-slate-900/5 relative overflow-hidden ${
+            className={`flex-1 flex flex-col min-w-0 relative overflow-hidden ${
               activeTab === 'info' ? 'hidden lg:flex' : 'flex'
             }`}
           >
             {activeTab === 'parsed' ? (
-              /* AI PARSED DATA TAB */
-              <div className="w-full h-full overflow-y-auto p-4 sm:p-6 custom-scrollbar bg-white">
-                <div className="max-w-3xl mx-auto space-y-5 sm:space-y-6">
-                  <div className="p-3.5 sm:p-4 bg-gradient-to-r from-rose-50 to-rose-50 border border-rose-100 rounded-xl flex items-start gap-3">
+              /* STRUCTURED EXTRACTED DETAILS TAB */
+              <div className="w-full h-full overflow-y-auto overscroll-contain p-4 sm:p-6 custom-scrollbar bg-white">
+                <div className="max-w-3xl mx-auto space-y-5">
+                  <div className="p-4 bg-rose-50/70 border border-rose-100 rounded-xl flex items-start gap-3">
                     <div className="p-2 rounded-xl bg-[#D10043] text-white shrink-0 mt-0.5">
-                      <Sparkles size={18} />
+                      <Sparkles size={16} />
                     </div>
                     <div>
                       <h4 className="text-sm font-semibold text-slate-900">Extracted Resume Details</h4>
@@ -461,43 +532,98 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                     </div>
                   </div>
 
+                  {/* Education & Background */}
+                  {(parsedDegree || parsedCollege || parsed?.experience) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {(parsedDegree || parsedCollege) && (
+                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-1.5">
+                            <GraduationCap size={13} className="text-[#D10043]" />
+                            Education
+                          </span>
+                          <p className="text-xs font-semibold text-slate-900">
+                            {parsedDegree || 'Degree listed in resume'}
+                          </p>
+                          {parsedCollege && (
+                            <p className="text-xs text-slate-500 mt-0.5">{parsedCollege}</p>
+                          )}
+                        </div>
+                      )}
+                      {parsed?.experience && (
+                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-1.5">
+                            <Briefcase size={13} className="text-[#D10043]" />
+                            Experience Summary
+                          </span>
+                          <p className="text-xs font-semibold text-slate-900">{String(parsed.experience)}</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Skills Grid */}
-                  {resume.parsed_data?.skills && (
-                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                  {parsedSkills.length > 0 && (
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/80">
                       <h5 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2.5">
-                        Identified Skills & Competencies
+                        Identified Skills &amp; Competencies ({parsedSkills.length})
                       </h5>
                       <div className="flex flex-wrap gap-1.5">
-                        {Array.isArray(resume.parsed_data.skills) ? (
-                          resume.parsed_data.skills.map((s: string, idx: number) => (
-                            <span
-                              key={idx}
-                              className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-800 shadow-2xs"
-                            >
-                              {s}
-                            </span>
-                          ))
-                        ) : (
-                          <p className="text-xs text-slate-600">{String(resume.parsed_data.skills)}</p>
-                        )}
+                        {parsedSkills.map((s: string, idx: number) => (
+                          <span
+                            key={`${s}-${idx}`}
+                            className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-800 shadow-2xs"
+                          >
+                            {s}
+                          </span>
+                        ))}
                       </div>
                     </div>
                   )}
 
-                  {/* Full Parsed Text Dump */}
-                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-                    <h5 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                      Extracted Text Snippet
-                    </h5>
-                    <pre className="text-xs font-mono text-slate-700 whitespace-pre-wrap break-words leading-relaxed max-h-96 overflow-y-auto custom-scrollbar p-3 bg-white rounded-xl border border-slate-200">
-                      {JSON.stringify(resume.parsed_data, null, 2)}
-                    </pre>
-                  </div>
+                  {/* Work Experience Entries */}
+                  {parsedWorkExperiences.length > 0 && (
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/80 space-y-2.5">
+                      <h5 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        Work History
+                      </h5>
+                      <div className="space-y-2">
+                        {parsedWorkExperiences.map((exp: any, idx: number) => (
+                          <div key={idx} className="p-3 bg-white rounded-lg border border-slate-200/80">
+                            <p className="text-xs font-semibold text-slate-900">
+                              {exp?.job_title || exp?.title || 'Role'}
+                              {exp?.company_name || exp?.company
+                                ? ` · ${exp.company_name || exp.company}`
+                                : ''}
+                            </p>
+                            {exp?.duration && (
+                              <p className="text-[11px] text-slate-500 mt-0.5">{exp.duration}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Collapsible Raw Metadata */}
+                  <details className="bg-slate-50 rounded-xl border border-slate-200/80 group">
+                    <summary className="px-4 py-3 text-xs font-semibold text-slate-600 cursor-pointer flex items-center justify-between select-none list-none">
+                      <span>Raw Parsed Document Payload</span>
+                      <ChevronRight
+                        size={14}
+                        className="text-slate-400 transition-transform group-open:rotate-90"
+                      />
+                    </summary>
+                    <div className="px-4 pb-4">
+                      <pre className="text-xs font-mono text-slate-700 whitespace-pre-wrap break-words leading-relaxed max-h-80 overflow-y-auto custom-scrollbar p-3 bg-white rounded-xl border border-slate-200">
+                        {JSON.stringify(parsed, null, 2)}
+                      </pre>
+                    </div>
+                  </details>
                 </div>
               </div>
             ) : isPdf ? (
-              /* PDF VIEWER: Authenticated Blob preview with loading & error fallback */
-              <div className="w-full h-full flex flex-col p-1.5 sm:p-3 relative">
+              /* PDF VIEWER */
+              <div className="w-full h-full flex flex-col p-2.5 sm:p-4 relative">
                 {isDocLoading ? (
                   <div className="w-full h-full rounded-xl border border-slate-200 bg-white flex flex-col items-center justify-center p-6 text-center gap-3">
                     <div className="w-12 h-12 rounded-2xl bg-rose-50 text-[#D10043] flex items-center justify-center">
@@ -505,7 +631,9 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-slate-800">Loading Resume Document...</p>
-                      <p className="text-xs text-slate-500 mt-0.5">Preparing secure inline preview for {resume.filename}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Preparing secure inline preview for {resume.filename}
+                      </p>
                     </div>
                   </div>
                 ) : docError || !docBlobUrl ? (
@@ -548,8 +676,8 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                 )}
               </div>
             ) : isImage ? (
-              /* IMAGE VIEWER: Authenticated Blob preview for scanned photos and camera scans */
-              <div className="w-full h-full overflow-auto flex items-center justify-center p-3 sm:p-4 custom-scrollbar select-none">
+              /* IMAGE VIEWER */
+              <div className="w-full h-full overflow-auto overscroll-contain flex items-center justify-center p-4 custom-scrollbar select-none">
                 {isDocLoading ? (
                   <div className="flex flex-col items-center justify-center gap-2.5 text-center p-6">
                     <Loader2 size={26} className="animate-spin text-[#D10043]" />
@@ -592,37 +720,40 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                       src={docBlobUrl}
                       alt={`Imported Resume of ${resume.candidate_name}`}
                       className="max-w-none rounded-lg shadow-sm border border-slate-200 bg-white"
-                      style={{ maxHeight: isFullscreen ? '90vh' : '80vh' }}
+                      style={{ maxHeight: '82vh' }}
                     />
                   </div>
                 )}
               </div>
             ) : (
-              /* FALLBACK VIEWER FOR DOCX OR OTHER FORMATS */
+              /* FALLBACK VIEWER FOR DOCX / TXT */
               <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center">
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-center text-[#D10043] mb-4">
-                  <FileText size={32} className="sm:w-9 sm:h-9" />
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white border border-slate-200 shadow-xs flex items-center justify-center text-[#D10043] mb-4">
+                  <FileText size={32} />
                 </div>
-                <h3 className="text-base sm:text-lg font-semibold text-slate-900 mb-1">{resume.filename}</h3>
+                <h3 className="text-base sm:text-lg font-semibold text-slate-900 mb-1 break-all max-w-md">
+                  {resume.filename}
+                </h3>
                 <p className="text-xs text-slate-500 max-w-md mb-6 leading-relaxed">
-                  This document format ({ext.toUpperCase()}) is stored in the resume repository. You can download the file to inspect full formatting, or read the extracted contents below.
+                  This document format ({ext.toUpperCase()}) is stored in the resume repository. Download the original file to inspect full formatting, or view the extracted details.
                 </p>
-                <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
                   <button
                     type="button"
                     onClick={handleDownload}
-                    className="px-4 py-2.5 bg-[#D10043] hover:bg-[#b00038] text-white rounded-lg text-xs font-semibold shadow-xs hover:shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+                    disabled={isDownloading}
+                    className="px-4 py-2.5 bg-[#D10043] hover:bg-[#b00038] disabled:opacity-60 text-white rounded-lg text-xs font-semibold shadow-xs transition-all flex items-center gap-2 cursor-pointer"
                   >
-                    <Download size={16} />
+                    {isDownloading ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
                     <span>Download {ext.toUpperCase()} File</span>
                   </button>
-                  {resume.parsed_data && (
+                  {parsed && (
                     <button
                       type="button"
                       onClick={() => setActiveTab('parsed')}
-                      className="px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer"
+                      className="px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer"
                     >
-                      <Sparkles size={16} className="text-[#D10043]" />
+                      <Sparkles size={15} className="text-[#D10043]" />
                       <span>View Extracted Details</span>
                     </button>
                   )}
@@ -631,36 +762,36 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
             )}
           </section>
 
-          {/* RIGHT SIDE PANEL: FILING & CANDIDATE DETAILS */}
+          {/* RIGHT SIDEBAR: FILING & CANDIDATE CREDENTIALS */}
           <aside
-            className={`w-full lg:w-96 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col shrink-0 overflow-y-auto custom-scrollbar ${
+            className={`w-full lg:w-[340px] xl:w-[360px] bg-white border-t lg:border-t-0 lg:border-l border-slate-200/85 flex flex-col shrink-0 overflow-y-auto overscroll-contain custom-scrollbar ${
               activeTab === 'info'
                 ? 'flex flex-1 lg:flex-none'
                 : showDetails
-                ? 'hidden lg:flex'
-                : 'hidden'
+                  ? 'hidden lg:flex'
+                  : 'hidden'
             }`}
           >
-            <div className="p-4 sm:p-6 space-y-5 sm:space-y-6">
-              {/* Physical Filing Vault Reference Card */}
+            <div className="p-4 sm:p-5 space-y-5 flex-1">
+              {/* Physical Filing Reference Card */}
               <div className="p-4 rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 text-white shadow-sm relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-[#D10043]/15 rounded-full blur-2xl -mr-16 -mt-16 pointer-events-none" />
                 <div className="relative z-10">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-rose-400 flex items-center gap-1">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-400 flex items-center gap-1">
                       <FolderArchive size={12} />
                       Physical Storage Location
                     </span>
                     <button
                       type="button"
                       onClick={handleCopyLocation}
-                      className="text-xs font-semibold text-white/70 hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
+                      className="text-xs font-semibold text-white/75 hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
                       title="Copy filing location to clipboard"
                     >
                       {copiedLocation ? (
                         <>
                           <Check size={12} className="text-emerald-400" />
-                          <span className="text-emerald-400 font-semibold">Copied!</span>
+                          <span className="text-emerald-400">Copied</span>
                         </>
                       ) : (
                         <>
@@ -675,114 +806,130 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                     {resume.physical_location || 'General HR Archive'}
                   </p>
 
-                  <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-white/70">
-                    <span>Submitted:</span>
-                    <span className="font-semibold text-white">
-                      {formatDate(resume.submission_date)}
-                    </span>
-                  </div>
-
-                  {resume.hr_name && (
-                    <div className="mt-1 flex items-center justify-between text-xs text-white/70">
-                      <span>Stored by:</span>
-                      <span className="font-semibold text-white">{resume.hr_name}</span>
+                  <div className="mt-3 pt-3 border-t border-white/10 space-y-1.5 text-xs text-white/70">
+                    <div className="flex items-center justify-between gap-2">
+                      <span>Submitted:</span>
+                      <span className="font-semibold text-white">{formatDate(resume.submission_date)}</span>
                     </div>
-                  )}
+                    {resume.hr_name && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span>Stored by:</span>
+                        <span className="font-semibold text-white truncate">{resume.hr_name}</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              {/* Candidate Info */}
+              {/* Candidate Credentials */}
               <div>
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5 sm:mb-3 flex items-center gap-1.5">
-                  <User size={14} className="text-[#D10043]" />
+                <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center gap-1.5">
+                  <User size={13} className="text-[#D10043]" />
                   Candidate Credentials
                 </h4>
-                <div className="space-y-2 sm:space-y-2.5">
+                <div className="space-y-2">
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                    <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Full Name</span>
-                    <span className="text-xs font-semibold text-slate-900">{resume.candidate_name}</span>
+                    <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
+                      Full Name
+                    </span>
+                    <span className="text-xs font-semibold text-slate-900 break-words">
+                      {resume.candidate_name}
+                    </span>
                   </div>
 
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
-                    <div>
-                      <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Target Requisition</span>
-                      <span className="text-xs font-semibold text-slate-900">{resume.target_job_title || 'Unassigned / Open'}</span>
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
+                        Target Requisition
+                      </span>
+                      <span className="text-xs font-semibold text-slate-900 break-words">
+                        {resume.target_job_title || 'Unassigned / Open'}
+                      </span>
                     </div>
-                    <Briefcase size={16} className="text-slate-400 shrink-0" />
+                    <Briefcase size={15} className="text-slate-400 shrink-0" />
                   </div>
 
                   {resume.candidate_email && (
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
-                      <div className="min-w-0 pr-2">
-                        <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Email Address</span>
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
+                          Email Address
+                        </span>
                         <a
                           href={`mailto:${resume.candidate_email}`}
-                          className="text-xs font-semibold text-[#D10043] hover:underline truncate block"
+                          className="text-xs font-semibold text-[#D10043] hover:underline break-all block"
                         >
                           {resume.candidate_email}
                         </a>
                       </div>
-                      <Mail size={16} className="text-slate-400 shrink-0" />
+                      <Mail size={15} className="text-slate-400 shrink-0" />
                     </div>
                   )}
 
                   {resume.candidate_phone && (
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
-                      <div>
-                        <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Contact Number</span>
-                        <a href={`tel:${resume.candidate_phone}`} className="text-xs font-semibold text-slate-800 hover:text-[#D10043]">
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
+                          Contact Number
+                        </span>
+                        <a
+                          href={`tel:${resume.candidate_phone}`}
+                          className="text-xs font-semibold text-slate-800 hover:text-[#D10043] block"
+                        >
                           {resume.candidate_phone}
                         </a>
                       </div>
-                      <Phone size={16} className="text-slate-400 shrink-0" />
+                      <Phone size={15} className="text-slate-400 shrink-0" />
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* HR Notes / Submission Context */}
+              {/* HR Notes & Context */}
               <div>
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
-                  <Info size={14} className="text-[#D10043]" />
-                  HR Notes & Context
+                <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
+                  <Info size={13} className="text-[#D10043]" />
+                  HR Notes &amp; Context
                 </h4>
-                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-700 leading-relaxed font-medium">
+                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-700 leading-relaxed font-medium break-words">
                   {resume.notes || (
-                    <span className="text-slate-400 italic">No notes recorded for this physical submission.</span>
+                    <span className="text-slate-400 italic">No notes recorded for this imported resume.</span>
                   )}
                 </div>
               </div>
+            </div>
 
-              {/* Edit & Download Actions */}
-              <div className="pt-2 border-t border-slate-100 space-y-2">
+            {/* Sticky Bottom Sidebar Actions */}
+            <div className="p-4 sm:p-5 border-t border-slate-200/80 bg-white space-y-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleDownload}
+                disabled={isDownloading}
+                className="w-full py-2.5 px-4 bg-[#D10043] hover:bg-[#b00038] disabled:opacity-60 text-white rounded-lg text-xs font-semibold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {isDownloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                <span>{isDownloading ? 'Downloading File...' : 'Download Resume File'}</span>
+              </button>
+
+              {onEdit && (
                 <button
                   type="button"
-                  onClick={handleDownload}
-                  disabled={isDownloading}
-                  className="w-full py-2.5 px-4 bg-[#D10043] hover:bg-[#b00038] disabled:opacity-60 text-white rounded-lg text-xs font-semibold transition-all shadow-xs hover:shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+                  onClick={() => onEdit(resume)}
+                  className="w-full py-2.5 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  {isDownloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-                  <span>{isDownloading ? 'Downloading File...' : 'Download Resume File'}</span>
+                  <Edit3 size={14} />
+                  <span>Edit Filing Details &amp; Notes</span>
                 </button>
-
-                {onEdit && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onEdit(resume);
-                    }}
-                    className="w-full py-2 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <span>Edit Filing Details & Notes</span>
-                  </button>
-                )}
-              </div>
+              )}
             </div>
           </aside>
         </div>
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return null;
+  return createPortal(drawerMarkup, document.body);
 };
 
 export default ViewPhysicalResumeModal;
