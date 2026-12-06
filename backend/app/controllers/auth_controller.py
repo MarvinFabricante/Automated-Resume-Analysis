@@ -716,18 +716,30 @@ async def google_login(
     norm_role = (role or "auto").strip().lower()
     hint_clean = (login_hint or "").strip().lower() or None
 
-    # If role is 'auto' but login_hint or user_id identifies an HR user, request HR calendar scopes directly
-    if norm_role == "auto" and flow == "login":
+    # Check if we already know the HR user and whether they already have valid Google Calendar + Forms sync.
+    # If they ALREADY have valid stored credentials, use lightweight basic OAuth (openid/email/profile)
+    # so Google NEVER shows redundant consent checkboxes or unverified-app warnings on sign-in!
+    hr_already_fully_synced = False
+    if flow == "login" and norm_role in ("auto", "hr"):
+        hr_user_obj = None
         if hint_clean:
             row = await AuthRepository.get_raw_user_by_email(db, hint_clean)
-            if (row and (row.role or "").upper() == "HR") or hint_clean in auth_service.KNOWN_HR_EMAILS:
+            if row and (row.role or "").upper() == "HR":
+                norm_role = "hr"
+                hr_user_obj = await AuthRepository.get_user_by_id_fresh(db, row.id)
+            elif hint_clean in auth_service.KNOWN_HR_EMAILS:
                 norm_role = "hr"
         elif user_id:
-            u_obj = await AuthRepository.get_user_by_id(db, user_id)
+            u_obj = await AuthRepository.get_user_by_id_fresh(db, user_id)
             if u_obj and (u_obj.role or "").upper() == "HR":
                 norm_role = "hr"
+                hr_user_obj = u_obj
                 if not hint_clean and u_obj.email and u_obj.email.endswith("@gmail.com"):
                     hint_clean = u_obj.email
+
+        if hr_user_obj:
+            has_cal, has_forms = auth_service._compute_google_sync_flags(hr_user_obj)
+            hr_already_fully_synced = bool(has_cal and has_forms)
 
     if flow in ["link_account", "link_google"]:
         if norm_role == "hr":
@@ -737,6 +749,7 @@ async def google_login(
                 user_id=user_id,
                 return_to=return_to,
                 login_hint=hint_clean,
+                force_consent=True,
             )
         elif norm_role == "admin":
             url, state = get_admin_google_auth_url(
@@ -760,6 +773,18 @@ async def google_login(
             return_to=return_to,
             guest_sid=guest_sid,
         )
+    elif (norm_role == "hr" or flow == "hr_login") and hr_already_fully_synced:
+        # HR already has valid Calendar + Forms credentials stored: authenticate directly
+        # with basic profile scopes so Google skips consent checkboxes completely.
+        url, state = get_google_auth_url(
+            role="auto",
+            flow_type="login",
+            redirect_uri=redirect_uri,
+            user_id=user_id,
+            return_to=return_to,
+            guest_sid=guest_sid,
+            login_hint=hint_clean,
+        )
     elif norm_role == "hr" or flow == "hr_login":
         url, state = get_hr_google_auth_url(
             flow_type="hr_login",
@@ -767,6 +792,7 @@ async def google_login(
             user_id=user_id,
             return_to=return_to,
             login_hint=hint_clean,
+            force_consent=False,
         )
     elif norm_role == "admin" or flow == "admin_login":
         url, state = get_admin_google_auth_url(
@@ -791,6 +817,7 @@ async def google_login(
             user_id=user_id,
             return_to=return_to,
             guest_sid=guest_sid,
+            login_hint=hint_clean,
         )
 
     return RedirectResponse(url)
@@ -821,7 +848,7 @@ async def google_callback(
                 if ret.startswith("/"):
                     sep = "&" if "?" in ret else "?"
                     return RedirectResponse(f"{base_url}{ret}{sep}google_linked=skipped")
-            if pending.get("flow_type") == "hr_calendar_upgrade" and pending.get("user_id"):
+            if pending.get("flow_type") in ("hr_calendar_upgrade", "hr_login") and pending.get("user_id"):
                 user = await AuthRepository.get_user_by_id_fresh(db, int(pending["user_id"]))
                 if user:
                     from app.utils.auth import create_access_token
@@ -842,6 +869,19 @@ async def google_callback(
                     if pending.get("return_to"):
                         params["return_to"] = pending["return_to"]
                     return RedirectResponse(f"{base_url}/auth/callback?{urlencode(params)}")
+            if pending.get("flow_type") == "hr_login" and error == "access_denied":
+                # Graceful fallback: if HR's Google account denied or wasn't authorized for
+                # sensitive Calendar/Forms scopes, immediately complete sign-in with basic
+                # identity scopes so HR still logs smoothly into the dashboard.
+                fallback_redirect = pending.get("redirect_uri") or _redirect_uri_for_origin(base_url)
+                basic_url, _ = get_google_auth_url(
+                    role="auto",
+                    flow_type="hr_basic_fallback",
+                    redirect_uri=fallback_redirect,
+                    return_to=pending.get("return_to"),
+                    login_hint=pending.get("login_hint"),
+                )
+                return RedirectResponse(basic_url)
             raise Exception(error or "Google authentication was canceled or missing authorization code.")
 
         creds, flow_info = exchange_code_for_credentials(code, state)
@@ -906,15 +946,38 @@ async def google_callback(
                 
             if user:
                 merged_creds = creds_json
-                effective_refresh = google_refresh_tok or user.google_refresh_token
+                existing_dict = {}
+                if user.google_credentials:
+                    try:
+                        import json as _json
+                        parsed_existing = _json.loads(user.google_credentials)
+                        if isinstance(parsed_existing, dict):
+                            existing_dict = parsed_existing
+                    except Exception:
+                        existing_dict = {}
+                same_google_account = (
+                    not existing_dict.get("account")
+                    or existing_dict.get("account", "").strip().lower() == email.strip().lower()
+                )
+                effective_refresh = (
+                    google_refresh_tok
+                    or user.google_refresh_token
+                    or (existing_dict.get("refresh_token") if same_google_account else None)
+                )
                 try:
                     import json as _json
+                    from app.utils.google_auth import _normalize_scope_list
                     c_dict = _json.loads(creds_json)
                     if isinstance(c_dict, dict):
                         if effective_refresh and not c_dict.get("refresh_token"):
                             c_dict["refresh_token"] = effective_refresh
                         if email:
                             c_dict["account"] = email
+                        new_scopes = _normalize_scope_list(c_dict.get("scopes") or granted_scopes)
+                        prior_scopes = _normalize_scope_list(existing_dict.get("scopes")) if same_google_account else []
+                        combined_scopes = list(dict.fromkeys([*prior_scopes, *new_scopes]))
+                        if combined_scopes:
+                            c_dict["scopes"] = combined_scopes
                         merged_creds = _json.dumps(c_dict)
                 except Exception:
                     pass
@@ -977,6 +1040,7 @@ async def google_callback(
                 user_id=data["user_id"],
                 return_to=return_to,
                 login_hint=email,
+                force_consent=False,
             )
             return RedirectResponse(cal_url)
         

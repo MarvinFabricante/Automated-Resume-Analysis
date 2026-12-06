@@ -5,6 +5,10 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 
+# Prevent oauthlib from crashing when Google's granular consent returns
+# a reordered or partial subset of requested scopes.
+os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
+
 # Candidate and standard authentication scopes: ONLY identity and basic profile.
 # Completely excludes Google Calendar scopes to ensure zero calendar permissions,
 # preventing conflicts with Google Cloud Console test-user restrictions.
@@ -171,12 +175,66 @@ def get_candidate_google_auth_url(
     return auth_url, state
 
 
-def get_hr_google_auth_url(flow_type: str = "hr_login", redirect_uri: str = None, user_id: int = None, return_to: str = None, login_hint: str = None):
+def _normalize_scope_list(raw_scopes) -> list[str]:
+    if not raw_scopes:
+        return []
+    if isinstance(raw_scopes, str):
+        items = raw_scopes.split()
+    elif isinstance(raw_scopes, (list, tuple, set)):
+        items = list(raw_scopes)
+    else:
+        return []
+    return list(dict.fromkeys(str(s).strip() for s in items if str(s).strip()))
+
+
+def _merge_refreshed_credentials_json(
+    refreshed_json: str,
+    original_creds_data: dict,
+    fallback_refresh_token: str = None,
+) -> str:
+    """
+    Preserve existing refresh_token, account email, and full granted scopes
+    (both Calendar and Forms) whenever an access token is refreshed.
+    """
+    try:
+        refreshed = json.loads(refreshed_json) if isinstance(refreshed_json, str) else dict(refreshed_json)
+        if not isinstance(refreshed, dict):
+            return refreshed_json
+        orig = original_creds_data if isinstance(original_creds_data, dict) else {}
+        effective_rt = (
+            refreshed.get("refresh_token")
+            or orig.get("refresh_token")
+            or fallback_refresh_token
+        )
+        if effective_rt:
+            refreshed["refresh_token"] = effective_rt
+        effective_account = refreshed.get("account") or orig.get("account")
+        if effective_account:
+            refreshed["account"] = effective_account
+        orig_scopes = _normalize_scope_list(orig.get("scopes"))
+        new_scopes = _normalize_scope_list(refreshed.get("scopes"))
+        merged_scopes = list(dict.fromkeys([*orig_scopes, *new_scopes]))
+        if merged_scopes:
+            refreshed["scopes"] = merged_scopes
+        return json.dumps(refreshed)
+    except Exception:
+        return refreshed_json
+
+
+def get_hr_google_auth_url(
+    flow_type: str = "hr_login",
+    redirect_uri: str = None,
+    user_id: int = None,
+    return_to: str = None,
+    login_hint: str = None,
+    force_consent: bool = False,
+):
     """
     Generate Google OAuth URL specifically for HR staff.
     Uses HR_GOOGLE_SCOPES (Calendar + read-only Google Forms) to allow Google Calendar
     interview scheduling AND seamless Google Forms API assessment syncing.
-    Requires the Google account to be registered/authorized in Google Console.
+    Avoids forcing prompt='consent' during normal sign-in so already-authorized HR
+    accounts skip redundant Google confirmation checkboxes and sign straight in.
     """
     chosen_redirect_uri = redirect_uri or _get_redirect_uri()
     flow = _create_flow(
@@ -186,8 +244,11 @@ def get_hr_google_auth_url(flow_type: str = "hr_login", redirect_uri: str = None
     auth_kwargs = {
         "access_type": "offline",
         "include_granted_scopes": "true",
-        "prompt": "consent",
     }
+    if force_consent:
+        auth_kwargs["prompt"] = "consent"
+    elif not login_hint:
+        auth_kwargs["prompt"] = "select_account"
     if login_hint:
         auth_kwargs["login_hint"] = login_hint
     auth_url, state = flow.authorization_url(**auth_kwargs)
@@ -198,7 +259,8 @@ def get_hr_google_auth_url(flow_type: str = "hr_login", redirect_uri: str = None
         "scopes": HR_GOOGLE_SCOPES,
         "redirect_uri": chosen_redirect_uri,
         "user_id": user_id,
-        "return_to": return_to
+        "return_to": return_to,
+        "login_hint": login_hint,
     })
     return auth_url, state
 
@@ -242,13 +304,14 @@ def get_google_auth_url(
     user_id: int = None,
     return_to: str = None,
     guest_sid: str = None,
+    login_hint: str = None,
 ):
     """
     Generate Google OAuth URL based on the requested role and flow.
     - If role is 'auto' (default for login): uses CANDIDATE_AUTH_SCOPES (identity and profile)
       so any user (Candidate, HR, Admin) can authenticate without calendar permissions
       or Google Console access_denied restrictions. Role is automatically resolved on callback.
-    - If role is explicitly 'hr' or flow is 'hr_login': requests CALENDAR_SCOPES for Google Calendar sync.
+    - If role is explicitly 'hr' or flow is 'hr_login': requests HR_GOOGLE_SCOPES for Google Calendar + Forms sync.
     - If role is explicitly 'admin': requests admin authentication scopes.
     - Candidate flows: uses CANDIDATE_AUTH_SCOPES.
     """
@@ -258,7 +321,7 @@ def get_google_auth_url(
     if norm_flow in ["candidate_register", "register"]:
         return get_candidate_google_auth_url(flow_type="candidate_register", redirect_uri=redirect_uri, user_id=user_id, return_to=return_to, guest_sid=guest_sid)
     elif norm_role == "hr" or norm_flow == "hr_login":
-        return get_hr_google_auth_url(flow_type="hr_login", redirect_uri=redirect_uri, user_id=user_id, return_to=return_to)
+        return get_hr_google_auth_url(flow_type="hr_login", redirect_uri=redirect_uri, user_id=user_id, return_to=return_to, login_hint=login_hint, force_consent=False)
     elif norm_role == "admin" or norm_flow == "admin_login":
         return get_admin_google_auth_url(flow_type="admin_login", redirect_uri=redirect_uri, user_id=user_id, return_to=return_to)
     elif norm_role == "candidate":
@@ -270,10 +333,14 @@ def get_google_auth_url(
             scopes=CANDIDATE_AUTH_SCOPES,
             redirect_uri=chosen_redirect_uri
         )
-        auth_url, state = flow.authorization_url(
-            access_type='online',
-            prompt='select_account'
-        )
+        auth_kwargs = {
+            "access_type": "online",
+        }
+        if login_hint:
+            auth_kwargs["login_hint"] = login_hint
+        else:
+            auth_kwargs["prompt"] = "select_account"
+        auth_url, state = flow.authorization_url(**auth_kwargs)
         _save_pending_flow(state, {
             "verifier": flow.code_verifier,
             "flow_type": norm_flow,
@@ -283,11 +350,13 @@ def get_google_auth_url(
             "user_id": user_id,
             "return_to": return_to,
             "guest_sid": guest_sid,
+            "login_hint": login_hint,
         })
         return auth_url, state
 
 
 def exchange_code_for_credentials(code: str, state: str):
+    os.environ["OAUTHLIB_RELAX_TOKEN_SCOPE"] = "1"
     flow_info = _pop_pending_flow(state)
     redirect_uri = flow_info.get("redirect_uri") or _get_redirect_uri()
     scopes = flow_info.get("scopes", CANDIDATE_AUTH_SCOPES)
@@ -312,6 +381,7 @@ def exchange_code_for_credentials(code: str, state: str):
         "user_id": user_id,
         "return_to": flow_info.get("return_to"),
         "guest_sid": flow_info.get("guest_sid"),
+        "login_hint": flow_info.get("login_hint"),
     }
 
 
@@ -364,8 +434,10 @@ def get_calendar_service(credentials_json: str):
                 creds_data["client_id"] = os.getenv("GOOGLE_CLIENT_ID")
                 creds_data["client_secret"] = os.getenv("GOOGLE_CLIENT_SECRET", "")
                 creds_data.setdefault("token_uri", "https://oauth2.googleapis.com/token")
+        stored_scopes = _normalize_scope_list(creds_data.get("scopes")) if isinstance(creds_data, dict) else []
+        effective_scopes = stored_scopes or SCOPES
         try:
-            creds = Credentials.from_authorized_user_info(creds_data, SCOPES)
+            creds = Credentials.from_authorized_user_info(creds_data, effective_scopes)
         except Exception:
             token = creds_data.get("token") or creds_data.get("access_token")
             if token:
@@ -375,7 +447,7 @@ def get_calendar_service(credentials_json: str):
                     token_uri=creds_data.get("token_uri") or "https://oauth2.googleapis.com/token",
                     client_id=creds_data.get("client_id") or os.getenv("GOOGLE_CLIENT_ID"),
                     client_secret=creds_data.get("client_secret") or os.getenv("GOOGLE_CLIENT_SECRET"),
-                    scopes=SCOPES
+                    scopes=effective_scopes
                 )
             else:
                 creds = None
@@ -384,16 +456,23 @@ def get_calendar_service(credentials_json: str):
             return None, credentials_json
 
         # Auto-refresh if access token expired and refresh_token exists
+        was_refreshed = False
         if creds.expired and creds.refresh_token:
             try:
                 creds.refresh(Request())
+                was_refreshed = True
             except Exception as ref_err:
                 print(f"Error auto-refreshing Google credentials: {ref_err}")
                 return None, credentials_json
 
         if creds.valid:
             service = build('calendar', 'v3', credentials=creds)
-            return service, creds.to_json()
+            out_json = (
+                _merge_refreshed_credentials_json(creds.to_json(), creds_data)
+                if was_refreshed
+                else creds.to_json()
+            )
+            return service, out_json
 
         print("Google OAuth credentials invalid or expired without refresh token.")
         return None, credentials_json
@@ -465,9 +544,11 @@ def get_forms_service_from_oauth(credentials_json: str):
             scopes=stored_scopes,
         )
 
+    was_refreshed = False
     if creds.expired and creds.refresh_token:
         try:
             creds.refresh(Request())
+            was_refreshed = True
         except Exception as ref_err:
             raise RuntimeError(f"GOOGLE_OAUTH_EXPIRED: {ref_err}") from ref_err
 
@@ -475,4 +556,9 @@ def get_forms_service_from_oauth(credentials_json: str):
         raise RuntimeError("GOOGLE_OAUTH_EXPIRED")
 
     service = build("forms", "v1", credentials=creds, cache_discovery=False)
-    return service, creds.to_json()
+    out_json = (
+        _merge_refreshed_credentials_json(creds.to_json(), creds_data)
+        if was_refreshed
+        else creds.to_json()
+    )
+    return service, out_json
