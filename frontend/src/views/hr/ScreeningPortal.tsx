@@ -746,16 +746,16 @@ const ScreeningPortal: React.FC = () => {
   };
 
   return (
-    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen flex flex-col font-sans">
+    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen flex flex-col font-sans overflow-x-clip">
       <Helmet>
         <title>Screening | Mariwasa Recruitment HR Portal</title>
       </Helmet>
 
       <Header />
 
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-w-0">
         <Sidebar />
-        <main className={`${portalPageClassName} space-y-6 overflow-x-hidden`}>
+        <main className={`${portalPageClassName} min-w-0 space-y-6 overflow-x-clip`}>
 
           {/* Executive Page Header & Mode Navigation */}
           <header className="pb-5 border-b border-slate-200/80 space-y-4">
@@ -782,7 +782,7 @@ const ScreeningPortal: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setStartModalOpen(true)}
-                  className="h-10 px-5 bg-[#D10043] hover:bg-[#b5003a] text-white text-sm font-semibold rounded-xl shadow-sm shadow-[#D10043]/20 transition-colors inline-flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap self-start lg:self-auto"
+                  className="w-full sm:w-auto h-10 px-5 bg-[#D10043] hover:bg-[#b5003a] text-white text-sm font-semibold rounded-xl shadow-sm shadow-[#D10043]/20 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer shrink-0 whitespace-nowrap sm:self-start lg:self-auto"
                 >
                   <Play size={14} fill="currentColor" />
                   <span>Start Screening</span>
@@ -794,7 +794,7 @@ const ScreeningPortal: React.FC = () => {
             <div
               role="tablist"
               aria-label="Resume screening workspace mode"
-              className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 rounded-xl border border-slate-200/70"
+              className="flex items-center gap-1 p-1 bg-slate-100/90 rounded-xl border border-slate-200/70 overflow-x-auto max-w-full sm:inline-flex sm:flex-wrap sm:overflow-visible"
             >
               <button
                 type="button"
@@ -860,7 +860,7 @@ const ScreeningPortal: React.FC = () => {
                 onChangeParams={() => setStartModalOpen(true)}
               />
             ) : (
-              <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-12 text-center space-y-4">
+              <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-6 sm:p-12 text-center space-y-4">
                 <div className="w-14 h-14 rounded-2xl bg-rose-50 border border-rose-100 text-[#D10043] flex items-center justify-center mx-auto">
                   <Sliders size={26} />
                 </div>
@@ -873,7 +873,7 @@ const ScreeningPortal: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setStartModalOpen(true)}
-                  className="h-10 px-5 bg-[#D10043] hover:bg-[#b5003a] text-white text-sm font-semibold rounded-xl shadow-sm shadow-[#D10043]/20 transition-colors inline-flex items-center gap-2 cursor-pointer"
+                  className="w-full sm:w-auto h-10 px-5 bg-[#D10043] hover:bg-[#b5003a] text-white text-sm font-semibold rounded-xl shadow-sm shadow-[#D10043]/20 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Play size={14} fill="currentColor" />
                   <span>Choose Role &amp; Start Screening</span>
@@ -1160,7 +1160,7 @@ const ScreeningPortal: React.FC = () => {
       {/* Toast Notification */}
       {toast && (
         <div
-          className={`fixed bottom-6 right-6 flex items-center gap-3 px-4 py-3.5 rounded-xl shadow-lg border z-50 ${
+          className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 max-w-md flex items-center gap-3 px-4 py-3.5 rounded-xl shadow-lg border z-50 ${
             toast.type === 'success'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
               : 'bg-rose-50 border-rose-200 text-rose-900'

@@ -89,9 +89,9 @@ const ScreeningHeader: React.FC<ScreeningHeaderProps> = ({
         </div>
 
         {/* Action Controls */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {/* View Mode Switcher */}
-          <div className="inline-flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/70 h-10">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
+          {/* View Mode Switcher (desktop xl+ only; smaller screens always use responsive cards) */}
+          <div className="hidden xl:inline-flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/70 h-10">
             <button
               type="button"
               onClick={() => setViewMode('cards')}
@@ -126,7 +126,7 @@ const ScreeningHeader: React.FC<ScreeningHeaderProps> = ({
           <button
             type="button"
             onClick={onNavigateCompare}
-            className={`h-10 inline-flex items-center gap-2 px-3.5 border rounded-xl text-xs font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap ${
+            className={`flex-1 sm:flex-none h-10 inline-flex items-center justify-center gap-2 px-3.5 border rounded-xl text-xs font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap ${
               selectedCount >= 2
                 ? 'bg-violet-50 text-violet-700 border-violet-300 hover:bg-violet-100/80'
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300'
@@ -146,7 +146,7 @@ const ScreeningHeader: React.FC<ScreeningHeaderProps> = ({
           <button
             type="button"
             onClick={onExport}
-            className="h-10 inline-flex items-center gap-2 px-3.5 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-semibold text-slate-700 transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
+            className="flex-1 sm:flex-none h-10 inline-flex items-center justify-center gap-2 px-3.5 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-semibold text-slate-700 transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
             title="Export visible candidates to CSV"
           >
             <Download size={14} className="text-slate-500" />
@@ -169,14 +169,14 @@ const ScreeningHeader: React.FC<ScreeningHeaderProps> = ({
       </div>
 
       {/* Executive 5-Card Interactive KPI Summary */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-3.5">
         {/* Total Candidates */}
         <button
           type="button"
           onClick={() => onKpiClick('all')}
           aria-label="Filter by all candidate applications"
           aria-pressed={isTotalActive}
-          className={`text-left p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer ${
+          className={`text-left p-4 sm:p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer ${
             isTotalActive
               ? 'border-[#D10043]/60 ring-2 ring-[#D10043]/10'
               : 'border-slate-200/85 hover:border-slate-300 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)]'
@@ -202,7 +202,7 @@ const ScreeningHeader: React.FC<ScreeningHeaderProps> = ({
           onClick={() => onKpiClick('pending')}
           aria-label="Filter by submitted applications"
           aria-pressed={isPendingActive}
-          className={`text-left p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer ${
+          className={`text-left p-4 sm:p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer ${
             isPendingActive
               ? 'border-amber-400 ring-2 ring-amber-500/10'
               : 'border-slate-200/85 hover:border-slate-300 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)]'
@@ -228,7 +228,7 @@ const ScreeningHeader: React.FC<ScreeningHeaderProps> = ({
           onClick={() => onKpiClick('interview')}
           aria-label="Filter by candidates in interview"
           aria-pressed={isInterviewActive}
-          className={`text-left p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer ${
+          className={`text-left p-4 sm:p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer ${
             isInterviewActive
               ? 'border-violet-400 ring-2 ring-violet-500/10'
               : 'border-slate-200/85 hover:border-slate-300 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)]'
@@ -254,7 +254,7 @@ const ScreeningHeader: React.FC<ScreeningHeaderProps> = ({
           onClick={() => onKpiClick('accepted')}
           aria-label="Filter by accepted candidates"
           aria-pressed={isAcceptedActive}
-          className={`text-left p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer ${
+          className={`text-left p-4 sm:p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer ${
             isAcceptedActive
               ? 'border-emerald-400 ring-2 ring-emerald-500/10'
               : 'border-slate-200/85 hover:border-slate-300 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)]'
@@ -280,7 +280,7 @@ const ScreeningHeader: React.FC<ScreeningHeaderProps> = ({
           onClick={() => onKpiClick('archived')}
           aria-label="Filter by archived applications"
           aria-pressed={isArchivedActive}
-          className={`col-span-2 sm:col-span-1 text-left p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer ${
+          className={`min-[420px]:col-span-2 sm:col-span-1 text-left p-4 sm:p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer ${
             isArchivedActive
               ? 'border-slate-500 ring-2 ring-slate-900/10'
               : 'border-slate-200/85 hover:border-slate-300 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)]'

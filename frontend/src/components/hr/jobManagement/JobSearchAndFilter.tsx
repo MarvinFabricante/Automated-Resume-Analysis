@@ -93,7 +93,7 @@ const JobSearchAndFilter: React.FC<JobSearchAndFilterProps> = ({
         <div
           role="tablist"
           aria-label="Filter jobs by status"
-          className="inline-flex flex-wrap items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/60 self-start"
+          className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/60 overflow-x-auto max-w-full sm:inline-flex sm:flex-wrap sm:overflow-visible self-start"
         >
           {STATUS_TABS.map((tab) => {
             const isActive = statusFilter === tab.value;
@@ -169,7 +169,7 @@ const JobSearchAndFilter: React.FC<JobSearchAndFilterProps> = ({
           )}
 
           {setViewMode && (
-            <div className="inline-flex items-center bg-slate-100/80 p-0.5 rounded-lg border border-slate-200/60">
+            <div className="hidden xl:inline-flex items-center bg-slate-100/80 p-0.5 rounded-lg border border-slate-200/60">
               <button
                 type="button"
                 onClick={() => setViewMode('cards')}

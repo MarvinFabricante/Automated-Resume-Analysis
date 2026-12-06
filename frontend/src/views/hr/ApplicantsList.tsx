@@ -490,18 +490,18 @@ const ApplicantsList: React.FC = () => {
   ];
 
   return (
-    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col">
+    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col overflow-x-clip">
       <Helmet>
         <title>Applicants Directory | Mariwasa Recruitment HR Portal</title>
       </Helmet>
 
       <Header />
 
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-w-0">
         <Sidebar />
 
         <div className="flex-1 min-w-0 flex flex-col">
-          <main className={`${portalPageClassName} space-y-6`}>
+          <main className={`${portalPageClassName} space-y-5 sm:space-y-6`}>
             {/* Executive Page Header */}
             <header className="pb-5 border-b border-slate-200/80">
               <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500 mb-3">
@@ -526,12 +526,12 @@ const ApplicantsList: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full lg:w-auto shrink-0">
                   <button
                     type="button"
                     onClick={handleExportCsv}
                     disabled={filteredApplicants.length === 0}
-                    className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 shadow-2xs text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 shadow-2xs text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
                     title="Export filtered applicants to CSV"
                   >
                     <Download size={15} className="text-slate-500" />
@@ -541,7 +541,7 @@ const ApplicantsList: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('/hr/screeningportal')}
-                    className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-[#D10043] hover:bg-[#b5003a] text-white text-sm font-semibold shadow-sm shadow-[#D10043]/20 transition-colors cursor-pointer whitespace-nowrap"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-[#D10043] hover:bg-[#b5003a] text-white text-sm font-semibold shadow-sm shadow-[#D10043]/20 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <UserCheck size={16} />
                     <span>Screening Portal</span>
@@ -553,7 +553,7 @@ const ApplicantsList: React.FC = () => {
             {/* Executive KPI Summary Row */}
             <section
               aria-label="Applicant directory overview metrics"
-              className="grid grid-cols-2 lg:grid-cols-4 gap-4"
+              className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
             >
               <button
                 type="button"
@@ -678,7 +678,7 @@ const ApplicantsList: React.FC = () => {
                 <div
                   role="tablist"
                   aria-label="Filter applicants by pipeline segment"
-                  className="inline-flex flex-wrap items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/60 self-start"
+                  className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/60 overflow-x-auto max-w-full sm:inline-flex sm:flex-wrap sm:overflow-visible self-start"
                 >
                   {pipelineTabs.map((tab) => {
                     const isActive = pipelineTab === tab.value;
@@ -725,7 +725,7 @@ const ApplicantsList: React.FC = () => {
                     </button>
                   )}
 
-                  <div className="inline-flex items-center bg-slate-100/80 p-0.5 rounded-lg border border-slate-200/60">
+                  <div className="hidden xl:inline-flex items-center bg-slate-100/80 p-0.5 rounded-lg border border-slate-200/60">
                     <button
                       type="button"
                       onClick={() => setViewMode('table')}
@@ -978,41 +978,63 @@ const ApplicantsList: React.FC = () => {
                 )}
               </div>
             ) : viewMode === 'table' ? (
-              <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-slate-50/90 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                        <th className="py-3.5 px-5">Applicant</th>
-                        <th className="py-3.5 px-5">Role &amp; Skills</th>
-                        <th className="py-3.5 px-5">ATS Match</th>
-                        <th className="py-3.5 px-5">Status</th>
-                        <th className="py-3.5 px-5">Source &amp; Applied</th>
-                        <th className="py-3.5 px-5 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {paginatedApplicants.map((applicant) => {
-                        const primaryPos = selectPrimaryPosition(
-                          applicant.positions,
-                          selectedPosition,
-                          selectedStatus
-                        );
-                        return (
-                          <ApplicantDirectoryRow
-                            key={applicant.personKey}
-                            applicant={applicant}
-                            primaryPos={primaryPos}
-                            onOpenProfile={handleOpenProfile}
-                          />
-                        );
-                      })}
-                    </tbody>
-                  </table>
+              <div className="space-y-4">
+                {/* Mobile & Tablet Native Cards (< xl — zero horizontal scroll) */}
+                <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {paginatedApplicants.map((applicant) => {
+                    const primaryPos = selectPrimaryPosition(
+                      applicant.positions,
+                      selectedPosition,
+                      selectedStatus
+                    );
+                    return (
+                      <ApplicantDirectoryCard
+                        key={applicant.personKey}
+                        applicant={applicant}
+                        primaryPos={primaryPos}
+                        onOpenProfile={handleOpenProfile}
+                      />
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table (>= xl — preserved verbatim) */}
+                <div className="hidden xl:block bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50/90 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                          <th className="py-3.5 px-5">Applicant</th>
+                          <th className="py-3.5 px-5">Role &amp; Skills</th>
+                          <th className="py-3.5 px-5">ATS Match</th>
+                          <th className="py-3.5 px-5">Status</th>
+                          <th className="py-3.5 px-5">Source &amp; Applied</th>
+                          <th className="py-3.5 px-5 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {paginatedApplicants.map((applicant) => {
+                          const primaryPos = selectPrimaryPosition(
+                            applicant.positions,
+                            selectedPosition,
+                            selectedStatus
+                          );
+                          return (
+                            <ApplicantDirectoryRow
+                              key={applicant.personKey}
+                              applicant={applicant}
+                              primaryPos={primaryPos}
+                              onOpenProfile={handleOpenProfile}
+                            />
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
 
                 {/* Pagination Bar */}
-                <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
+                <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
                   <span className="font-medium">
                     Showing{' '}
                     <strong className="text-slate-900 tabular-nums">
@@ -1026,7 +1048,7 @@ const ApplicantsList: React.FC = () => {
                   </span>
 
                   {totalPages > 1 && (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
                       <button
                         type="button"
                         onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
@@ -1093,7 +1115,7 @@ const ApplicantsList: React.FC = () => {
                 </div>
 
                 {/* Card View Pagination Bar */}
-                <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
+                <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
                   <span className="font-medium">
                     Showing{' '}
                     <strong className="text-slate-900 tabular-nums">
@@ -1107,7 +1129,7 @@ const ApplicantsList: React.FC = () => {
                   </span>
 
                   {totalPages > 1 && (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
                       <button
                         type="button"
                         onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}

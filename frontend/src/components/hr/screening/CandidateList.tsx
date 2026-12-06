@@ -60,26 +60,8 @@ const CandidateList: React.FC<CandidateListProps> = ({
     );
   }
 
-  if (viewMode === 'table') {
-    return (
-      <CandidateTableView
-        candidates={candidates}
-        selectedIds={selectedIds}
-        onToggleSelect={onToggleSelect}
-        onSelectAll={onSelectAll}
-        onOpenDetails={onOpenDetails}
-        onOpenInterview={onOpenInterview}
-        onUpdateStatus={onUpdateStatus}
-        onArchiveApplication={onArchiveApplication}
-        onRestoreApplication={onRestoreApplication}
-        onDeleteApplication={onDeleteApplication}
-        onSkillClick={onSkillClick}
-      />
-    );
-  }
-
-  return (
-    <div className="space-y-4">
+  const renderCardList = (wrapperClassName = 'space-y-4') => (
+    <div className={wrapperClassName}>
       {candidates.map((candidate) => (
         <CandidateCard
           key={candidate.id}
@@ -97,6 +79,34 @@ const CandidateList: React.FC<CandidateListProps> = ({
       ))}
     </div>
   );
+
+  if (viewMode === 'table') {
+    return (
+      <>
+        {/* Mobile / Tablet / Small-laptop Card Layout (< xl) */}
+        {renderCardList('xl:hidden space-y-4')}
+
+        {/* Desktop Table Layout (xl+) */}
+        <div className="hidden xl:block">
+          <CandidateTableView
+            candidates={candidates}
+            selectedIds={selectedIds}
+            onToggleSelect={onToggleSelect}
+            onSelectAll={onSelectAll}
+            onOpenDetails={onOpenDetails}
+            onOpenInterview={onOpenInterview}
+            onUpdateStatus={onUpdateStatus}
+            onArchiveApplication={onArchiveApplication}
+            onRestoreApplication={onRestoreApplication}
+            onDeleteApplication={onDeleteApplication}
+            onSkillClick={onSkillClick}
+          />
+        </div>
+      </>
+    );
+  }
+
+  return renderCardList();
 };
 
 export default CandidateList;

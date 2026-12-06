@@ -95,7 +95,7 @@ const CompareAnalysisLoader: React.FC<CompareAnalysisLoaderProps> = ({
           />
         </div>
 
-        <div className="p-6 sm:p-10 lg:p-12">
+        <div className="p-4 sm:p-10 lg:p-12">
           <div className="max-w-4xl mx-auto">
             {/* Status Pill & Heading */}
             <div className="flex flex-col items-center text-center">
@@ -120,10 +120,10 @@ const CompareAnalysisLoader: React.FC<CompareAnalysisLoaderProps> = ({
 
             {/* Selected Candidates Lineup with Real Profile Pictures */}
             {candidates.length > 0 && (
-              <div className="mt-8 flex flex-wrap items-stretch justify-center gap-3 sm:gap-4">
+              <div className="mt-6 sm:mt-8 grid grid-cols-1 sm:flex sm:flex-wrap sm:items-stretch sm:justify-center gap-3 sm:gap-4">
                 {candidates.map((cand, index) => (
                   <React.Fragment key={cand.id}>
-                    <div className="flex items-center gap-3.5 px-4 py-3.5 rounded-xl border border-slate-200 bg-slate-50/70 min-w-[220px] max-w-[300px] flex-1">
+                    <div className="flex items-center gap-3.5 px-3.5 sm:px-4 py-3 sm:py-3.5 rounded-xl border border-slate-200 bg-slate-50/70 w-full sm:w-auto sm:min-w-[220px] sm:max-w-[300px] sm:flex-1">
                       <div className="relative shrink-0">
                         <CompareAvatar
                           src={cand.profileImage}
@@ -160,8 +160,8 @@ const CompareAnalysisLoader: React.FC<CompareAnalysisLoaderProps> = ({
             )}
 
             {/* Progress Percentage Bar */}
-            <div className="mt-8 bg-slate-50 border border-slate-200/80 rounded-2xl p-5 sm:p-6">
-              <div className="flex items-center justify-between gap-3 mb-3">
+            <div className="mt-6 sm:mt-8 bg-slate-50 border border-slate-200/80 rounded-2xl p-4 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3">
                 <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-800">
                   <Scale className="w-4 h-4 text-[#D10043]" />
                   <span>Live analysis checklist</span>
@@ -208,7 +208,7 @@ const CompareAnalysisLoader: React.FC<CompareAnalysisLoaderProps> = ({
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
                           <p
                             className={`text-xs sm:text-sm font-semibold leading-snug ${
                               isDone

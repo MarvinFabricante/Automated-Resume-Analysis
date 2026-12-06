@@ -42,9 +42,9 @@ const Pagination: React.FC<PaginationProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] px-5 py-3.5 mt-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 font-medium">
+    <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] px-4 sm:px-5 py-3.5 mt-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 font-medium">
       {/* Left: Summary & Page Size */}
-      <div className="flex items-center justify-between sm:justify-start gap-3 w-full sm:w-auto">
+      <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2.5 sm:gap-3 w-full sm:w-auto">
         <span>
           Showing{' '}
           <strong className="font-semibold text-slate-900 tabular-nums">

@@ -27,7 +27,7 @@ export default function ApplicantConversationProfile({
     <aside
       id="conversation-applicant-profile"
       aria-labelledby="conversation-profile-heading"
-      className={`${isExpanded ? 'block' : 'hidden'} max-h-40 shrink-0 overflow-y-auto border-b border-slate-200 bg-white p-4 xl:order-last xl:block xl:max-h-none xl:w-56 xl:border-b-0 xl:border-l 2xl:w-64 2xl:p-5`}
+      className={`${isExpanded ? 'block' : 'hidden'} max-h-60 sm:max-h-64 shrink-0 overflow-y-auto border-b border-slate-200 bg-white p-3.5 sm:p-4 xl:order-last xl:block xl:max-h-none xl:w-56 xl:border-b-0 xl:border-l 2xl:w-64 2xl:p-5`}
     >
       <h3 id="conversation-profile-heading" className="text-sm font-semibold text-slate-900">
         Applicant profile

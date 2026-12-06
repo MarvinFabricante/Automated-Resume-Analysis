@@ -189,8 +189,143 @@ const PhysicalResumes: React.FC = () => {
   const totalItems = resumesData?.total || 0;
   const totalPages = resumesData?.total_pages || 1;
 
+  const renderResumeCardsGrid = (extraClass = '') => (
+    <div className={`grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5 ${extraClass}`.trim()}>
+      {items.map((resume: any) => {
+        const ext = (resume.filename.split('.').pop() || '').toUpperCase();
+        return (
+          <div
+            key={resume.id}
+            onClick={() => handleOpenView(resume)}
+            className="group bg-white rounded-xl sm:rounded-xl border border-slate-200/80 hover:border-rose-300 p-4 sm:p-5 shadow-xs hover:shadow-sm hover:shadow-slate-200/50 transition-all duration-200 flex flex-col justify-between cursor-pointer relative overflow-hidden"
+          >
+            {/* Top status & format */}
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-2.5">
+                <span
+                  className={`text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border ${statusColor(
+                    resume.status
+                  )}`}
+                >
+                  {resume.status}
+                </span>
+
+                <span className="text-xs font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md uppercase shrink-0">
+                  {ext || 'DOC'}
+                </span>
+              </div>
+
+              {/* Candidate Name & Title */}
+              <h4 className="text-sm font-semibold text-slate-900 group-hover:text-[#D10043] transition-colors truncate" title={resume.candidate_name}>
+                {resume.candidate_name}
+              </h4>
+              <p className="text-xs text-slate-500 font-semibold truncate mt-0.5 flex items-center gap-1.5" title={resume.target_job_title || 'General Applicant'}>
+                <Briefcase size={13} className="text-slate-400 shrink-0" />
+                <span className="truncate">{resume.target_job_title || 'General Applicant'}</span>
+              </p>
+
+              {/* PHYSICAL FILING LOCATION TAG (Prominent) */}
+              <div className="mt-3 p-2.5 rounded-xl bg-slate-50 border border-slate-100 group-hover:bg-rose-50/50 group-hover:border-rose-100 transition-colors">
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                  <span className="flex items-center gap-1 text-[#D10043]">
+                    <FolderArchive size={11} className="shrink-0" /> Physical Storage Ref
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => handleCopyLocation(e, resume.id, resume.physical_location)}
+                    className="text-slate-400 hover:text-slate-700 cursor-pointer p-0.5 rounded"
+                    title="Copy location reference"
+                    aria-label="Copy location reference"
+                  >
+                    {copiedId === resume.id ? (
+                      <Check size={12} className="text-emerald-500" />
+                    ) : (
+                      <Copy size={12} />
+                    )}
+                  </button>
+                </div>
+                <p className="text-xs font-semibold text-slate-800 break-words line-clamp-2">
+                  {resume.physical_location || 'General HR Archive'}
+                </p>
+              </div>
+
+              {/* File Details & Hand-in Date */}
+              <div className="mt-3 space-y-1 text-xs text-slate-500 font-medium">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1 shrink-0">
+                    <Calendar size={12} className="text-slate-400 shrink-0" /> Hand-in Date:
+                  </span>
+                  <span className="font-semibold text-slate-700 tabular-nums text-right">
+                    {formatDate(resume.submission_date)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1 shrink-0">
+                    <FileText size={12} className="text-slate-400 shrink-0" /> Size:
+                  </span>
+                  <span className="font-semibold text-slate-700 tabular-nums text-right">
+                    {resume.formatted_file_size || 'N/A'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Notes snippet */}
+              {resume.notes && (
+                <p className="mt-2 text-xs text-slate-500 italic line-clamp-1 border-t border-slate-100 pt-1.5" title={resume.notes}>
+                  "{resume.notes}"
+                </p>
+              )}
+            </div>
+
+            {/* CARD FOOTER ACTION BUTTONS */}
+            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-1.5">
+              {/* VIEW RESUME (Inline view without downloading) */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenView(resume);
+                }}
+                className="flex-1 py-2 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                title="View resume inside application"
+              >
+                <Eye size={13} className="text-[#D10043] shrink-0" />
+                <span>View</span>
+              </button>
+
+              {/* DOWNLOAD BUTTON */}
+              <button
+                type="button"
+                onClick={(e) => handleDirectDownload(e, resume)}
+                className="flex-1 sm:flex-none py-2 px-2.5 sm:px-3 bg-rose-50 hover:bg-[#D10043] text-[#D10043] hover:text-white rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                title="Download resume file"
+              >
+                <Download size={13} className="shrink-0" />
+                <span>Download</span>
+              </button>
+
+              {/* EDIT BUTTON */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenEdit(resume);
+                }}
+                className="p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer shrink-0"
+                title="Edit filing details"
+                aria-label="Edit filing details"
+              >
+                <Edit3 size={14} />
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
   return (
-    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col selection:bg-rose-100 selection:text-[#D10043]">
+    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col overflow-x-clip selection:bg-rose-100 selection:text-[#D10043]">
       <Helmet>
         <title>Import Resumes | Mariwasa Recruitment HR Portal</title>
       </Helmet>
@@ -198,7 +333,7 @@ const PhysicalResumes: React.FC = () => {
       {/* TOP HEADER */}
       <Header />
 
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-w-0">
         {/* SIDEBAR */}
         <Sidebar />
 
@@ -207,7 +342,7 @@ const PhysicalResumes: React.FC = () => {
           {/* TOAST ALERT */}
           {toast && (
             <div
-              className={`fixed top-20 right-4 sm:right-6 z-50 flex items-center space-x-2.5 px-4 py-3 rounded-xl shadow-sm border text-xs font-semibold animate-in slide-in-from-top-4 duration-300 max-w-[90vw] sm:max-w-md ${toast.type === 'success'
+              className={`fixed top-20 left-4 right-4 sm:left-auto sm:right-6 z-50 flex items-center space-x-2.5 px-4 py-3 rounded-xl shadow-sm border text-xs font-semibold animate-in slide-in-from-top-4 duration-300 sm:max-w-md ${toast.type === 'success'
                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                   : 'bg-rose-50 text-rose-800 border-rose-200'
                 }`}
@@ -217,7 +352,7 @@ const PhysicalResumes: React.FC = () => {
               ) : (
                 <AlertCircle size={16} className="text-rose-600 shrink-0" />
               )}
-              <span className="truncate">{toast.message}</span>
+              <span className="break-words">{toast.message}</span>
             </div>
           )}
 
@@ -242,7 +377,7 @@ const PhysicalResumes: React.FC = () => {
                 </div>
 
                 {/* Action Buttons */}
-                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto shrink-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -250,7 +385,7 @@ const PhysicalResumes: React.FC = () => {
                       refetchStats();
                       showToast('Data refreshed.', 'success');
                     }}
-                    className="p-2.5 sm:p-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl sm:rounded-xl text-slate-900 transition-all cursor-pointer"
+                    className="p-2.5 sm:p-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl sm:rounded-xl text-slate-900 transition-all cursor-pointer shrink-0"
                     title="Refresh repository"
                     aria-label="Refresh repository"
                   >
@@ -260,7 +395,7 @@ const PhysicalResumes: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleExportCSV}
-                    className="px-3.5 sm:px-4 py-2.5 sm:py-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-900 rounded-lg sm:rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 sm:gap-2 cursor-pointer"
+                    className="flex-1 sm:flex-none px-3.5 sm:px-4 py-2.5 sm:py-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-900 rounded-lg sm:rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap"
                   >
                     <Download size={15} />
                     <span>Export CSV</span>
@@ -269,7 +404,7 @@ const PhysicalResumes: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setUploadModalOpen(true)}
-                    className="px-4 sm:px-5 py-2.5 sm:py-3 bg-[#D10043] hover:bg-[#b00038] text-white rounded-xl sm:rounded-xl text-xs font-semibold  active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+                    className="flex-1 sm:flex-none px-4 sm:px-5 py-2.5 sm:py-3 bg-[#D10043] hover:bg-[#b00038] text-white rounded-xl sm:rounded-xl text-xs font-semibold  active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
                   >
                     <Upload size={16} />
                     <span>Import Resume</span>
@@ -279,16 +414,16 @@ const PhysicalResumes: React.FC = () => {
             </section>
 
             {/* METRIC CARDS */}
-            <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <section className="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
               <div className="bg-white p-3.5 sm:p-5 rounded-xl sm:rounded-xl border border-slate-200/80 shadow-xs flex items-center space-x-3 sm:space-x-4 min-w-0">
                 <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-xl bg-rose-50 text-[#D10043] flex items-center justify-center shrink-0">
                   <FolderArchive className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-lg sm:text-2xl font-semibold text-slate-900 leading-tight">
+                  <p className="text-lg sm:text-2xl font-semibold text-slate-900 leading-tight tabular-nums">
                     {statsData?.total_stored ?? totalItems}
                   </p>
-                  <p className="text-xs sm:text-xs font-semibold text-slate-400 uppercase tracking-wider mt-0.5 truncate">
+                  <p className="text-[11px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider mt-0.5 leading-snug">
                     Total Imported Resumes
                   </p>
                 </div>
@@ -299,10 +434,10 @@ const PhysicalResumes: React.FC = () => {
                   <Calendar className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-lg sm:text-2xl font-semibold text-slate-900 leading-tight">
+                  <p className="text-lg sm:text-2xl font-semibold text-slate-900 leading-tight tabular-nums">
                     {statsData?.received_this_month ?? 0}
                   </p>
-                  <p className="text-xs sm:text-xs font-semibold text-slate-400 uppercase tracking-wider mt-0.5 truncate">
+                  <p className="text-[11px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider mt-0.5 leading-snug">
                     Received This Month
                   </p>
                 </div>
@@ -313,10 +448,10 @@ const PhysicalResumes: React.FC = () => {
                   <CheckCircle2 className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-lg sm:text-2xl font-semibold text-slate-900 leading-tight">
+                  <p className="text-lg sm:text-2xl font-semibold text-slate-900 leading-tight tabular-nums">
                     {(statsData?.status_counts?.SHORTLISTED ?? 0) + (statsData?.status_counts?.UNDER_REVIEW ?? 0) + (statsData?.status_counts?.['UNDER REVIEW'] ?? 0)}
                   </p>
-                  <p className="text-xs sm:text-xs font-semibold text-slate-400 uppercase tracking-wider mt-0.5 truncate">
+                  <p className="text-[11px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider mt-0.5 leading-snug">
                     In Review / Shortlist
                   </p>
                 </div>
@@ -327,10 +462,10 @@ const PhysicalResumes: React.FC = () => {
                   <Layers className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-lg sm:text-2xl font-semibold text-slate-900 leading-tight">
+                  <p className="text-lg sm:text-2xl font-semibold text-slate-900 leading-tight tabular-nums">
                     {(statsData?.status_counts?.RECEIVED ?? 0) + (statsData?.status_counts?.SUBMITTED ?? 0)}
                   </p>
-                  <p className="text-xs sm:text-xs font-semibold text-slate-400 uppercase tracking-wider mt-0.5 truncate">
+                  <p className="text-[11px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider mt-0.5 leading-snug">
                     Unreviewed / New
                   </p>
                 </div>
@@ -418,7 +553,7 @@ const PhysicalResumes: React.FC = () => {
                     Showing <strong className="text-slate-900">{items.length}</strong> of {totalItems}
                   </span>
 
-                  <div className="bg-slate-100 p-1 rounded-xl flex items-center space-x-1 border border-slate-200">
+                  <div className="hidden xl:flex bg-slate-100 p-1 rounded-xl items-center space-x-1 border border-slate-200">
                     <button
                       type="button"
                       onClick={() => setViewMode('grid')}
@@ -490,236 +625,108 @@ const PhysicalResumes: React.FC = () => {
               </div>
             ) : viewMode === 'grid' ? (
               /* GRID VIEW */
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
-                {items.map((resume: any) => {
-                  const ext = (resume.filename.split('.').pop() || '').toUpperCase();
-                  return (
-                    <div
-                      key={resume.id}
-                      onClick={() => handleOpenView(resume)}
-                      className="group bg-white rounded-xl sm:rounded-xl border border-slate-200/80 hover:border-rose-300 p-4 sm:p-5 shadow-xs hover:shadow-sm hover:shadow-slate-200/50 transition-all duration-200 flex flex-col justify-between cursor-pointer relative overflow-hidden"
-                    >
-                      {/* Top status & format */}
-                      <div>
-                        <div className="flex items-center justify-between gap-2 mb-2.5">
-                          <span
-                            className={`text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border ${statusColor(
-                              resume.status
-                            )}`}
-                          >
-                            {resume.status}
-                          </span>
-
-                          <span className="text-xs font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md uppercase">
-                            {ext || 'DOC'}
-                          </span>
-                        </div>
-
-                        {/* Candidate Name & Title */}
-                        <h4 className="text-sm font-semibold text-slate-900 group-hover:text-[#D10043] transition-colors truncate" title={resume.candidate_name}>
-                          {resume.candidate_name}
-                        </h4>
-                        <p className="text-xs text-slate-500 font-semibold truncate mt-0.5 flex items-center gap-1.5" title={resume.target_job_title || 'General Applicant'}>
-                          <Briefcase size={13} className="text-slate-400 shrink-0" />
-                          <span className="truncate">{resume.target_job_title || 'General Applicant'}</span>
-                        </p>
-
-                        {/* PHYSICAL FILING LOCATION TAG (Prominent) */}
-                        <div className="mt-3 p-2.5 rounded-xl bg-slate-50 border border-slate-100 group-hover:bg-rose-50/50 group-hover:border-rose-100 transition-colors">
-                          <div className="flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                            <span className="flex items-center gap-1 text-[#D10043]">
-                              <FolderArchive size={11} className="shrink-0" /> Physical Storage Ref
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(e) => handleCopyLocation(e, resume.id, resume.physical_location)}
-                              className="text-slate-400 hover:text-slate-700 cursor-pointer p-0.5 rounded"
-                              title="Copy location reference"
-                              aria-label="Copy location reference"
-                            >
-                              {copiedId === resume.id ? (
-                                <Check size={12} className="text-emerald-500" />
-                              ) : (
-                                <Copy size={12} />
-                              )}
-                            </button>
-                          </div>
-                          <p className="text-xs font-semibold text-slate-800 break-words line-clamp-2">
-                            {resume.physical_location || 'General HR Archive'}
-                          </p>
-                        </div>
-
-                        {/* File Details & Hand-in Date */}
-                        <div className="mt-3 space-y-1 text-xs text-slate-500 font-medium">
-                          <div className="flex items-center justify-between">
-                            <span className="flex items-center gap-1">
-                              <Calendar size={12} className="text-slate-400 shrink-0" /> Hand-in Date:
-                            </span>
-                            <span className="font-semibold text-slate-700">
-                              {formatDate(resume.submission_date)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <span className="flex items-center gap-1">
-                              <FileText size={12} className="text-slate-400 shrink-0" /> Size:
-                            </span>
-                            <span className="font-semibold text-slate-700">
-                              {resume.formatted_file_size || 'N/A'}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Notes snippet */}
-                        {resume.notes && (
-                          <p className="mt-2 text-xs text-slate-500 italic line-clamp-1 border-t border-slate-100 pt-1.5" title={resume.notes}>
-                            "{resume.notes}"
-                          </p>
-                        )}
-                      </div>
-
-                      {/* CARD FOOTER ACTION BUTTONS */}
-                      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-1.5">
-                        {/* VIEW RESUME (Inline view without downloading) */}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleOpenView(resume);
-                          }}
-                          className="flex-1 py-2 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                          title="View resume inside application"
-                        >
-                          <Eye size={13} className="text-[#D10043] shrink-0" />
-                          <span>View</span>
-                        </button>
-
-                        {/* DOWNLOAD BUTTON */}
-                        <button
-                          type="button"
-                          onClick={(e) => handleDirectDownload(e, resume)}
-                          className="py-2 px-3 bg-rose-50 hover:bg-[#D10043] text-[#D10043] hover:text-white rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                          title="Download resume file"
-                        >
-                          <Download size={13} className="shrink-0" />
-                          <span>Download</span>
-                        </button>
-
-                        {/* EDIT BUTTON */}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleOpenEdit(resume);
-                          }}
-                          className="p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
-                          title="Edit filing details"
-                          aria-label="Edit filing details"
-                        >
-                          <Edit3 size={14} />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              renderResumeCardsGrid()
             ) : (
-              /* TABLE VIEW (With horizontal scroll wrapper & minimum width) */
-              <div className="bg-white rounded-xl sm:rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
-                <div className="overflow-x-auto custom-scrollbar">
-                  <table className="w-full text-left text-xs min-w-[760px]">
-                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-xs">
-                      <tr>
-                        <th className="px-5 py-3.5">Candidate</th>
-                        <th className="px-4 py-3.5">Target Position</th>
-                        <th className="px-4 py-3.5">Physical Filing Location</th>
-                        <th className="px-4 py-3.5">Hand-in Date</th>
-                        <th className="px-4 py-3.5">File Details</th>
-                        <th className="px-4 py-3.5">Status</th>
-                        <th className="px-5 py-3.5 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {items.map((resume: any) => (
-                        <tr
-                          key={resume.id}
-                          onClick={() => handleOpenView(resume)}
-                          className="hover:bg-slate-50/80 transition-colors cursor-pointer"
-                        >
-                          <td className="px-5 py-3.5">
-                            <p className="font-semibold text-slate-900">{resume.candidate_name}</p>
-                            <p className="text-xs text-slate-400 font-medium">
-                              {resume.candidate_email || resume.candidate_phone || 'No contact info'}
-                            </p>
-                          </td>
-                          <td className="px-4 py-3.5 font-semibold text-slate-800">
-                            {resume.target_job_title || 'General Applicant'}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold text-xs">
-                              <FolderArchive size={12} className="text-[#D10043] shrink-0" />
-                              <span className="break-words">{resume.physical_location || 'General HR Archive'}</span>
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5 text-slate-600 font-semibold whitespace-nowrap">
-                            {formatDate(resume.submission_date)}
-                          </td>
-                          <td className="px-4 py-3.5 text-slate-500">
-                            <p className="font-semibold text-slate-700 break-words" title={resume.filename}>{resume.filename}</p>
-                            <p className="text-xs text-slate-400">{resume.formatted_file_size || 'N/A'}</p>
-                          </td>
-                          <td className="px-4 py-3.5 whitespace-nowrap">
-                            <span
-                              className={`text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border ${statusColor(
-                                resume.status
-                              )}`}
-                            >
-                              {resume.status}
-                            </span>
-                          </td>
-                          <td className="px-5 py-3.5 text-right space-x-1.5 whitespace-nowrap">
-                            {/* VIEW INLINE */}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenView(resume);
-                              }}
-                              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <Eye size={12} className="text-[#D10043]" />
-                              <span>View</span>
-                            </button>
-
-                            {/* DOWNLOAD */}
-                            <button
-                              type="button"
-                              onClick={(e) => handleDirectDownload(e, resume)}
-                              className="px-2.5 py-1.5 bg-rose-50 hover:bg-[#D10043] text-[#D10043] hover:text-white rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <Download size={12} />
-                              <span>Download</span>
-                            </button>
-
-                            {/* EDIT */}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenEdit(resume);
-                              }}
-                              className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg cursor-pointer"
-                              title="Edit filing details"
-                              aria-label="Edit filing details"
-                            >
-                              <Edit3 size={14} />
-                            </button>
-                          </td>
+              /* TABLE VIEW: Responsive cards on < xl, full desktop table on xl+ */
+              <>
+                {renderResumeCardsGrid('xl:hidden')}
+                <div className="hidden xl:block bg-white rounded-xl sm:rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+                  <div className="overflow-x-auto custom-scrollbar">
+                    <table className="w-full text-left text-xs min-w-[760px]">
+                      <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-xs">
+                        <tr>
+                          <th className="px-5 py-3.5">Candidate</th>
+                          <th className="px-4 py-3.5">Target Position</th>
+                          <th className="px-4 py-3.5">Physical Filing Location</th>
+                          <th className="px-4 py-3.5">Hand-in Date</th>
+                          <th className="px-4 py-3.5">File Details</th>
+                          <th className="px-4 py-3.5">Status</th>
+                          <th className="px-5 py-3.5 text-right">Actions</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {items.map((resume: any) => (
+                          <tr
+                            key={resume.id}
+                            onClick={() => handleOpenView(resume)}
+                            className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+                          >
+                            <td className="px-5 py-3.5">
+                              <p className="font-semibold text-slate-900">{resume.candidate_name}</p>
+                              <p className="text-xs text-slate-400 font-medium">
+                                {resume.candidate_email || resume.candidate_phone || 'No contact info'}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3.5 font-semibold text-slate-800">
+                              {resume.target_job_title || 'General Applicant'}
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold text-xs">
+                                <FolderArchive size={12} className="text-[#D10043] shrink-0" />
+                                <span className="break-words">{resume.physical_location || 'General HR Archive'}</span>
+                              </span>
+                            </td>
+                            <td className="px-4 py-3.5 text-slate-600 font-semibold whitespace-nowrap">
+                              {formatDate(resume.submission_date)}
+                            </td>
+                            <td className="px-4 py-3.5 text-slate-500">
+                              <p className="font-semibold text-slate-700 break-words" title={resume.filename}>{resume.filename}</p>
+                              <p className="text-xs text-slate-400">{resume.formatted_file_size || 'N/A'}</p>
+                            </td>
+                            <td className="px-4 py-3.5 whitespace-nowrap">
+                              <span
+                                className={`text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border ${statusColor(
+                                  resume.status
+                                )}`}
+                              >
+                                {resume.status}
+                              </span>
+                            </td>
+                            <td className="px-5 py-3.5 text-right space-x-1.5 whitespace-nowrap">
+                              {/* VIEW INLINE */}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenView(resume);
+                                }}
+                                className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Eye size={12} className="text-[#D10043]" />
+                                <span>View</span>
+                              </button>
+
+                              {/* DOWNLOAD */}
+                              <button
+                                type="button"
+                                onClick={(e) => handleDirectDownload(e, resume)}
+                                className="px-2.5 py-1.5 bg-rose-50 hover:bg-[#D10043] text-[#D10043] hover:text-white rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Download size={12} />
+                                <span>Download</span>
+                              </button>
+
+                              {/* EDIT */}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenEdit(resume);
+                                }}
+                                className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg cursor-pointer"
+                                title="Edit filing details"
+                                aria-label="Edit filing details"
+                              >
+                                <Edit3 size={14} />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
+              </>
             )}
 
             {/* PAGINATION (Responsive for mobile & desktop) */}

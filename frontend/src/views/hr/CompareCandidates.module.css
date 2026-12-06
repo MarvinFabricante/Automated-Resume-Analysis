@@ -481,7 +481,7 @@
   background: #ffe4ec;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
   .selectionGrid {
     grid-template-columns: 360px minmax(0, 1fr);
     height: clamp(680px, calc(100vh - 180px), 920px);
@@ -505,7 +505,7 @@
   }
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1279px) {
   .pageHeader {
     align-items: flex-start;
     flex-direction: column;
@@ -519,28 +519,36 @@
   .trayActions {
     justify-content: flex-start;
   }
-}
-
-@media (max-width: 1023px) {
   .selectionView {
-    padding-bottom: 84px;
+    padding-bottom: 92px;
   }
   .selectionGrid [data-panel='candidate-list'] {
-    max-height: 780px;
+    max-height: 760px;
   }
 }
 
 @media (max-width: 600px) {
   .selectionTray {
-    padding: 18px;
+    padding: 16px;
+  }
+  .trayHeading {
+    align-items: flex-start;
   }
   .trayActions {
     flex-direction: column-reverse;
     align-items: stretch;
   }
+  .primaryButton {
+    width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+  .listControls {
+    padding: 16px;
+  }
   .profileHeader,
   .profileBody {
-    padding: 18px;
+    padding: 16px;
   }
 }
 

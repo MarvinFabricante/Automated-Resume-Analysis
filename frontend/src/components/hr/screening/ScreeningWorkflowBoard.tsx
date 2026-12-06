@@ -271,7 +271,7 @@ const WorkflowCandidateCard: React.FC<WorkflowCandidateCardProps> = ({
       </div>
 
       {/* Footer Actions */}
-      <div className="px-4 py-2.5 bg-slate-50/75 border-t border-slate-100 flex items-center justify-between gap-2">
+      <div className="px-3.5 sm:px-4 py-2.5 bg-slate-50/75 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => onOpenDetails(candidate)}
@@ -322,6 +322,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
   const [searchFilter, setSearchFilter] = useState<string>('');
   const [belowMinFilter, setBelowMinFilter] = useState<'all' | 'below_proceeded' | 'met_minimum'>('all');
   const [draggedCandidateId, setDraggedCandidateId] = useState<string | null>(null);
+  const [mobileColumnTab, setMobileColumnTab] = useState<'both' | 'recommended' | 'below'>('both');
 
   const jobCandidates = useMemo(() => {
     const allowedStatuses =
@@ -449,14 +450,14 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
   return (
     <div className="space-y-5">
       {/* Active Screening Session Summary */}
-      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-2 min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-[#D10043] border border-rose-200/80">
               <span className="w-1.5 h-1.5 rounded-full bg-[#D10043]" />
               <span>Active Screening Session</span>
             </span>
-            <h2 className="text-xl font-semibold text-slate-950 tracking-tight">{jobTitle}</h2>
+            <h2 className="text-lg sm:text-xl font-semibold text-slate-950 tracking-tight break-words">{jobTitle}</h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
@@ -476,11 +477,11 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full lg:w-auto shrink-0">
           <button
             type="button"
             onClick={onChangeParams}
-            className="h-10 px-4 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-semibold rounded-xl transition-colors inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+            className="h-10 px-4 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-semibold rounded-xl transition-colors inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
           >
             <Sliders size={14} className="text-slate-500" />
             <span>Adjust Parameters</span>
@@ -490,7 +491,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
             type="button"
             onClick={() => onOpenFinalize(recommended.map((c) => c.id))}
             disabled={recommended.length === 0}
-            className="h-10 px-5 bg-[#D10043] hover:bg-[#b5003a] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm shadow-[#D10043]/20 transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+            className="h-10 px-5 bg-[#D10043] hover:bg-[#b5003a] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm shadow-[#D10043]/20 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
           >
             <Layers size={15} />
             <span>Finalize Shortlist ({recommended.length})</span>
@@ -571,15 +572,54 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
         )}
       </div>
 
+      {/* Mobile / Tablet Column Quick-Switcher (< xl) */}
+      <div className="xl:hidden flex items-center gap-1 p-1 bg-slate-100/90 rounded-xl border border-slate-200/70 overflow-x-auto max-w-full">
+        <button
+          type="button"
+          onClick={() => setMobileColumnTab('both')}
+          className={`flex-1 px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+            mobileColumnTab === 'both'
+              ? 'bg-white text-slate-950 shadow-2xs ring-1 ring-slate-200/70'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          All ({displayedRecommended.length + displayedBelow.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileColumnTab('recommended')}
+          className={`flex-1 px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+            mobileColumnTab === 'recommended'
+              ? 'bg-white text-emerald-800 shadow-2xs ring-1 ring-emerald-200/80'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          Recommended ({displayedRecommended.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileColumnTab('below')}
+          className={`flex-1 px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+            mobileColumnTab === 'below'
+              ? 'bg-white text-slate-900 shadow-2xs ring-1 ring-slate-200/70'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          Talent Pool ({displayedBelow.length})
+        </button>
+      </div>
+
       {/* Two-Column Screening Board */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
         {/* Column 1: Recommended for Shortlist */}
         <div
           onDragOver={handleDragOver}
           onDrop={(e) => handleDrop(e, 'recommended')}
-          className="bg-emerald-50/35 rounded-2xl p-5 border border-emerald-200/80 flex flex-col min-h-[480px]"
+          className={`bg-emerald-50/35 rounded-2xl p-4 sm:p-5 border border-emerald-200/80 flex-col min-h-[280px] xl:min-h-[480px] ${
+            mobileColumnTab === 'below' ? 'hidden xl:flex' : 'flex'
+          }`}
         >
-          <div className="flex items-center justify-between gap-2 pb-3.5 mb-4 border-b border-emerald-200/60">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 mb-4 border-b border-emerald-200/60">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
@@ -638,9 +678,11 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
         <div
           onDragOver={handleDragOver}
           onDrop={(e) => handleDrop(e, 'below')}
-          className="bg-slate-50/80 rounded-2xl p-5 border border-slate-200/85 flex flex-col min-h-[480px]"
+          className={`bg-slate-50/80 rounded-2xl p-4 sm:p-5 border border-slate-200/85 flex-col min-h-[280px] xl:min-h-[480px] ${
+            mobileColumnTab === 'recommended' ? 'hidden xl:flex' : 'flex'
+          }`}
         >
-          <div className="flex items-center justify-between gap-2 pb-3.5 mb-4 border-b border-slate-200/80">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 mb-4 border-b border-slate-200/80">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"

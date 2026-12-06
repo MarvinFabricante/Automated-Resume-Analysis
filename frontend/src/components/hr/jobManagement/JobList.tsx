@@ -74,9 +74,29 @@ const JobList: React.FC<JobListProps> = ({
 
   if (viewMode === 'table') {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+      <>
+        {/* Responsive Cards on Mobile/Tablet (< xl) */}
+        <div className="xl:hidden space-y-4">
+          {jobs.map((job) => (
+            <JobCard
+              key={job.id || job.job_id}
+              job={job}
+              onEdit={onEdit}
+              onView={onView}
+              onCloseJob={onCloseJob}
+              onReopenJob={onReopenJob}
+              onPublishJob={onPublishJob}
+              onArchive={onArchive}
+              onUnarchive={onUnarchive}
+              onDelete={onDelete}
+            />
+          ))}
+        </div>
+
+        {/* Desktop Table (>= xl) */}
+        <div className="hidden xl:block bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/90 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <th className="py-3.5 px-5">Position &amp; Code</th>
@@ -269,6 +289,7 @@ const JobList: React.FC<JobListProps> = ({
           </table>
         </div>
       </div>
+      </>
     );
   }
 
