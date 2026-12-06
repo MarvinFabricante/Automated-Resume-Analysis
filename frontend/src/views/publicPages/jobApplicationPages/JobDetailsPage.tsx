@@ -293,7 +293,7 @@ const JobDetailsPage: React.FC = () => {
   const isClosed = job?.is_active === false;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 antialiased flex flex-col selection:bg-rose-100 selection:text-rose-900">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 antialiased flex flex-col selection:bg-rose-100 selection:text-rose-900 overflow-x-clip">
       <Helmet>
         <title>
           {job ? `${job.title || job.job_title} | Mariwasa Careers` : 'Job Details | Mariwasa Careers'}
@@ -415,12 +415,12 @@ const JobDetailsPage: React.FC = () => {
                 </div>
 
                 {/* Immediate Apply Button in Hero */}
-                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto shrink-0">
                   <button
                     type="button"
                     disabled={isClosed}
                     onClick={() => navigate(resolveApplyPath(targetApplyId))}
-                    className={`inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm font-semibold transition-all shadow-lg ${
+                    className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm font-semibold transition-all shadow-lg ${
                       isClosed
                         ? 'bg-slate-700 text-slate-300 cursor-not-allowed'
                         : 'bg-[#D60041] hover:bg-[#b50037] text-white cursor-pointer active:scale-[0.99] shadow-rose-950/40'
@@ -634,9 +634,9 @@ const JobDetailsPage: React.FC = () => {
             {/* Two-Column Content Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
               {/* Left Main Details Column */}
-              <div className="lg:col-span-8 space-y-6">
+              <div className="lg:col-span-8 space-y-5 sm:space-y-6 min-w-0">
                 {/* 1. About This Role */}
-                <section className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200/90 shadow-xs">
+                <section className="bg-white p-4 sm:p-8 rounded-2xl border border-slate-200/90 shadow-xs">
                   <div className="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
                     <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D60041] border border-rose-200/70 flex items-center justify-center shrink-0">
                       <FileText size={19} />
@@ -659,7 +659,7 @@ const JobDetailsPage: React.FC = () => {
 
                 {/* 2. Key Responsibilities (Shown if populated separately) */}
                 {job.responsibilities && String(job.responsibilities).trim().length > 0 && (
-                  <section className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200/90 shadow-xs">
+                  <section className="bg-white p-4 sm:p-8 rounded-2xl border border-slate-200/90 shadow-xs">
                     <div className="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
                       <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 border border-sky-200/70 flex items-center justify-center shrink-0">
                         <ClipboardCheck size={19} />
@@ -682,8 +682,8 @@ const JobDetailsPage: React.FC = () => {
                 )}
 
                 {/* 3. Required Skills & Tools */}
-                <section className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200/90 shadow-xs">
-                  <div className="flex items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
+                <section className="bg-white p-4 sm:p-8 rounded-2xl border border-slate-200/90 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/70 flex items-center justify-center shrink-0">
                         <ListChecks size={19} />
@@ -725,7 +725,7 @@ const JobDetailsPage: React.FC = () => {
                 </section>
 
                 {/* 4. Qualifications & Background */}
-                <section className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200/90 shadow-xs space-y-5">
+                <section className="bg-white p-4 sm:p-8 rounded-2xl border border-slate-200/90 shadow-xs space-y-5">
                   <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
                     <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200/70 flex items-center justify-center shrink-0">
                       <GraduationCap size={19} />
@@ -816,7 +816,7 @@ const JobDetailsPage: React.FC = () => {
                 </section>
 
                 {/* 5. Application Checklist & What to Expect */}
-                <section className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200/90 shadow-xs space-y-6">
+                <section className="bg-white p-4 sm:p-8 rounded-2xl border border-slate-200/90 shadow-xs space-y-6">
                   <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
                     <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 border border-amber-200/70 flex items-center justify-center shrink-0">
                       <ShieldCheck size={19} />
@@ -912,7 +912,7 @@ const JobDetailsPage: React.FC = () => {
                 <div className="bg-white rounded-2xl border border-slate-200/90 shadow-lg shadow-slate-200/60 overflow-hidden">
                   <div className="h-1.5 w-full bg-gradient-to-r from-[#D60041] via-rose-500 to-amber-400" />
 
-                  <div className="p-6 space-y-5">
+                  <div className="p-4 sm:p-6 space-y-5">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <h2 className="text-lg font-bold text-slate-950">Role Summary</h2>

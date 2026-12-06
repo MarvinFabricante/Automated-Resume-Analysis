@@ -203,7 +203,7 @@ const GuestAuthSubmitModal: React.FC<GuestAuthSubmitModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
@@ -214,11 +214,11 @@ const GuestAuthSubmitModal: React.FC<GuestAuthSubmitModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="guest-auth-title"
-        className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-xl overflow-hidden"
+        className="w-full max-w-md max-h-[90vh] supports-[max-height:90dvh]:max-h-[90dvh] rounded-2xl bg-white border border-slate-200 shadow-xl overflow-hidden flex flex-col"
       >
-        <div className="flex items-start justify-between gap-3 px-6 pt-5 pb-4 border-b border-slate-200">
-          <div>
-            <h2 id="guest-auth-title" className="text-base font-semibold text-slate-900">
+        <div className="flex items-start justify-between gap-3 px-4 sm:px-6 pt-4 sm:pt-5 pb-3.5 sm:pb-4 border-b border-slate-200 shrink-0">
+          <div className="min-w-0">
+            <h2 id="guest-auth-title" className="text-sm sm:text-base font-semibold text-slate-900 leading-snug">
               Sign in or create an account to send your application. Your answers are saved.
             </h2>
             <p className="text-xs text-slate-600 mt-1">
@@ -230,13 +230,13 @@ const GuestAuthSubmitModal: React.FC<GuestAuthSubmitModalProps> = ({
             disabled={busy}
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-6 space-y-4">
+        <div className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1">
           <button
             type="button"
             disabled={busy}

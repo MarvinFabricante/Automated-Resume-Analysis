@@ -294,7 +294,7 @@ const CareersPage: React.FC = () => {
   return (
     <div
       ref={containerRef}
-      className="bg-[#F8FAFC] text-slate-900 antialiased min-h-screen flex flex-col selection:bg-rose-100 selection:text-rose-900"
+      className="bg-[#F8FAFC] text-slate-900 antialiased min-h-screen flex flex-col selection:bg-rose-100 selection:text-rose-900 overflow-x-clip"
     >
       <Helmet>
         <title>Careers at Mariwasa | Open Positions</title>
@@ -303,7 +303,7 @@ const CareersPage: React.FC = () => {
       <Header />
 
       {/* Executive Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-[#151824] to-[#2e0a19] text-white pt-12 pb-20 sm:pt-16 sm:pb-24">
+      <section className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-[#151824] to-[#2e0a19] text-white pt-10 pb-16 sm:pt-16 sm:pb-24">
         {/* Subtle Architectural Grid & Ambient Crimson Glow */}
         <div
           aria-hidden="true"
@@ -325,19 +325,19 @@ const CareersPage: React.FC = () => {
 
         <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6">
           <div className="max-w-3xl">
-            <div className="careers-hero-item inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-sm mb-5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <div className="careers-hero-item inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-sm mb-5 max-w-full">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
               <span className="text-xs font-semibold text-rose-100 tracking-wide">
                 Careers at Mariwasa Siam Ceramics
               </span>
               {!isLoading && activeJobsCount > 0 && (
-                <span className="text-[11px] font-semibold bg-[#D60041] text-white px-2 py-0.5 rounded-full tabular-nums">
+                <span className="text-[11px] font-semibold bg-[#D60041] text-white px-2 py-0.5 rounded-full tabular-nums whitespace-nowrap">
                   {activeJobsCount} {activeJobsCount === 1 ? 'role open' : 'roles open'}
                 </span>
               )}
             </div>
 
-            <h1 className="careers-hero-item text-3xl sm:text-5xl lg:text-[54px] font-bold tracking-tight leading-[1.1] text-white">
+            <h1 className="careers-hero-item text-2xl min-[380px]:text-3xl sm:text-5xl lg:text-[54px] font-bold tracking-tight leading-[1.12] text-white">
               Build a Career That{' '}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-rose-300 via-rose-400 to-[#ff4d84]">
                 Shapes Quality Living
@@ -351,49 +351,49 @@ const CareersPage: React.FC = () => {
             </p>
 
             {/* Hero Primary & Secondary CTAs */}
-            <div className="careers-hero-item mt-7 flex flex-wrap items-center gap-3">
+            <div className="careers-hero-item mt-6 sm:mt-7 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
               <button
                 type="button"
                 onClick={scrollToOpenings}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#D60041] hover:bg-[#b50037] text-white text-sm font-semibold shadow-lg shadow-rose-950/40 transition-all cursor-pointer active:scale-[0.99]"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 rounded-xl bg-[#D60041] hover:bg-[#b50037] text-white text-sm font-semibold shadow-lg shadow-rose-950/40 transition-all cursor-pointer active:scale-[0.99]"
               >
-                <Briefcase size={16} />
+                <Briefcase size={16} className="shrink-0" />
                 <span>Browse Open Positions</span>
-                <ArrowRight size={16} />
+                <ArrowRight size={16} className="shrink-0" />
               </button>
 
               <button
                 type="button"
                 onClick={() => navigate(resolveApplyPath())}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white text-sm font-semibold backdrop-blur-sm transition-all cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs sm:text-sm font-semibold backdrop-blur-sm transition-all cursor-pointer text-center"
               >
-                <Sparkles size={16} className="text-rose-300" />
+                <Sparkles size={16} className="text-rose-300 shrink-0" />
                 <span>Not sure which role fits? Get Job Suggestions</span>
               </button>
             </div>
           </div>
 
           {/* Live Hiring Highlights Strip */}
-          <div className="careers-hero-item mt-10 grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
-            <div className="rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur-sm p-4 flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-xl bg-[#D60041]/20 border border-rose-400/25 text-rose-300 flex items-center justify-center shrink-0">
-                <Briefcase size={20} />
+          <div className="careers-hero-item mt-8 sm:mt-10 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+            <div className="rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur-sm p-3.5 sm:p-4 flex items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#D60041]/20 border border-rose-400/25 text-rose-300 flex items-center justify-center shrink-0">
+                <Briefcase size={19} />
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs font-medium text-slate-300">Open Positions</p>
-                <p className="text-lg font-bold text-white tabular-nums mt-0.5">
+                <p className="text-base sm:text-lg font-bold text-white tabular-nums mt-0.5 break-words">
                   {isLoading ? 'Loading' : `${activeJobsCount} Active ${activeJobsCount === 1 ? 'Role' : 'Roles'}`}
                 </p>
               </div>
             </div>
 
-            <div className="rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur-sm p-4 flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-xl bg-sky-500/15 border border-sky-400/25 text-sky-300 flex items-center justify-center shrink-0">
-                <Building2 size={20} />
+            <div className="rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur-sm p-3.5 sm:p-4 flex items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-sky-500/15 border border-sky-400/25 text-sky-300 flex items-center justify-center shrink-0">
+                <Building2 size={19} />
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs font-medium text-slate-300">Hiring Teams</p>
-                <p className="text-lg font-bold text-white tabular-nums mt-0.5">
+                <p className="text-base sm:text-lg font-bold text-white tabular-nums mt-0.5 break-words">
                   {isLoading
                     ? 'Loading'
                     : `${totalActiveDepartments} ${totalActiveDepartments === 1 ? 'Department' : 'Departments'}`}
@@ -401,13 +401,13 @@ const CareersPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur-sm p-4 flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 flex items-center justify-center shrink-0">
-                <CheckCircle2 size={20} />
+            <div className="rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur-sm p-3.5 sm:p-4 flex items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 flex items-center justify-center shrink-0">
+                <CheckCircle2 size={19} />
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs font-medium text-slate-300">Simple Online Application</p>
-                <p className="text-lg font-bold text-white mt-0.5">Apply as Guest or Member</p>
+                <p className="text-base sm:text-lg font-bold text-white mt-0.5 break-words">Apply as Guest or Member</p>
               </div>
             </div>
           </div>
@@ -517,44 +517,48 @@ const CareersPage: React.FC = () => {
             </div>
 
             {/* Department Pills + Open/All Toggle */}
-            <div className="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 mr-1">
+            <div className="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0 flex-1">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 shrink-0">
                   <SlidersHorizontal size={13} />
                   <span>Department:</span>
                 </span>
-                {departmentsWithCounts.map((dept) => {
-                  const isSelected = selectedDept === dept.name;
-                  return (
-                    <button
-                      key={dept.name}
-                      type="button"
-                      onClick={() => setSelectedDept(dept.name)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
-                        isSelected
-                          ? 'bg-[#D60041] text-white border-[#D60041] shadow-xs'
-                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
-                      }`}
-                    >
-                      <span>{dept.name}</span>
-                      <span
-                        className={`text-[11px] tabular-nums px-1.5 py-0.2 rounded-full ${
-                          isSelected ? 'bg-white/20 text-white' : 'bg-white text-slate-500'
-                        }`}
-                      >
-                        {dept.count}
-                      </span>
-                    </button>
-                  );
-                })}
+                <div className="overflow-x-auto max-w-full pb-1 sm:overflow-visible sm:pb-0">
+                  <div className="flex items-center gap-2 min-w-max sm:min-w-0 sm:flex-wrap">
+                    {departmentsWithCounts.map((dept) => {
+                      const isSelected = selectedDept === dept.name;
+                      return (
+                        <button
+                          key={dept.name}
+                          type="button"
+                          onClick={() => setSelectedDept(dept.name)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border whitespace-nowrap ${
+                            isSelected
+                              ? 'bg-[#D60041] text-white border-[#D60041] shadow-xs'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
+                          }`}
+                        >
+                          <span>{dept.name}</span>
+                          <span
+                            className={`text-[11px] tabular-nums px-1.5 py-0.2 rounded-full ${
+                              isSelected ? 'bg-white/20 text-white' : 'bg-white text-slate-500'
+                            }`}
+                          >
+                            {dept.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
               {closedJobsCount > 0 && (
-                <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl shrink-0 self-start lg:self-auto">
+                <div className="grid grid-cols-2 sm:inline-flex items-center bg-slate-100 p-1 rounded-xl shrink-0 w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={() => setStatusFilter('open')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer text-center whitespace-nowrap ${
                       statusFilter === 'open'
                         ? 'bg-white text-slate-950 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -565,7 +569,7 @@ const CareersPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setStatusFilter('all')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer text-center whitespace-nowrap ${
                       statusFilter === 'all'
                         ? 'bg-white text-slate-950 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -690,7 +694,7 @@ const CareersPage: React.FC = () => {
                   {/* Hover Crimson Top Bar */}
                   <div className="h-1 w-full bg-gradient-to-r from-[#D60041] via-rose-500 to-amber-400 opacity-75 group-hover:opacity-100 transition-opacity" />
 
-                  <div className="p-5 sm:p-6 flex flex-col flex-grow">
+                  <div className="p-4 sm:p-6 flex flex-col flex-grow">
                     {/* Top Row: Department, Job Code, Status */}
                     <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
                       <div className="flex flex-wrap items-center gap-2">
@@ -783,7 +787,7 @@ const CareersPage: React.FC = () => {
 
                     {/* Structured Key Role Facts */}
                     <div className="bg-slate-50/90 rounded-xl p-3.5 sm:p-4 border border-slate-200/75 mt-auto space-y-3">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5 sm:gap-3">
                         <div className="flex items-start gap-2.5">
                           <div className="w-7 h-7 rounded-lg bg-white border border-slate-200/80 text-slate-500 flex items-center justify-center shrink-0 mt-0.5">
                             <MapPin size={14} />
@@ -864,7 +868,7 @@ const CareersPage: React.FC = () => {
                     </div>
 
                     {/* Action Buttons */}
-                    <div className="mt-5 flex flex-col sm:flex-row gap-2.5">
+                    <div className="mt-5 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5">
                       <button
                         type="button"
                         onClick={(e) => {
@@ -873,10 +877,10 @@ const CareersPage: React.FC = () => {
                             state: { job },
                           });
                         }}
-                        className="flex-1 py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-400 text-xs sm:text-sm font-semibold text-slate-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="w-full py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-400 text-xs sm:text-sm font-semibold text-slate-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <span>View Full Details</span>
-                        <ArrowUpRight size={15} />
+                        <ArrowUpRight size={15} className="shrink-0" />
                       </button>
 
                       <button
@@ -886,10 +890,10 @@ const CareersPage: React.FC = () => {
                           navigate(resolveApplyPath(targetJobId));
                         }}
                         disabled={!job.is_active}
-                        className="flex-1 py-2.5 px-4 rounded-xl bg-slate-950 hover:bg-[#D60041] text-white text-xs sm:text-sm font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                        className="w-full py-2.5 px-4 rounded-xl bg-slate-950 hover:bg-[#D60041] text-white text-xs sm:text-sm font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                       >
                         <span>{job.is_active ? 'Apply Now' : 'Applications Closed'}</span>
-                        {job.is_active && <ArrowRight size={15} />}
+                        {job.is_active && <ArrowRight size={15} className="shrink-0" />}
                       </button>
                     </div>
                   </div>
@@ -929,9 +933,9 @@ const CareersPage: React.FC = () => {
         {filteredJobs.length > JOBS_PER_PAGE && (
           <nav
             aria-label="Job listings pagination"
-            className="mb-14 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white px-5 sm:px-6 py-4 rounded-2xl shadow-xs border border-slate-200/90"
+            className="mb-12 sm:mb-14 flex flex-col sm:flex-row items-center justify-between gap-3.5 sm:gap-4 bg-white px-4 sm:px-6 py-4 rounded-2xl shadow-xs border border-slate-200/90"
           >
-            <p className="text-xs sm:text-sm text-slate-600 font-medium">
+            <p className="text-xs sm:text-sm text-slate-600 font-medium text-center sm:text-left">
               Showing{' '}
               <strong className="font-semibold text-slate-950">
                 {(currentPage - 1) * JOBS_PER_PAGE + 1}
@@ -944,7 +948,7 @@ const CareersPage: React.FC = () => {
               positions
             </p>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => {
@@ -952,13 +956,13 @@ const CareersPage: React.FC = () => {
                   scrollToOpenings();
                 }}
                 disabled={currentPage === 1}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 <ArrowRight size={15} className="rotate-180" />
                 <span>Previous</span>
               </button>
 
-              <span className="px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-semibold text-slate-800 tabular-nums">
+              <span className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-semibold text-slate-800 tabular-nums whitespace-nowrap">
                 Page {currentPage} of {totalPages}
               </span>
 
@@ -969,7 +973,7 @@ const CareersPage: React.FC = () => {
                   scrollToOpenings();
                 }}
                 disabled={currentPage === totalPages}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-950 hover:bg-[#D60041] text-white text-xs sm:text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl bg-slate-950 hover:bg-[#D60041] text-white text-xs sm:text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 <span>Next</span>
                 <ArrowRight size={15} />
@@ -979,7 +983,7 @@ const CareersPage: React.FC = () => {
         )}
 
         {/* How Our Hiring Process Works */}
-        <section className="mb-12 bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-xs">
+        <section className="mb-10 sm:mb-12 bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-8 shadow-xs">
           <div className="max-w-2xl mb-6">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D60041] mb-1.5">
               <Users size={14} />
@@ -1047,16 +1051,16 @@ const CareersPage: React.FC = () => {
         </section>
 
         {/* Bottom Smart Job Match Banner */}
-        <section className="rounded-2xl bg-gradient-to-r from-slate-950 via-[#191d2b] to-[#2e0a19] text-white p-6 sm:p-8 lg:p-10 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <section className="rounded-2xl bg-gradient-to-r from-slate-950 via-[#191d2b] to-[#2e0a19] text-white p-5 sm:p-8 lg:p-10 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-300 mb-2">
               <Sparkles size={14} />
               <span>Smart Role Discovery</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+            <h2 className="text-lg sm:text-2xl font-bold text-white tracking-tight">
               Not sure which opening is the best fit for your experience?
             </h2>
-            <p className="text-sm text-slate-300 mt-2 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
               Upload your resume once and we will highlight the Mariwasa positions that best match
               your skills, background, and career goals.
             </p>
@@ -1065,7 +1069,7 @@ const CareersPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate(resolveApplyPath())}
-            className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#D60041] hover:bg-[#b50037] text-white text-sm font-semibold shadow-lg transition-all cursor-pointer shrink-0 active:scale-[0.99]"
+            className="w-full lg:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#D60041] hover:bg-[#b50037] text-white text-sm font-semibold shadow-lg transition-all cursor-pointer shrink-0 active:scale-[0.99]"
           >
             <span>Get Job Suggestions</span>
             <ArrowRight size={16} />

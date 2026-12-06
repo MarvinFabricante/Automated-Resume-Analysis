@@ -270,31 +270,33 @@ const GuestSpecificJobApplyFlow: React.FC = () => {
     stage === 'form' ? 'before_upload' : stage === 'followups' ? 'before_followups' : 'before_submit';
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col text-slate-900">
+    <div className="min-h-screen bg-slate-50 flex flex-col text-slate-900 overflow-x-clip">
       <Header />
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3.5 sm:px-6 py-5 sm:py-8 space-y-5 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div className="min-w-0">
             <button
               type="button"
               onClick={() => navigate('/careerspage')}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 mb-2 cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 mb-2 cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" />
-              Back to positions
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span>Back to Open Positions</span>
             </button>
-            <h1 className="text-xl sm:text-2xl font-semibold text-slate-900">
-              {job ? `Apply: ${job.job_title}` : 'Apply for this position'}
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-950 break-words leading-snug">
+              {job ? `Apply: ${job.job_title}` : 'Apply for This Position'}
             </h1>
             {job?.closing_at && (
-              <p className="text-xs text-slate-600 mt-0.5">
+              <p className="text-xs text-slate-600 mt-1">
                 Applications close on {new Date(job.closing_at).toLocaleDateString()}
                 {job.closing_soon ? ' · Closing soon' : ''}
               </p>
             )}
           </div>
           {stage !== 'loading' && stage !== 'blocked' && (
-            <ReminderTipsButton onClick={() => setReminder(tipsContext)} />
+            <div className="shrink-0 self-start">
+              <ReminderTipsButton onClick={() => setReminder(tipsContext)} />
+            </div>
           )}
         </div>
 
@@ -354,20 +356,20 @@ const GuestSpecificJobApplyFlow: React.FC = () => {
         )}
 
         {stage === 'followups' && (
-          <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
-            <div className="flex items-start justify-between gap-3">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 space-y-5 shadow-2xs">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">Quick follow-up questions</h2>
-                <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+                <h2 className="text-base font-semibold text-slate-900">Quick Follow-Up Questions</h2>
+                <p className="text-xs sm:text-sm text-slate-600 mt-0.5 leading-relaxed">
                   Please answer honestly — your details were not yet confirmed for these requirements.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setStage('form')}
-                className="text-xs font-medium text-slate-700 underline shrink-0 cursor-pointer"
+                className="text-xs font-semibold text-[#D10043] hover:underline shrink-0 self-start cursor-pointer"
               >
-                Back to form
+                Back to Application Form
               </button>
             </div>
 
@@ -376,13 +378,13 @@ const GuestSpecificJobApplyFlow: React.FC = () => {
                 const current = answers[q.id] || {};
                 const selected = (current.answer || '').toLowerCase();
                 return (
-                  <div key={q.id} className="rounded-lg border border-slate-200 p-4 space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-medium text-slate-900">
+                  <div key={q.id} className="rounded-xl border border-slate-200 p-3.5 sm:p-4 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                      <p className="text-sm font-semibold text-slate-900 leading-snug break-words">
                         {idx + 1}. {q.question}
                       </p>
                       {q.match_hint === 'possible_match' && q.related_profile_evidence && (
-                        <span className="text-[11px] rounded bg-slate-100 border border-slate-200 px-2 py-0.5 text-slate-600 shrink-0">
+                        <span className="text-[11px] rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-slate-600 shrink-0 self-start break-words">
                           Found: {q.related_profile_evidence}
                         </span>
                       )}
@@ -435,49 +437,49 @@ const GuestSpecificJobApplyFlow: React.FC = () => {
               })}
             </div>
 
-            <div className="flex justify-end pt-2 border-t border-slate-200">
+            <div className="flex justify-end pt-3 border-t border-slate-200">
               <button
                 type="button"
                 disabled={!allAnswered || checking}
                 onClick={() => profile && runCheck(profile, questions, answers)}
-                className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 {checking && <Loader2 className="w-4 h-4 animate-spin" />}
-                Check eligibility
+                <span>Check Eligibility</span>
               </button>
             </div>
           </div>
         )}
 
         {stage === 'result' && result && (
-          <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 space-y-5 shadow-2xs">
             {result.passed ? (
               <div className="space-y-4">
                 <div className="flex items-start gap-3">
                   <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                   <div>
-                    <h2 className="text-base font-semibold text-slate-900">Your details are ready to submit</h2>
-                    <p className="text-sm text-slate-600 mt-0.5">
+                    <h2 className="text-base font-semibold text-slate-900">Your Details Are Ready to Submit</h2>
+                    <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
                       Sign in or create an account to review your saved details and send your application for{' '}
                       <strong>{job?.job_title}</strong>.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-2.5">
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap gap-2.5">
                   <button
                     type="button"
                     onClick={handleProceedPassed}
-                    className="px-5 py-2.5 rounded-lg bg-[#D10043] hover:bg-[#b00038] text-white text-sm font-medium cursor-pointer"
+                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-sm font-semibold cursor-pointer text-center"
                   >
-                    Submit application
+                    Submit Application
                   </button>
                   <button
                     type="button"
                     onClick={() => setStage(questions.length > 0 ? 'followups' : 'form')}
-                    className="px-4 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer text-center"
                   >
-                    Review my answers
+                    Review My Answers
                   </button>
                 </div>
               </div>
@@ -486,47 +488,47 @@ const GuestSpecificJobApplyFlow: React.FC = () => {
                 <div className="flex items-start gap-3">
                   <Info className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                   <div>
-                    <h2 className="text-base font-semibold text-slate-900">
+                    <h2 className="text-base font-semibold text-slate-900 leading-snug">
                       {stripApplicantPercentages(result.neutral_message || '') || NEUTRAL_BELOW_MINIMUM_MESSAGE}
                     </h2>
-                    <p className="text-xs text-slate-600 mt-1">
+                    <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                       You can review your answers, explore other open roles, or submit anyway for HR review.
                     </p>
                   </div>
                 </div>
 
                 {result.areas_needing_attention?.length > 0 && (
-                  <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-4 space-y-1.5">
-                    <p className="text-xs font-semibold text-amber-900">Areas needing attention:</p>
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-1.5">
+                    <p className="text-xs font-semibold text-amber-900">Areas Needing Attention:</p>
                     <ul className="list-disc pl-5 text-xs text-amber-950 space-y-1">
                       {result.areas_needing_attention.map((a, idx) => (
-                        <li key={idx}>{stripApplicantPercentages(a)}</li>
+                        <li key={idx} className="break-words">{stripApplicantPercentages(a)}</li>
                       ))}
                     </ul>
                   </div>
                 )}
 
-                <div className="flex flex-wrap gap-2.5">
+                <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2.5">
                   <button
                     type="button"
                     onClick={() => setStage(questions.length > 0 ? 'followups' : 'form')}
-                    className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 cursor-pointer"
+                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 cursor-pointer text-center"
                   >
-                    Review my answers
+                    Review My Answers
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmOpen(true)}
-                    className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-800 hover:bg-slate-50 cursor-pointer"
+                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer text-center"
                   >
-                    Submit anyway
+                    Submit Anyway
                   </button>
                   <button
                     type="button"
                     onClick={() => navigate('/careerspage')}
-                    className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer text-center"
                   >
-                    See other positions
+                    Browse Other Positions
                   </button>
                 </div>
               </div>
@@ -548,23 +550,23 @@ const GuestSpecificJobApplyFlow: React.FC = () => {
               Submit anyway?
             </h2>
             <p className="text-sm text-slate-700 leading-relaxed">{SUBMIT_ANYWAY_CONFIRMATION_TEXT}</p>
-            <div className="flex justify-end gap-2">
+            <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex sm:justify-end gap-2">
               <button
                 type="button"
                 disabled={acknowledging}
                 onClick={() => setConfirmOpen(false)}
-                className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer text-center"
               >
-                Go back
+                Go Back
               </button>
               <button
                 type="button"
                 disabled={acknowledging}
                 onClick={handleConfirmSubmitAnyway}
-                className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm hover:bg-slate-800 inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer"
               >
                 {acknowledging && <Loader2 className="w-4 h-4 animate-spin" />}
-                Yes, continue to sign in
+                <span>Yes, Continue to Sign In</span>
               </button>
             </div>
           </div>
