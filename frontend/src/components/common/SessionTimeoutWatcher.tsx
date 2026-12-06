@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import { useDispatch } from 'react-redux';
 import { logout, resetAuthState } from '../../redux/slices/authSlice';
 import { apiSlice } from '../../redux/api/apiSlice';
@@ -10,10 +11,14 @@ import {
   handleSessionExpired,
   decodeToken,
   AuthBroadcastPayload,
+  hasLoggedOutSessionMarker,
+  isProtectedPortalPath,
+  markLoggedOutSession,
 } from '../../utils/token';
 
 export const SessionTimeoutWatcher: React.FC = () => {
   const dispatch = useDispatch();
+  const pathname = usePathname();
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Track the user ID, email, and role that this window instance is operating under
@@ -157,6 +162,7 @@ export const SessionTimeoutWatcher: React.FC = () => {
 
     // Handle when a window initiates logout (redirect other open dashboard tabs to homepage)
     const handleLogoutBroadcast = () => {
+      markLoggedOutSession();
       dispatch(resetAuthState());
       dispatch(apiSlice.util.resetApiState());
       if (
@@ -164,7 +170,7 @@ export const SessionTimeoutWatcher: React.FC = () => {
         !isAuthTransitionPath(window.location.pathname) &&
         window.location.pathname !== '/'
       ) {
-        window.location.href = '/';
+        window.location.replace('/');
       }
     };
 
@@ -241,8 +247,24 @@ export const SessionTimeoutWatcher: React.FC = () => {
       dispatch(apiSlice.util.resetApiState());
     };
 
+    // 4. Global BFCache restoration guard: never allow stale cached protected portals after logout
+    const handleGlobalPageShow = (event: PageTransitionEvent) => {
+      if (typeof window === 'undefined') return;
+      const currentToken = localStorage.getItem('token');
+      if (isProtectedPortalPath(window.location.pathname) && (!currentToken || isTokenExpired(currentToken))) {
+        dispatch(resetAuthState());
+        dispatch(apiSlice.util.resetApiState());
+        if (hasLoggedOutSessionMarker()) {
+          window.location.replace('/');
+        } else if (event.persisted) {
+          window.location.replace('/login');
+        }
+      }
+    };
+
     window.addEventListener('storage', handleStorageEvent);
     window.addEventListener('auth:logout', handleCustomLogout);
+    window.addEventListener('pageshow', handleGlobalPageShow);
 
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -252,8 +274,55 @@ export const SessionTimeoutWatcher: React.FC = () => {
       }
       window.removeEventListener('storage', handleStorageEvent);
       window.removeEventListener('auth:logout', handleCustomLogout);
+      window.removeEventListener('pageshow', handleGlobalPageShow);
     };
   }, [dispatch]);
+
+  // 5. Post-logout Back-button guard on the default main page ('/'):
+  // Once signed out onto '/', pressing browser Back keeps the user right on '/' instead
+  // of returning to any prior dashboard or authenticated route in tab history.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (pathname !== '/') return;
+    const token = localStorage.getItem('token');
+    if (token && !isTokenExpired(token)) return;
+    if (!hasLoggedOutSessionMarker()) return;
+
+    const pushHomeGuardState = () => {
+      try {
+        const currentState =
+          window.history.state && typeof window.history.state === 'object'
+            ? window.history.state
+            : {};
+        window.history.pushState(
+          { ...currentState, mariwasaLoggedOutGuard: true },
+          '',
+          '/'
+        );
+      } catch {
+        // ignore history API errors in restricted environments
+      }
+    };
+
+    pushHomeGuardState();
+
+    const handlePostLogoutPopState = () => {
+      const currentToken = localStorage.getItem('token');
+      if (currentToken && !isTokenExpired(currentToken)) return;
+      if (!hasLoggedOutSessionMarker()) return;
+
+      if (window.location.pathname === '/') {
+        pushHomeGuardState();
+      } else if (isProtectedPortalPath(window.location.pathname)) {
+        window.location.replace('/');
+      }
+    };
+
+    window.addEventListener('popstate', handlePostLogoutPopState);
+    return () => {
+      window.removeEventListener('popstate', handlePostLogoutPopState);
+    };
+  }, [pathname]);
 
   return null;
 };

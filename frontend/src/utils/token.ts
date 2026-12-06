@@ -54,12 +54,77 @@ export interface AuthBroadcastPayload {
   timestamp: number;
 }
 
+export const LOGGED_OUT_SESSION_KEY = 'logged_out_session';
+
+const resolveLogoutApiBase = (): string => {
+  if (typeof process !== 'undefined' && process.env && process.env.NEXT_PUBLIC_API_URL) {
+    return process.env.NEXT_PUBLIC_API_URL;
+  }
+  if (typeof process !== 'undefined' && process.env && (process.env as any).VITE_API_URL) {
+    return (process.env as any).VITE_API_URL;
+  }
+  if (typeof window !== 'undefined') {
+    if (window.location.port === '5173' || window.location.port === '3000') {
+      return 'http://localhost:8000';
+    }
+    return '/api';
+  }
+  return '/api';
+};
+
+export const isProtectedPortalPath = (pathname?: string | null): boolean => {
+  const p = (pathname || '').toLowerCase();
+  return (
+    p === '/candidate' ||
+    p.startsWith('/candidate/') ||
+    p === '/hr' ||
+    p.startsWith('/hr/') ||
+    p === '/admin' ||
+    p.startsWith('/admin/')
+  );
+};
+
+export const markLoggedOutSession = (): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    sessionStorage.setItem(LOGGED_OUT_SESSION_KEY, '1');
+    sessionStorage.removeItem('post_auth_redirect');
+    sessionStorage.removeItem('mariwasa_pending_general_extracted');
+    sessionStorage.removeItem('voluntary_logout');
+  } catch {
+    // ignore
+  }
+};
+
+export const clearLoggedOutSessionMarker = (): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    sessionStorage.removeItem(LOGGED_OUT_SESSION_KEY);
+    sessionStorage.removeItem('voluntary_logout');
+  } catch {
+    // ignore
+  }
+};
+
+export const hasLoggedOutSessionMarker = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  try {
+    return (
+      sessionStorage.getItem(LOGGED_OUT_SESSION_KEY) === '1' ||
+      sessionStorage.getItem('voluntary_logout') === '1'
+    );
+  } catch {
+    return false;
+  }
+};
+
 export const broadcastAuthLogin = (
   userId?: number | string | null,
   email?: string | null,
   role?: string | null
 ): void => {
   if (typeof window === 'undefined') return;
+  clearLoggedOutSessionMarker();
   const parsedId = userId ? Number(userId) : undefined;
   const payload: AuthBroadcastPayload = {
     type: 'LOGIN',
@@ -116,6 +181,7 @@ export const clearLocalAuthStorageOnly = (): void => {
     localStorage.removeItem('saved_email');
     localStorage.removeItem('fullname');
     localStorage.removeItem('profile_image_url');
+    localStorage.removeItem('candidate_bookmarked_jobs');
     window.dispatchEvent(new CustomEvent('auth:logout'));
   } catch (e) {
     console.error('Failed to clear local session storage:', e);
@@ -131,6 +197,7 @@ export const clearAllAuthSessions = (): void => {
     localStorage.removeItem('saved_email');
     localStorage.removeItem('fullname');
     localStorage.removeItem('profile_image_url');
+    localStorage.removeItem('candidate_bookmarked_jobs');
     // Notify other windows/tabs to log out immediately
     broadcastAuthLogout();
   } catch (e) {
@@ -140,17 +207,50 @@ export const clearAllAuthSessions = (): void => {
 
 /**
  * Handles intentional user logout from any dashboard or portal.
- * Guaranteed to redirect to the homepage ('/') without triggering session expiration warnings.
+ * Revokes the JWT server-side (bumping token_version), wipes all client session state,
+ * marks the tab as signed out so browser Back stays on the default main page ('/'),
+ * and replaces the current history entry with '/'.
  */
-export const performUserLogout = (): void => {
+export const performUserLogout = async (): Promise<void> => {
   if (typeof window === 'undefined') return;
+  const activeToken = (() => {
+    try {
+      return localStorage.getItem('token');
+    } catch {
+      return null;
+    }
+  })();
+
+  markLoggedOutSession();
+
+  // Fire server-side session revocation with keepalive BEFORE navigating away
+  let revokePromise: Promise<unknown> | null = null;
   try {
-    sessionStorage.setItem('voluntary_logout', '1');
-  } catch (e) {
-    // ignore
+    const headers: Record<string, string> = {};
+    if (activeToken) {
+      headers['Authorization'] = `Bearer ${activeToken}`;
+    }
+    revokePromise = fetch(`${resolveLogoutApiBase()}/auth/logout`, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    revokePromise = null;
   }
+
   clearAllAuthSessions();
-  window.location.href = '/';
+
+  if (revokePromise) {
+    await Promise.race([
+      revokePromise,
+      new Promise((resolve) => window.setTimeout(resolve, 400)),
+    ]);
+  }
+
+  // Replace current history entry so browser Back does not bounce into the signed-out page
+  window.location.replace('/');
 };
 
 /**

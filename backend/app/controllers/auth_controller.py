@@ -226,6 +226,44 @@ async def login(request: Request, response: Response, user: UserLogin, db: Async
         )
 
 
+@router.post("/logout")
+async def logout(
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[dict] = Depends(get_optional_current_user),
+):
+    """
+    Revoke the caller's session server-side by bumping `users.token_version` so all
+    previously issued JWTs immediately fail validation (401), mark user offline, and
+    clear any guest session cookie.
+    """
+    from sqlalchemy import text
+    from app.services.guest_session_service import GUEST_COOKIE_NAME
+
+    revoked = False
+    if current_user and current_user.get("id"):
+        try:
+            await db.execute(
+                text(
+                    "UPDATE users "
+                    "SET token_version = COALESCE(token_version, 0) + 1, "
+                    "    is_online = FALSE "
+                    "WHERE id = :uid"
+                ),
+                {"uid": int(current_user["id"])},
+            )
+            await db.commit()
+            revoked = True
+        except Exception:
+            await db.rollback()
+            logger.exception("Failed to revoke session token_version during logout")
+
+    response.delete_cookie(key=GUEST_COOKIE_NAME, path="/")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return {"message": "Signed out successfully", "session_revoked": revoked}
+
+
 @router.post("/account/request-delete-otp")
 async def request_delete_account_otp(
     db: AsyncSession = Depends(get_db),
@@ -889,7 +927,12 @@ async def google_callback(
                         parsed = urllib.parse.urlparse(flow_redirect)
                         if parsed.scheme and parsed.netloc:
                             base_url = f"{parsed.scheme}://{parsed.netloc}"
-                    token = create_access_token({"sub": user.email, "role": user.role, "id": user.id})
+                    token = create_access_token({
+                        "sub": user.email,
+                        "role": user.role,
+                        "id": user.id,
+                        "tv": int(getattr(user, "token_version", 0) or 0),
+                    })
                     params = {
                         "token": token,
                         "role": user.role,

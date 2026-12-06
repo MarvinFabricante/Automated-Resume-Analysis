@@ -411,8 +411,9 @@ const Header: React.FC = () => {
   const hasSidebar = !isGuest && !isPublicSitePage && !isApplicationPage;
 
   const handleLogout = () => {
+    dispatch(apiSlice.util.resetApiState());
     dispatch(logoutAction());
-    performUserLogout();
+    void performUserLogout();
   };
 
   // Close menus on route navigation

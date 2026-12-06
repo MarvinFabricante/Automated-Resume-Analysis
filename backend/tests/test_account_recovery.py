@@ -224,3 +224,41 @@ async def test_retention_skips_account_reactivated_since_selection(db_session):
     result = await retention_service.anonymize_user_and_records(db_session, user)
     assert result['skipped_active'] and not result['anonymized']
     assert user.email == 'recover@example.com' and not user.is_anonymized
+
+
+@pytest.mark.asyncio
+async def test_logout_revokes_server_session_token_immediately(client, db_session):
+    reg = await client.post(
+        '/auth/register',
+        json={'email': 'logout.guard@example.com', 'password': 'Password123!', 'fullname': 'Logout Guard'},
+    )
+    assert reg.status_code == 200
+    login_res = await client.post(
+        '/auth/login',
+        json={'email': 'logout.guard@example.com', 'password': 'Password123!'},
+    )
+    assert login_res.status_code == 200
+    old_token = login_res.json()['access_token']
+    old_headers = {'Authorization': f'Bearer {old_token}'}
+
+    me_before = await client.get('/applicant-profile/me', headers=old_headers)
+    assert me_before.status_code == 200
+
+    logout_res = await client.post('/auth/logout', headers=old_headers)
+    assert logout_res.status_code == 200
+    assert logout_res.json()['session_revoked'] is True
+    assert 'no-store' in logout_res.headers.get('cache-control', '').lower()
+
+    # Replaying the logged-out JWT must fail immediately with 401
+    me_after = await client.get('/applicant-profile/me', headers=old_headers)
+    assert me_after.status_code == 401
+
+    # Fresh login issues a valid token with the incremented token_version
+    relogin = await client.post(
+        '/auth/login',
+        json={'email': 'logout.guard@example.com', 'password': 'Password123!'},
+    )
+    assert relogin.status_code == 200
+    new_token = relogin.json()['access_token']
+    me_fresh = await client.get('/applicant-profile/me', headers={'Authorization': f'Bearer {new_token}'})
+    assert me_fresh.status_code == 200

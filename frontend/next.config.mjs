@@ -30,6 +30,21 @@ const nextConfig = {
     };
     return config;
   },
+  async headers() {
+    const noStoreHeaders = [
+      {
+        key: 'Cache-Control',
+        value: 'no-store, no-cache, must-revalidate, max-age=0, private',
+      },
+      { key: 'Pragma', value: 'no-cache' },
+      { key: 'Expires', value: '0' },
+    ];
+    return [
+      { source: '/candidate/:path*', headers: noStoreHeaders },
+      { source: '/hr/:path*', headers: noStoreHeaders },
+      { source: '/admin/:path*', headers: noStoreHeaders },
+    ];
+  },
   async rewrites() {
     const backendUrl = process.env.BACKEND_URL || 'http://127.0.0.1:8000';
     return [
