@@ -157,7 +157,7 @@ const JobCard: React.FC<JobCardProps> = ({
       />
 
       {/* Main Card Body */}
-      <div className="p-5 sm:p-6 space-y-5">
+      <div className="p-4 sm:p-6 space-y-4 sm:space-y-5">
         {/* Band 1: Position Identity & Metadata (Left) + Applicant Volume Card (Right) */}
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="min-w-0 flex-1 space-y-2.5">
@@ -244,8 +244,8 @@ const JobCard: React.FC<JobCardProps> = ({
           </div>
 
           {/* Right Metric Card: Applicants & Optional Cap Bar */}
-          <div className="flex sm:flex-row lg:flex-col items-center lg:items-stretch justify-between gap-3 px-4 py-3 rounded-xl bg-slate-50/90 border border-slate-200/80 lg:min-w-[168px] shrink-0">
-            <div className="flex items-center justify-between gap-3 w-full">
+          <div className="flex flex-wrap sm:flex-row lg:flex-col items-center lg:items-stretch justify-between gap-2.5 sm:gap-3 px-4 py-3 rounded-xl bg-slate-50/90 border border-slate-200/80 w-full lg:w-auto lg:min-w-[168px] shrink-0">
+            <div className="flex items-center justify-between gap-2.5 lg:w-full">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Applicants
               </span>
@@ -360,7 +360,7 @@ const JobCard: React.FC<JobCardProps> = ({
 
           {/* Matching Priorities Summary Box */}
           <div
-            className={`px-3.5 py-2.5 rounded-xl border text-xs shrink-0 self-start xl:min-w-[245px] ${
+            className={`px-3.5 py-2.5 rounded-xl border text-xs shrink-0 self-start w-full xl:w-auto xl:min-w-[245px] ${
               isCustomWeights
                 ? 'bg-rose-50/50 border-rose-200/80 text-slate-800'
                 : 'bg-slate-50/80 border-slate-200/80 text-slate-700'
@@ -397,7 +397,7 @@ const JobCard: React.FC<JobCardProps> = ({
       </div>
 
       {/* Band 3: Clean Dedicated Action Footer */}
-      <div className="px-5 sm:px-6 py-3 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+      <div className="px-4 sm:px-6 py-3 bg-slate-50/70 border-t border-slate-100 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5">
         {/* Left: Lifecycle & Destructive Controls */}
         <div className="flex flex-wrap items-center gap-2">
           {lifecycleStatus === 'DRAFT' && onPublishJob && (
@@ -461,11 +461,11 @@ const JobCard: React.FC<JobCardProps> = ({
         </div>
 
         {/* Right: Primary View & Edit Actions */}
-        <div className="flex items-center gap-2 ml-auto">
+        <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
           <button
             type="button"
             onClick={() => onEdit(job)}
-            className="inline-flex items-center justify-center gap-1.5 h-8 px-3.5 bg-white hover:bg-slate-100 border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-900 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 h-9 sm:h-8 px-3.5 bg-white hover:bg-slate-100 border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-900 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             title="Edit job details & scoring weights"
           >
             <Edit3 size={13} className="shrink-0" />
@@ -475,7 +475,7 @@ const JobCard: React.FC<JobCardProps> = ({
           <button
             type="button"
             onClick={() => onView(job)}
-            className="inline-flex items-center justify-center gap-1.5 h-8 px-4 bg-slate-900 hover:bg-[#D10043] text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 h-9 sm:h-8 px-4 bg-slate-900 hover:bg-[#D10043] text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
             title="Preview full job details"
           >
             <Eye size={13} className="shrink-0" />

@@ -354,7 +354,7 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
         <button
           type="button"
           onClick={onStartScreening}
-          className="h-10 px-4 bg-[#D10043] hover:bg-[#b5003a] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm shadow-[#D10043]/20 transition-colors inline-flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap"
+          className="w-full sm:w-auto h-10 px-4 bg-[#D10043] hover:bg-[#b5003a] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm shadow-[#D10043]/20 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer shrink-0 whitespace-nowrap"
         >
           <Sparkles size={14} />
           <span>New Shortlist Screening</span>
@@ -363,7 +363,7 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
 
       {/* Filter Toolbar */}
       <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="inline-flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/60 self-start">
+        <div className="flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/60 overflow-x-auto max-w-full sm:inline-flex sm:self-start">
           <button
             type="button"
             onClick={() => setViewTab('active')}
@@ -437,7 +437,7 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
 
       {/* Rosters Content */}
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {[1, 2, 3].map((n) => (
             <div
               key={n}
@@ -450,7 +450,7 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
           ))}
         </div>
       ) : filteredRosters.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-12 text-center space-y-3">
+        <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-6 sm:p-12 text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
             <Layers size={24} />
           </div>
@@ -475,7 +475,7 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {filteredRosters.map((roster: any) => (
             <RosterCard
               key={roster.id}

@@ -422,33 +422,33 @@ const HRJobManagementPage: React.FC = () => {
   }, [filteredJobs, currentPage, itemsPerPage]);
 
   return (
-    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-['Inter'] flex flex-col relative">
+      <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-['Inter'] flex flex-col relative overflow-x-clip">
       <Helmet>
         <title>Job Postings | Mariwasa Recruitment HR Portal</title>
       </Helmet>
       <Header />
 
       {toast && (
-        <div className="fixed top-20 right-6 z-50 flex items-center gap-3 px-4 py-3 bg-white/95 backdrop-blur-md rounded-xl shadow-sm border border-slate-100 text-sm font-semibold">
+        <div className="fixed top-20 left-4 right-4 sm:left-auto sm:right-6 max-w-md z-50 flex items-center gap-3 px-4 py-3 bg-white/95 backdrop-blur-md rounded-xl shadow-sm border border-slate-100 text-sm font-semibold">
           {toast.type === 'success' ? (
             <CheckCircle2 className="text-emerald-500 shrink-0" size={20} />
           ) : (
             <AlertCircle className="text-rose-500 shrink-0" size={20} />
           )}
-          <span className="text-slate-800">{toast.message}</span>
+          <span className="text-slate-800 break-words flex-1">{toast.message}</span>
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="text-slate-400 hover:text-slate-600 p-1 rounded-lg ml-2 cursor-pointer"
+            className="text-slate-400 hover:text-slate-600 p-1 rounded-lg ml-2 cursor-pointer shrink-0"
           >
             <X size={15} />
           </button>
         </div>
       )}
 
-      <div className="flex flex-1 relative">
+      <div className="flex flex-1 min-w-0 relative">
         <Sidebar />
-        <main className={`${portalPageClassName} overflow-x-hidden flex flex-col gap-6`}>
+        <main className={`${portalPageClassName} overflow-x-hidden flex flex-col gap-5 sm:gap-6`}>
           <JobManagementHeader
             onCreateJob={() => setModalState({ type: 'create', selectedJob: null })}
             onExportCsv={handleExportCSV}
@@ -456,7 +456,7 @@ const HRJobManagementPage: React.FC = () => {
           />
 
           {/* Executive KPI Summary Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
             <button
               type="button"
               onClick={() => {
@@ -561,7 +561,7 @@ const HRJobManagementPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setCustomWeightsOnly((prev) => !prev)}
-              className={`col-span-2 sm:col-span-1 relative overflow-hidden text-left p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer group ${
+              className={`col-span-1 min-[420px]:col-span-2 sm:col-span-1 relative overflow-hidden text-left p-4 sm:p-5 rounded-2xl border bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 cursor-pointer group ${
                 customWeightsOnly
                   ? 'border-[#D10043]/60 ring-2 ring-[#D10043]/10'
                   : 'border-slate-200/80 hover:border-slate-300 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)]'

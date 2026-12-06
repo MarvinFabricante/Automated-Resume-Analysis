@@ -1215,33 +1215,35 @@ const CompareCandidates: React.FC = () => {
         </div>
       </section>
 
-      {/* Mobile Tab Switcher (< 1024px) */}
-      <div className="lg:hidden flex bg-slate-100 p-1 rounded-xl mb-4 border border-slate-200 shadow-2xs shrink-0">
+      {/* Mobile / Small-Laptop Tab Switcher (< 1280px) */}
+      <div className="xl:hidden flex bg-slate-100 p-1 rounded-xl mb-4 border border-slate-200 shadow-2xs shrink-0 gap-1">
         <button
           type="button"
           aria-pressed={mobileTab === 'list'}
           onClick={() => setMobileTab('list')}
-          className={`flex-1 py-2.5 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`flex-1 py-2.5 px-2.5 sm:px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
             mobileTab === 'list'
               ? 'bg-white text-slate-900 shadow-xs'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <Users size={14} className={mobileTab === 'list' ? 'text-[#D10043]' : ''} />
-          <span>Candidate Directory ({personGroups.length})</span>
+          <Users size={14} className={`shrink-0 ${mobileTab === 'list' ? 'text-[#D10043]' : ''}`} />
+          <span className="sm:hidden">Directory ({personGroups.length})</span>
+          <span className="hidden sm:inline">Candidate Directory ({personGroups.length})</span>
         </button>
         <button
           type="button"
           aria-pressed={mobileTab === 'profile'}
           onClick={() => setMobileTab('profile')}
-          className={`flex-1 py-2.5 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`flex-1 py-2.5 px-2.5 sm:px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
             mobileTab === 'profile'
               ? 'bg-white text-slate-900 shadow-xs'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <User size={14} className={mobileTab === 'profile' ? 'text-[#D10043]' : ''} />
-          <span>Candidate Profile Preview</span>
+          <User size={14} className={`shrink-0 ${mobileTab === 'profile' ? 'text-[#D10043]' : ''}`} />
+          <span className="sm:hidden">Profile Preview</span>
+          <span className="hidden sm:inline">Candidate Profile Preview</span>
         </button>
       </div>
 
@@ -1251,8 +1253,8 @@ const CompareCandidates: React.FC = () => {
         <div
           data-panel="candidate-list"
           className={`w-full bg-white border border-slate-200 rounded-2xl flex flex-col shrink-0 overflow-hidden ${
-            mobileTab === 'list' ? 'flex' : 'hidden lg:flex'
-          } max-h-[600px] lg:max-h-none`}
+            mobileTab === 'list' ? 'flex' : 'hidden xl:flex'
+          } max-h-[680px] xl:max-h-none`}
         >
           <div className={styles.listControls}>
             <div className={styles.panelHeading}>
@@ -1478,11 +1480,11 @@ const CompareCandidates: React.FC = () => {
         <div
           data-panel="profile"
           className={`flex-1 bg-white border border-slate-200 rounded-2xl flex flex-col min-h-0 ${
-            mobileTab === 'profile' ? 'flex' : 'hidden lg:flex'
+            mobileTab === 'profile' ? 'flex' : 'hidden xl:flex'
           } overflow-hidden`}
         >
-          {/* Mobile Back Button */}
-          <div className="lg:hidden p-3.5 border-b border-slate-100 bg-slate-50 flex items-center justify-between shrink-0">
+          {/* Mobile / Small-Laptop Back Button */}
+          <div className="xl:hidden p-3.5 border-b border-slate-100 bg-slate-50 flex items-center justify-between gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setMobileTab('list')}
@@ -1495,10 +1497,10 @@ const CompareCandidates: React.FC = () => {
           </div>
 
           {activeCandidate ? (
-            <div className="flex-grow flex flex-col min-h-0 overflow-y-auto lg:overflow-hidden lg:h-full">
+            <div className="flex-grow flex flex-col min-h-0 overflow-y-auto xl:overflow-hidden xl:h-full">
               {/* Profile Header */}
               <div className={styles.profileHeader}>
-                <div className="flex items-start sm:items-center gap-4 min-w-0">
+                <div className="flex flex-col min-[420px]:flex-row items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
                   <CompareAvatar
                     src={resolveCandidateAvatarSrc(activeCandidate)}
                     name={activeCandidate.name}
@@ -1543,7 +1545,7 @@ const CompareCandidates: React.FC = () => {
                 </div>
 
                 {/* Suitability Score & Shortlist Toggle */}
-                <div className="flex items-center justify-between sm:justify-end gap-4 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100 shrink-0">
+                <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 sm:gap-4 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100 shrink-0">
                   <div className="text-left sm:text-right">
                     <p className="text-xs font-semibold text-slate-500">Overall Match</p>
                     {(() => {
@@ -1944,22 +1946,24 @@ const CompareCandidates: React.FC = () => {
         </div>
       </div>
 
-      {/* Mobile Floating Action Bar (< 1024px) */}
+      {/* Mobile / Small-Laptop Floating Action Bar (< 1280px) */}
       {selectedCandidateIds.length >= 2 && (
-        <div className="lg:hidden fixed bottom-4 inset-x-3.5 z-40 bg-slate-900/95 backdrop-blur-md text-white p-3.5 rounded-2xl shadow-lg border border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="w-8 h-8 rounded-xl bg-[#D10043] text-white flex items-center justify-center font-semibold text-sm">
+        <div className="xl:hidden fixed bottom-4 inset-x-3 sm:inset-x-6 z-40 bg-slate-900/95 backdrop-blur-md text-white px-3.5 py-3 rounded-2xl shadow-lg border border-slate-800 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <span className="w-8 h-8 rounded-xl bg-[#D10043] text-white flex items-center justify-center font-semibold text-sm shrink-0">
               {selectedCandidateIds.length}
             </span>
-            <div>
-              <p className="text-xs font-semibold text-white">Candidates Ready</p>
-              <p className="text-xs text-slate-300 mt-0.5">Compare candidates side by side</p>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-white leading-snug">Candidates Ready</p>
+              <p className="text-[11px] sm:text-xs text-slate-300 leading-snug">
+                Compare candidates side by side
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={handleStartComparison}
-            className="px-4 py-2 bg-[#D10043] hover:bg-[#B90038] text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer"
+            className="px-3.5 sm:px-4 py-2.5 bg-[#D10043] hover:bg-[#B90038] text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer shrink-0 whitespace-nowrap"
           >
             <TrendingUp size={14} />
             <span>Compare Now</span>
@@ -1970,16 +1974,16 @@ const CompareCandidates: React.FC = () => {
   );
 
   return (
-    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col selection:bg-rose-100 selection:text-[#D10043]">
+    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col overflow-x-clip selection:bg-rose-100 selection:text-[#D10043]">
       <Helmet>
         <title>Candidate Comparison | Mariwasa Recruitment HR Portal</title>
       </Helmet>
 
       <Header />
 
-      <div className="flex flex-1 min-h-0">
+      <div className="flex flex-1 min-h-0 min-w-0">
         <Sidebar />
-        <main className={`${portalPageClassName} ${styles.workspace}`}>
+        <main className={`${portalPageClassName} ${styles.workspace} overflow-x-clip`}>
           {!isComparing ? (
             renderSelectionView()
           ) : showAnalysisLoader ? (

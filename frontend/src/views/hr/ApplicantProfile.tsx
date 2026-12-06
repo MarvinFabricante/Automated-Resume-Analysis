@@ -220,21 +220,21 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
   ) : (
     <div className="w-full space-y-6" onClick={handleUserEngagement} onScroll={handleUserEngagement}>
       {/* Top Navigation & Mode Switch */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3.5 sm:gap-4">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           {!isModal && (
             <button
               onClick={() => navigate(-1)}
-              className="p-2 bg-white hover:bg-slate-100 rounded-xl border border-slate-200 text-slate-600 transition-colors cursor-pointer"
+              className="p-2 bg-white hover:bg-slate-100 rounded-xl border border-slate-200 text-slate-600 transition-colors cursor-pointer shrink-0"
               aria-label="Go back"
             >
               <ArrowLeft size={16} />
             </button>
           )}
-          <div>
-            <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight flex items-center gap-2">
-              <span>{candidate.name || emailParam}</span>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight flex items-center gap-2 flex-wrap">
+              <span className="break-words">{candidate.name || emailParam}</span>
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">
                 {candidate.source || 'Online Application'}
               </span>
             </h1>
@@ -245,7 +245,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
         </div>
 
         {/* Interview Mode Toggle */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           <div className="flex items-center bg-white border border-slate-200 rounded-xl p-1 shadow-xs">
             <button
               type="button"
@@ -281,21 +281,21 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
       </div>
 
       {/* ─── TOP SUMMARY STRIP FOR INTERVIEWS ─── */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white px-5 py-3.5 rounded-xl shadow-sm flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white px-4 sm:px-5 py-3.5 rounded-xl shadow-sm flex items-start sm:items-center justify-between gap-3 sm:gap-4 flex-wrap">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
             <Calendar size={16} className="text-rose-300" />
           </div>
           <div className="min-w-0">
             <p className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Interview Brief</p>
-            <p className="text-sm font-semibold text-white truncate">{summaryStrip}</p>
+            <p className="text-sm font-semibold text-white break-words">{summaryStrip}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-4 text-xs text-slate-300 flex-wrap">
-          <span className="flex items-center gap-1.5" title="HR Contact Email">
-            <Mail size={13} className="text-slate-400" />
-            <span>{candidate.contact_email || candidate.email || emailParam}</span>
+        <div className="flex items-center gap-x-4 gap-y-1.5 text-xs text-slate-300 flex-wrap min-w-0">
+          <span className="flex items-center gap-1.5 min-w-0" title="HR Contact Email">
+            <Mail size={13} className="text-slate-400 shrink-0" />
+            <span className="break-all">{candidate.contact_email || candidate.email || emailParam}</span>
           </span>
           {candidate.account_email &&
             candidate.account_email.toLowerCase() !== (candidate.contact_email || candidate.email || '').toLowerCase() && (

@@ -33,13 +33,13 @@ const JobManagementHeader: React.FC<JobManagementHeaderProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full lg:w-auto shrink-0">
           {onExportCsv && (
             <button
               type="button"
               onClick={onExportCsv}
               disabled={!canExport}
-              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 shadow-2xs text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 shadow-2xs text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
               title="Export filtered positions to CSV"
             >
               <Download size={15} className="text-slate-500" />
@@ -50,7 +50,7 @@ const JobManagementHeader: React.FC<JobManagementHeaderProps> = ({
           <button
             type="button"
             onClick={onCreateJob}
-            className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-[#D10043] hover:bg-[#b5003a] text-white text-sm font-semibold shadow-sm shadow-[#D10043]/20 transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-[#D10043] hover:bg-[#b5003a] text-white text-sm font-semibold shadow-sm shadow-[#D10043]/20 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus size={16} />
             <span>Create Position</span>

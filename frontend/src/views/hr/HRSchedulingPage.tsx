@@ -759,17 +759,17 @@ const HRSchedulingPage: React.FC = () => {
   );
 
   return (
-    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col selection:bg-rose-100 selection:text-[#D10043]">
+    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col overflow-x-clip selection:bg-rose-100 selection:text-[#D10043]">
       <Helmet>
         <title>Interview Scheduling | Mariwasa Recruitment HR Portal</title>
       </Helmet>
       <Header />
 
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-w-0">
         <Sidebar />
 
         <div className="flex-1 min-w-0 flex flex-col">
-          <main className={`${portalPageClassName} space-y-6`}>
+          <main className={`${portalPageClassName} min-w-0 space-y-6 overflow-x-clip`}>
             {/* ================================================================= */}
             {/* Page Header (Consistent with HR Dashboard Executive Architecture) */}
             {/* ================================================================= */}
@@ -829,12 +829,12 @@ const HRSchedulingPage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 w-full xl:w-auto shrink-0">
                   <button
                     type="button"
                     onClick={handleManualSync}
                     disabled={isSyncing}
-                    className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-950 text-[13px] font-semibold shadow-2xs transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-950 text-[13px] font-semibold shadow-2xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 whitespace-nowrap"
                     title="Synchronize events with Google Calendar"
                   >
                     <RefreshCw size={15} className={isSyncing ? 'animate-spin text-[#D10043]' : 'text-slate-500'} />
@@ -844,7 +844,7 @@ const HRSchedulingPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setTemplatesModalOpen(true)}
-                    className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-950 text-[13px] font-semibold shadow-2xs transition-colors inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+                    className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-950 text-[13px] font-semibold shadow-2xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
                     title="Edit default Email & SMS notification templates"
                   >
                     <MessageSquare size={15} className="text-[#D10043]" />
@@ -857,7 +857,7 @@ const HRSchedulingPage: React.FC = () => {
                       const target = viewMode === 'day' ? selectedDayForDayView : new Date();
                       handleOpenNewSchedule(isPastDate(target) ? new Date() : target);
                     }}
-                    className="h-10 px-4 rounded-xl bg-[#D10043] hover:bg-[#b5003a] text-white text-[13px] font-semibold shadow-sm transition-colors inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+                    className="min-[420px]:col-span-2 sm:col-span-1 h-10 px-4 rounded-xl bg-[#D10043] hover:bg-[#b5003a] text-white text-[13px] font-semibold shadow-sm transition-colors inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
                   >
                     <Plus size={16} />
                     <span>New Schedule</span>
@@ -896,7 +896,7 @@ const HRSchedulingPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleConnectGoogleCalendar}
-                  className="h-10 px-4 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-[13px] font-semibold transition-colors shadow-xs inline-flex items-center gap-2 shrink-0 cursor-pointer whitespace-nowrap"
+                  className="w-full md:w-auto h-10 px-4 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-[13px] font-semibold transition-colors shadow-xs inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer whitespace-nowrap"
                 >
                   <CalendarIcon size={15} />
                   <span>Connect Google Calendar</span>
@@ -907,8 +907,8 @@ const HRSchedulingPage: React.FC = () => {
             {/* ================================================================= */}
             {/* 4 Executive KPI Summary Cards                                     */}
             {/* ================================================================= */}
-            <section aria-label="Scheduling overview metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white border border-slate-200/85 rounded-2xl p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between">
+            <section aria-label="Scheduling overview metrics" className="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+              <div className="bg-white border border-slate-200/85 rounded-2xl p-4 sm:p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[13px] font-medium text-slate-500">Today's sessions</span>
                   <div className="w-9 h-9 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0">
@@ -925,7 +925,7 @@ const HRSchedulingPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200/85 rounded-2xl p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between">
+              <div className="bg-white border border-slate-200/85 rounded-2xl p-4 sm:p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[13px] font-medium text-slate-500">This week</span>
                   <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
@@ -942,7 +942,7 @@ const HRSchedulingPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200/85 rounded-2xl p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between">
+              <div className="bg-white border border-slate-200/85 rounded-2xl p-4 sm:p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[13px] font-medium text-slate-500">Upcoming interviews</span>
                   <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
@@ -959,7 +959,7 @@ const HRSchedulingPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200/85 rounded-2xl p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between">
+              <div className="bg-white border border-slate-200/85 rounded-2xl p-4 sm:p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[13px] font-medium text-slate-500">Completed</span>
                   <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
@@ -985,7 +985,7 @@ const HRSchedulingPage: React.FC = () => {
               className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden"
             >
               {/* Tier 1: Date Navigation + Active Range Heading + View Mode Switcher */}
-              <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
                 <div className="flex flex-wrap items-center gap-3.5">
                   <div className="inline-flex items-center border border-slate-200/90 rounded-xl overflow-hidden bg-white shadow-2xs">
                     <button
@@ -1053,7 +1053,7 @@ const HRSchedulingPage: React.FC = () => {
                         role="tab"
                         aria-selected={isActive}
                         onClick={() => setViewMode(mode.id)}
-                        className={`px-3.5 py-1.5 rounded-lg text-[13px] transition-all cursor-pointer text-center whitespace-nowrap ${
+                        className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-[13px] transition-all cursor-pointer text-center whitespace-nowrap ${
                           isActive
                             ? 'bg-white text-[#D10043] font-semibold shadow-2xs ring-1 ring-slate-200/80'
                             : 'text-slate-600 font-medium hover:text-slate-900 hover:bg-white/50'
@@ -1067,7 +1067,7 @@ const HRSchedulingPage: React.FC = () => {
               </div>
 
               {/* Tier 2: Clean Labeled Search & Filter Controls */}
-              <div className="px-5 sm:px-6 py-4 bg-slate-50/50 space-y-3.5">
+              <div className="px-4 sm:px-6 py-4 bg-slate-50/50 space-y-3.5">
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(190px,0.85fr)_minmax(190px,0.85fr)_minmax(190px,0.85fr)] gap-3.5">
                   <div>
                     <label
@@ -1315,7 +1315,7 @@ const HRSchedulingPage: React.FC = () => {
                 aria-label="Daily interview slot availability"
                 className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden"
               >
-                <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5 min-w-0">
                     <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0 mt-0.5">
                       <Clock size={18} />
@@ -1392,7 +1392,7 @@ const HRSchedulingPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="p-5 sm:p-6 space-y-4">
+                <div className="p-4 sm:p-6 space-y-4">
                   {/* All-Day / Holiday Notices for Selected Day */}
                   {activeDayAllDayEvents.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-slate-100">
@@ -1438,7 +1438,7 @@ const HRSchedulingPage: React.FC = () => {
                     </div>
                   ) : (
                     /* Spacious 4-column slot grid so EVERY slot shows complete, detailed text with ZERO truncation */
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-3.5">
                       {activeDayAvailability.slots.map((slot) => {
                         if (slot.isFree) {
                           return (
@@ -1544,11 +1544,221 @@ const HRSchedulingPage: React.FC = () => {
                 aria-label="Monthly interview calendar"
                 className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden"
               >
-                <div className="lg:hidden text-center py-2 text-xs text-slate-500 font-medium bg-slate-50 border-b border-slate-100">
-                  Swipe horizontally to view the full 7-day calendar week
+                {/* Compact Responsive Mobile / Tablet / Small-Laptop Month View (< xl) — ZERO horizontal overflow */}
+                <div className="xl:hidden">
+                  <div className="grid grid-cols-7 border-b border-slate-200/80 bg-slate-50/80 text-center divide-x divide-slate-100">
+                    {DAYS_OF_WEEK.map((d, i) => (
+                      <div
+                        key={d}
+                        className={`py-2.5 px-1 text-[11px] sm:text-xs font-semibold ${
+                          i === 0 || i === 6 ? 'text-slate-400' : 'text-slate-600'
+                        }`}
+                      >
+                        {d}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-7 divide-x divide-y divide-slate-100">
+                    {monthGridDays.map((dayObj, index) => {
+                      const dayEvents = getEventsForDay(dayObj.date).sort(
+                        (a, b) => a.start.getTime() - b.start.getTime()
+                      );
+                      const dayIsToday = isToday(dayObj.date);
+                      const isPast = isPastDate(dayObj.date);
+                      const dayAvail = getDaySlotAvailability(dayObj.date);
+                      const isSelectedDay = isSameDay(dayObj.date, selectedDayForDayView);
+
+                      return (
+                        <button
+                          key={index}
+                          type="button"
+                          onClick={() => setSelectedDayForDayView(dayObj.date)}
+                          className={`min-h-[60px] sm:min-h-[78px] p-1.5 sm:p-2 flex flex-col items-center justify-between text-left transition-colors cursor-pointer ${
+                            isSelectedDay
+                              ? 'bg-rose-50/60 ring-2 ring-inset ring-[#D10043]/50'
+                              : isPast
+                                ? 'bg-slate-50/75 hover:bg-slate-100/60'
+                                : dayObj.isCurrentMonth
+                                  ? 'bg-white hover:bg-slate-50/70'
+                                  : 'bg-slate-50/40 hover:bg-slate-50/80'
+                          }`}
+                        >
+                          <div className="w-full flex items-center justify-center sm:justify-between gap-1">
+                            <span
+                              className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full text-xs font-semibold inline-flex items-center justify-center ${
+                                dayIsToday
+                                  ? 'bg-[#D10043] text-white shadow-xs'
+                                  : isPast
+                                    ? 'text-slate-400'
+                                    : dayObj.isCurrentMonth
+                                      ? 'text-slate-900'
+                                      : 'text-slate-400'
+                              }`}
+                            >
+                              {dayObj.date.getDate()}
+                            </span>
+                            {!isPast && !dayAvail.isWeekend && (
+                              <span
+                                className={`hidden sm:inline-flex text-[10px] font-semibold px-1.5 py-0.5 rounded-full border tabular-nums ${
+                                  dayAvail.freeSlots.length > 0
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                                    : 'bg-amber-50 text-amber-800 border-amber-200/80'
+                                }`}
+                              >
+                                {dayAvail.freeSlots.length > 0 ? `${dayAvail.freeSlots.length}` : 'Full'}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center justify-center gap-1 flex-wrap mt-1">
+                            {dayEvents.slice(0, 3).map((ev) => {
+                              const dotColor = ev.isHoliday
+                                ? 'bg-emerald-500'
+                                : ev.isGoogleEvent
+                                  ? 'bg-blue-600'
+                                  : ev.status === 'COMPLETED'
+                                    ? 'bg-emerald-500'
+                                    : isEventReadOnly(ev)
+                                      ? 'bg-amber-500'
+                                      : 'bg-[#D10043]';
+                              return (
+                                <span
+                                  key={ev.id}
+                                  className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full ${dotColor}`}
+                                />
+                              );
+                            })}
+                            {dayEvents.length > 3 && (
+                              <span className="text-[9px] font-bold text-[#D10043] tabular-nums">
+                                +{dayEvents.length - 3}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Selected Day Event Inspector Panel (below compact month grid on < xl) */}
+                  {(() => {
+                    const selectedDayEvs = getEventsForDay(activeDay).sort(
+                      (a, b) => a.start.getTime() - b.start.getTime()
+                    );
+                    const isSelPast = isPastDate(activeDay);
+                    const isSelWknd = activeDay.getDay() === 0 || activeDay.getDay() === 6;
+
+                    return (
+                      <div className="border-t border-slate-200 bg-slate-50/60 p-4 sm:p-5 space-y-3.5">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                          <div className="min-w-0">
+                            <h3 className="text-sm sm:text-base font-semibold text-slate-950 leading-snug">
+                              {activeDay.toLocaleDateString('en-US', {
+                                weekday: 'long',
+                                month: 'long',
+                                day: 'numeric',
+                                year: 'numeric',
+                              })}
+                            </h3>
+                            <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                              {selectedDayEvs.length}{' '}
+                              {selectedDayEvs.length === 1 ? 'scheduled entry' : 'scheduled entries'}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setViewMode('day')}
+                              className="h-8 px-3 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 hover:text-[#D10043] transition-colors cursor-pointer"
+                            >
+                              Open Day View
+                            </button>
+                            {!isSelPast && !isSelWknd && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenNewSchedule(activeDay)}
+                                className="h-8 px-3 rounded-lg bg-[#D10043] hover:bg-[#b5003a] text-white text-xs font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Plus size={13} />
+                                <span>Book</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {selectedDayEvs.length === 0 ? (
+                          <div className="p-4 rounded-xl bg-white border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                            No interviews or calendar events on this date.
+                          </div>
+                        ) : (
+                          <div className="space-y-2.5">
+                            {selectedDayEvs.map((ev) => {
+                              const isGoogle = ev.isGoogleEvent;
+                              const statusMeta = getInterviewStatusMeta(ev);
+                              const formatInfo = getFormatLabel(ev);
+                              const readOnly = isEventReadOnly(ev);
+
+                              return (
+                                <button
+                                  key={ev.id}
+                                  type="button"
+                                  onClick={() => handleEventClick(ev)}
+                                  className="w-full text-left p-3.5 rounded-xl bg-white border border-slate-200/90 hover:border-[#D10043]/50 shadow-2xs transition-all cursor-pointer space-y-2"
+                                >
+                                  <div className="flex items-start justify-between gap-2 flex-wrap">
+                                    <span className="text-xs font-semibold text-slate-700 tabular-nums">
+                                      {ev.isAllDay
+                                        ? 'All day'
+                                        : `${formatEventTime(ev.start)} – ${formatEventTime(ev.end)}`}
+                                    </span>
+                                    <span
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusMeta.badgeClass}`}
+                                    >
+                                      <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
+                                      <span>{statusMeta.label}</span>
+                                    </span>
+                                  </div>
+                                  <div>
+                                    <p
+                                      className={`text-sm font-semibold leading-snug break-words ${
+                                        statusMeta.isCanceled ? 'text-slate-500 line-through' : 'text-slate-950'
+                                      }`}
+                                    >
+                                      {!isGoogle && ev.candidate_name ? ev.candidate_name : ev.title}
+                                    </p>
+                                    {!isGoogle && ev.job_title && (
+                                      <p className="text-xs text-slate-600 mt-0.5 break-words">{ev.job_title}</p>
+                                    )}
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 pt-1 border-t border-slate-100">
+                                    <span className="inline-flex items-center gap-1">
+                                      {formatInfo.isOnline ? (
+                                        <Video size={12} className="text-blue-600 shrink-0" />
+                                      ) : (
+                                        <MapPin size={12} className="text-slate-400 shrink-0" />
+                                      )}
+                                      <span className="break-words">{formatInfo.text}</span>
+                                    </span>
+                                    {readOnly && (
+                                      <span className="inline-flex items-center gap-1 text-amber-700 font-medium">
+                                        <Lock size={11} className="shrink-0" />
+                                        <span>{ev.interviewer_name || 'Other HR'}</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
-                <div className="overflow-x-auto">
+                {/* Desktop 7-Column Month Grid (xl+) — Preserved Verbatim */}
+                <div className="hidden xl:block overflow-x-auto">
                   <div className="min-w-[980px]">
                     {/* Days of Week Header */}
                     <div className="grid grid-cols-7 border-b border-slate-200/80 bg-slate-50/80 text-left divide-x divide-slate-100">
@@ -1724,8 +1934,8 @@ const HRSchedulingPage: React.FC = () => {
                 </div>
 
                 {/* Calendar Legend Footer */}
-                <div className="px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
-                  <div className="flex flex-wrap items-center gap-4">
+                <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                     <span className="inline-flex items-center gap-1.5 font-medium">
                       <span className="w-2.5 h-2.5 rounded-xs bg-[#D10043]" />
                       Scheduled Interview
@@ -1758,11 +1968,162 @@ const HRSchedulingPage: React.FC = () => {
                 aria-label="Weekly interview calendar"
                 className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden"
               >
-                <div className="xl:hidden text-center py-2 text-xs text-slate-500 font-medium bg-slate-50 border-b border-slate-100">
-                  Swipe horizontally to view all 7 days of the week
+                {/* Responsive Vertical Stacked 7-Day Week View (< xl) — ZERO horizontal overflow */}
+                <div className="xl:hidden divide-y divide-slate-100">
+                  {currentWeekDays.map((dayDate, idx) => {
+                    const isTod = isToday(dayDate);
+                    const isPast = isPastDate(dayDate);
+                    const isWknd = dayDate.getDay() === 0 || dayDate.getDay() === 6;
+                    const dayEvents = getEventsForDay(dayDate).sort((a, b) => a.start.getTime() - b.start.getTime());
+
+                    return (
+                      <div
+                        key={idx}
+                        className={`p-4 sm:p-5 space-y-3 ${isPast || isWknd ? 'bg-slate-50/50' : 'bg-white'}`}
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedDayForDayView(dayDate);
+                                setViewMode('day');
+                              }}
+                              className={`w-9 h-9 rounded-xl text-sm font-bold inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                                isTod
+                                  ? 'bg-[#D10043] text-white shadow-xs'
+                                  : isPast
+                                    ? 'bg-slate-100 text-slate-500'
+                                    : 'bg-slate-100 text-slate-900 hover:bg-rose-50 hover:text-[#D10043]'
+                              }`}
+                            >
+                              {dayDate.getDate()}
+                            </button>
+                            <div>
+                              <p className="text-sm font-semibold text-slate-950 leading-snug">
+                                {DAYS_OF_WEEK_FULL[dayDate.getDay()]}
+                                {isTod && (
+                                  <span className="ml-2 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-[#D10043] border border-rose-200">
+                                    Today
+                                  </span>
+                                )}
+                              </p>
+                              <p className="text-xs text-slate-500 tabular-nums">
+                                {dayEvents.length === 0
+                                  ? isWknd
+                                    ? 'Weekend — non-working day'
+                                    : isPast
+                                      ? 'No past sessions'
+                                      : 'Open schedule'
+                                  : `${dayEvents.length} ${dayEvents.length === 1 ? 'session' : 'sessions'}`}
+                              </p>
+                            </div>
+                          </div>
+
+                          {!isPast && !isWknd && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenNewSchedule(dayDate)}
+                              className="h-8 px-3 border border-slate-200 hover:border-[#D10043] bg-white hover:bg-rose-50 text-slate-700 hover:text-[#D10043] rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Plus size={13} />
+                              <span>Schedule</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {dayEvents.length > 0 && (
+                          <div className="space-y-2.5 pl-0 sm:pl-11">
+                            {dayEvents.map((ev) => {
+                              const isGoogle = ev.isGoogleEvent;
+                              const statusMeta = getInterviewStatusMeta(ev);
+                              const formatInfo = getFormatLabel(ev);
+                              const readOnly = isEventReadOnly(ev);
+                              const isOwner = isEventOwnedByCurrentUser(ev);
+
+                              return (
+                                <button
+                                  key={ev.id}
+                                  type="button"
+                                  onClick={() => handleEventClick(ev)}
+                                  className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer shadow-2xs space-y-2 ${
+                                    isGoogle
+                                      ? 'bg-blue-50/60 border-blue-200 hover:border-blue-400'
+                                      : statusMeta.isCanceled
+                                        ? 'bg-slate-100/80 border-slate-200 opacity-75'
+                                        : readOnly
+                                          ? 'bg-slate-50 border-slate-200 hover:border-slate-400'
+                                          : 'bg-white border-slate-200 hover:border-[#D10043]/60'
+                                  }`}
+                                >
+                                  <div className="flex items-start justify-between gap-2 flex-wrap">
+                                    <span className="text-xs font-semibold text-slate-600 tabular-nums">
+                                      {ev.isAllDay
+                                        ? 'All day'
+                                        : `${formatEventTime(ev.start)} – ${formatEventTime(ev.end)}`}
+                                    </span>
+                                    <span
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusMeta.badgeClass}`}
+                                    >
+                                      <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
+                                      <span>{statusMeta.label}</span>
+                                    </span>
+                                  </div>
+
+                                  <div className="space-y-0.5">
+                                    <h5
+                                      className={`text-sm font-semibold leading-snug break-words ${
+                                        statusMeta.isCanceled ? 'text-slate-500 line-through' : 'text-slate-950'
+                                      }`}
+                                    >
+                                      {ev.candidate_name && !isGoogle ? ev.candidate_name : ev.title}
+                                    </h5>
+                                    <p className="text-xs text-slate-600 font-medium leading-snug break-words">
+                                      {ev.job_title || (isGoogle ? 'Google Calendar' : ev.title)}
+                                    </p>
+                                  </div>
+
+                                  <div className="pt-1.5 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                                    <span className="inline-flex items-center gap-1.5">
+                                      {formatInfo.isOnline ? (
+                                        <Video size={12} className="text-blue-600 shrink-0" />
+                                      ) : (
+                                        <MapPin size={12} className="text-slate-400 shrink-0" />
+                                      )}
+                                      <span className="break-words">{formatInfo.text}</span>
+                                    </span>
+                                    {!isGoogle && (
+                                      <span className="inline-flex items-center gap-1.5 font-medium">
+                                        {readOnly ? (
+                                          <>
+                                            <Lock size={11} className="text-amber-600 shrink-0" />
+                                            <span className="text-amber-800">
+                                              Panelist: {ev.interviewer_name || 'Other HR'} (Read-only)
+                                            </span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <Users size={11} className="text-[#D10043] shrink-0" />
+                                            <span className="text-slate-700">
+                                              Panelist: {isOwner ? 'You' : (ev.interviewer_name || 'Assigned HR')}
+                                            </span>
+                                          </>
+                                        )}
+                                      </span>
+                                    )}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
 
-                <div className="overflow-x-auto">
+                {/* Desktop 7-Column Week Grid (xl+) — Preserved Verbatim */}
+                <div className="hidden xl:block overflow-x-auto">
                   <div className="min-w-[1180px]">
                     {/* 7-column Header (wider Monday–Friday workweek columns) */}
                     <div className="grid grid-cols-[minmax(120px,0.72fr)_repeat(5,minmax(190px,1fr))_minmax(120px,0.72fr)] border-b border-slate-200/80 bg-slate-50/80 text-center divide-x divide-slate-100">
@@ -1945,7 +2306,7 @@ const HRSchedulingPage: React.FC = () => {
                   aria-label="Daily interview timeline"
                   className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden"
                 >
-                  <div className="px-5 sm:px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                       <div className="flex items-center gap-2.5 flex-wrap">
                         <h3 className="text-lg sm:text-xl font-semibold text-slate-950 tracking-tight">
@@ -2030,7 +2391,7 @@ const HRSchedulingPage: React.FC = () => {
                       return (
                         <div
                           key={slot.hour}
-                          className="px-5 sm:px-6 py-4 flex flex-col md:flex-row md:items-start gap-4 hover:bg-slate-50/40 transition-colors"
+                          className="px-4 sm:px-6 py-3.5 sm:py-4 flex flex-col md:flex-row md:items-start gap-3 sm:gap-4 hover:bg-slate-50/40 transition-colors"
                         >
                           {/* Time Column */}
                           <div className="md:w-40 shrink-0 pt-0.5">
@@ -2168,14 +2529,14 @@ const HRSchedulingPage: React.FC = () => {
                                         </div>
                                       </div>
 
-                                      <div className="flex items-center justify-end shrink-0">
+                                      <div className="flex items-center justify-end w-full lg:w-auto shrink-0">
                                         <button
                                           type="button"
                                           onClick={(e) => {
                                             e.stopPropagation();
                                             handleEventClick(ev);
                                           }}
-                                          className="h-9 px-3.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-[#D10043] border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-semibold shadow-2xs transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                          className="w-full lg:w-auto h-9 px-3.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-[#D10043] border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-semibold shadow-2xs transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                                         >
                                           {readOnly ? (
                                             <>
@@ -2212,7 +2573,7 @@ const HRSchedulingPage: React.FC = () => {
                 aria-label="Interview agenda list"
                 className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden"
               >
-                <div className="px-5 sm:px-6 py-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div>
                     <h3 className="text-lg font-semibold text-slate-950 tracking-tight">
                       Schedule Agenda
@@ -2225,7 +2586,7 @@ const HRSchedulingPage: React.FC = () => {
                   <div
                     role="tablist"
                     aria-label="Agenda time filter"
-                    className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/75 rounded-xl self-start lg:self-auto"
+                    className="flex items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/75 rounded-xl overflow-x-auto max-w-full sm:inline-flex sm:flex-wrap sm:self-start lg:self-auto"
                   >
                     {(
                       [
@@ -2256,7 +2617,7 @@ const HRSchedulingPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="p-5 sm:p-6">
+                <div className="p-4 sm:p-6">
                   {groupedAgendaEvents.length === 0 ? (
                     <div className="py-16 text-center flex flex-col items-center justify-center">
                       <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3.5">
@@ -2286,9 +2647,9 @@ const HRSchedulingPage: React.FC = () => {
                         return (
                           <div key={toLocalDateString(group.date)} className="space-y-3">
                             {/* Date Group Divider */}
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                               <span
-                                className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${
+                                className={`px-3 py-1 rounded-lg text-xs font-semibold leading-snug ${
                                   isGroupToday
                                     ? 'bg-[#D10043] text-white shadow-2xs'
                                     : isGroupPast
@@ -2326,8 +2687,8 @@ const HRSchedulingPage: React.FC = () => {
                                     onClick={() => handleEventClick(ev)}
                                     className="p-4 sm:p-5 bg-white hover:bg-rose-50/20 border border-slate-200/90 hover:border-[#D10043]/50 rounded-xl cursor-pointer transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-2xs"
                                   >
-                                    <div className="flex items-start gap-4 min-w-0 flex-1">
-                                      <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-200/90 text-center flex flex-col items-center justify-center shrink-0">
+                                    <div className="flex items-start gap-3 sm:gap-4 min-w-0 flex-1">
+                                      <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-50 border border-slate-200/90 text-center flex flex-col items-center justify-center shrink-0">
                                         <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                                           {ev.start.toLocaleString('en-US', { month: 'short' })}
                                         </span>
@@ -2400,14 +2761,14 @@ const HRSchedulingPage: React.FC = () => {
                                       </div>
                                     </div>
 
-                                    <div className="flex items-center justify-end shrink-0">
+                                    <div className="flex items-center justify-end w-full lg:w-auto shrink-0">
                                       <button
                                         type="button"
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           handleEventClick(ev);
                                         }}
-                                        className="h-9 px-4 bg-white hover:bg-slate-50 text-slate-700 hover:text-[#D10043] border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-semibold shadow-2xs transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                        className="w-full lg:w-auto h-9 px-4 bg-white hover:bg-slate-50 text-slate-700 hover:text-[#D10043] border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-semibold shadow-2xs transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                                       >
                                         {readOnly ? (
                                           <>

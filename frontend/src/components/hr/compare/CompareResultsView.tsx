@@ -257,48 +257,50 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 print:hidden">
-            <button
-              type="button"
-              onClick={onExportCSV}
-              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-[#D10043] hover:border-rose-200 text-xs sm:text-sm font-semibold shadow-2xs transition-colors cursor-pointer"
-            >
-              <Download className="w-4 h-4 text-[#D10043]" />
-              <span>Export CSV</span>
-            </button>
-            <button
-              type="button"
-              onClick={onExportPDF}
-              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-slate-900 hover:border-slate-300 text-xs sm:text-sm font-semibold shadow-2xs transition-colors cursor-pointer"
-            >
-              <Printer className="w-4 h-4 text-slate-500" />
-              <span>Print Report</span>
-            </button>
-            <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full lg:w-auto print:hidden">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onExportCSV}
+                className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-[#D10043] hover:border-rose-200 text-xs sm:text-sm font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Download className="w-4 h-4 text-[#D10043] shrink-0" />
+                <span>Export CSV</span>
+              </button>
+              <button
+                type="button"
+                onClick={onExportPDF}
+                className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-slate-900 hover:border-slate-300 text-xs sm:text-sm font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Printer className="w-4 h-4 text-slate-500 shrink-0" />
+                <span>Print Report</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200">
               <button
                 type="button"
                 aria-pressed={compareViewMode === 'cards'}
                 onClick={() => onCompareViewModeChange('cards')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   compareViewMode === 'cards'
                     ? 'bg-white text-[#D10043] shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <LayoutGrid className="w-3.5 h-3.5" />
+                <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
                 <span>Side-by-Side Cards</span>
               </button>
               <button
                 type="button"
                 aria-pressed={compareViewMode === 'table'}
                 onClick={() => onCompareViewModeChange('table')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   compareViewMode === 'table'
                     ? 'bg-white text-[#D10043] shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <Table className="w-3.5 h-3.5" />
+                <Table className="w-3.5 h-3.5 shrink-0" />
                 <span>Comparison Table</span>
               </button>
             </div>
@@ -311,7 +313,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
         aria-label="Target job offer requirements"
         className="bg-white border border-slate-200 rounded-2xl shadow-2xs overflow-hidden"
       >
-        <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-100">
+        <div className="p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-100">
           <div className="flex items-start gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 text-[#D10043] flex items-center justify-center shrink-0">
               <Briefcase className="w-5 h-5" />
@@ -347,7 +349,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
         </div>
 
         {referenceJob && (
-          <div className="p-5 sm:p-6 bg-slate-50/60">
+          <div className="p-4 sm:p-6 bg-slate-50/60">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-700">
@@ -449,7 +451,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
         <div className="h-1 bg-gradient-to-r from-[#D10043] via-rose-500 to-indigo-600" />
 
         {/* Verdict Header */}
-        <div className="px-5 sm:px-7 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 sm:px-7 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#D10043] to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
               <Sparkles className="w-4 h-4" />
@@ -481,7 +483,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
         </div>
 
         {/* Recommended Candidate Spotlight + Summary KPIs */}
-        <div className="p-5 sm:p-7 space-y-6">
+        <div className="p-4 sm:p-7 space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_240px] gap-6 items-start">
             <div className="space-y-4 min-w-0">
               <div className="flex flex-col sm:flex-row sm:items-center gap-4">
@@ -552,7 +554,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
             </div>
 
             {/* Right KPI Summary Stack */}
-            <div className="grid grid-cols-2 lg:grid-cols-1 gap-3 lg:border-l lg:border-slate-200 lg:pl-6">
+            <div className="grid grid-cols-1 min-[380px]:grid-cols-2 lg:grid-cols-1 gap-3 lg:border-l lg:border-slate-200 lg:pl-6">
               <div className="rounded-xl bg-rose-50/70 border border-rose-200/70 p-4">
                 <span className="text-xs font-semibold text-[#B90038] block">
                   Highest Overall Match
@@ -701,11 +703,11 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
 
         {/* Single-candidate quick filter (handy on tablets/phones in Cards mode) */}
         {compareViewMode === 'cards' && selectedCandidatesData.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5 xl:hidden print:hidden">
+          <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0 xl:hidden print:hidden">
             <button
               type="button"
               onClick={() => setScorecardFilter('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 scorecardFilter === 'all'
                   ? 'bg-[#D10043] text-white border-[#D10043]'
                   : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
@@ -718,7 +720,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
                 key={cand.id}
                 type="button"
                 onClick={() => setScorecardFilter(cand.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   scorecardFilter === cand.id
                     ? 'bg-[#D10043] text-white border-[#D10043]'
                     : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
@@ -792,7 +794,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
 
                 {/* 1. Candidate Identity Header */}
                 <div
-                  className={`p-5 sm:p-6 border-b border-slate-100 ${
+                  className={`p-4 sm:p-6 border-b border-slate-100 ${
                     isTop ? 'bg-rose-50/35' : 'bg-slate-50/40'
                   }`}
                 >
@@ -819,7 +821,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
                     )}
                   </div>
 
-                  <div className="flex items-start justify-between gap-4">
+                  <div className="flex flex-col min-[420px]:flex-row min-[420px]:items-start justify-between gap-3.5 sm:gap-4">
                     <div className="flex items-start gap-3.5 min-w-0 flex-1">
                       <CompareAvatar
                         src={resolveCandidateAvatarSrc(candidate)}
@@ -839,15 +841,18 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="shrink-0 text-right bg-white border border-slate-200 rounded-xl px-3.5 py-2 shadow-2xs">
+                    <div className="flex min-[420px]:block items-center justify-between gap-2 shrink-0 min-[420px]:text-right bg-white border border-slate-200 rounded-xl px-3.5 py-2 shadow-2xs">
+                      <p className="min-[420px]:hidden text-xs font-semibold text-slate-500">
+                        Overall Match
+                      </p>
                       <p
-                        className={`text-2xl font-semibold tabular-nums leading-none ${
+                        className={`text-xl min-[420px]:text-2xl font-semibold tabular-nums leading-none ${
                           isTop ? 'text-[#D10043]' : 'text-slate-900'
                         }`}
                       >
                         {candidate.matchScore || 0}%
                       </p>
-                      <p className="text-[11px] font-semibold text-slate-500 mt-1">
+                      <p className="hidden min-[420px]:block text-[11px] font-semibold text-slate-500 mt-1">
                         Overall Match
                       </p>
                     </div>
@@ -855,7 +860,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
                 </div>
 
                 {/* Card Content Body */}
-                <div className="p-5 sm:p-6 space-y-6 flex-1">
+                <div className="p-4 sm:p-6 space-y-6 flex-1">
                   {/* 2. Score Breakdown Bars */}
                   <div className="space-y-3">
                     <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -1145,7 +1150,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between rounded-xl bg-slate-50 border border-slate-200/70 px-3.5 py-2.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200/70 px-3.5 py-2.5 text-xs">
                       <span className="font-semibold text-slate-600 flex items-center gap-1.5">
                         <FileText className="w-3.5 h-3.5 text-slate-500" />
                         <span>Resume Completeness</span>
@@ -1193,7 +1198,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
                         type="button"
                         disabled={Boolean(savingNotes[candidate.id])}
                         onClick={() => onSaveNote(candidate.id)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-[#D10043] disabled:bg-slate-300 text-white text-xs font-semibold transition-colors cursor-pointer"
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-[#D10043] disabled:bg-slate-300 text-white text-xs font-semibold transition-colors cursor-pointer"
                       >
                         <Save className="w-3.5 h-3.5" />
                         <span>{savingNotes[candidate.id] ? 'Saving note' : 'Save Note'}</span>
@@ -1203,7 +1208,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
                 </div>
 
                 {/* Contact Footer */}
-                <div className="px-5 sm:px-6 py-4 bg-slate-50 border-t border-slate-200/80 space-y-1.5 text-xs text-slate-600">
+                <div className="px-4 sm:px-6 py-4 bg-slate-50 border-t border-slate-200/80 space-y-1.5 text-xs text-slate-600">
                   <div className="flex items-center gap-2 min-w-0">
                     <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span className="break-all font-medium text-slate-700">
@@ -1230,11 +1235,21 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
       {/* VIEW 2: CLEAN COMPARISON MATRIX TABLE */}
       {compareViewMode === 'table' && (
         <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+          <div className="xl:hidden px-4 py-2.5 bg-slate-50 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 print:hidden">
+            <span className="font-medium">Swipe horizontally to compare every candidate column</span>
+            <button
+              type="button"
+              onClick={() => onCompareViewModeChange('cards')}
+              className="font-semibold text-[#D10043] hover:underline cursor-pointer"
+            >
+              Switch to Side-by-Side Cards
+            </button>
+          </div>
           <div className={styles.matrixScroll}>
             <table className={styles.matrix}>
               <thead>
                 <tr>
-                  <th className="sticky left-0 z-20 w-[220px] min-w-[220px] p-5 text-left text-xs font-semibold uppercase tracking-wider text-slate-600 bg-slate-50 border-b border-r border-slate-200">
+                  <th className="sm:sticky sm:left-0 sm:z-20 w-[140px] min-w-[140px] sm:w-[200px] sm:min-w-[200px] lg:w-[220px] lg:min-w-[220px] p-3.5 sm:p-5 text-left text-xs font-semibold uppercase tracking-wider text-slate-600 bg-slate-50 border-b border-r border-slate-200">
                     Comparison Criteria
                   </th>
                   {selectedCandidatesData.map((candidate, idx) => {
@@ -1242,7 +1257,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
                     return (
                       <th
                         key={candidate.id}
-                        className={`min-w-[320px] p-5 text-left border-b border-slate-200 ${
+                        className={`min-w-[250px] sm:min-w-[300px] lg:min-w-[320px] p-3.5 sm:p-5 text-left border-b border-slate-200 ${
                           isTop ? 'bg-rose-50/45' : 'bg-slate-50/70'
                         }`}
                       >
@@ -1287,7 +1302,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
               <tbody className="divide-y divide-slate-200 text-sm">
                 {/* Overall Match & Verdict */}
                 <tr>
-                  <td className="sticky left-0 z-10 p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
+                  <td className="sm:sticky sm:left-0 sm:z-10 p-3.5 sm:p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
                     Overall Match and Fit Verdict
                   </td>
                   {selectedCandidatesData.map((c) => (
@@ -1312,7 +1327,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
 
                 {/* Category Scores */}
                 <tr>
-                  <td className="sticky left-0 z-10 p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
+                  <td className="sm:sticky sm:left-0 sm:z-10 p-3.5 sm:p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
                     Category Score Breakdown
                   </td>
                   {selectedCandidatesData.map((c) => (
@@ -1347,7 +1362,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
 
                 {/* Key Differentiator */}
                 <tr>
-                  <td className="sticky left-0 z-10 p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
+                  <td className="sm:sticky sm:left-0 sm:z-10 p-3.5 sm:p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
                     What Sets Them Apart
                   </td>
                   {selectedCandidatesData.map((c) => (
@@ -1359,7 +1374,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
 
                 {/* Ranking Explanation */}
                 <tr>
-                  <td className="sticky left-0 z-10 p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
+                  <td className="sm:sticky sm:left-0 sm:z-10 p-3.5 sm:p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
                     Ranking Explanation
                   </td>
                   {selectedCandidatesData.map((c) => (
@@ -1371,7 +1386,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
 
                 {/* Onboarding Outlook */}
                 <tr>
-                  <td className="sticky left-0 z-10 p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
+                  <td className="sm:sticky sm:left-0 sm:z-10 p-3.5 sm:p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
                     Onboarding Outlook
                   </td>
                   {selectedCandidatesData.map((c) => (
@@ -1383,7 +1398,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
 
                 {/* Strengths */}
                 <tr>
-                  <td className="sticky left-0 z-10 p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
+                  <td className="sm:sticky sm:left-0 sm:z-10 p-3.5 sm:p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
                     Key Strengths
                   </td>
                   {selectedCandidatesData.map((c) => (
@@ -1406,7 +1421,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
 
                 {/* Gaps */}
                 <tr>
-                  <td className="sticky left-0 z-10 p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
+                  <td className="sm:sticky sm:left-0 sm:z-10 p-3.5 sm:p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
                     Gaps to Check
                   </td>
                   {selectedCandidatesData.map((c) => (
@@ -1429,7 +1444,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
 
                 {/* Matched Skills */}
                 <tr>
-                  <td className="sticky left-0 z-10 p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
+                  <td className="sm:sticky sm:left-0 sm:z-10 p-3.5 sm:p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
                     Matched Required Skills
                   </td>
                   {selectedCandidatesData.map((c) => (
@@ -1454,7 +1469,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
 
                 {/* Missing Skills */}
                 <tr>
-                  <td className="sticky left-0 z-10 p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
+                  <td className="sm:sticky sm:left-0 sm:z-10 p-3.5 sm:p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
                     Missing Required Skills
                   </td>
                   {selectedCandidatesData.map((c) => (
@@ -1479,7 +1494,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
 
                 {/* Education & Certifications */}
                 <tr>
-                  <td className="sticky left-0 z-10 p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
+                  <td className="sm:sticky sm:left-0 sm:z-10 p-3.5 sm:p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
                     Education and Certifications
                   </td>
                   {selectedCandidatesData.map((c) => (
@@ -1506,7 +1521,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
 
                 {/* Suggested Interview Questions */}
                 <tr>
-                  <td className="sticky left-0 z-10 p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
+                  <td className="sm:sticky sm:left-0 sm:z-10 p-3.5 sm:p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
                     Suggested Interview Questions
                   </td>
                   {selectedCandidatesData.map((c) => (
@@ -1528,7 +1543,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
 
                 {/* Contact Info */}
                 <tr>
-                  <td className="sticky left-0 z-10 p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
+                  <td className="sm:sticky sm:left-0 sm:z-10 p-3.5 sm:p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
                     Contact Details
                   </td>
                   {selectedCandidatesData.map((c) => (
@@ -1542,7 +1557,7 @@ const CompareResultsView: React.FC<CompareResultsViewProps> = ({
 
                 {/* HR Shortlisting Notes */}
                 <tr className="print:hidden">
-                  <td className="sticky left-0 z-10 p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
+                  <td className="sm:sticky sm:left-0 sm:z-10 p-3.5 sm:p-4 font-semibold text-slate-800 bg-slate-50 border-r border-slate-200">
                     HR Shortlisting Notes
                   </td>
                   {selectedCandidatesData.map((c) => (

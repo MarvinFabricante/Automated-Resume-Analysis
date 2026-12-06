@@ -217,7 +217,7 @@ const SearchAndFilter: React.FC<SearchAndFilterProps> = ({
         </div>
 
         {/* Calm Archive Visibility Controls */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -306,7 +306,7 @@ const SearchAndFilter: React.FC<SearchAndFilterProps> = ({
       )}
 
       {/* Bottom Controls Row: 4 Clearly Labeled Filter Dropdowns */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         {/* 1. Position Filter */}
         <div>
           <div className="flex items-center justify-between mb-1.5">

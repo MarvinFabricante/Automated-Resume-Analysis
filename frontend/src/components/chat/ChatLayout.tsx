@@ -608,15 +608,15 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ showApplicantProfiles = false }
   const listState = inboxMode === 'threads' ? threadsState : teamState;
   const status = activeThread ? getStatusBadgeMeta(activeThread.application_status) : null;
   const tabClass = 'inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[#D10043]';
-  const actionClass = 'inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#D10043]';
+  const actionClass = 'inline-flex min-h-9 min-w-9 sm:min-h-10 sm:min-w-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 sm:px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#D10043] cursor-pointer';
 
   return (
-    <div className="flex h-[calc(100dvh-250px)] min-h-[32rem] w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm sm:h-[calc(100dvh-240px)]">
+    <div className="flex h-[calc(100dvh-190px)] min-h-[26rem] w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm sm:h-[calc(100dvh-230px)] lg:h-[calc(100dvh-240px)] lg:min-h-[32rem]">
       <aside
         aria-label="Conversation list"
-        className={`w-full shrink-0 flex-col border-slate-200 md:w-64 md:border-r lg:w-72 2xl:w-80 ${view === 'chat' ? 'hidden md:flex' : 'flex'}`}
+        className={`w-full shrink-0 flex-col border-slate-200 md:w-64 md:border-r lg:w-64 xl:w-72 2xl:w-80 ${view === 'chat' ? 'hidden md:flex' : 'flex'}`}
       >
-        <div className="space-y-3 border-b border-slate-200 p-4">
+        <div className="space-y-3 border-b border-slate-200 p-3.5 sm:p-4">
           <h2 className="text-sm font-semibold text-slate-900">Conversations</h2>
 
           {isStaff && (
@@ -810,33 +810,35 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ showApplicantProfiles = false }
       >
         {inboxMode === 'threads' && activeThread ? (
           <>
-            <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-5">
-              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <header className="flex shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-slate-200 bg-white px-3 py-2.5 sm:px-5 sm:py-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
                 <button
                   type="button"
                   onClick={() => setView('list')}
-                  className={`${actionClass} md:hidden`}
+                  className={`${actionClass} shrink-0 md:hidden`}
                   aria-label="Back to conversations"
                 >
-                  <ArrowLeft size={17} />
+                  <ArrowLeft size={16} />
                 </button>
                 {!isCandidate && (
-                  <ApplicantAvatar
-                    key={activeThread.candidate_profile_image_url}
-                    name={activeThread.candidate_name}
-                    profileImage={activeThread.candidate_profile_image_url}
-                  />
+                  <div className="hidden min-[380px]:block shrink-0">
+                    <ApplicantAvatar
+                      key={activeThread.candidate_profile_image_url}
+                      name={activeThread.candidate_name}
+                      profileImage={activeThread.candidate_profile_image_url}
+                    />
+                  </div>
                 )}
-                <div className="min-w-0">
-                  <h2 className="truncate text-base font-semibold text-slate-950">
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate text-sm sm:text-base font-semibold text-slate-950 leading-snug">
                     {isCandidate ? activeThread.job_title : activeThread.candidate_name}
                   </h2>
-                  <p className="mt-0.5 truncate text-sm text-slate-600">
+                  <p className="mt-0.5 truncate text-xs sm:text-sm text-slate-600">
                     {isCandidate ? 'Recruitment team' : activeThread.job_title}
                   </p>
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                 {showApplicantProfiles && isStaff && (
                   <button
                     type="button"
@@ -930,15 +932,15 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ showApplicantProfiles = false }
                                 <button
                                   type="button"
                                   onClick={() => handleDownloadAttachment(msg)}
-                                  className={`mt-2 flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
+                                  className={`mt-2 flex max-w-full items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
                                     isMe
                                       ? 'bg-white/15 border-white/25 text-white hover:bg-white/25'
                                       : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                                   }`}
                                 >
-                                  <FileText size={13} />
-                                  <span className="truncate max-w-[200px]">{msg.attachment_name}</span>
-                                  <Download size={12} />
+                                  <FileText size={13} className="shrink-0" />
+                                  <span className="truncate max-w-[160px] sm:max-w-[200px]">{msg.attachment_name}</span>
+                                  <Download size={12} className="shrink-0" />
                                 </button>
                               )}
                             </div>
@@ -982,16 +984,16 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ showApplicantProfiles = false }
 
                 {/* Thread Composer or Closed Notice */}
                 {!loading && !messageLoadError && (!threadStatus.is_closed && threadStatus.can_reply ? (
-                  <div className="shrink-0 space-y-3 border-t border-slate-200 bg-white p-3 sm:p-4">
+                  <div className="shrink-0 space-y-2.5 sm:space-y-3 border-t border-slate-200 bg-white p-2.5 sm:p-4">
                     {isStaff && templates.length > 0 && (
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="mr-1 text-xs font-medium text-slate-600">Message templates</span>
+                      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+                        <span className="mr-1 text-xs font-medium text-slate-600 whitespace-nowrap shrink-0">Message templates</span>
                         {templates.map((tpl) => (
                           <button
                             key={tpl.key}
                             type="button"
                             onClick={() => setInputMessage(tpl.body)}
-                            className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-rose-50 text-slate-700 hover:text-[#D10043] border border-slate-200 transition-colors cursor-pointer"
+                            className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-rose-50 text-slate-700 hover:text-[#D10043] border border-slate-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                           >
                             {tpl.label}
                           </button>
@@ -1055,7 +1057,7 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ showApplicantProfiles = false }
                         }}
                         aria-label="Reply to conversation"
                         placeholder="Write a reply…"
-                        className="flex-1 bg-transparent py-2 px-2 text-xs sm:text-sm outline-none font-medium text-slate-900 placeholder:text-slate-400 min-w-0"
+                        className="flex-1 bg-transparent py-2 px-2 text-sm outline-none font-medium text-slate-900 placeholder:text-slate-400 min-w-0"
                       />
                       <button
                         type="button"
@@ -1083,20 +1085,22 @@ const ChatLayout: React.FC<ChatLayoutProps> = ({ showApplicantProfiles = false }
           </>
         ) : inboxMode === 'team' && activeContact ? (
           <>
-            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-5">
-              <div className="flex min-w-0 items-center gap-2.5">
+            <header className="flex shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-slate-200 bg-white px-3 py-2.5 sm:px-5 sm:py-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
                 <button
                   type="button"
                   onClick={() => setView('list')}
-                  className={`${actionClass} md:hidden`}
+                  className={`${actionClass} shrink-0 md:hidden`}
                   aria-label="Back to conversations"
                 >
-                  <ArrowLeft size={17} />
+                  <ArrowLeft size={16} />
                 </button>
-                <ApplicantAvatar key={activeContact.profile_image_url} name={activeContact.fullname} profileImage={activeContact.profile_image_url} />
-                <div className="min-w-0">
-                  <h2 className="truncate text-base font-semibold text-slate-950">{activeContact.fullname}</h2>
-                  <p className="mt-0.5 text-sm text-slate-600">{formatStaffRole(activeContact.role)}</p>
+                <div className="hidden min-[380px]:block shrink-0">
+                  <ApplicantAvatar key={activeContact.profile_image_url} name={activeContact.fullname} profileImage={activeContact.profile_image_url} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate text-sm sm:text-base font-semibold text-slate-950">{activeContact.fullname}</h2>
+                  <p className="mt-0.5 truncate text-xs sm:text-sm text-slate-600">{formatStaffRole(activeContact.role)}</p>
                 </div>
               </div>
               <button
