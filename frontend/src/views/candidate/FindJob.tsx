@@ -317,8 +317,8 @@ const FindJob: React.FC = () => {
         <Sidebar />
         <main className="flex-grow min-w-0">
           {/* CANDIDATE JOB WORKSPACE HEADER & FILTERS */}
-          <section className="pt-6 sm:pt-8 pb-6 px-4 sm:px-6 lg:px-10 bg-white border-b border-slate-200">
-            <div className="max-w-[1360px] mx-auto space-y-6">
+          <section className="pt-6 sm:pt-7 pb-6 px-4 sm:px-6 xl:px-8 bg-white border-b border-slate-200">
+            <div className="w-full max-w-none space-y-6">
               {/* Top Title + Resume Matcher Quick Action */}
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="space-y-1">
@@ -522,7 +522,7 @@ const FindJob: React.FC = () => {
           {/* MAIN RESULTS SECTION */}
           <section
             id="jobs-results-anchor"
-            className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8"
+            className="w-full max-w-none px-4 sm:px-6 xl:px-8 py-6 sm:py-7"
           >
             {/* TOOLBAR & CONTROLS */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 pb-4 border-b border-slate-200">
