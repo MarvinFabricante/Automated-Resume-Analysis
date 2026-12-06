@@ -52,11 +52,11 @@ const UpcomingInterviews: React.FC<UpcomingInterviewsProps> = ({ onScheduleClick
   return (
     <div
       data-testid="upcoming-interviews-card"
-      className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between h-full"
+      className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 xl:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between h-full min-w-0"
     >
       {/* Header */}
       <div>
-        <div className="flex items-start justify-between pb-4 mb-4 border-b border-slate-100 gap-3">
+        <div className="flex flex-wrap items-start justify-between pb-4 mb-4 border-b border-slate-100 gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0">
               <Calendar size={17} />
@@ -122,9 +122,9 @@ const UpcomingInterviews: React.FC<UpcomingInterviewsProps> = ({ onScheduleClick
                   key={item.id}
                   data-testid="upcoming-interview-item"
                   onClick={() => navigate('/hr/scheduling')}
-                  className="p-3 rounded-xl border border-slate-200/80 hover:border-slate-300 bg-white hover:shadow-[0_4px_12px_-4px_rgba(15,23,42,0.07)] transition-all duration-200 group flex items-center justify-between gap-3 cursor-pointer"
+                  className="p-3 rounded-xl border border-slate-200/80 hover:border-slate-300 bg-white hover:shadow-[0_4px_12px_-4px_rgba(15,23,42,0.07)] transition-all duration-200 group flex flex-col min-[420px]:flex-row min-[420px]:items-center justify-between gap-2.5 sm:gap-3 cursor-pointer"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-start min-[420px]:items-center gap-3 min-w-0 flex-1">
                     {/* Time Badge */}
                     <div className={`w-14 shrink-0 text-center py-2 px-1.5 rounded-xl flex flex-col justify-center ${
                       isToday
@@ -167,7 +167,7 @@ const UpcomingInterviews: React.FC<UpcomingInterviewsProps> = ({ onScheduleClick
                   </div>
 
                   {/* Actions */}
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center justify-end gap-2 shrink-0 pl-[68px] min-[420px]:pl-0">
                     {item.meeting_link ? (
                       <a
                         href={item.meeting_link}
@@ -202,12 +202,12 @@ const UpcomingInterviews: React.FC<UpcomingInterviewsProps> = ({ onScheduleClick
       </div>
 
       {/* Footer link */}
-      <div className="pt-4 mt-5 border-t border-slate-100 flex items-center justify-between text-xs">
+      <div className="pt-4 mt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="text-slate-500 font-medium">Syncs with Google Calendar</span>
         <button
           type="button"
           onClick={() => navigate('/hr/scheduling')}
-          className="font-semibold text-[#D10043] hover:text-[#b00038] flex items-center gap-1 cursor-pointer group"
+          className="font-semibold text-[#D10043] hover:text-[#b00038] flex items-center gap-1 cursor-pointer group shrink-0"
         >
           <span>Open Calendar</span>
           <ChevronRight size={14} className="transition-transform group-hover:translate-x-0.5" />

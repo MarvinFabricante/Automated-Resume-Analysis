@@ -250,8 +250,8 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
       className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col h-full overflow-hidden"
     >
       {/* Executive Card Header */}
-      <div className="px-5 sm:px-6 py-5 border-b border-slate-100 flex items-start justify-between gap-3.5">
-        <div className="flex items-start gap-3.5 min-w-0">
+      <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-100 flex items-start justify-between gap-3.5">
+        <div className="flex items-start gap-3 sm:gap-3.5 min-w-0">
           <div
             className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${iconContainerClassName}`}
           >
@@ -273,20 +273,20 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
         </div>
       </div>
 
-      {/* 3-Column Executive KPI Summary Strip */}
-      <div className="grid grid-cols-3 divide-x divide-slate-100 bg-slate-50/60 border-b border-slate-100">
+      {/* 3-Column Executive KPI Summary Strip (stacks cleanly on mobile < sm) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 bg-slate-50/60 border-b border-slate-100">
         {kpis.map((kpi) => (
-          <div key={kpi.label} className="px-4 sm:px-5 py-3.5 min-w-0">
-            <p className="text-xs font-medium text-slate-500 truncate">{kpi.label}</p>
+          <div key={kpi.label} className="px-4 sm:px-5 py-3 sm:py-3.5 min-w-0">
+            <p className="text-xs font-medium text-slate-500 sm:truncate">{kpi.label}</p>
             <p
               title={kpi.title ?? String(kpi.value)}
-              className={`text-sm sm:text-base font-bold tracking-tight leading-snug mt-1 truncate tabular-nums ${
+              className={`text-sm sm:text-base font-bold tracking-tight leading-snug mt-1 sm:truncate break-words tabular-nums ${
                 kpi.valueClassName || 'text-slate-950'
               }`}
             >
               {kpi.value}
             </p>
-            <p className="text-[11.5px] font-medium text-slate-500 mt-0.5 truncate tabular-nums">
+            <p className="text-[11.5px] font-medium text-slate-500 mt-0.5 sm:truncate tabular-nums">
               {kpi.sublabel}
             </p>
           </div>
@@ -294,7 +294,7 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
       </div>
 
       {/* Inline Search & Sort Toolbar */}
-      <div className="px-5 sm:px-6 py-3.5 border-b border-slate-100 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div className="px-4 sm:px-6 py-3.5 border-b border-slate-100 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="relative flex-1 min-w-0">
           <Search
             size={14}
@@ -348,7 +348,7 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
       </div>
 
       {/* Structured Ranked Breakdown List */}
-      <div className="px-5 sm:px-6 pt-3.5 pb-4 flex-1 flex flex-col">
+      <div className="px-4 sm:px-6 pt-3.5 pb-4 flex-1 flex flex-col">
         {items.length === 0 ? (
           <div className="py-12 text-center flex flex-col items-center justify-center flex-1">
             <p className="text-sm text-slate-500 font-medium">{emptyText}</p>
@@ -367,8 +367,8 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
           </div>
         ) : (
           <>
-            {/* Column Header Row */}
-            <div className="flex items-center justify-between gap-3 px-2.5 pb-2.5 mb-1.5 border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400 select-none">
+            {/* Column Header Row (sm+ table alignment) */}
+            <div className="hidden sm:flex items-center justify-between gap-3 px-2.5 pb-2.5 mb-1.5 border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400 select-none">
               <span className="min-w-0">{columnLeftLabel}</span>
               <div className="flex items-center gap-3 shrink-0">
                 <span className="w-[82px] text-right">{columnMidLabel}</span>
@@ -395,8 +395,8 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
                     }`}
                     title={onItemClick ? `Filter Screening Portal by ${item.label}` : item.label}
                   >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div className="flex items-start sm:items-center justify-between gap-2.5 sm:gap-3">
+                      <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
                         <span
                           className={`w-6 h-6 rounded-lg text-[11px] font-bold tabular-nums flex items-center justify-center shrink-0 border ${
                             rank <= 3
@@ -408,7 +408,7 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
                         </span>
                         <span
                           title={item.label}
-                          className={`text-[13.5px] font-semibold text-slate-900 leading-snug truncate ${
+                          className={`text-[13.5px] font-semibold text-slate-900 leading-snug break-words sm:truncate ${
                             onItemClick ? 'group-hover:text-[#D10043] transition-colors' : ''
                           }`}
                         >
@@ -416,7 +416,8 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-3 shrink-0">
+                      {/* Desktop aligned right columns (sm+) */}
+                      <div className="hidden sm:flex items-center gap-3 shrink-0">
                         <div className="w-[82px] flex justify-end">{renderMidBadge(item)}</div>
                         <div className="w-[74px] text-right tabular-nums whitespace-nowrap">
                           {renderRightValue(item)}
@@ -430,10 +431,24 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
                           }`}
                         />
                       </div>
+
+                      {/* Mobile chevron */}
+                      <ChevronRight
+                        size={14}
+                        className={`sm:hidden text-slate-300 mt-1 shrink-0 ${
+                          onItemClick ? 'group-hover:text-[#D10043]' : 'opacity-0'
+                        }`}
+                      />
+                    </div>
+
+                    {/* Mobile metrics row (clean, zero overlap) */}
+                    <div className="flex sm:hidden items-center justify-between gap-2 pl-[34px] mt-1.5">
+                      <div>{renderMidBadge(item)}</div>
+                      <div className="tabular-nums whitespace-nowrap">{renderRightValue(item)}</div>
                     </div>
 
                     {/* Indented Proportional Progress Track aligned under label */}
-                    <div className="pl-[34px] pr-6 mt-2">
+                    <div className="pl-[34px] pr-1 sm:pr-6 mt-2">
                       <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                         <div
                           className="h-full rounded-full transition-all duration-700 ease-out"
@@ -450,7 +465,7 @@ const MetricBreakdownCard: React.FC<MetricBreakdownCardProps> = ({
       </div>
 
       {/* Grounded Footer */}
-      <div className="px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2.5 text-xs text-slate-500">
+      <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2.5 text-xs text-slate-500">
         <div className="flex items-center gap-2.5 flex-wrap">
           <span className="font-medium tabular-nums">
             Showing <strong className="font-semibold text-slate-900">{visibleItems.length}</strong> of{' '}
@@ -1120,10 +1135,10 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-8 right-8 bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-lg flex items-center gap-3 text-xs font-semibold z-50 border border-slate-800"
+          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-8 sm:right-8 max-w-md bg-slate-900 text-white px-4 sm:px-5 py-3.5 rounded-xl shadow-lg flex items-center gap-3 text-xs font-semibold z-50 border border-slate-800"
         >
           <Check size={16} className="text-emerald-400 shrink-0" />
-          <span>{toastMessage}</span>
+          <span className="break-words">{toastMessage}</span>
         </div>
       )}
 
@@ -1135,8 +1150,8 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
         className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden"
       >
         {/* Header */}
-        <div className="px-5 sm:px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5 min-w-0">
+        <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
+          <div className="flex items-start gap-3 sm:gap-3.5 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100/90 flex items-center justify-center shrink-0 mt-0.5">
               <TrendingUp size={18} />
             </div>
@@ -1156,13 +1171,13 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
           </div>
 
           {(onExportCsv || onExportPdf) && (
-            <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto" aria-label="Export reports">
+            <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto" aria-label="Export reports">
               {onExportCsv && (
                 <button
                   type="button"
                   data-testid="btn-export-csv"
                   onClick={onExportCsv}
-                  className="h-9 px-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-950 font-semibold text-xs inline-flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30"
+                  className="flex-1 sm:flex-initial justify-center h-9 px-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-950 font-semibold text-xs inline-flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30"
                 >
                   <Download size={14} className="text-slate-500" />
                   <span>Export CSV</span>
@@ -1174,10 +1189,10 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
                   data-testid="btn-export-pdf"
                   onClick={onExportPdf}
                   disabled={isExportingPdf}
-                  className="h-9 px-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-950 font-semibold text-xs inline-flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30"
+                  className="flex-1 sm:flex-initial justify-center h-9 px-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-950 font-semibold text-xs inline-flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30"
                 >
                   <FileText size={14} className="text-slate-500" />
-                  <span>{isExportingPdf ? 'Exporting...' : 'Export PDF'}</span>
+                  <span>{isExportingPdf ? 'Exporting' : 'Export PDF'}</span>
                 </button>
               )}
             </div>
@@ -1185,10 +1200,10 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
         </div>
 
         {/* Executive KPI Summary Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-slate-100 bg-slate-50/60 border-b border-slate-100">
-          <div className="px-5 sm:px-6 py-4">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 min-[420px]:divide-x divide-slate-100 bg-slate-50/60 border-b border-slate-100">
+          <div className="px-4 sm:px-6 py-3.5 sm:py-4 min-w-0">
             <p className="text-xs font-medium text-slate-500">Total applications</p>
-            <div className="flex items-baseline gap-2 mt-1">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-1">
               <span className="text-xl font-bold text-slate-950 tabular-nums tracking-tight">
                 {totalBackendApps}
               </span>
@@ -1198,9 +1213,9 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
             </div>
           </div>
 
-          <div className="px-5 sm:px-6 py-4">
+          <div className="px-4 sm:px-6 py-3.5 sm:py-4 min-w-0">
             <p className="text-xs font-medium text-slate-500">Average match score</p>
-            <div className="flex items-baseline gap-2 mt-1">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-1">
               <span
                 className={`text-xl font-bold tabular-nums tracking-tight ${
                   averageScore >= 80
@@ -1224,9 +1239,9 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
             </div>
           </div>
 
-          <div className="px-5 sm:px-6 py-4">
+          <div className="px-4 sm:px-6 py-3.5 sm:py-4 min-w-0">
             <p className="text-xs font-medium text-slate-500">Strong matches (≥80%)</p>
-            <div className="flex items-baseline gap-2 mt-1">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-1">
               <span className="text-xl font-bold text-slate-950 tabular-nums tracking-tight">
                 {highMatchCandidates.length}
               </span>
@@ -1236,9 +1251,9 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
             </div>
           </div>
 
-          <div className="px-5 sm:px-6 py-4">
+          <div className="px-4 sm:px-6 py-3.5 sm:py-4 min-w-0">
             <p className="text-xs font-medium text-slate-500">Active &amp; passed</p>
-            <div className="flex items-baseline gap-2 mt-1">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-1">
               <span className="text-xl font-bold text-slate-950 tabular-nums tracking-tight">
                 {activePipelineCount}
               </span>
@@ -1250,9 +1265,9 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
         </div>
 
         {/* Distribution Workspace */}
-        <div className="p-5 sm:p-6">
+        <div className="p-4 sm:p-6">
           {/* Distribution Sub-header & Segmented Dimension Switcher */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 mb-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 mb-5 sm:mb-6">
             <div className="min-w-0">
               <h3 className="text-[15px] font-semibold tracking-tight text-slate-900 flex items-center gap-2 leading-snug">
                 <PieIcon size={16} className="text-[#D10043] shrink-0" />
@@ -1272,7 +1287,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
             <div
               role="tablist"
               aria-label="Distribution category"
-              className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/75 rounded-xl self-start md:self-auto"
+              className="flex items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/75 rounded-xl overflow-x-auto max-w-full md:inline-flex md:overflow-visible self-start md:self-auto"
             >
               {(
                 [
@@ -1307,10 +1322,10 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
           </div>
 
           {/* Interactive SVG Donut + Click-to-Filter Breakdown Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-[232px_minmax(0,1fr)] gap-8 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-[232px_minmax(0,1fr)] gap-6 lg:gap-8 items-center">
             {/* True Interactive SVG Donut Chart */}
             <div className="flex flex-col items-center justify-center mx-auto lg:mx-0">
-              <div className="relative w-[216px] h-[216px] shrink-0">
+              <div className="relative w-[192px] h-[192px] sm:w-[216px] sm:h-[216px] shrink-0">
                 <svg
                   viewBox={`0 0 ${donutSize} ${donutSize}`}
                   className="w-full h-full -rotate-90"
@@ -1449,7 +1464,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+        <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
           <span className="font-medium">
             Select any category or donut segment to filter matching applicants in the Screening Portal.
           </span>
@@ -1472,7 +1487,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
         className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] relative"
       >
         {/* Header & Non-Redundant Controls */}
-        <div className="px-5 sm:px-6 py-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
           <div className="flex items-start gap-3.5 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100/90 flex items-center justify-center shrink-0 mt-0.5">
               <BarChart3 size={18} />
@@ -1607,7 +1622,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
               </button>
 
               {isMenuOpen && (
-                <div className="absolute right-0 top-full mt-2 w-56 bg-white border border-slate-200/90 rounded-xl shadow-lg p-1.5 z-40">
+                <div className="absolute right-0 top-full mt-2 w-56 max-w-[calc(100vw-2rem)] bg-white border border-slate-200/90 rounded-xl shadow-lg p-1.5 z-40">
                   <button
                     type="button"
                     onClick={handleExport}
@@ -1667,11 +1682,11 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
         </div>
 
         {/* Clean 4-Card Period KPI Summary Strip */}
-        <div className="px-5 sm:px-6 pt-5">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div className="rounded-xl bg-slate-50/75 border border-slate-200/75 px-4 py-3.5">
+        <div className="px-4 sm:px-6 pt-4 sm:pt-5">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
+            <div className="rounded-xl bg-slate-50/75 border border-slate-200/75 px-4 py-3.5 min-w-0">
               <p className="text-xs font-medium text-slate-500">Window total</p>
-              <div className="flex items-baseline gap-2 mt-1">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-1">
                 <span className="text-xl font-bold text-slate-950 tabular-nums tracking-tight">
                   {totalAppsInPeriod}
                 </span>
@@ -1681,9 +1696,9 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
               </div>
             </div>
 
-            <div className="rounded-xl bg-slate-50/75 border border-slate-200/75 px-4 py-3.5">
+            <div className="rounded-xl bg-slate-50/75 border border-slate-200/75 px-4 py-3.5 min-w-0">
               <p className="text-xs font-medium text-slate-500">Daily average</p>
-              <div className="flex items-baseline gap-2 mt-1">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-1">
                 <span className="text-xl font-bold text-slate-950 tabular-nums tracking-tight">
                   {dailyAverage}
                 </span>
@@ -1693,9 +1708,9 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
               </div>
             </div>
 
-            <div className="rounded-xl bg-slate-50/75 border border-slate-200/75 px-4 py-3.5">
+            <div className="rounded-xl bg-slate-50/75 border border-slate-200/75 px-4 py-3.5 min-w-0">
               <p className="text-xs font-medium text-slate-500">Peak volume</p>
-              <div className="flex items-baseline gap-2 mt-1">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-1">
                 <span className="text-xl font-bold text-[#D10043] tabular-nums tracking-tight">
                   {maxApps}
                 </span>
@@ -1705,9 +1720,9 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
               </div>
             </div>
 
-            <div className="rounded-xl bg-slate-50/75 border border-slate-200/75 px-4 py-3.5">
+            <div className="rounded-xl bg-slate-50/75 border border-slate-200/75 px-4 py-3.5 min-w-0">
               <p className="text-xs font-medium text-slate-500">Peak date</p>
-              <div className="flex items-baseline gap-2 mt-1 min-w-0">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-1 min-w-0">
                 <span className="text-xl font-bold text-slate-950 tracking-tight truncate">
                   {peakDay ? peakDay.date : '—'}
                 </span>
@@ -1723,7 +1738,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
 
         {/* Selected Day Inspector Banner */}
         {selectedDay && (
-          <div className="px-5 sm:px-6 pt-4">
+          <div className="px-4 sm:px-6 pt-4">
             <div className="p-4 rounded-xl bg-slate-900 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 border border-slate-800">
               <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-rose-400 shrink-0">
@@ -1766,7 +1781,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 self-end md:self-center shrink-0">
+              <div className="flex items-center justify-end gap-2 w-full md:w-auto shrink-0">
                 <button
                   type="button"
                   onClick={() => navigate('/hr/screeningportal')}
@@ -1790,26 +1805,24 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
         )}
 
         {/* Interactive Chart Canvas */}
-        <div className="px-5 sm:px-6 pt-6 pb-5">
-          {timeRange !== '7D' && (
-            <div className="sm:hidden flex items-center justify-between text-xs text-slate-500 font-medium mb-2">
-              <span>Daily volume ({timeRange})</span>
-              <span>Scroll horizontally →</span>
-            </div>
-          )}
+        <div className="px-4 sm:px-6 pt-5 sm:pt-6 pb-4 sm:pb-5">
+          <div className="sm:hidden flex items-center justify-between text-xs text-slate-500 font-medium mb-2">
+            <span>Daily volume ({timeRange})</span>
+            <span>Scroll horizontally →</span>
+          </div>
 
           <div className="overflow-x-auto pt-5 pb-1">
             <div
               className={`${
                 timeRange === '7D'
-                  ? 'w-full min-w-0'
+                  ? 'w-full min-w-[340px] sm:min-w-0'
                   : timeRange === '14D'
                     ? 'min-w-[560px]'
                     : 'min-w-[780px]'
               } flex`}
             >
               {/* Y-Axis Scale Column */}
-              <div className="w-10 pr-3 shrink-0 flex flex-col justify-between text-right text-[11px] font-semibold text-slate-400 tabular-nums h-[260px] select-none">
+              <div className="w-8 sm:w-10 pr-2 sm:pr-3 shrink-0 flex flex-col justify-between text-right text-[11px] font-semibold text-slate-400 tabular-nums h-[220px] sm:h-[260px] select-none">
                 {yTicks.map((tick) => (
                   <span key={tick} className="leading-none -translate-y-1 first:translate-y-0 last:translate-y-0">
                     {tick}
@@ -1819,8 +1832,8 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
 
               {/* Plot Frame + X-Axis */}
               <div className="flex-1 min-w-0 flex flex-col">
-                {/* Main Plot Surface (exact 260px height matching Y-axis) */}
-                <div className="relative h-[260px] w-full border-b border-slate-200/90">
+                {/* Main Plot Surface (matches Y-axis height) */}
+                <div className="relative h-[220px] sm:h-[260px] w-full border-b border-slate-200/90">
                   {/* Horizontal Gridlines */}
                   {showGrid && (
                     <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
@@ -2190,7 +2203,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
         </div>
 
         {/* Clean Chart Legend Footer */}
-        <div className="px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 rounded-b-2xl">
+        <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 rounded-b-2xl">
           <div className="flex items-center gap-4 flex-wrap">
             <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
               <span className="w-2.5 h-2.5 rounded-xs bg-rose-300/90" />
@@ -2217,9 +2230,9 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
       {/* ===================================================================== */}
       <section
         aria-label={recommendation.title}
-        className="bg-white border border-slate-200/85 rounded-2xl p-5 sm:p-6 text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
+        className="bg-white border border-slate-200/85 rounded-2xl p-4 sm:p-6 text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
           {/* Left: Context & Narrative */}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-3 mb-3 flex-wrap">
@@ -2241,29 +2254,29 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
           </div>
 
           {/* Right: Balanced KPI Cards + Primary CTA */}
-          <div className="flex flex-col gap-3.5 lg:w-[420px] shrink-0">
-            <div className="grid grid-cols-3 gap-3">
-              <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl px-3 py-3 text-center">
-                <span className="text-xs font-medium text-slate-500 block mb-1">
+          <div className="flex flex-col gap-3.5 w-full lg:w-[420px] shrink-0">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl px-2 sm:px-3 py-2.5 sm:py-3 text-center min-w-0">
+                <span className="text-[11px] sm:text-xs font-medium text-slate-500 block mb-1 leading-tight">
                   Pending
                 </span>
-                <span className="text-lg font-bold text-slate-950 tabular-nums">
+                <span className="text-base sm:text-lg font-bold text-slate-950 tabular-nums">
                   {pendingCount}
                 </span>
               </div>
-              <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl px-3 py-3 text-center">
-                <span className="text-xs font-medium text-slate-500 block mb-1">
+              <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl px-2 sm:px-3 py-2.5 sm:py-3 text-center min-w-0">
+                <span className="text-[11px] sm:text-xs font-medium text-slate-500 block mb-1 leading-tight">
                   Avg score
                 </span>
-                <span className="text-lg font-bold text-slate-950 tabular-nums">
+                <span className="text-base sm:text-lg font-bold text-slate-950 tabular-nums">
                   {totalBackendApps > 0 ? `${averageScore}%` : '—'}
                 </span>
               </div>
-              <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl px-3 py-3 text-center">
-                <span className="text-xs font-medium text-slate-500 block mb-1">
+              <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl px-2 sm:px-3 py-2.5 sm:py-3 text-center min-w-0">
+                <span className="text-[11px] sm:text-xs font-medium text-slate-500 block mb-1 leading-tight">
                   Top match
                 </span>
-                <span className="text-lg font-bold text-slate-950 tabular-nums">
+                <span className="text-base sm:text-lg font-bold text-slate-950 tabular-nums">
                   {topMatchScore > 0 ? `${topMatchScore}%` : '—'}
                 </span>
               </div>
@@ -2282,9 +2295,9 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
       </section>
 
       {/* ===================================================================== */}
-      {/* Row 6: Position & Skills Breakdowns Side-by-Side                      */}
+      {/* Row 6: Position & Skills Breakdowns Side-by-Side (1 col < xl, 2 cols xl+) */}
       {/* ===================================================================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 sm:gap-6 items-stretch">
         <MetricBreakdownCard
           testId="applicants-per-position-card"
           icon={<Briefcase size={18} className="text-[#D10043]" />}
@@ -2294,7 +2307,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
           badgeText={`${positionData.length} ${positionData.length === 1 ? 'role' : 'roles'}`}
           badgeClassName="bg-rose-50 text-[#D10043] border-rose-100"
           emptyText="No position application data yet."
-          searchPlaceholder="Filter positions..."
+          searchPlaceholder="Filter positions"
           itemNounSingular="role"
           itemNounPlural="roles"
           columnLeftLabel="Rank & Position"
@@ -2346,7 +2359,7 @@ const ApplicationTrends: React.FC<ApplicationTrendsProps> = ({
           badgeText={`${skillsData.length} ${skillsData.length === 1 ? 'skill' : 'skills'}`}
           badgeClassName="bg-blue-50 text-blue-700 border-blue-100"
           emptyText="No extracted skill records yet."
-          searchPlaceholder="Filter skills..."
+          searchPlaceholder="Filter skills"
           itemNounSingular="skill"
           itemNounPlural="skills"
           columnLeftLabel="Rank & Competency"

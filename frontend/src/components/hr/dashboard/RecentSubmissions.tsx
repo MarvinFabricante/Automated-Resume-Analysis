@@ -363,6 +363,248 @@ const SubmissionRow: React.FC<SubmissionRowProps> = ({
   );
 };
 
+const SubmissionCard: React.FC<SubmissionRowProps> = ({
+  candidate,
+  isActive,
+  onQuickView,
+  onSchedule,
+  onScreen,
+}) => {
+  const [skillsExpanded, setSkillsExpanded] = useState<boolean>(false);
+  const [imgError, setImgError] = useState<boolean>(false);
+
+  const name = candidate.candidate_name || candidate.name || 'Candidate';
+  const email = candidate.candidate_email || candidate.email || '';
+  const preferredJob = candidate.job_title || candidate.preferredJob || 'General Position';
+  const department = candidate.jobDepartment || candidate.job?.department;
+  const location = candidate.jobLocation || candidate.location;
+  const skills = candidate.skills;
+  const score = Math.max(
+    0,
+    Math.min(100, Math.round(candidate.match_score ?? candidate.matchScore ?? 0))
+  );
+  const status = candidate.status;
+  const profileImage = candidate.profileImage || candidate.profile_image_url;
+  const dateStr = candidate.date || candidate.created_at;
+  const statusInfo = getStatusBadgeMeta(status);
+
+  const skillsList = useMemo(() => {
+    const raw = Array.isArray(skills)
+      ? skills
+      : typeof skills === 'string'
+        ? skills.split(/[,;\n•]+/)
+        : [];
+    const seen = new Set<string>();
+    const cleaned: string[] = [];
+    for (const item of raw) {
+      const s = String(item || '').trim();
+      if (!s) continue;
+      const key = s.toLowerCase();
+      if (key === 'n/a' || key === 'none') continue;
+      if (!seen.has(key)) {
+        seen.add(key);
+        cleaned.push(s);
+      }
+    }
+    return cleaned;
+  }, [skills]);
+
+  const hasExtraSkills = skillsList.length > INITIAL_VISIBLE_SKILLS;
+  const visibleSkills = skillsExpanded ? skillsList : skillsList.slice(0, INITIAL_VISIBLE_SKILLS);
+  const hiddenSkillsCount = Math.max(0, skillsList.length - INITIAL_VISIBLE_SKILLS);
+
+  const scoreTextColor =
+    score >= 80 ? 'text-emerald-700' : score >= 60 ? 'text-amber-700' : 'text-slate-700';
+  const scoreTierColor =
+    score >= 80 ? 'text-emerald-600' : score >= 60 ? 'text-amber-600' : 'text-slate-500';
+  const scoreBarColor =
+    score >= 80 ? 'bg-emerald-500' : score >= 60 ? 'bg-amber-400' : 'bg-slate-400';
+  const scoreTierText = score >= 80 ? 'Strong' : score >= 60 ? 'Moderate' : 'Basic';
+  const canSchedule = !isWithdrawnStatus(status) && !isResolvedStatus(status);
+
+  return (
+    <article
+      onClick={() => onQuickView(candidate)}
+      className={`p-4 sm:p-5 transition-colors cursor-pointer space-y-3.5 ${
+        isActive
+          ? 'bg-rose-50/45 shadow-[inset_3px_0_0_#D10043]'
+          : 'bg-white hover:bg-slate-50/75'
+      }`}
+    >
+      {/* Top Row: Avatar + Identity + Stage Badge */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0 flex-1">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-50 to-slate-100 border border-rose-200/75 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+            {profileImage && !imgError ? (
+              <img
+                src={getAssetUrl(profileImage)}
+                alt={name}
+                onError={() => setImgError(true)}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span className="text-[13px] font-semibold text-[#D10043] tracking-tight">
+                {getInitials(name)}
+              </span>
+            )}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-slate-950 leading-snug break-words">
+              {name}
+            </p>
+            {email && (
+              <p className="text-xs text-slate-500 mt-0.5 leading-snug [overflow-wrap:anywhere]">
+                {email}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <span
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 ${statusInfo.badgeClass}`}
+        >
+          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusInfo.dotClass}`} />
+          <span>{statusInfo.label}</span>
+        </span>
+      </div>
+
+      {/* Position, Department, Time & Location */}
+      <div className="space-y-1">
+        <p className="text-[13.5px] font-semibold text-slate-900 leading-snug break-words">
+          {preferredJob}
+        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+          {department && department !== 'N/A' && (
+            <span className="inline-flex items-center gap-1 leading-snug break-words">
+              <Building2 size={12} className="text-slate-400 shrink-0" />
+              <span>{department}</span>
+            </span>
+          )}
+          <span
+            title={dateStr ? parseNotificationDate(dateStr).toLocaleString() : undefined}
+            className="inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+          >
+            <Clock size={12} className="text-slate-400 shrink-0" />
+            <span>{getRelativeTime(dateStr)}</span>
+          </span>
+          {location && location !== 'N/A' && (
+            <span className="inline-flex items-center gap-1 leading-snug break-words">
+              <MapPin size={12} className="text-slate-400 shrink-0" />
+              <span>{location}</span>
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Expandable Skills */}
+      {skillsList.length > 0 && (
+        <div
+          onClick={(e) => {
+            if (skillsExpanded) e.stopPropagation();
+          }}
+          className={
+            skillsExpanded
+              ? 'p-2.5 rounded-xl bg-slate-50/90 border border-slate-200/80 max-h-36 overflow-y-auto overscroll-contain'
+              : ''
+          }
+        >
+          <div className="flex flex-wrap items-center gap-1.5">
+            {visibleSkills.map((skill: string, i: number) => (
+              <span
+                key={`${skill}-${i}`}
+                className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-slate-50 border border-slate-200/85 text-xs font-medium text-slate-700 leading-5 break-words"
+              >
+                {skill}
+              </span>
+            ))}
+            {hasExtraSkills && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSkillsExpanded((prev) => !prev);
+                }}
+                aria-expanded={skillsExpanded}
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold leading-5 border transition-colors cursor-pointer whitespace-nowrap ${
+                  skillsExpanded
+                    ? 'bg-slate-800 text-white border-slate-800 hover:bg-slate-900'
+                    : 'bg-rose-50/90 hover:bg-rose-100 text-[#D10043] border-rose-200/90'
+                }`}
+              >
+                <span>{skillsExpanded ? 'Show less' : `+${hiddenSkillsCount} more`}</span>
+                {skillsExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Match Score Bar + Action Buttons */}
+      <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="w-full sm:w-44 space-y-1.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500">Match Score</span>
+            <div className="flex items-baseline gap-1.5">
+              <span className={`text-sm font-bold tabular-nums leading-none ${scoreTextColor}`}>
+                {score}%
+              </span>
+              <span className={`text-xs font-semibold leading-none ${scoreTierColor}`}>
+                {scoreTierText}
+              </span>
+            </div>
+          </div>
+          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden ring-1 ring-inset ring-slate-200/60">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${scoreBarColor}`}
+              style={{ width: `${score}%` }}
+            />
+          </div>
+        </div>
+
+        <div
+          className="flex flex-wrap items-center gap-2 sm:justify-end"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => onQuickView(candidate)}
+            className={`flex-1 sm:flex-initial h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-lg text-xs font-semibold border shadow-2xs transition-all cursor-pointer whitespace-nowrap ${
+              isActive
+                ? 'bg-[#D10043] text-white border-[#D10043]'
+                : 'bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-950 border-slate-200 hover:border-slate-300'
+            }`}
+          >
+            <Eye size={13} />
+            <span>Details</span>
+          </button>
+
+          {canSchedule && (
+            <button
+              type="button"
+              onClick={() => onSchedule(candidate)}
+              className="flex-1 sm:flex-initial h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-rose-50/90 hover:bg-rose-100 text-[#D10043] border border-rose-200/90 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Calendar size={13} />
+              <span>Schedule</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onScreen(candidate)}
+            className="h-9 w-9 inline-flex items-center justify-center bg-slate-50 hover:bg-slate-900 text-slate-600 hover:text-white border border-slate-200 hover:border-slate-900 rounded-lg transition-colors cursor-pointer shrink-0"
+            title="Open in Screening Portal"
+            aria-label={`Open ${name} in Screening Portal`}
+          >
+            <ChevronRight size={15} />
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+};
+
 interface RecentSubmissionsProps {
   candidates?: RecentCandidate[];
 }
@@ -492,16 +734,16 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-8 right-8 bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-lg flex items-center gap-3 text-xs font-semibold z-[80] border border-slate-800"
+          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-8 sm:right-8 max-w-md bg-slate-900 text-white px-4 sm:px-5 py-3.5 rounded-xl shadow-lg flex items-center gap-3 text-xs font-semibold z-[80] border border-slate-800"
         >
           <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
-          <span>{toastMessage}</span>
+          <span className="break-words">{toastMessage}</span>
         </div>
       )}
 
       {/* Executive Section Header */}
-      <div className="px-5 sm:px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5 min-w-0">
+      <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
+        <div className="flex items-start gap-3 sm:gap-3.5 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100/90 flex items-center justify-center shrink-0 mt-0.5">
             <Users size={18} />
           </div>
@@ -515,7 +757,7 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
               </span>
             </div>
             <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">
-              Select any applicant row to inspect their profile or schedule an interview in the side panel.
+              Select any applicant to inspect their profile or schedule an interview in the side panel.
             </p>
           </div>
         </div>
@@ -523,7 +765,7 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
         <button
           type="button"
           onClick={() => navigate('/hr/screeningportal')}
-          className="group inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-[#D10043] border border-slate-200 hover:border-rose-200 text-[13px] font-semibold shadow-2xs transition-all cursor-pointer shrink-0 self-start sm:self-auto whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30"
+          className="w-full sm:w-auto group inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-[#D10043] border border-slate-200 hover:border-rose-200 text-[13px] font-semibold shadow-2xs transition-all cursor-pointer shrink-0 sm:self-auto whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D10043]/30"
         >
           <span>Open Screening Portal</span>
           <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -531,13 +773,13 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
       </div>
 
       {/* 2-Tier Clean Filter & Search Toolbar */}
-      <div className="px-5 sm:px-6 py-[18px] bg-slate-50/50 border-b border-slate-200/70 space-y-4">
+      <div className="px-4 sm:px-6 py-4 sm:py-[18px] bg-slate-50/50 border-b border-slate-200/70 space-y-3.5 sm:space-y-4">
         {/* Tier 1: Pipeline Segmented Tabs + Reset */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3">
           <div
             role="tablist"
             aria-label="Filter recent submissions by stage"
-            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/75 rounded-xl"
+            className="flex items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/75 rounded-xl overflow-x-auto max-w-full md:inline-flex md:flex-wrap md:overflow-visible"
           >
             {[
               { id: 'ALL', label: 'All Submissions', count: candidates.length },
@@ -728,61 +970,86 @@ const RecentSubmissions: React.FC<RecentSubmissionsProps> = ({ candidates = [] }
           )}
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[1140px] table-fixed">
-            <colgroup>
-              <col />
-              <col />
-              <col className="w-[144px]" />
-              <col className="w-[176px]" />
-              <col className="w-[264px]" />
-            </colgroup>
-            <thead>
-              <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-                <th scope="col" className="py-3.5 pl-5 sm:pl-6 pr-4">
-                  Applicant
-                </th>
-                <th scope="col" className="py-3.5 px-4">
-                  Position &amp; Skills
-                </th>
-                <th scope="col" className="py-3.5 px-4">
-                  Match Score
-                </th>
-                <th scope="col" className="py-3.5 px-4">
-                  Stage
-                </th>
-                <th scope="col" className="py-3.5 pl-4 pr-5 sm:pr-6 text-right">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100/90">
-              {displayedList.map((can) => (
-                <SubmissionRow
-                  key={can.id}
-                  candidate={can}
-                  isActive={activeCandidateId !== null && String(activeCandidateId) === String(can.id)}
-                  onQuickView={(candidate) => {
-                    setScheduleCandidate(null);
-                    setDrawerCandidate(candidate);
-                  }}
-                  onSchedule={(candidate) => {
-                    setDrawerCandidate(null);
-                    setScheduleCandidate(candidate);
-                  }}
-                  onScreen={(candidate) =>
-                    navigate(`/hr/screeningportal?candidateId=${candidate.id}`)
-                  }
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          {/* Mobile & Tablet Native Card List (< 1280px — zero horizontal scroll) */}
+          <div className="xl:hidden divide-y divide-slate-100/90">
+            {displayedList.map((can) => (
+              <SubmissionCard
+                key={can.id}
+                candidate={can}
+                isActive={activeCandidateId !== null && String(activeCandidateId) === String(can.id)}
+                onQuickView={(candidate) => {
+                  setScheduleCandidate(null);
+                  setDrawerCandidate(candidate);
+                }}
+                onSchedule={(candidate) => {
+                  setDrawerCandidate(null);
+                  setScheduleCandidate(candidate);
+                }}
+                onScreen={(candidate) =>
+                  navigate(`/hr/screeningportal?candidateId=${candidate.id}`)
+                }
+              />
+            ))}
+          </div>
+
+          {/* Desktop Executive Table (>= 1280px — preserved verbatim) */}
+          <div className="hidden xl:block overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[1060px] table-fixed">
+              <colgroup>
+                <col />
+                <col />
+                <col className="w-[144px]" />
+                <col className="w-[176px]" />
+                <col className="w-[264px]" />
+              </colgroup>
+              <thead>
+                <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                  <th scope="col" className="py-3.5 pl-5 sm:pl-6 pr-4">
+                    Applicant
+                  </th>
+                  <th scope="col" className="py-3.5 px-4">
+                    Position &amp; Skills
+                  </th>
+                  <th scope="col" className="py-3.5 px-4">
+                    Match Score
+                  </th>
+                  <th scope="col" className="py-3.5 px-4">
+                    Stage
+                  </th>
+                  <th scope="col" className="py-3.5 pl-4 pr-5 sm:pr-6 text-right">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100/90">
+                {displayedList.map((can) => (
+                  <SubmissionRow
+                    key={can.id}
+                    candidate={can}
+                    isActive={activeCandidateId !== null && String(activeCandidateId) === String(can.id)}
+                    onQuickView={(candidate) => {
+                      setScheduleCandidate(null);
+                      setDrawerCandidate(candidate);
+                    }}
+                    onSchedule={(candidate) => {
+                      setDrawerCandidate(null);
+                      setScheduleCandidate(candidate);
+                    }}
+                    onScreen={(candidate) =>
+                      navigate(`/hr/screeningportal?candidateId=${candidate.id}`)
+                    }
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {/* Footer Pagination Bar */}
       {filteredCandidates.length > 0 && (
-        <div className="px-5 sm:px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-[13px] text-slate-500 font-medium">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-[13px] text-slate-500 font-medium">
           <span>
             Showing{' '}
             <strong className="font-semibold text-slate-900 tabular-nums">
