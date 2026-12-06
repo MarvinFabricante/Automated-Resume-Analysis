@@ -128,6 +128,7 @@ def test_get_hr_google_auth_url():
     mock_flow.authorization_url.return_value = ("https://accounts.google.com/auth_hr", "state_hr")
     mock_flow.code_verifier = "hr_verifier"
 
+    # Default HR login does NOT force consent checkboxes
     with patch.object(ga, "_create_flow", return_value=mock_flow):
         with patch.object(ga, "_save_pending_flow") as mock_save:
             auth_url, state = ga.get_hr_google_auth_url()
@@ -136,10 +137,52 @@ def test_get_hr_google_auth_url():
             mock_flow.authorization_url.assert_called_once_with(
                 access_type="offline",
                 include_granted_scopes="true",
-                prompt="consent",
+                prompt="select_account",
             )
             mock_save.assert_called_once()
             assert mock_save.call_args[0][1]["role"] == "hr"
+
+    # With login_hint and force_consent=False: omits prompt completely for direct silent sign-in
+    mock_flow.authorization_url.reset_mock()
+    with patch.object(ga, "_create_flow", return_value=mock_flow):
+        with patch.object(ga, "_save_pending_flow"):
+            ga.get_hr_google_auth_url(login_hint="hr@gmail.com", force_consent=False)
+            mock_flow.authorization_url.assert_called_once_with(
+                access_type="offline",
+                include_granted_scopes="true",
+                login_hint="hr@gmail.com",
+            )
+
+    # Explicit force_consent=True (manual reconnect) sends prompt="consent"
+    mock_flow.authorization_url.reset_mock()
+    with patch.object(ga, "_create_flow", return_value=mock_flow):
+        with patch.object(ga, "_save_pending_flow"):
+            ga.get_hr_google_auth_url(force_consent=True)
+            mock_flow.authorization_url.assert_called_once_with(
+                access_type="offline",
+                include_granted_scopes="true",
+                prompt="consent",
+            )
+
+
+def test_merge_refreshed_credentials_preserves_calendar_and_forms_scopes():
+    original = {
+        "token": "old_tok",
+        "refresh_token": "keep_rt",
+        "account": "hr@gmail.com",
+        "scopes": list(ga.HR_GOOGLE_SCOPES),
+    }
+    refreshed = json.dumps({
+        "token": "new_tok",
+        "scopes": list(ga.CALENDAR_SCOPES),
+    })
+    merged = json.loads(ga._merge_refreshed_credentials_json(refreshed, original))
+    assert merged["token"] == "new_tok"
+    assert merged["refresh_token"] == "keep_rt"
+    assert merged["account"] == "hr@gmail.com"
+    assert "https://www.googleapis.com/auth/calendar" in merged["scopes"]
+    assert "https://www.googleapis.com/auth/forms.body.readonly" in merged["scopes"]
+    assert "https://www.googleapis.com/auth/forms.responses.readonly" in merged["scopes"]
 
 
 def test_get_admin_google_auth_url():

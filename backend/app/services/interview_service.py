@@ -755,7 +755,7 @@ def _get_valid_credentials(user) -> Optional[str]:
         from datetime import timezone
         from google.oauth2.credentials import Credentials
         from google.auth.transport.requests import Request
-        from app.utils.google_auth import CALENDAR_SCOPES
+        from app.utils.google_auth import CALENDAR_SCOPES, _normalize_scope_list
 
         creds_data = json.loads(user.google_credentials) if isinstance(user.google_credentials, str) else user.google_credentials
         if not isinstance(creds_data, dict):
@@ -766,9 +766,11 @@ def _get_valid_credentials(user) -> Optional[str]:
             creds_data["refresh_token"] = user.google_refresh_token
 
         account_email = creds_data.get("account") or getattr(user, "email", None)
+        stored_scopes = _normalize_scope_list(creds_data.get("scopes"))
+        effective_scopes = stored_scopes or CALENDAR_SCOPES
 
         try:
-            creds = Credentials.from_authorized_user_info(creds_data, CALENDAR_SCOPES)
+            creds = Credentials.from_authorized_user_info(creds_data, effective_scopes)
         except Exception:
             token = creds_data.get("token") or creds_data.get("access_token")
             if token:
@@ -778,14 +780,14 @@ def _get_valid_credentials(user) -> Optional[str]:
                     token_uri=creds_data.get("token_uri") or "https://oauth2.googleapis.com/token",
                     client_id=creds_data.get("client_id") or os.getenv("GOOGLE_CLIENT_ID"),
                     client_secret=creds_data.get("client_secret") or os.getenv("GOOGLE_CLIENT_SECRET"),
-                    scopes=CALENDAR_SCOPES
+                    scopes=effective_scopes
                 )
             else:
                 return None
         if not creds:
             return None
 
-        # Auto-refresh expired access token if refresh_token is present
+        # Auto-refresh expired access token if refresh_token is present, preserving ALL granted scopes
         if creds.expired and creds.refresh_token:
             try:
                 creds.refresh(Request())
@@ -794,6 +796,10 @@ def _get_valid_credentials(user) -> Optional[str]:
                     refreshed_dict["refresh_token"] = creds.refresh_token
                 if account_email:
                     refreshed_dict["account"] = account_email
+                refreshed_scopes = _normalize_scope_list(refreshed_dict.get("scopes"))
+                merged_scopes = list(dict.fromkeys([*stored_scopes, *refreshed_scopes]))
+                if merged_scopes:
+                    refreshed_dict["scopes"] = merged_scopes
                 user.google_credentials = json.dumps(refreshed_dict)
                 user.google_access_token = creds.token
                 if creds.refresh_token:

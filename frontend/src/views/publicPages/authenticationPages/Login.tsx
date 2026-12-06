@@ -300,9 +300,6 @@ const Login: React.FC = () => {
         fullname,
         user_id,
         profile_image_url,
-        has_calendar_sync,
-        has_forms_sync,
-        google_connect_required,
       } = response.data;
 
       // Invalidate old query cache so new user gets fresh state
@@ -332,31 +329,6 @@ const Login: React.FC = () => {
       broadcastAuthLogin(user_id, normalizedEmail, verifiedRole);
 
       setVerifiedUserRole(verifiedRole);
-
-      // Automatically connect both Google Calendar and Google Forms APIs on HR login
-      // whenever either scope is not yet linked or has expired.
-      if (
-        (verifiedRole || '').toUpperCase() === 'HR' &&
-        (google_connect_required || !has_calendar_sync || !has_forms_sync)
-      ) {
-        navigatingAway = true;
-        setAuthTransition({
-          stage: 'workspace_link',
-          role: verifiedRole,
-          userName: fullname || null,
-          userEmail: normalizedEmail,
-        });
-        const clientOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-        const hintParam = normalizedEmail.includes('@')
-          ? `&login_hint=${encodeURIComponent(normalizedEmail)}`
-          : '';
-        window.location.href =
-          `${API_BASE_URL}/auth/google/login?flow=link_account&role=hr` +
-          `&user_id=${encodeURIComponent(String(user_id))}` +
-          `&return_to=${encodeURIComponent('/hr/dashboard')}` +
-          `&origin=${encodeURIComponent(clientOrigin)}${hintParam}`;
-        return;
-      }
 
       navigatingAway = true;
       setAuthTransition({

@@ -331,6 +331,17 @@ async def login_user(db: AsyncSession, email: str, password: str):
             details=f"User {user.email} signed in"
         )
 
+    if (user.role or "").upper() == "HR" and not _is_fallback and getattr(user, "google_credentials", None):
+        try:
+            from app.services.interview_service import _get_valid_credentials
+            old_creds = user.google_credentials
+            _get_valid_credentials(user)
+            if user.google_credentials != old_creds:
+                await db.commit()
+                await AuthRepository.invalidate_user_cache(user)
+        except Exception:
+            pass
+
     has_cal, has_forms = _compute_google_sync_flags(user)
     return {
         "token": token,
@@ -340,9 +351,7 @@ async def login_user(db: AsyncSession, email: str, password: str):
         "profile_image_url": user.profile_image_url,
         "has_calendar_sync": has_cal,
         "has_forms_sync": has_forms,
-        "google_connect_required": (
-            (user.role or "").upper() == "HR" and not (has_cal and has_forms)
-        ),
+        "google_connect_required": False,
     }
 
 
@@ -494,7 +503,8 @@ async def login_with_google(
     if granted_scopes is None:
         granted_scopes = []
     
-    has_calendar_scope = any("calendar" in s for s in granted_scopes)
+    has_calendar_scope = any("calendar" in str(s) for s in granted_scopes)
+    has_hr_service_scope = has_calendar_scope or any("forms" in str(s) for s in granted_scopes)
     
     row = await AuthRepository.get_raw_user_by_email(db, email)
     if not row:
@@ -568,12 +578,29 @@ async def login_with_google(
         
         user.google_linked = True
 
-        # Store google_credentials ONLY for HR/ADMIN when calendar scopes were actually granted
+        # Store google_credentials ONLY for HR/ADMIN when Calendar or Forms scopes were granted
         if role in ["HR", "ADMIN"]:
-            if has_calendar_scope and google_credentials:
+            if has_hr_service_scope and google_credentials:
                 import json as _json
+                from app.utils.google_auth import _normalize_scope_list
                 merged_creds = google_credentials
-                effective_refresh = google_refresh_token or user.google_refresh_token
+                existing_dict = {}
+                if user.google_credentials:
+                    try:
+                        parsed_existing = _json.loads(user.google_credentials)
+                        if isinstance(parsed_existing, dict):
+                            existing_dict = parsed_existing
+                    except Exception:
+                        existing_dict = {}
+                same_google_account = (
+                    not existing_dict.get("account")
+                    or existing_dict.get("account", "").strip().lower() == email
+                )
+                effective_refresh = (
+                    google_refresh_token
+                    or user.google_refresh_token
+                    or (existing_dict.get("refresh_token") if same_google_account else None)
+                )
                 try:
                     creds_dict = _json.loads(google_credentials)
                     if isinstance(creds_dict, dict):
@@ -581,6 +608,11 @@ async def login_with_google(
                             creds_dict["refresh_token"] = effective_refresh
                         if email and not creds_dict.get("account"):
                             creds_dict["account"] = email
+                        new_scopes = _normalize_scope_list(creds_dict.get("scopes") or granted_scopes)
+                        prior_scopes = _normalize_scope_list(existing_dict.get("scopes")) if same_google_account else []
+                        combined_scopes = list(dict.fromkeys([*prior_scopes, *new_scopes]))
+                        if combined_scopes:
+                            creds_dict["scopes"] = combined_scopes
                         merged_creds = _json.dumps(creds_dict)
                 except Exception:
                     pass
