@@ -88,6 +88,7 @@ export interface ApplicationFormWizardProps {
   requireResumeUpload?: boolean;
   initialPendingExtractedData?: ExtractedResumeData | null;
   onConsumePendingExtractedData?: () => void;
+  onPendingExtractedChange?: (data: ExtractedResumeData | null) => void;
   onDiscardGuestExtractedData?: () => Promise<void> | void;
   finalButtonLabel: string;
   submittingFinal?: boolean;
@@ -171,6 +172,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
   requireResumeUpload = false,
   initialPendingExtractedData = null,
   onConsumePendingExtractedData,
+  onPendingExtractedChange,
   onDiscardGuestExtractedData,
   finalButtonLabel,
   submittingFinal = false,
@@ -529,6 +531,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     onProfileChange?.(updated);
     setAutofillModalOpen(false);
     setPendingExtracted(null);
+    onPendingExtractedChange?.(null);
     consumedInitialExtractedRef.current = true;
     onConsumePendingExtractedData?.();
     await persistProfileNow(updated, step);
@@ -560,6 +563,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
   const handleDeclineAutofill = async () => {
     setAutofillModalOpen(false);
     setPendingExtracted(null);
+    onPendingExtractedChange?.(null);
     consumedInitialExtractedRef.current = true;
     onConsumePendingExtractedData?.();
     if (isGuest) {
@@ -601,6 +605,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
     setUploadingResume(true);
     setAutofillFeedback(null);
     setPendingExtracted(null);
+    onPendingExtractedChange?.(null);
     setAutofillModalOpen(false);
     try {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -634,6 +639,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
         });
         if (data?.autofill_ok && data?.extracted_data && analysis.totalFound > 0) {
           setPendingExtracted(data.extracted_data);
+          onPendingExtractedChange?.(data.extracted_data);
           setAutofillModalOpen(true);
           setAutofillFeedback({
             type: 'info',
@@ -683,6 +689,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
       });
       if (data.autofill_ok && data.extracted_data && analysis.totalFound > 0) {
         setPendingExtracted(data.extracted_data);
+        onPendingExtractedChange?.(data.extracted_data);
         setAutofillModalOpen(true);
         setAutofillFeedback({
           type: 'info',
@@ -1168,7 +1175,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                           Upload your resume/CV <span className="text-red-600">*</span>
                         </>
                       ) : (
-                        'Auto-fill from your resume, or enter details manually'
+                        'Upload your resume/CV'
                       )}
                     </h3>
                   </div>
@@ -1178,8 +1185,8 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                         ? `Required for this position. Upload your resume/CV to continue (PDF or DOCX, multi-page CVs supported up to 10 MB max${typeof guestAiRemaining === 'number' ? `, ${guestAiRemaining} analyses remaining` : ''}).`
                         : 'Required for this position. Upload your own resume/CV containing your registered account name and email address (PDF or DOCX, multi-page CVs supported up to 10 MB max).'
                       : isGuest
-                        ? `Upload your resume/CV to help fill in this form (PDF or DOCX, multi-page CVs supported up to 10 MB max${typeof guestAiRemaining === 'number' ? `, ${guestAiRemaining} analyses remaining` : ''}).`
-                        : 'Upload your resume/CV to help fill in this form (PDF or DOCX, multi-page CVs supported up to 10 MB max with your registered account name and email).'}
+                        ? `Upload your resume to help fill in this form (PDF or DOCX, multi-page CVs supported up to 10 MB max${typeof guestAiRemaining === 'number' ? `, ${guestAiRemaining} analyses remaining` : ''}).`
+                        : 'Upload your resume to help fill in this form (PDF or DOCX, multi-page CVs supported up to 10 MB max with your registered account name and email).'}
                   </p>
                 </div>
 

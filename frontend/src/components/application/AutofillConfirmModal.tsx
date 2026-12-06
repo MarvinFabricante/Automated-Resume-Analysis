@@ -40,21 +40,32 @@ export const AutofillConfirmModal: React.FC<AutofillConfirmModalProps> = ({
   const [selectedKeys, setSelectedKeys] = useState<AutofillSectionKey[]>([]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
+  const lastExtractedRef = useRef<ExtractedResumeData | null>(null);
 
   useEffect(() => {
-    if (open) {
+    if (open && (!wasOpenRef.current || lastExtractedRef.current !== extractedData)) {
+      const openingFresh = !wasOpenRef.current;
+      wasOpenRef.current = true;
+      lastExtractedRef.current = extractedData;
       setShowPicker(false);
       setSelectedKeys(analysis.sections.map((s) => s.key));
-      previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
-      requestAnimationFrame(() => {
-        const firstFocusable = dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-        (firstFocusable || dialogRef.current)?.focus();
-      });
-    } else if (previouslyFocusedRef.current) {
-      previouslyFocusedRef.current.focus?.();
-      previouslyFocusedRef.current = null;
+      if (openingFresh) {
+        previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
+        requestAnimationFrame(() => {
+          const firstFocusable = dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+          (firstFocusable || dialogRef.current)?.focus();
+        });
+      }
+    } else if (!open && wasOpenRef.current) {
+      wasOpenRef.current = false;
+      lastExtractedRef.current = null;
+      if (previouslyFocusedRef.current) {
+        previouslyFocusedRef.current.focus?.();
+        previouslyFocusedRef.current = null;
+      }
     }
-  }, [open, analysis.sections]);
+  }, [open, extractedData, analysis.sections]);
 
   useEffect(() => {
     if (!open) return;

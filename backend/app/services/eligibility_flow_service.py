@@ -1024,6 +1024,7 @@ def has_valid_attached_resume(
     application_in: Any = None,
     form_snapshot: Optional[Dict[str, Any]] = None,
     resume_file_meta: Optional[Dict[str, Any]] = None,
+    allow_temp_path: bool = False,
 ) -> bool:
     if extract_resume_url_from_submission(
         application_in=application_in,
@@ -1031,18 +1032,16 @@ def has_valid_attached_resume(
         resume_file_meta=resume_file_meta,
     ):
         return True
+    allowed_keys = ("url", "storage_path", "temp_path") if allow_temp_path else ("url", "storage_path")
     if isinstance(resume_file_meta, dict):
-        if any(
-            str(resume_file_meta.get(k) or "").strip()
-            for k in ("url", "storage_path", "temp_path", "filename")
-        ):
+        if any(str(resume_file_meta.get(k) or "").strip() for k in allowed_keys):
             return True
     if isinstance(form_snapshot, dict):
         for doc in (form_snapshot.get("documents") or []):
             if not isinstance(doc, dict):
                 continue
             if str(doc.get("type") or "").strip().lower() == "resume":
-                if any(str(doc.get(k) or "").strip() for k in ("url", "storage_path", "temp_path", "filename")):
+                if any(str(doc.get(k) or "").strip() for k in allowed_keys):
                     return True
     return False
 

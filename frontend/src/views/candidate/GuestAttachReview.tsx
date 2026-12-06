@@ -125,7 +125,7 @@ const GuestAttachReview: React.FC = () => {
     const analysis = analyzeExtractedResume(draftToProfile(draft), draft.extracted_data, {
       allowContactEmail: false,
     });
-    if (analysis.totalWillFill > 0) {
+    if (analysis.totalFound > 0) {
       setAutofillModalOpen(true);
     }
   }, [draft, comparisonConfirmed, dismissedDraftAutofill, draftToProfile]);
@@ -767,7 +767,7 @@ const GuestAttachReview: React.FC = () => {
                       <button
                         type="button"
                         disabled={sending}
-                        onClick={() => navigate(`/candidate/apply/${draft.job_id}`)}
+                        onClick={() => navigate(`/candidate/apply/${draft.job_id}?from=draft`)}
                         className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                       >
                         Edit in full form

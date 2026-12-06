@@ -269,6 +269,37 @@ async def test_server_rejects_submit_without_resume_when_required_and_stores_for
     assert r_sub_reject.status_code == 400
     assert "resume" in r_sub_reject.json()["detail"].lower()
 
+    # Spoofed filename-only resume metadata without a real stored url/storage_path must also be rejected (400)
+    form_spoofed_doc = _sample_form(
+        "Juan Dela Cruz",
+        "juan.req@example.com",
+        documents=[{"type": "resume", "filename": "forged_without_upload.pdf"}],
+    )
+    r_elig_spoof = await client.post(
+        f"/application-flow/jobs/{req_job.job_id}/eligibility-check",
+        json={"form_snapshot": form_spoofed_doc, "followup_answers": [], "followup_questions": []},
+        headers=cand_headers,
+    )
+    assert r_elig_spoof.status_code == 200
+    elig_spoof = r_elig_spoof.json()
+    r_sub_spoof = await client.post(
+        "/applications/",
+        json={
+            "job_id": req_job.job_id,
+            "user_id": cand.id,
+            "candidate_name": "Juan Dela Cruz",
+            "candidate_email": "juan.req@example.com",
+            "form_snapshot": form_spoofed_doc,
+            "followup_answers": [],
+            "followup_questions": [],
+            "eligibility_evaluation_id": elig_spoof["evaluation_id"],
+            "eligibility_inputs_hash": elig_spoof["inputs_hash"],
+        },
+        headers=cand_headers,
+    )
+    assert r_sub_spoof.status_code == 400
+    assert "resume" in r_sub_spoof.json()["detail"].lower()
+
     # Meanwhile, submitting to JOB-NO-CV without resume succeeds
     r_elig_opt = await client.post(
         f"/application-flow/jobs/{opt_job.job_id}/eligibility-check",
@@ -366,6 +397,21 @@ async def test_guest_send_rejects_missing_resume_on_required_job_and_accepts_wit
     r_send_fail = await client.post(f"/guest/drafts/{draft_id}/send", headers=cand_headers)
     assert r_send_fail.status_code == 400
     assert r_send_fail.json()["detail"]["code"] == "RESUME_REQUIRED"
+
+    # Spoofed filename-only resume document without url/storage_path must also fail with 400 RESUME_REQUIRED
+    snap_spoofed = _sample_form(
+        "Juan Dela Cruz",
+        "guest.req@example.com",
+        documents=[{"type": "resume", "filename": "spoofed_only.pdf"}],
+    )
+    await client.put(
+        f"/guest/drafts/{draft_id}",
+        json={"form_snapshot": snap_spoofed},
+        headers=cand_headers,
+    )
+    r_send_spoof = await client.post(f"/guest/drafts/{draft_id}/send", headers=cand_headers)
+    assert r_send_spoof.status_code == 400
+    assert r_send_spoof.json()["detail"]["code"] == "RESUME_REQUIRED"
 
     # Now upload/attach a resume onto the draft -> send succeeds
     snap_with_doc = _sample_form(
@@ -525,3 +571,47 @@ async def test_extract_only_autofill_does_not_mutate_profile_and_reupload_and_di
     assert r_discard.status_code == 200
     assert r_discard.json()["session"]["extracted_data"] is None
     assert r_discard.json()["session"]["resume_file_meta"]["filename"] == "maria_guest.pdf"
+
+    # Empty extraction (nothing usable found) returns friendly manual fallback and leaves profile untouched
+    empty_extraction_json = {
+        "is_resume": True,
+        "document_type": "resume",
+        "personal": {},
+        "education_entries": [],
+        "work_experience_entries": [],
+        "skills": [],
+        "certifications_trainings": [],
+        "languages": [],
+        "availability": {},
+        "uncertain_fields": [],
+    }
+    empty_norm_json = {
+        "canonical_skills": [],
+        "skill_synonyms_map": {},
+        "highest_education_level": 0,
+        "highest_education_label": "",
+        "normalized_education": [],
+        "canonical_certifications": [],
+        "education_needs_manual_review": False,
+    }
+    fake_empty_client = MagicMock()
+    fake_empty_client.generate_content.side_effect = [
+        _mock_gemini_response(empty_extraction_json),
+        _mock_gemini_response(empty_norm_json),
+    ]
+    with patch.object(gemini_service, "is_gemini_enabled", return_value=True), \
+         patch.object(gemini_service, "get_gemini_client", return_value=fake_empty_client):
+        r_empty = await client.post(
+            "/applicant-profile/autofill-from-resume",
+            data={"extract_only": "true"},
+            files={"file": ("maria_blank_extract.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
+            headers=cand_headers,
+        )
+    assert r_empty.status_code == 200
+    empty_body = r_empty.json()
+    assert empty_body["autofill_ok"] is False
+    assert empty_body["manual_fallback"] is True
+    assert empty_body["error_category"] == "nothing_extracted"
+    assert empty_body["extracted_data"] is None
+    assert empty_body["resume_document"]["filename"] == "maria_blank_extract.pdf"
+    assert [s["name"] for s in empty_body["profile"]["skills"]] == ["Six Sigma"]
