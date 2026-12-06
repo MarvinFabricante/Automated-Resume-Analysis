@@ -26,6 +26,7 @@ interface JobListProps {
   viewMode?: JobViewMode;
   onEdit: (job: Job) => void;
   onView: (job: Job) => void;
+  onViewApplicants?: (job: Job) => void;
   onCloseJob?: (jobId: string | number | undefined, title: string) => void;
   onReopenJob?: (jobId: string | number | undefined, title: string) => void;
   onPublishJob?: (jobId: string | number | undefined, title: string) => void;
@@ -40,6 +41,7 @@ const JobList: React.FC<JobListProps> = ({
   viewMode = 'cards',
   onEdit,
   onView,
+  onViewApplicants,
   onCloseJob,
   onReopenJob,
   onPublishJob,
@@ -83,6 +85,7 @@ const JobList: React.FC<JobListProps> = ({
               job={job}
               onEdit={onEdit}
               onView={onView}
+              onViewApplicants={onViewApplicants}
               onCloseJob={onCloseJob}
               onReopenJob={onReopenJob}
               onPublishJob={onPublishJob}
@@ -160,13 +163,19 @@ const JobList: React.FC<JobListProps> = ({
                     </td>
 
                     <td className="py-4 px-4 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100/80 text-slate-700 border border-slate-200/70 tabular-nums">
-                        <Users size={12} className="text-slate-500" />
+                      <button
+                        type="button"
+                        onClick={() => onViewApplicants?.(job)}
+                        title={`View applicants for ${jobTitle}`}
+                        aria-label={`View ${applicantCount} applicants for ${jobTitle}`}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100/80 hover:bg-rose-50 text-slate-700 hover:text-[#D10043] border border-slate-200/70 hover:border-rose-200 transition-colors tabular-nums cursor-pointer"
+                      >
+                        <Users size={12} className="shrink-0" />
                         <span>
                           {applicantCount}
                           {job.max_applications ? ` / ${job.max_applications}` : ''}
                         </span>
-                      </span>
+                      </button>
                     </td>
 
                     <td
@@ -301,6 +310,7 @@ const JobList: React.FC<JobListProps> = ({
           job={job}
           onEdit={onEdit}
           onView={onView}
+          onViewApplicants={onViewApplicants}
           onCloseJob={onCloseJob}
           onReopenJob={onReopenJob}
           onPublishJob={onPublishJob}

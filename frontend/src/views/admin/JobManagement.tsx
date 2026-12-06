@@ -24,6 +24,7 @@ import {
 import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
 import ViewJobDetailsModal from '../../components/modals/hr/ViewJobDetailsModal';
+import JobApplicantsDrawer from '../../components/modals/hr/JobApplicantsDrawer';
 import { formatPrioritySummary } from '../../components/modals/hr/JobScoringWeightsEditor';
 import { useGetJobsQuery } from '../../redux/api/apiSlice';
 import { Job } from '../../types';
@@ -43,6 +44,7 @@ const AdminJobOversight: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [applicantsJob, setApplicantsJob] = useState<Job | null>(null);
 
   const { data: jobs = [], isLoading } = useGetJobsQuery({
     include_inactive: true,
@@ -334,13 +336,18 @@ const AdminJobOversight: React.FC = () => {
                             <span className="block text-[11px] font-medium text-slate-500">
                               Applicants / Limit
                             </span>
-                            <span className="mt-0.5 inline-flex items-center gap-1.5 font-semibold text-slate-800 tabular-nums">
-                              <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                              <span>
+                            <button
+                              type="button"
+                              onClick={() => setApplicantsJob(job)}
+                              title={`View applicants for ${job.job_title || job.title}`}
+                              className="mt-0.5 inline-flex items-center gap-1.5 px-2 py-0.5 -ml-2 rounded-lg font-semibold text-slate-800 hover:text-[#D10043] hover:bg-rose-50 transition-colors tabular-nums cursor-pointer"
+                            >
+                              <Users className="w-3.5 h-3.5 text-[#D10043] shrink-0" />
+                              <span className="underline decoration-rose-200 underline-offset-2">
                                 {Number(job.applicant_count ?? 0)}
                                 {job.max_applications ? ` / ${job.max_applications}` : ''}
                               </span>
-                            </span>
+                            </button>
                           </div>
 
                           <div className="min-w-0">
@@ -442,13 +449,18 @@ const AdminJobOversight: React.FC = () => {
                               <div className="text-slate-500 mt-0.5">{job.location}</div>
                             </td>
                             <td className="py-3.5 px-4 text-xs font-semibold text-slate-800 tabular-nums whitespace-nowrap">
-                              <span className="inline-flex items-center gap-1.5">
-                                <Users className="w-3.5 h-3.5 text-slate-400" />
+                              <button
+                                type="button"
+                                onClick={() => setApplicantsJob(job)}
+                                title={`View applicants for ${job.job_title || job.title}`}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100/80 hover:bg-rose-50 text-slate-700 hover:text-[#D10043] border border-slate-200/70 hover:border-rose-200 transition-colors cursor-pointer"
+                              >
+                                <Users className="w-3.5 h-3.5 shrink-0" />
                                 <span>
                                   {Number(job.applicant_count ?? 0)}
                                   {job.max_applications ? ` / ${job.max_applications}` : ''}
                                 </span>
-                              </span>
+                              </button>
                             </td>
                             <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">
                               {job.closing_at
@@ -519,6 +531,13 @@ const AdminJobOversight: React.FC = () => {
         isOpen={Boolean(selectedJob)}
         job={selectedJob}
         onClose={() => setSelectedJob(null)}
+      />
+
+      <JobApplicantsDrawer
+        isOpen={Boolean(applicantsJob)}
+        job={applicantsJob}
+        onClose={() => setApplicantsJob(null)}
+        readOnly={true}
       />
     </div>
   );

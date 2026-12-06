@@ -294,6 +294,16 @@ export const apiSlice = createApi({
       transformResponse: (response: any[]) => (response || []).map(normalizeApplicationItem),
     }),
 
+    getApplicationsByJob: builder.query<any[], number | string>({
+      query: (jobId) => `/applications/job/${jobId}`,
+      providesTags: (_result, _error, jobId) => [
+        { type: 'Applications' as const, id: `job-${jobId}` },
+        'Applications',
+      ],
+      keepUnusedDataFor: 60,
+      transformResponse: (response: any[]) => (response || []).map(normalizeApplicationItem),
+    }),
+
     getShortlistEligibleApplications: builder.query<any[], { jobId?: number | string } | void>({
       query: (params) => {
         const jobId = params && typeof params === 'object' ? params.jobId : undefined;
@@ -1390,6 +1400,7 @@ export const {
   useLazyGetJobClosePreviewQuery,
   useChangeJobStatusMutation,
   useGetApplicationsQuery,
+  useGetApplicationsByJobQuery,
   useGetShortlistEligibleApplicationsQuery,
   useGetApplicationsSummaryQuery,
   useGetApplicationByIdQuery,

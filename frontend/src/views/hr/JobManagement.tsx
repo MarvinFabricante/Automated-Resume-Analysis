@@ -31,6 +31,7 @@ import JobList from '../../components/hr/jobManagement/JobList';
 import CreateJobModal from '../../components/modals/hr/CreateJobModal';
 import EditJobModal from '../../components/modals/hr/EditJobModal';
 import ViewJobDetailsModal from '../../components/modals/hr/ViewJobDetailsModal';
+import JobApplicantsDrawer from '../../components/modals/hr/JobApplicantsDrawer';
 import { areWeightsEqual } from '../../components/modals/hr/JobScoringWeightsEditor';
 
 import {
@@ -57,7 +58,7 @@ interface ConfirmModalState {
 }
 
 interface ModalState {
-  type: 'create' | 'edit' | 'view' | null;
+  type: 'create' | 'edit' | 'view' | 'applicants' | null;
   selectedJob: Job | null;
 }
 
@@ -637,6 +638,7 @@ const HRJobManagementPage: React.FC = () => {
                 viewMode={viewMode}
                 onEdit={(job) => setModalState({ type: 'edit', selectedJob: job })}
                 onView={(job) => setModalState({ type: 'view', selectedJob: job })}
+                onViewApplicants={(job) => setModalState({ type: 'applicants', selectedJob: job })}
                 onCloseJob={handleCloseJob}
                 onReopenJob={handleReopenJob}
                 onPublishJob={handlePublishJob}
@@ -697,6 +699,12 @@ const HRJobManagementPage: React.FC = () => {
         isOpen={modalState.type === 'view'}
         job={modalState.selectedJob}
         onEdit={(job) => setModalState({ type: 'edit', selectedJob: job })}
+        onClose={closeModal}
+      />
+
+      <JobApplicantsDrawer
+        isOpen={modalState.type === 'applicants'}
+        job={modalState.selectedJob}
         onClose={closeModal}
       />
 

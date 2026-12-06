@@ -18,6 +18,7 @@ import {
   ChevronUp,
   FileCheck2,
   CalendarClock,
+  ChevronRight,
 } from 'lucide-react';
 import { Job, DEFAULT_JOB_SCORING_WEIGHTS } from '../../../types';
 import {
@@ -31,6 +32,7 @@ interface JobCardProps {
   job: Job;
   onEdit: (job: Job) => void;
   onView: (job: Job) => void;
+  onViewApplicants?: (job: Job) => void;
   onCloseJob?: (jobId: string | number | undefined, title: string) => void;
   onReopenJob?: (jobId: string | number | undefined, title: string) => void;
   onPublishJob?: (jobId: string | number | undefined, title: string) => void;
@@ -56,6 +58,7 @@ const JobCard: React.FC<JobCardProps> = ({
   job,
   onEdit,
   onView,
+  onViewApplicants,
   onCloseJob,
   onReopenJob,
   onPublishJob,
@@ -243,16 +246,25 @@ const JobCard: React.FC<JobCardProps> = ({
             </div>
           </div>
 
-          {/* Right Metric Card: Applicants & Optional Cap Bar */}
-          <div className="flex flex-wrap sm:flex-row lg:flex-col items-center lg:items-stretch justify-between gap-2.5 sm:gap-3 px-4 py-3 rounded-xl bg-slate-50/90 border border-slate-200/80 w-full lg:w-auto lg:min-w-[168px] shrink-0">
+          {/* Right Metric Card: Clickable Applicants & Optional Cap Bar */}
+          <button
+            type="button"
+            onClick={() => onViewApplicants?.(job)}
+            aria-label={`View ${applicantCount} ${applicantCount === 1 ? 'applicant' : 'applicants'} for ${jobTitle}`}
+            title={`Click to view applicants who applied to ${jobTitle}`}
+            className="text-left flex flex-wrap sm:flex-row lg:flex-col items-center lg:items-stretch justify-between gap-2.5 sm:gap-3 px-4 py-3 rounded-xl bg-slate-50/90 border border-slate-200/80 hover:border-rose-300 hover:bg-rose-50/40 focus:outline-none focus:ring-2 focus:ring-[#D10043]/25 transition-all w-full lg:w-auto lg:min-w-[176px] shrink-0 cursor-pointer group/applicants"
+          >
             <div className="flex items-center justify-between gap-2.5 lg:w-full">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 group-hover/applicants:text-[#D10043] transition-colors">
                 Applicants
               </span>
-              <Users size={14} className="text-slate-400 shrink-0" />
+              <Users
+                size={14}
+                className="text-slate-400 group-hover/applicants:text-[#D10043] transition-colors shrink-0"
+              />
             </div>
             <div className="flex items-baseline gap-1.5 lg:mt-0.5">
-              <span className="text-2xl font-bold text-slate-950 tabular-nums leading-none">
+              <span className="text-2xl font-bold text-slate-950 group-hover/applicants:text-[#D10043] transition-colors tabular-nums leading-none">
                 {applicantCount.toLocaleString()}
               </span>
               {maxApps ? (
@@ -260,9 +272,7 @@ const JobCard: React.FC<JobCardProps> = ({
                   / {maxApps.toLocaleString()} cap
                 </span>
               ) : (
-                <span className="text-xs font-medium text-slate-500">
-                  {applicantCount === 1 ? 'submitted' : 'submitted'}
-                </span>
+                <span className="text-xs font-medium text-slate-500">submitted</span>
               )}
             </div>
             {capPercent !== null && (
@@ -284,7 +294,11 @@ const JobCard: React.FC<JobCardProps> = ({
                 </div>
               </div>
             )}
-          </div>
+            <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#D10043] group-hover/applicants:underline">
+              <span>View applicants</span>
+              <ChevronRight size={12} className="group-hover/applicants:translate-x-0.5 transition-transform" />
+            </span>
+          </button>
         </div>
 
         {/* Band 2: Required Skills (Expandable) + Matching Priorities */}
