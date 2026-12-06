@@ -86,7 +86,7 @@ const RecommendedJobs: React.FC<RecommendedJobsProps> = ({ onBookmarkChange }) =
 
   return (
     <>
-      <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 space-y-5 shadow-2xs">
+      <section className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 space-y-5 shadow-2xs">
         {/* SECTION HEADER */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-4 border-b border-slate-200/80">
           <div className="flex items-start gap-3">
@@ -112,7 +112,7 @@ const RecommendedJobs: React.FC<RecommendedJobsProps> = ({ onBookmarkChange }) =
           <button
             type="button"
             onClick={() => navigate('/candidate/findjobs')}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-200/80 bg-rose-50/70 hover:bg-rose-50 text-xs font-semibold text-[#D10043] transition-colors self-start sm:self-auto cursor-pointer shrink-0"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 rounded-lg border border-rose-200/80 bg-rose-50/70 hover:bg-rose-50 text-xs font-semibold text-[#D10043] transition-colors cursor-pointer shrink-0"
           >
             <span>Browse All Positions ({activeJobs.length})</span>
             <ChevronRight size={14} />
@@ -121,7 +121,7 @@ const RecommendedJobs: React.FC<RecommendedJobsProps> = ({ onBookmarkChange }) =
 
         {/* LOADING SKELETON */}
         {isLoading ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-5">
             {[1, 2, 3, 4].map((n) => (
               <div
                 key={n}
@@ -151,7 +151,7 @@ const RecommendedJobs: React.FC<RecommendedJobsProps> = ({ onBookmarkChange }) =
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-5">
             {displayJobs.map((job) => {
               const jobId = job.id ?? job.job_id;
               return (

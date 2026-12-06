@@ -92,13 +92,13 @@ const SubmitAnywayConfirmModal: React.FC<{
           Submit anyway?
         </h2>
         <p className="text-sm text-slate-700 leading-relaxed">{SUBMIT_ANYWAY_CONFIRMATION_TEXT}</p>
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
           <button
             ref={goBackRef}
             type="button"
             disabled={busy}
             onClick={onCancel}
-            className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-50"
+            className="w-full sm:w-auto px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer"
           >
             Go back
           </button>
@@ -107,7 +107,7 @@ const SubmitAnywayConfirmModal: React.FC<{
             type="button"
             disabled={busy}
             onClick={onConfirm}
-            className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm hover:bg-slate-800 inline-flex items-center gap-1.5 disabled:opacity-60"
+            className="w-full sm:w-auto px-4 py-2 rounded-lg bg-slate-900 text-white text-sm hover:bg-slate-800 inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer"
           >
             {busy && <Loader2 className="w-4 h-4 animate-spin" />}
             Yes, submit
@@ -397,22 +397,22 @@ const SpecificJobApplyFlow: React.FC = () => {
     stage === 'form' ? 'before_upload' : stage === 'followups' ? 'before_followups' : 'before_submit';
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col overflow-x-clip">
       <Header />
       <div className="flex flex-1 min-w-0">
         <Sidebar />
-        <main className={`${portalPageClassName} space-y-5`}>
-          <div className="flex items-start justify-between gap-3">
-            <div>
+        <main className={`${portalPageClassName} min-w-0 space-y-5 overflow-x-clip`}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => navigate('/candidate/findjobs')}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 mb-2"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 mb-2 cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Back to positions
               </button>
-              <h1 className="text-xl sm:text-2xl font-semibold text-slate-900">
+              <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 break-words">
                 {job ? `Apply: ${job.job_title}` : 'Apply for this position'}
               </h1>
               {job?.closing_at && (
@@ -482,7 +482,7 @@ const SpecificJobApplyFlow: React.FC = () => {
           )}
 
           {stage === 'followups' && (
-            <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
+            <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 space-y-5">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">Follow-up questions</h2>
                 <p className="text-sm text-slate-600 mt-0.5">
@@ -561,11 +561,11 @@ const SpecificJobApplyFlow: React.FC = () => {
                   );
                 })}
               </ol>
-              <div className="flex flex-wrap justify-between gap-2 pt-2 border-t border-slate-100">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-between gap-2.5 pt-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setStage('form')}
-                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700"
+                  className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
                   Back to form
                 </button>
@@ -573,7 +573,7 @@ const SpecificJobApplyFlow: React.FC = () => {
                   type="button"
                   disabled={!allAnswered || checking || !profile}
                   onClick={() => profile && runCheck(profile, questions, answers)}
-                  className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm inline-flex items-center gap-1.5 disabled:opacity-50"
+                  className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg bg-slate-900 text-white text-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
                   {checking && <Loader2 className="w-4 h-4 animate-spin" />}
                   Check my details
@@ -594,30 +594,30 @@ const SpecificJobApplyFlow: React.FC = () => {
           )}
 
           {stage === 'result' && result && (
-            <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
+            <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 space-y-4">
               {result.passed ? (
                 <>
                   <div className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                    <div>
+                    <div className="min-w-0">
                       <h2 className="text-base font-semibold text-slate-900">You can submit your application</h2>
                       <p className="text-sm text-slate-600 mt-0.5">
                         Your details meet the minimum requirements for this position.
                       </p>
                     </div>
                   </div>
-                  <div className="flex flex-wrap justify-end gap-2">
+                  <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
                     <button
                       type="button"
                       onClick={handleReviewAnswers}
-                      className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700"
+                      className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer"
                     >
                       Review my answers
                     </button>
                     <button
                       type="button"
                       onClick={handleProceedPassed}
-                      className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm"
+                      className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg bg-slate-900 text-white text-sm hover:bg-slate-800 cursor-pointer"
                     >
                       Continue to submit
                     </button>
@@ -627,7 +627,7 @@ const SpecificJobApplyFlow: React.FC = () => {
                 <>
                   <div className="flex items-start gap-2.5">
                     <Info className="w-5 h-5 text-slate-500 shrink-0" />
-                    <div>
+                    <div className="min-w-0">
                       <h2 className="text-base font-semibold text-slate-900">
                         {stripApplicantPercentages(result.neutral_message || NEUTRAL_BELOW_MINIMUM_MESSAGE)}
                       </h2>
@@ -640,25 +640,25 @@ const SpecificJobApplyFlow: React.FC = () => {
                       )}
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+                  <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2 pt-2 border-t border-slate-100">
                     <button
                       type="button"
                       onClick={handleReviewAnswers}
-                      className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm"
+                      className="px-4 py-2.5 sm:py-2 rounded-lg bg-slate-900 text-white text-sm hover:bg-slate-800 cursor-pointer"
                     >
                       Review my answers
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmOpen(true)}
-                      className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700"
+                      className="px-4 py-2.5 sm:py-2 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer"
                     >
                       Submit anyway
                     </button>
                     <button
                       type="button"
                       onClick={() => navigate('/candidate/findjobs')}
-                      className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700"
+                      className="px-4 py-2.5 sm:py-2 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer"
                     >
                       See other positions
                     </button>

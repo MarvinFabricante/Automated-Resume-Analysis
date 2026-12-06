@@ -1071,8 +1071,8 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
           </div>
         </div>
 
-        {/* Compact Progress Bar (Mobile & Tablet) */}
-        <div className="lg:hidden space-y-2">
+        {/* Compact Progress Bar (Mobile, Tablet & Small Laptops < xl) */}
+        <div className="xl:hidden space-y-2">
           <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
             <div
               className="h-full rounded-full bg-slate-900 transition-all duration-200"
@@ -1088,7 +1088,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                   key={s.id}
                   type="button"
                   onClick={() => goToStep(s.id)}
-                  className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-medium border transition-colors ${
+                  className={`shrink-0 rounded-md px-2.5 py-1.5 text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
                     active
                       ? 'bg-slate-900 text-white border-slate-900'
                       : done
@@ -1103,8 +1103,8 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
           </div>
         </div>
 
-        {/* 8-Step Horizontal Stepper (Desktop 1024px+) */}
-        <nav aria-label="Application form steps" className="hidden lg:grid grid-cols-8 gap-2">
+        {/* 8-Step Horizontal Stepper (Desktop 1280px+) */}
+        <nav aria-label="Application form steps" className="hidden xl:grid grid-cols-8 gap-2">
           {STEPS.map((s) => {
             const Icon = s.icon;
             const active = s.id === step;
@@ -1142,7 +1142,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
       </div>
 
       {/* Main Step Card */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-6">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 space-y-6">
         {/* STEP 1: PERSONAL & CONTACT + RESUME UPLOAD */}
         {step === 1 && (
           <div className="space-y-6">
@@ -1615,7 +1615,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2">
                         <div>
                           <label className="block text-xs font-medium text-slate-700 mb-1">
                             Start Year
@@ -1771,7 +1771,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                         )}
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2">
                         <div>
                           <label className="block text-xs font-medium text-slate-700 mb-1">
                             Start Date
@@ -2045,12 +2045,12 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
         {step === 6 && (
           <div className="space-y-6">
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm sm:text-base font-semibold text-slate-900">Languages</h3>
                   <p className="text-xs text-slate-600">Languages you speak or write.</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {renderFieldBadge('languages')}
                   <button
                     type="button"
@@ -2328,7 +2328,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                 <p className="text-sm text-slate-800">
                   {profile.personal_info.full_name || 'Name missing'}
                 </p>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-slate-600 break-all">
                   {profile.account_email || accountEmail} ·{' '}
                   {profile.personal_info.phone || 'Phone missing'}
                 </p>
@@ -2386,7 +2386,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
               {/* 4 & 5. Skills & Certifications */}
               <div className="rounded-lg border border-slate-200 p-4 space-y-1.5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-sm font-semibold text-slate-900">
                     4 & 5. Skills & Certifications
                   </h4>
@@ -2426,7 +2426,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
 
               {/* 6 & 7. Languages, Availability & Documents */}
               <div className="md:col-span-2 rounded-lg border border-slate-200 p-4 space-y-1.5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-sm font-semibold text-slate-900">
                     6 & 7. Languages, Availability & Documents
                   </h4>
@@ -2460,7 +2460,7 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
                         .join(', ')
                     : 'Not specified'}
                 </p>
-                <p className="text-xs text-slate-700">
+                <p className="text-xs text-slate-700 break-words">
                   <span className="text-slate-500">Documents: </span>
                   {profile.documents.length > 0
                     ? profile.documents.map((d) => d.filename).join(', ')
@@ -2497,25 +2497,25 @@ export const ApplicationFormWizard: React.FC<ApplicationFormWizardProps> = ({
         )}
 
         {/* Footer Navigation: Back + Primary Action */}
-        <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-200">
+        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 pt-4 border-t border-slate-200">
           {step > 1 ? (
             <button
               type="button"
               onClick={() => goToStep(step - 1)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 sm:px-4 py-2.5 sm:py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
             >
-              <ChevronLeft className="w-4 h-4" />
-              Back
+              <ChevronLeft className="w-4 h-4 shrink-0" />
+              <span>Back</span>
             </button>
           ) : (
-            <div />
+            <div className="hidden sm:block" />
           )}
 
           <button
             type="button"
             disabled={submittingFinal}
             onClick={handleNext}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60 transition-colors"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 sm:px-4 py-2.5 sm:py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60 transition-colors cursor-pointer"
           >
             {submittingFinal ? (
               <>

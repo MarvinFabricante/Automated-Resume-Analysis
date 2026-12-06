@@ -160,7 +160,7 @@ function JobOfferingCard<T extends JobOfferingItem>({
     return (
       <article
         onClick={handleCardClick}
-        className="group bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 hover:border-slate-300 hover:shadow-[0_10px_28px_-14px_rgba(15,23,42,0.14)] transition-all duration-200 flex flex-col lg:flex-row lg:items-start justify-between gap-5 cursor-pointer"
+        className="group bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 hover:border-slate-300 hover:shadow-[0_10px_28px_-14px_rgba(15,23,42,0.14)] transition-all duration-200 flex flex-col xl:flex-row xl:items-start justify-between gap-5 cursor-pointer"
       >
         {/* Left & Center Content */}
         <div className="flex-1 min-w-0 space-y-4">
@@ -314,7 +314,7 @@ function JobOfferingCard<T extends JobOfferingItem>({
         </div>
 
         {/* Right Action Rail */}
-        <div className="flex flex-wrap sm:flex-nowrap lg:flex-col items-stretch justify-end gap-2.5 shrink-0 lg:w-[196px] pt-4 lg:pt-0 border-t lg:border-t-0 lg:border-l border-slate-200/80 lg:pl-5">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex sm:flex-nowrap xl:flex-col items-stretch justify-end gap-2.5 shrink-0 xl:w-[196px] pt-4 xl:pt-0 border-t xl:border-t-0 xl:border-l border-slate-200/80 xl:pl-5">
           <button
             type="button"
             onClick={(e) => {
@@ -322,7 +322,7 @@ function JobOfferingCard<T extends JobOfferingItem>({
               onApply(resolvedId);
             }}
             disabled={!isPositionActive}
-            className={`flex-1 lg:flex-none px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors ${
+            className={`sm:flex-1 xl:flex-none px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors ${
               isPositionActive
                 ? 'bg-[#D10043] text-white hover:bg-[#b00038] shadow-2xs cursor-pointer'
                 : 'bg-slate-100 text-slate-400 cursor-not-allowed'
@@ -344,7 +344,7 @@ function JobOfferingCard<T extends JobOfferingItem>({
               e.stopPropagation();
               onOpenDetails(job);
             }}
-            className="flex-1 lg:flex-none px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            className="sm:flex-1 xl:flex-none px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
             <FileText size={14} className="text-slate-500" />
             <span>View Details</span>
@@ -358,7 +358,7 @@ function JobOfferingCard<T extends JobOfferingItem>({
             }}
             aria-pressed={isBookmarked}
             aria-label={isBookmarked ? 'Remove saved position' : 'Save position'}
-            className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+            className={`min-[380px]:col-span-2 sm:col-span-1 px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
               isBookmarked
                 ? 'bg-rose-50 text-[#D10043] border-rose-200'
                 : 'bg-white text-slate-600 hover:text-[#D10043] hover:bg-rose-50/50 border-slate-200 hover:border-rose-200'
@@ -376,7 +376,7 @@ function JobOfferingCard<T extends JobOfferingItem>({
   return (
     <article
       onClick={handleCardClick}
-      className="group bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 hover:border-slate-300 hover:shadow-[0_12px_30px_-14px_rgba(15,23,42,0.14)] transition-all duration-200 flex flex-col h-full cursor-pointer text-left"
+      className="group bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 hover:border-slate-300 hover:shadow-[0_12px_30px_-14px_rgba(15,23,42,0.14)] transition-all duration-200 flex flex-col h-full cursor-pointer text-left"
     >
       {/* Top Row: Department, Status, Bookmark */}
       <div className="flex items-start justify-between gap-3 mb-3.5">
@@ -545,14 +545,14 @@ function JobOfferingCard<T extends JobOfferingItem>({
       )}
 
       {/* Action Footer pinned cleanly to card bottom */}
-      <div className="mt-auto pt-4 border-t border-slate-200/80 flex items-center gap-2.5">
+      <div className="mt-auto pt-4 border-t border-slate-200/80 grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex items-center gap-2.5">
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
             onOpenDetails(job);
           }}
-          className="flex-1 py-2.5 px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          className="sm:flex-1 py-2.5 px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
         >
           <FileText size={14} className="text-slate-500 shrink-0" />
           <span>View Details</span>
@@ -565,7 +565,7 @@ function JobOfferingCard<T extends JobOfferingItem>({
             onApply(resolvedId);
           }}
           disabled={!isPositionActive}
-          className={`flex-1 py-2.5 px-3.5 rounded-xl font-semibold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 transition-colors ${
+          className={`sm:flex-1 py-2.5 px-3.5 rounded-xl font-semibold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
             isPositionActive
               ? 'bg-[#D10043] text-white hover:bg-[#b00038] shadow-2xs cursor-pointer'
               : 'bg-slate-100 text-slate-400 cursor-not-allowed'

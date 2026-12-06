@@ -562,7 +562,7 @@ const ApplicationThreadPanel: React.FC<ApplicationThreadPanelProps> = ({
       }`}
     >
       {/* Header */}
-      <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60">
+      <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-rose-50 text-[#D60041] border border-rose-100 flex items-center justify-center shrink-0">
             <MessageSquare size={17} />
@@ -572,7 +572,7 @@ const ApplicationThreadPanel: React.FC<ApplicationThreadPanelProps> = ({
               <h3 className="text-sm sm:text-base font-black text-slate-900 tracking-tight truncate">
                 {isCandidate ? 'Message from HR' : (candidateName || thread?.candidate_name || 'Applicant')}
               </h3>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 truncate max-w-[220px]">
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 truncate max-w-full sm:max-w-[220px]">
                 {displayPosition}
               </span>
               {effectiveIsClosed && (
@@ -593,7 +593,7 @@ const ApplicationThreadPanel: React.FC<ApplicationThreadPanelProps> = ({
           <button
             type="button"
             onClick={() => onOpenFullInbox(thread?.id, applicationId)}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#D60041] hover:text-slate-900 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 text-xs font-bold text-[#D60041] hover:text-slate-900 px-3 py-2 sm:py-1.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 transition-colors cursor-pointer"
           >
             <span>Open in Messages</span>
             <ExternalLink size={12} />
@@ -686,15 +686,15 @@ const ApplicationThreadPanel: React.FC<ApplicationThreadPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => handleDownloadAttachment(msg)}
-                        className={`mt-2 flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                        className={`mt-2 flex max-w-full items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                           isMe
                             ? 'bg-white/15 border-white/25 text-white hover:bg-white/25'
                             : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                         }`}
                       >
-                        <FileText size={13} />
-                        <span className="truncate max-w-[200px]">{msg.attachment_name}</span>
-                        <Download size={12} />
+                        <FileText size={13} className="shrink-0" />
+                        <span className="truncate max-w-[150px] sm:max-w-[200px]">{msg.attachment_name}</span>
+                        <Download size={12} className="shrink-0" />
                       </button>
                     )}
                   </div>
@@ -748,8 +748,8 @@ const ApplicationThreadPanel: React.FC<ApplicationThreadPanelProps> = ({
         <form onSubmit={handleSend} className="p-3.5 sm:p-4 bg-white border-t border-slate-100 space-y-2.5">
           {/* Optional editable plain-text templates for HR */}
           {isHR && templates.length > 0 && (
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1 mr-1">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1 mr-1 whitespace-nowrap shrink-0">
                 <Sparkles size={11} /> Templates:
               </span>
               {templates.map((tpl) => (
@@ -757,7 +757,7 @@ const ApplicationThreadPanel: React.FC<ApplicationThreadPanelProps> = ({
                   key={tpl.key}
                   type="button"
                   onClick={() => setInputText(tpl.body)}
-                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-rose-50 text-slate-700 hover:text-[#D60041] border border-slate-200 hover:border-rose-200 transition-colors cursor-pointer"
+                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-rose-50 text-slate-700 hover:text-[#D60041] border border-slate-200 hover:border-rose-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {tpl.label}
                 </button>
@@ -826,7 +826,7 @@ const ApplicationThreadPanel: React.FC<ApplicationThreadPanelProps> = ({
                     ? 'Write your first message to start the conversation...'
                     : 'Write a plain-text reply...'
                 }
-                className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#D60041] focus:ring-2 focus:ring-pink-100 outline-none resize-none"
+                className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#D60041] focus:ring-2 focus:ring-pink-100 outline-none resize-none"
               />
               {inputText.length > MAX_MSG_LEN - 250 && (
                 <p className="text-[10px] text-slate-400 text-right mt-0.5">

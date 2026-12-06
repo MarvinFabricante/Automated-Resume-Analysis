@@ -306,16 +306,16 @@ const FindJob: React.FC = () => {
     sortBy !== 'featured';
 
   return (
-    <div className="bg-slate-50 text-slate-900 antialiased font-['Inter',_sans-serif] min-h-screen flex flex-col">
+    <div className="bg-slate-50 text-slate-900 antialiased font-['Inter',_sans-serif] min-h-screen flex flex-col overflow-x-clip">
       <Helmet>
         <title>Open Positions | Mariwasa Recruitment</title>
       </Helmet>
 
       <Header />
 
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-w-0">
         <Sidebar />
-        <main className="flex-grow min-w-0">
+        <main className="flex-grow min-w-0 overflow-x-clip">
           {/* CANDIDATE JOB WORKSPACE HEADER & FILTERS */}
           <section className="pt-6 sm:pt-7 pb-6 px-4 sm:px-6 xl:px-8 bg-white border-b border-slate-200">
             <div className="w-full max-w-none space-y-6">
@@ -339,7 +339,7 @@ const FindJob: React.FC = () => {
                 </div>
 
                 {/* Compact Candidate-Only Role Suggestion CTA */}
-                <div className="flex flex-wrap items-center justify-between sm:justify-start gap-3.5 bg-slate-50 border border-slate-200/90 px-4 py-3 rounded-xl shrink-0">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between sm:justify-start gap-3 sm:gap-3.5 bg-slate-50 border border-slate-200/90 px-4 py-3 rounded-xl shrink-0">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-900">
                       Not sure which role fits your experience?
@@ -351,7 +351,7 @@ const FindJob: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('/candidate/apply')}
-                    className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                    className="w-full sm:w-auto px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                   >
                     <FileUp size={14} />
                     <span>Find Job Suggestions</span>
@@ -360,8 +360,8 @@ const FindJob: React.FC = () => {
               </div>
 
               {/* FILTER BAR (Explicitly labeled controls, zero ellipsis truncation) */}
-              <div className="w-full bg-slate-50/90 p-4 rounded-2xl border border-slate-200/90 space-y-3.5">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className="w-full bg-slate-50/90 p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 space-y-3.5">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-3.5">
                   {/* Department Dropdown */}
                   <div className="space-y-1.5">
                     <label
@@ -551,7 +551,7 @@ const FindJob: React.FC = () => {
               </div>
 
               {/* View Mode & Sort Controls */}
-              <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto justify-between sm:justify-end">
                 {/* Sort selector */}
                 <div className="flex items-center gap-2">
                   <label
@@ -617,7 +617,7 @@ const FindJob: React.FC = () => {
 
             {/* LOADING STATE */}
             {isLoading ? (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6">
                 {[1, 2, 3, 4, 5, 6].map((i) => (
                   <div
                     key={i}
@@ -681,8 +681,8 @@ const FindJob: React.FC = () => {
                 </div>
               </div>
             ) : viewMode === 'grid' ? (
-              /* GRID VIEW — spacious 2 cards per row */
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              /* GRID VIEW — spacious 2 cards per row on xl+, full-width cards on < xl */
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6">
                 {paginatedJobs.map((job) => (
                   <JobOfferingCard
                     key={job.id}
@@ -716,7 +716,7 @@ const FindJob: React.FC = () => {
 
             {/* RESPONSIVE PAGINATION BAR */}
             {totalPages > 1 && (
-              <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white px-5 py-4 rounded-2xl border border-slate-200">
+              <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-3.5 sm:gap-4 bg-white px-4 sm:px-5 py-3.5 sm:py-4 rounded-2xl border border-slate-200">
                 <div className="text-xs sm:text-sm text-slate-600 text-center sm:text-left">
                   Showing{' '}
                   <span className="font-semibold text-slate-900 tabular-nums">
@@ -733,7 +733,7 @@ const FindJob: React.FC = () => {
                   positions
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
                   <button
                     type="button"
                     onClick={handlePrevPage}
