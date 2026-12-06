@@ -162,17 +162,17 @@ const CandidateDashboard: React.FC = () => {
   };
 
   return (
-    <div className="bg-[#F8FAFC] text-slate-900 antialiased min-h-screen font-['Inter',_sans-serif] flex flex-col">
+    <div className="bg-[#F8FAFC] text-slate-900 antialiased min-h-screen font-['Inter',_sans-serif] flex flex-col overflow-x-clip">
       <Helmet>
         <title>Dashboard | Mariwasa Recruitment</title>
       </Helmet>
 
       <Header />
 
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-w-0">
         <Sidebar />
 
-        <main className={portalPageClassName}>
+        <main className={`${portalPageClassName} min-w-0 overflow-x-clip`}>
 
           {/* WELCOME BANNER */}
           <WelcomeHeader
@@ -181,26 +181,26 @@ const CandidateDashboard: React.FC = () => {
           />
 
           {/* EXECUTIVE KPI STATS ROW */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mb-6">
 
             {/* KPI 1: Active Applications */}
             <div
               onClick={() => navigate('/candidate/applicationtracking')}
-              className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 hover:border-slate-300 transition-colors cursor-pointer group"
+              className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 hover:border-slate-300 transition-colors cursor-pointer group min-w-0"
             >
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-medium text-slate-500">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-xs font-medium text-slate-500 leading-snug">
                     Active Applications
                   </span>
                   <HelpTooltip content="Active applications count toward the 3-application limit. Withdrawn, Passed, and Not selected applications are excluded." />
                 </div>
-                <div className="w-8 h-8 rounded-lg bg-slate-100 group-hover:bg-rose-50 text-slate-500 group-hover:text-[#D10043] flex items-center justify-center transition-colors">
+                <div className="w-8 h-8 rounded-lg bg-slate-100 group-hover:bg-rose-50 text-slate-500 group-hover:text-[#D10043] flex items-center justify-center transition-colors shrink-0">
                   <Briefcase size={16} />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-semibold text-slate-900">
+                <span className="text-2xl font-semibold text-slate-900 tabular-nums">
                   {activeApplicationsCount}
                 </span>
                 <span className="text-xs font-medium text-slate-500">/ 3 slots</span>
@@ -217,21 +217,21 @@ const CandidateDashboard: React.FC = () => {
             {/* KPI 2: Interview Schedules */}
             <div
               onClick={() => navigate('/candidate/applicationtracking')}
-              className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 hover:border-slate-300 transition-colors cursor-pointer group"
+              className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 hover:border-slate-300 transition-colors cursor-pointer group min-w-0"
             >
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-medium text-slate-500">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-xs font-medium text-slate-500 leading-snug">
                     Interviews
                   </span>
                   <HelpTooltip content="Upcoming phone, video, or in-person interview invitations." />
                 </div>
-                <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
                   <Calendar size={16} />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-semibold text-slate-900">
+                <span className="text-2xl font-semibold text-slate-900 tabular-nums">
                   {activeInterviews.length}
                 </span>
                 <span className="text-xs font-medium text-purple-600">Upcoming</span>
@@ -244,21 +244,21 @@ const CandidateDashboard: React.FC = () => {
             {/* KPI 3: Saved Roles */}
             <div
               onClick={() => navigate('/candidate/findjobs')}
-              className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 hover:border-slate-300 transition-colors cursor-pointer group"
+              className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 hover:border-slate-300 transition-colors cursor-pointer group min-w-0"
             >
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-medium text-slate-500">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-xs font-medium text-slate-500 leading-snug">
                     Saved Jobs
                   </span>
                   <HelpTooltip content="Jobs you bookmarked to look at or apply for later." />
                 </div>
-                <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                   <Bookmark size={16} className={bookmarkedCount > 0 ? 'fill-amber-500' : ''} />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-semibold text-slate-900">
+                <span className="text-2xl font-semibold text-slate-900 tabular-nums">
                   {bookmarkedCount}
                 </span>
                 <span className="text-xs font-medium text-slate-500">Bookmarked</span>
@@ -271,21 +271,21 @@ const CandidateDashboard: React.FC = () => {
             {/* KPI 4: Under Evaluation */}
             <div
               onClick={() => navigate('/candidate/applicationtracking')}
-              className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 hover:border-slate-300 transition-colors cursor-pointer group"
+              className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 hover:border-slate-300 transition-colors cursor-pointer group min-w-0"
             >
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-medium text-slate-500">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-xs font-medium text-slate-500 leading-snug">
                     Being Reviewed
                   </span>
                   <HelpTooltip content="Applications currently being reviewed by the hiring team." />
                 </div>
-                <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                   <TrendingUp size={16} />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-semibold text-slate-900">
+                <span className="text-2xl font-semibold text-slate-900 tabular-nums">
                   {activeApplicationsCount}
                 </span>
                 <span className="text-xs font-medium text-emerald-600">Active</span>
@@ -321,7 +321,7 @@ const CandidateDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate(`/candidate/messages?thread=${hrThreads[0].id}`)}
-                className="px-4 py-2 rounded-lg bg-[#D10043] hover:bg-[#b00038] text-white font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 self-end sm:self-auto"
+                className="w-full sm:w-auto px-4 py-2 rounded-lg bg-[#D10043] hover:bg-[#b00038] text-white font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
               >
                 <span>View Message</span>
                 <ChevronRight size={14} />
@@ -331,12 +331,12 @@ const CandidateDashboard: React.FC = () => {
 
           {/* NEXT ACTION PROMINENT CARD */}
           {activeInterviews.length > 0 ? (
-            <div className="bg-white border border-purple-200 rounded-xl p-5 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5">
+            <div className="bg-white border border-purple-200 rounded-xl p-4 sm:p-5 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5 min-w-0">
                 <div className="w-10 h-10 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center shrink-0 border border-purple-200">
                   <Calendar size={20} />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-xs font-medium text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
                     Next Action
                   </span>
@@ -351,20 +351,20 @@ const CandidateDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/candidate/applicationtracking')}
-                className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 self-end sm:self-auto"
+                className="w-full sm:w-auto px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
               >
                 <span>View Interview</span>
                 <ChevronRight size={14} />
               </button>
             </div>
           ) : hasDraft && draftJobId ? (
-            <div className="bg-white border border-rose-200 rounded-xl p-5 mb-6">
+            <div className="bg-white border border-rose-200 rounded-xl p-4 sm:p-5 mb-6">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-start gap-3.5">
+                <div className="flex items-start gap-3.5 min-w-0">
                   <div className="w-9 h-9 rounded-lg bg-rose-50 text-[#D10043] flex items-center justify-center shrink-0 border border-rose-200">
                     <Zap size={17} />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-medium text-[#D10043] bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
                         Next Action: {draftStep === 3 ? 'Answer your questions' : draftStep === 2 ? 'Review your details' : 'Complete your application'}
@@ -374,7 +374,7 @@ const CandidateDashboard: React.FC = () => {
                         {draftProgress.text}
                       </span>
                     </div>
-                    <h3 className="text-base font-semibold text-slate-900 mt-1">
+                    <h3 className="text-base font-semibold text-slate-900 mt-1 break-words">
                       {draftJobTitle}
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
@@ -383,12 +383,12 @@ const CandidateDashboard: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200">
+                <div className="flex items-center gap-2 w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200 shrink-0">
                   <button
                     type="button"
                     onClick={handleDismissDraft}
                     title="Dismiss Draft"
-                    className="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                    className="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
                   >
                     <X size={16} />
                   </button>
@@ -396,7 +396,7 @@ const CandidateDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate(getDraftRoute())}
-                    className="px-4 py-2 rounded-lg bg-[#D10043] hover:bg-[#b00038] text-white font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="flex-1 sm:flex-none px-4 py-2 rounded-lg bg-[#D10043] hover:bg-[#b00038] text-white font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <span>{draftStep === 3 ? 'Answer questions' : 'Continue'}</span>
                     <ChevronRight size={14} />
@@ -405,12 +405,12 @@ const CandidateDashboard: React.FC = () => {
               </div>
             </div>
           ) : applications.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-5 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5">
+            <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5 min-w-0">
                 <div className="w-10 h-10 rounded-lg bg-rose-50 text-[#D10043] flex items-center justify-center shrink-0 border border-rose-200">
                   <Briefcase size={20} />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-xs font-medium text-[#D10043] bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
                     Next Action
                   </span>
@@ -425,7 +425,7 @@ const CandidateDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/candidate/apply')}
-                className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 self-end sm:self-auto"
+                className="w-full sm:w-auto px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
               >
                 <span>Find Job Suggestions</span>
                 <ChevronRight size={14} />
@@ -434,10 +434,10 @@ const CandidateDashboard: React.FC = () => {
           ) : null}
 
           {/* MAIN 2-COLUMN DASHBOARD GRID */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
 
             {/* LEFT 2 COLUMNS: APPLICATIONS & RECOMMENDED JOBS */}
-            <div className="lg:col-span-2 space-y-6">
+            <div className="xl:col-span-2 min-w-0 space-y-6">
 
               {/* Application List Component */}
               {isLoadingApps ? (
@@ -473,10 +473,12 @@ const CandidateDashboard: React.FC = () => {
             </div>
 
             {/* RIGHT COLUMN: INTERVIEWS, PROFILE READINESS, QUICK ACTIONS */}
-            <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-6 items-start min-w-0">
 
               {/* Upcoming Interviews Schedule */}
-              <UpcomingInterviews />
+              <div className="md:col-span-2 xl:col-span-1 min-w-0">
+                <UpcomingInterviews />
+              </div>
 
               {/* Profile Strength */}
               <ProfileStrength />

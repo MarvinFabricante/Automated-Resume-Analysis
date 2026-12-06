@@ -57,11 +57,11 @@ const ProfileStrength: React.FC = () => {
   }, [email]);
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4">
+    <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-4">
       
       {/* Top Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-        <div className="flex items-center gap-2.5">
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-200">
             <ShieldCheck size={16} />
           </div>
@@ -106,15 +106,15 @@ const ProfileStrength: React.FC = () => {
           <div
             key={item.id}
             onClick={() => navigate('/candidate/settings')}
-            className="flex items-center justify-between text-xs py-1 px-1.5 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer group"
+            className="flex items-center justify-between gap-2 text-xs py-1 px-1.5 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer group"
           >
-            <span className={`font-medium transition-colors ${item.completed ? 'text-slate-700' : 'text-slate-500 group-hover:text-slate-900'}`}>
+            <span className={`font-medium transition-colors min-w-0 break-words ${item.completed ? 'text-slate-700' : 'text-slate-500 group-hover:text-slate-900'}`}>
               {item.label}
             </span>
             {item.completed ? (
               <CheckCircle2 size={15} className="text-emerald-500 shrink-0" />
             ) : (
-              <span className="text-[11px] font-medium text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+              <span className="text-[11px] font-medium text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 shrink-0">
                 +{item.points}%
               </span>
             )}

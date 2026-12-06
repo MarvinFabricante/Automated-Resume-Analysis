@@ -81,15 +81,15 @@ const ApplicationList: React.FC<ApplicationListProps> = ({ applications = [], th
   }, [applications, filterTab]);
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
+    <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-5">
       
       {/* SECTION HEADER */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-4 border-b border-slate-200">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 bg-slate-100 rounded-lg border border-slate-200 flex items-center justify-center text-slate-700 shrink-0">
             <Briefcase size={18} className="text-[#D10043]" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-base font-semibold text-slate-900">My Applications</h3>
               <HelpTooltip text="Active applications count toward the 3-active-application limit. Passed, Not selected, and Withdrawn applications free your slot immediately." />
@@ -104,7 +104,7 @@ const ApplicationList: React.FC<ApplicationListProps> = ({ applications = [], th
         <button
           type="button"
           onClick={() => navigate('/candidate/applicationtracking')}
-          className="text-xs font-medium text-[#D10043] hover:text-slate-900 transition-colors flex items-center gap-1 self-end sm:self-auto cursor-pointer"
+          className="text-xs font-medium text-[#D10043] hover:text-slate-900 transition-colors flex items-center gap-1 self-start sm:self-auto cursor-pointer shrink-0"
         >
           <span>Track All Pipeline</span>
           <ArrowUpRight size={14} />
@@ -342,7 +342,7 @@ const ApplicationList: React.FC<ApplicationListProps> = ({ applications = [], th
                               }`}
                             />
                             <span
-                              className={`hidden md:block text-[9px] font-medium truncate text-center ${
+                              className={`hidden xl:block text-[9px] font-medium truncate text-center ${
                                 isNotSelected
                                   ? idx === 6 ? 'text-rose-600' : 'text-slate-400'
                                   : isCurrent
@@ -373,9 +373,9 @@ const ApplicationList: React.FC<ApplicationListProps> = ({ applications = [], th
                       </div>
                     )}
 
-                    {/* Mobile-Friendly Active Stage Pill (Visible on small screens) */}
+                    {/* Mobile / Tablet Active Stage Pill (< xl) */}
                     {!isNotSelected && !isOfferTerminal && (
-                      <div className="md:hidden flex items-center gap-2 pt-1">
+                      <div className="xl:hidden flex items-center gap-2 pt-1">
                         <span className="text-xs font-medium text-slate-600 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-md flex items-center gap-1">
                           <Clock size={11} className="text-[#D10043]" />
                           <span>Current: <strong>{STAGE_LABELS[currentStep - 1] || 'In Review'}</strong></span>

@@ -217,14 +217,14 @@ const GeneralApplicationFlow: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col text-slate-900">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col text-slate-900 overflow-x-clip">
       <Header />
       <div className="flex flex-1 min-w-0">
         <Sidebar />
-        <main className={portalPageClassName}>
+        <main className={`${portalPageClassName} min-w-0 overflow-x-clip`}>
           {/* Top header */}
           <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <button
                 type="button"
                 onClick={() =>
@@ -246,11 +246,11 @@ const GeneralApplicationFlow: React.FC = () => {
             </div>
 
             {stage === 'recommendations' && (
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setStage('form')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                   Edit my profile
@@ -327,10 +327,11 @@ const GeneralApplicationFlow: React.FC = () => {
                       return (
                         <div
                           key={jid || idx}
-                          className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4"
+                          className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-4 flex flex-col justify-between"
                         >
+                          <div className="space-y-4">
                           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                            <div className="space-y-1">
+                            <div className="space-y-1 min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
                                 {job.department && (
                                   <span className="text-xs font-medium px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700">
@@ -409,11 +410,13 @@ const GeneralApplicationFlow: React.FC = () => {
                             </div>
                           )}
 
-                          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                          </div>
+
+                          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex sm:flex-wrap items-center justify-end gap-2 pt-1">
                             <button
                               type="button"
                               onClick={() => setDetailsJob(job)}
-                              className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50"
+                              className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center justify-center cursor-pointer"
                             >
                               View details
                             </button>
@@ -421,10 +424,10 @@ const GeneralApplicationFlow: React.FC = () => {
                               type="button"
                               disabled={!canChoose}
                               onClick={() => handleChoosePosition(jid)}
-                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 text-white text-xs sm:text-sm font-medium hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 text-white text-xs sm:text-sm font-medium hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                             >
                               Choose this position
-                              <ArrowRight className="w-4 h-4" />
+                              <ArrowRight className="w-4 h-4 shrink-0" />
                             </button>
                           </div>
                         </div>
@@ -466,18 +469,18 @@ const GeneralApplicationFlow: React.FC = () => {
                     </span>
                   </label>
 
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => setStage('form')}
-                      className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50"
+                      className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center justify-center cursor-pointer"
                     >
                       Edit my profile
                     </button>
                     <button
                       type="button"
                       onClick={() => navigate('/candidate/findjobs')}
-                      className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800"
+                      className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 inline-flex items-center justify-center cursor-pointer"
                     >
                       Browse all open positions
                     </button>

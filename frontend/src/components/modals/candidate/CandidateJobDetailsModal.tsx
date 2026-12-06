@@ -211,7 +211,7 @@ const CandidateJobDetailsModal: React.FC<CandidateJobDetailsModalProps> = ({
         }`}
       >
         {/* Top Utility Bar */}
-        <div className="shrink-0 px-5 sm:px-6 py-3.5 border-b border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-3">
+        <div className="shrink-0 px-4 sm:px-6 py-3 sm:py-3.5 border-b border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             {jobRefCode && (
               <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200/80 text-[11px] font-mono font-semibold text-slate-700">
@@ -246,14 +246,14 @@ const CandidateJobDetailsModal: React.FC<CandidateJobDetailsModalProps> = ({
             <button
               type="button"
               onClick={handleShare}
-              className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                 copied
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
               {copied ? <Check size={14} /> : <Share2 size={14} />}
-              <span>{copied ? 'Link Copied' : 'Copy Link'}</span>
+              <span className="hidden min-[380px]:inline">{copied ? 'Link Copied' : 'Copy Link'}</span>
             </button>
 
             {onToggleBookmark && (
@@ -261,14 +261,14 @@ const CandidateJobDetailsModal: React.FC<CandidateJobDetailsModalProps> = ({
                 type="button"
                 onClick={() => onToggleBookmark(resolvedJobId)}
                 aria-pressed={isBookmarked}
-                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                   isBookmarked
                     ? 'bg-rose-50 text-[#D10043] border-rose-200'
                     : 'bg-white text-slate-600 border-slate-200 hover:bg-rose-50/50 hover:text-[#D10043] hover:border-rose-200'
                 }`}
               >
                 <Bookmark size={14} className={isBookmarked ? 'fill-[#D10043]' : ''} />
-                <span>{isBookmarked ? 'Saved' : 'Save Position'}</span>
+                <span>{isBookmarked ? 'Saved' : 'Save'}</span>
               </button>
             )}
 
@@ -284,76 +284,78 @@ const CandidateJobDetailsModal: React.FC<CandidateJobDetailsModalProps> = ({
           </div>
         </div>
 
-        {/* Executive Position Summary Header */}
-        <header className="shrink-0 px-5 sm:px-6 py-5 border-b border-slate-200/80 bg-white space-y-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-rose-50 text-[#D10043] border border-rose-100">
-                <Building2 size={13} />
-                {displayJob.department || 'General'}
-              </span>
-              {closingDateFormatted && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200/80">
-                  <Calendar size={12} className="text-slate-500" />
-                  Applications close on {closingDateFormatted}
-                </span>
-              )}
-            </div>
-
-            <h2
-              id="candidate-job-drawer-title"
-              className="text-xl sm:text-2xl font-bold text-slate-950 tracking-tight leading-snug break-words"
-            >
-              {jobTitle}
-            </h2>
-
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              <span className="font-semibold text-slate-800">Mariwasa Siam Ceramics</span>
-              <span className="mx-2 text-slate-300" aria-hidden="true">
-                •
-              </span>
-              <span>{displayJob.location || 'Sto. Tomas, Batangas'}</span>
-            </p>
-          </div>
-
-          {/* 2x2 Key Facts Grid (Spacious, zero ellipsis truncation) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <DetailFact
-              icon={Building2}
-              label="Department"
-              value={displayJob.department || 'General'}
-              colorClass="text-blue-600"
-              bgClass="bg-blue-50"
-            />
-            <DetailFact
-              icon={Clock}
-              label="Employment Type"
-              value={displayJob.job_type || 'Full-Time'}
-              colorClass="text-violet-600"
-              bgClass="bg-violet-50"
-            />
-            <DetailFact
-              icon={MapPin}
-              label="Work Location"
-              value={displayJob.location || 'Sto. Tomas, Batangas'}
-              colorClass="text-emerald-600"
-              bgClass="bg-emerald-50"
-            />
-            <DetailFact
-              icon={Coins}
-              label="Compensation"
-              value={displayJob.salary_range || 'Competitive'}
-              colorClass="text-[#D10043]"
-              bgClass="bg-rose-50"
-            />
-          </div>
-        </header>
-
-        {/* Scrollable Content Body */}
+        {/* Unified Scrollable Content Area (ensures full scroll space on short mobile viewports) */}
         <div
           ref={scrollBodyRef}
-          className="flex-1 overflow-y-auto overscroll-contain bg-[#F8FAFC] px-5 sm:px-6 py-5 space-y-5"
+          className="flex-1 overflow-y-auto overscroll-contain bg-[#F8FAFC]"
         >
+          {/* Executive Position Summary Header */}
+          <header className="px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-200/80 bg-white space-y-4">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-rose-50 text-[#D10043] border border-rose-100">
+                  <Building2 size={13} />
+                  {displayJob.department || 'General'}
+                </span>
+                {closingDateFormatted && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200/80">
+                    <Calendar size={12} className="text-slate-500" />
+                    Applications close on {closingDateFormatted}
+                  </span>
+                )}
+              </div>
+
+              <h2
+                id="candidate-job-drawer-title"
+                className="text-xl sm:text-2xl font-bold text-slate-950 tracking-tight leading-snug break-words"
+              >
+                {jobTitle}
+              </h2>
+
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                <span className="font-semibold text-slate-800">Mariwasa Siam Ceramics</span>
+                <span className="mx-2 text-slate-300" aria-hidden="true">
+                  •
+                </span>
+                <span>{displayJob.location || 'Sto. Tomas, Batangas'}</span>
+              </p>
+            </div>
+
+            {/* 2x2 Key Facts Grid (Spacious, zero ellipsis truncation) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <DetailFact
+                icon={Building2}
+                label="Department"
+                value={displayJob.department || 'General'}
+                colorClass="text-blue-600"
+                bgClass="bg-blue-50"
+              />
+              <DetailFact
+                icon={Clock}
+                label="Employment Type"
+                value={displayJob.job_type || 'Full-Time'}
+                colorClass="text-violet-600"
+                bgClass="bg-violet-50"
+              />
+              <DetailFact
+                icon={MapPin}
+                label="Work Location"
+                value={displayJob.location || 'Sto. Tomas, Batangas'}
+                colorClass="text-emerald-600"
+                bgClass="bg-emerald-50"
+              />
+              <DetailFact
+                icon={Coins}
+                label="Compensation"
+                value={displayJob.salary_range || 'Competitive'}
+                colorClass="text-[#D10043]"
+                bgClass="bg-rose-50"
+              />
+            </div>
+          </header>
+
+          {/* Main Details Sections */}
+          <div className="px-4 sm:px-6 py-4 sm:py-5 space-y-5">
           {/* Role Overview & Responsibilities */}
           <section className="rounded-xl bg-white border border-slate-200/85 p-5 shadow-2xs space-y-3.5">
             <div className="flex items-start gap-3">
@@ -536,15 +538,16 @@ const CandidateJobDetailsModal: React.FC<CandidateJobDetailsModalProps> = ({
               </p>
             </div>
           </section>
+          </div>
         </div>
 
         {/* Sticky Drawer Action Footer */}
-        <footer className="shrink-0 px-5 sm:px-6 py-4 border-t border-slate-200/80 bg-white flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <footer className="shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-200/80 bg-white flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
           <div className="flex items-center justify-between sm:justify-start gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+              className="w-full sm:w-auto px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
             >
               Close
             </button>

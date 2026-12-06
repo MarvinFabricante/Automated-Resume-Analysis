@@ -69,10 +69,10 @@ const UpcomingInterviews: React.FC = () => {
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
+    <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-5">
       
       {/* HEADER */}
-      <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-4 border-b border-slate-200">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 bg-purple-50 text-purple-700 rounded-lg flex items-center justify-center shrink-0 border border-purple-200">
             <Calendar size={17} />
@@ -152,7 +152,7 @@ const UpcomingInterviews: React.FC = () => {
                 }`}
               >
                 {/* Status Badges */}
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   {missed ? (
                     <span className="bg-amber-100 text-amber-800 text-xs font-medium px-2 py-0.5 rounded-md inline-flex items-center gap-1">
                       <AlertCircle size={11} /> Missed
@@ -190,10 +190,10 @@ const UpcomingInterviews: React.FC = () => {
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Clock size={14} className="text-purple-600 shrink-0" />
                     <div className="min-w-0">
-                      <div className="truncate font-semibold">
+                      <div className="font-semibold break-words">
                         {startDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
                       </div>
-                      <div className="text-xs text-slate-500 truncate">
+                      <div className="text-xs text-slate-500 break-words">
                         {startDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true })} – {endDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true })}
                       </div>
                     </div>
@@ -220,9 +220,9 @@ const UpcomingInterviews: React.FC = () => {
                     <span>Reschedule with Availability</span>
                   </button>
                 ) : (
-                  <div className="p-2.5 bg-purple-50 border border-purple-200 rounded-lg text-xs text-purple-900 flex items-center gap-2">
-                    <Video size={13} className="text-purple-600 shrink-0" />
-                    <span className="truncate">Video meet coordinates sent to registered email</span>
+                  <div className="p-2.5 bg-purple-50 border border-purple-200 rounded-lg text-xs text-purple-900 flex items-start gap-2">
+                    <Video size={13} className="text-purple-600 shrink-0 mt-0.5" />
+                    <span className="leading-snug break-words">Video meet coordinates sent to registered email</span>
                   </div>
                 )}
 
