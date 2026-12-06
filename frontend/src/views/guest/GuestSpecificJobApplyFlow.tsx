@@ -10,6 +10,7 @@ import ApplicationFormWizard, { mergeApplicantProfile } from '../../components/a
 import ReminderModal, { ReminderContext, ReminderTipsButton } from '../../components/application/ReminderModal';
 import GuestBanner from '../../components/guest/GuestBanner';
 import GuestAuthSubmitModal from '../../components/guest/GuestAuthSubmitModal';
+import TurnstileWidget from '../../components/guest/TurnstileWidget';
 import guestFlowService, { GuestConfigResponse, GuestSessionData } from '../../services/guestFlowService';
 import {
   ApplicantJobSummary,
@@ -27,7 +28,7 @@ import {
 } from '../../utils/softEligibilityHelpers';
 import { hasAttachedResume } from '../../utils/applicationFormHelpers';
 
-type Stage = 'loading' | 'blocked' | 'form' | 'followups' | 'result';
+type Stage = 'loading' | 'blocked' | 'form' | 'verify_followups' | 'followups' | 'result';
 type AnswerMap = Record<string, { answer?: string; details?: string; years?: string | number | null }>;
 
 const ANSWER_LABELS: Record<string, string> = {
@@ -64,6 +65,8 @@ const GuestSpecificJobApplyFlow: React.FC = () => {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [acknowledging, setAcknowledging] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   const [reminder, setReminder] = useState<ReminderContext | null>(null);
   const pendingAfterReminder = useRef<(() => void) | null>(null);
@@ -141,6 +144,10 @@ const GuestSpecificJobApplyFlow: React.FC = () => {
             setStage('form');
             return;
           }
+          if (cfgRes.data?.turnstile_enabled) {
+            setStage('verify_followups');
+            return;
+          }
           try {
             const fq = await guestFlowService.getFollowupQuestions(jobId, buildFormSnapshot(loadedProfile), []);
             if (!active) return;
@@ -210,14 +217,21 @@ const GuestSpecificJobApplyFlow: React.FC = () => {
     }
   };
 
-  const handleFormComplete = async (completed: ApplicantProfileData) => {
+  const fetchFollowupsWithToken = async (
+    targetProfile: ApplicantProfileData,
+    tok?: string | null
+  ) => {
     setSavingForm(true);
     try {
-      await handleSaveGuestDraft(completed, 8);
-      setProfile(completed);
-
       const existing = buildFollowupAnswersPayload(questions, answers);
-      const fq = await guestFlowService.getFollowupQuestions(jobId, buildFormSnapshot(completed), existing);
+      const fq = await guestFlowService.getFollowupQuestions(
+        jobId,
+        buildFormSnapshot(targetProfile),
+        existing,
+        tok
+      );
+      setTurnstileReset((n) => n + 1);
+      setTurnstileToken(null);
       const qs = fq.data.questions || [];
       const prefilled: AnswerMap = { ...answers };
       qs.forEach((q) => {
@@ -233,7 +247,7 @@ const GuestSpecificJobApplyFlow: React.FC = () => {
       setAnswers(prefilled);
 
       if (qs.length === 0) {
-        await runCheck(completed, [], {});
+        await runCheck(targetProfile, [], {});
       } else {
         setStage('followups');
       }
@@ -242,6 +256,24 @@ const GuestSpecificJobApplyFlow: React.FC = () => {
     } finally {
       setSavingForm(false);
     }
+  };
+
+  const handleFormComplete = async (completed: ApplicantProfileData) => {
+    setSavingForm(true);
+    try {
+      await handleSaveGuestDraft(completed, 8);
+      setProfile(completed);
+      if (config?.turnstile_enabled && !turnstileToken) {
+        setStage('verify_followups');
+        return;
+      }
+    } catch (err) {
+      toast.error(errorDetail(err, 'Could not save your draft details.'));
+      setSavingForm(false);
+      return;
+    }
+    setSavingForm(false);
+    await fetchFollowupsWithToken(completed, turnstileToken);
   };
 
   const setAnswer = (id: string, patch: Partial<AnswerMap[string]>) =>
@@ -353,6 +385,47 @@ const GuestSpecificJobApplyFlow: React.FC = () => {
             onComplete={handleFormComplete}
             onProfileChange={setProfile}
           />
+        )}
+
+        {stage === 'verify_followups' && profile && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 space-y-4 shadow-2xs">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">Quick Verification Before Follow-Up Questions</h2>
+                <p className="text-xs sm:text-sm text-slate-600 mt-0.5 leading-relaxed">
+                  Complete the security check below so we can prepare tailored follow-up questions for this position.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStage('form')}
+                className="text-xs font-semibold text-[#D10043] hover:underline shrink-0 self-start cursor-pointer"
+              >
+                Back to Application Form
+              </button>
+            </div>
+
+            <div className="overflow-x-auto max-w-full">
+              <TurnstileWidget
+                enabled={Boolean(config?.turnstile_enabled)}
+                siteKey={config?.turnstile_site_key}
+                onToken={setTurnstileToken}
+                resetSignal={turnstileReset}
+              />
+            </div>
+
+            <div className="flex justify-end pt-2 border-t border-slate-200">
+              <button
+                type="button"
+                disabled={savingForm || (Boolean(config?.turnstile_enabled) && !turnstileToken)}
+                onClick={() => fetchFollowupsWithToken(profile, turnstileToken)}
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              >
+                {savingForm && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>Continue to Follow-Up Questions</span>
+              </button>
+            </div>
+          </div>
         )}
 
         {stage === 'followups' && (

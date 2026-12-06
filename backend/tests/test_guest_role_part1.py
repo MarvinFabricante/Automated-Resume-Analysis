@@ -628,3 +628,78 @@ async def test_google_oauth_preserves_guest_sid_and_send_enforces_active_limit(c
     assert send_limited.status_code == 409
     assert send_limited.json()["detail"]["code"] == "ACTIVE_LIMIT_REACHED"
     assert send_limited.json()["detail"]["draft_kept"] is True
+
+
+@pytest.mark.asyncio
+async def test_turnstile_on_all_ai_actions_cross_account_reattach_blocked_and_deactivated_send_blocked(
+    client, db_session, monkeypatch
+):
+    job = await _seed_job(db_session, job_id="JOB-AI-GUARD-1", skills="Python, FastAPI, PostgreSQL")
+    cand1 = await _seed_candidate(db_session, email="cand1_guard@example.com", fullname="Candidate One")
+    cand2 = await _seed_candidate(db_session, email="cand2_guard@example.com", fullname="Candidate Two")
+
+    await client.post("/guest/session")
+    form = _sample_form(full_name="Candidate One", email="resume_different@other.com")
+    await client.put("/guest/draft", json={"selected_job_id": job.job_id, "form_snapshot": form})
+
+    # 1. Turnstile enforced on BOTH /guest/recommendations AND /guest/jobs/{job_id}/followups
+    monkeypatch.setenv("TURNSTILE_SECRET_KEY", "test-turnstile-secret")
+
+    rec_missing = await client.post("/guest/recommendations", json={"form_snapshot": form})
+    assert rec_missing.status_code == 400
+
+    fq_missing = await client.post(
+        f"/guest/jobs/{job.job_id}/followups",
+        json={"form_snapshot": form, "existing_answers": []},
+    )
+    assert fq_missing.status_code == 400
+
+    mock_http_resp = MagicMock()
+    mock_http_resp.status_code = 200
+    mock_http_resp.json.return_value = {"success": True}
+    mock_client_ctx = AsyncMock()
+    mock_client_ctx.__aenter__.return_value.post = AsyncMock(return_value=mock_http_resp)
+
+    with patch("app.utils.turnstile.httpx.AsyncClient", return_value=mock_client_ctx):
+        rec_ok = await client.post(
+            "/guest/recommendations",
+            json={"form_snapshot": form, "turnstile_token": "valid-ts"},
+        )
+        assert rec_ok.status_code == 200
+
+        fq_ok = await client.post(
+            f"/guest/jobs/{job.job_id}/followups",
+            json={"form_snapshot": form, "existing_answers": [], "turnstile_token": "valid-ts"},
+        )
+        assert fq_ok.status_code == 200
+
+    # 2. Direct candidate login detects active guest session cookie
+    login_res = await client.post(
+        "/auth/login",
+        json={"email": cand1.email, "password": "Password123!"},
+    )
+    assert login_res.status_code == 200
+    assert login_res.json()["has_guest_session"] is True
+
+    # 3. First candidate attaches guest session; second candidate CANNOT reuse same sid
+    cand1_headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
+    cand2_token = create_access_token({"sub": cand2.email, "role": "CANDIDATE", "id": cand2.id})
+    cand2_headers = {"Authorization": f"Bearer {cand2_token}"}
+
+    sid_cookie = client.cookies.get(guest_session_service.GUEST_COOKIE_NAME)
+    attach1 = await client.post("/guest/attach", headers=cand1_headers)
+    assert attach1.status_code == 200
+    draft = attach1.json()
+    assert draft["account_email"] == cand1.email
+    assert draft["form_snapshot"]["personal_info"]["contact_email"] == cand1.email
+
+    # Attempting to attach the previously captured guest cookie to another account fails with 404
+    client.cookies.set(guest_session_service.GUEST_COOKIE_NAME, sid_cookie)
+    attach2 = await client.post("/guest/attach", headers=cand2_headers)
+    assert attach2.status_code == 404
+
+    # 4. Deactivated account cannot send attached draft
+    cand1.is_deactivated = True
+    await db_session.commit()
+    send_deactivated = await client.post(f"/guest/drafts/{draft['id']}/send", headers=cand1_headers)
+    assert send_deactivated.status_code in (401, 403)

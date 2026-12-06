@@ -107,6 +107,21 @@ export const broadcastAuthLogout = (): void => {
   }
 };
 
+export const clearLocalAuthStorageOnly = (): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem('token');
+    localStorage.removeItem('role');
+    localStorage.removeItem('user_id');
+    localStorage.removeItem('saved_email');
+    localStorage.removeItem('fullname');
+    localStorage.removeItem('profile_image_url');
+    window.dispatchEvent(new CustomEvent('auth:logout'));
+  } catch (e) {
+    console.error('Failed to clear local session storage:', e);
+  }
+};
+
 export const clearAllAuthSessions = (): void => {
   if (typeof window === 'undefined') return;
   try {

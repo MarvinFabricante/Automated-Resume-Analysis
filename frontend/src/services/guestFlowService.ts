@@ -186,13 +186,15 @@ const guestFlowService = {
   getFollowupQuestions: (
     jobId: string,
     formSnapshot: any,
-    existingAnswers?: any[]
+    existingAnswers?: any[],
+    turnstileToken?: string | null
   ) =>
     api.post<FollowupQuestionsResponse>(
       `/guest/jobs/${encodeURIComponent(jobId)}/followups`,
       {
         form_snapshot: formSnapshot,
         existing_answers: existingAnswers,
+        turnstile_token: turnstileToken || undefined,
       }
     ),
 

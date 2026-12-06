@@ -63,10 +63,12 @@ services:
       - DB_MAX_OVERFLOW=${DB_MAX_OVERFLOW:-30}
       - DB_POOL_TIMEOUT=${DB_POOL_TIMEOUT:-60}
       - DB_POOL_RECYCLE=${DB_POOL_RECYCLE:-1800}
+      - GUEST_TMP_UPLOAD_DIR=/var/tmp/mariwasa_guest_uploads
     ports:
       - "8000:8000"
     volumes:
       - uploads_data:/app/uploads
+      - guest_tmp_uploads:/var/tmp/mariwasa_guest_uploads
       - ./backend/app:/app/app
       - ./backend/main.py:/app/main.py
       - ./backend/migrations:/app/migrations
@@ -106,8 +108,10 @@ services:
       - DB_PORT=5432
       - DB_POOL_SIZE=${DB_POOL_SIZE:-20}
       - DB_MAX_OVERFLOW=${DB_MAX_OVERFLOW:-10}
+      - GUEST_TMP_UPLOAD_DIR=/var/tmp/mariwasa_guest_uploads
     volumes:
       - uploads_data:/app/uploads
+      - guest_tmp_uploads:/var/tmp/mariwasa_guest_uploads
       - ./backend/app:/app/app
       - ./backend/main.py:/app/main.py
       - ./backend/migrations:/app/migrations
@@ -151,6 +155,7 @@ volumes:
   postgres_data:
   redis_data:
   uploads_data:
+  guest_tmp_uploads:
 
 networks:
   app-network:

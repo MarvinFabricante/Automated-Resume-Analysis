@@ -86,6 +86,13 @@ async def verify_signup_otp_and_register(
             password=payload.password,
             otp_code=payload.otp_code,
         )
+        from app.services import guest_session_service
+        guest_sid = request.cookies.get(guest_session_service.GUEST_COOKIE_NAME)
+        has_guest_session = bool(
+            guest_sid
+            and (data.get("role") or "").upper() == "CANDIDATE"
+            and await guest_session_service.get_guest_session(guest_sid)
+        )
         return {
             "access_token": data["token"],
             "token_type": "bearer",
@@ -96,6 +103,7 @@ async def verify_signup_otp_and_register(
             "has_calendar_sync": bool(data.get("has_calendar_sync")),
             "has_forms_sync": bool(data.get("has_forms_sync")),
             "google_connect_required": bool(data.get("google_connect_required")),
+            "has_guest_session": has_guest_session,
         }
     except DuplicateEmailError as e:
         raise HTTPException(status_code=409, detail=str(e))
@@ -172,10 +180,16 @@ async def login(request: Request, response: Response, user: UserLogin, db: Async
         data = await auth_service.login_user(
             db, user.email, user.password
         )
+        from app.services import guest_session_service
+        role_upper = (data.get("role") or "").upper()
+        has_guest_session = False
         # Clear any stale guest session cookie when HR or Admin logs in so staff never hit GUEST_FORBIDDEN.
-        if (data.get("role") or "").upper() in ("HR", "ADMIN"):
-            from app.services.guest_session_service import GUEST_COOKIE_NAME
-            response.delete_cookie(key=GUEST_COOKIE_NAME, path="/")
+        if role_upper in ("HR", "ADMIN"):
+            response.delete_cookie(key=guest_session_service.GUEST_COOKIE_NAME, path="/")
+        elif role_upper == "CANDIDATE":
+            guest_sid = request.cookies.get(guest_session_service.GUEST_COOKIE_NAME)
+            if guest_sid:
+                has_guest_session = bool(await guest_session_service.get_guest_session(guest_sid))
         return {
             "access_token": data["token"],
             "token_type": "bearer",
@@ -186,6 +200,7 @@ async def login(request: Request, response: Response, user: UserLogin, db: Async
             "has_calendar_sync": bool(data.get("has_calendar_sync")),
             "has_forms_sync": bool(data.get("has_forms_sync")),
             "google_connect_required": bool(data.get("google_connect_required")),
+            "has_guest_session": has_guest_session,
         }
     except HTTPException:
         raise
@@ -669,7 +684,12 @@ async def check_email_role(request: Request, email: str, db: AsyncSession = Depe
     return {"exists": False, "role": "CANDIDATE", "is_authorized_staff": False}
 
 @router.get("/google/candidate-register")
-async def google_candidate_register(request: Request, origin: str = None, return_to: str = None):
+async def google_candidate_register(
+    request: Request,
+    origin: str = None,
+    return_to: str = None,
+    login_hint: str = None,
+):
     """
     Dedicated endpoint for candidate Google OAuth registration.
     Handles ONLY user authentication and account creation.
@@ -684,13 +704,21 @@ async def google_candidate_register(request: Request, origin: str = None, return
         redirect_uri=redirect_uri,
         return_to=return_to,
         guest_sid=guest_sid,
+        login_hint=login_hint,
     )
     return RedirectResponse(url)
 
 @router.get("/google/register")
-async def google_register(request: Request, origin: str = None, return_to: str = None):
+async def google_register(
+    request: Request,
+    origin: str = None,
+    return_to: str = None,
+    login_hint: str = None,
+):
     """Alias for candidate Google registration."""
-    return await google_candidate_register(request, origin, return_to=return_to)
+    return await google_candidate_register(
+        request, origin=origin, return_to=return_to, login_hint=login_hint
+    )
 
 @router.get("/google/login")
 async def google_login(
@@ -1071,11 +1099,16 @@ async def google_callback(
         frontend_url = f"{base_url}/auth/callback?{urlencode(params)}"
         resp = RedirectResponse(frontend_url)
         from app.services.guest_session_service import GUEST_COOKIE_NAME
+        from app.services import system_config_service
         if flow_guest_sid and (data.get("role") or "").upper() == "CANDIDATE":
+            try:
+                guest_ttl_hours = await system_config_service.get_guest_session_ttl_hours(db)
+            except Exception:
+                guest_ttl_hours = 24
             resp.set_cookie(
                 key=GUEST_COOKIE_NAME,
                 value=str(flow_guest_sid),
-                max_age=86400,
+                max_age=max(1, int(guest_ttl_hours)) * 3600,
                 httponly=True,
                 samesite="lax",
                 secure=base_url.startswith("https://"),

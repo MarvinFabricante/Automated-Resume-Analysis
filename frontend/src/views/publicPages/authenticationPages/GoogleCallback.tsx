@@ -43,6 +43,8 @@ const GoogleCallback: React.FC = () => {
       localStorage.setItem('user_id', userId || '');
       if (picture) {
         localStorage.setItem('profile_image_url', picture);
+      } else {
+        localStorage.removeItem('profile_image_url');
       }
 
       dispatch(setCredentials({

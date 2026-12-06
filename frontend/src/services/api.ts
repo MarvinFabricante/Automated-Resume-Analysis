@@ -60,7 +60,7 @@ export const getAssetUrl = (path?: string | null): string => {
   return normalizedPath;
 };
 
-import { isTokenExpired, handleSessionExpired, handleSessionSwitched } from '../utils/token';
+import { isTokenExpired, clearAllAuthSessions, handleSessionExpired, handleSessionSwitched } from '../utils/token';
 
 const api: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
@@ -88,7 +88,7 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor: automatically log out accounts if 401 or 403 is received
+// Response interceptor: handle 401/403 without creating infinite redirect loops for deleted/invalidated accounts
 api.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -103,10 +103,32 @@ api.interceptors.response.use(
       ) {
         if (typeof localStorage !== 'undefined') {
           const currentToken = localStorage.getItem('token');
+          const rawAuthHeader =
+            (error.config?.headers?.Authorization as string | undefined) ||
+            (error.config?.headers?.authorization as string | undefined) ||
+            '';
+          const sentToken = rawAuthHeader.startsWith('Bearer ')
+            ? rawAuthHeader.slice(7).trim()
+            : '';
+          const status = error.response.status;
+
           if (currentToken && isTokenExpired(currentToken)) {
             handleSessionExpired();
-          } else if (currentToken) {
-            // Token is still valid in storage, meaning another session replaced it or role changed
+          } else if (status === 401 && currentToken) {
+            if (sentToken && sentToken !== currentToken) {
+              // Another window genuinely replaced the stored token mid-request — don't wipe the new session
+              handleSessionSwitched();
+            } else {
+              // The CURRENT stored token itself was rejected with 401 (e.g. account deleted,
+              // deactivated, or invalidated). Clear it immediately so it cannot loop!
+              clearAllAuthSessions();
+              const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
+              if (!currentPath.startsWith('/login') && !currentPath.startsWith('/register')) {
+                window.location.href = '/login?session_expired=1';
+              }
+            }
+          } else if (status === 403 && currentToken && sentToken && sentToken !== currentToken) {
+            // Only treat 403 as a session switch when another window replaced the stored token
             handleSessionSwitched();
           }
         }

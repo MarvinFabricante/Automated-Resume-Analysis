@@ -102,11 +102,17 @@ export const SessionTimeoutWatcher: React.FC = () => {
       checkAndSchedule();
     }, 15000);
 
+    const isAuthTransitionPath = (p: string) =>
+      p.startsWith('/login') ||
+      p.startsWith('/register') ||
+      p.startsWith('/auth/callback') ||
+      p.startsWith('/auth/google/callback');
+
     // Handle when another window signs in
     const handleLoginBroadcast = (payload: AuthBroadcastPayload) => {
       const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
-      // Never treat an unauthenticated login or OAuth callback page as an active session being hijacked
-      if (pathname.startsWith('/login') || pathname.startsWith('/auth/google/callback')) {
+      // Never treat login, registration, or OAuth callback pages as an active session being hijacked
+      if (isAuthTransitionPath(pathname)) {
         syncCurrentCredentials();
         return;
       }
@@ -155,8 +161,7 @@ export const SessionTimeoutWatcher: React.FC = () => {
       dispatch(apiSlice.util.resetApiState());
       if (
         typeof window !== 'undefined' &&
-        !window.location.pathname.startsWith('/login') &&
-        !window.location.pathname.startsWith('/register') &&
+        !isAuthTransitionPath(window.location.pathname) &&
         window.location.pathname !== '/'
       ) {
         window.location.href = '/';

@@ -34,6 +34,7 @@ class Token(BaseModel):
     has_calendar_sync: Optional[bool] = False
     has_forms_sync: Optional[bool] = False
     google_connect_required: Optional[bool] = False
+    has_guest_session: Optional[bool] = False
 
 class UserResponse(BaseModel):
     id: int
