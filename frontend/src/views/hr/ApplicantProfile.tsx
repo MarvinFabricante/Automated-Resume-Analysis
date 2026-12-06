@@ -15,6 +15,7 @@ import {
   useGetRecruitmentConfigQuery,
 } from '../../redux/api/apiSlice';
 import { getAssetUrl } from '../../services/api';
+import { openProtectedFileInNewTab } from '../../utils/authenticatedFile';
 import {
   User,
   Mail,
@@ -267,15 +268,21 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
           </div>
 
           {candidate.resume_url && (
-            <a
-              href={getAssetUrl(candidate.resume_url)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl shadow-xs transition-colors"
+            <button
+              type="button"
+              onClick={() => {
+                openProtectedFileInNewTab(
+                  candidate.resume_url,
+                  `${(candidate.name || 'Applicant').replace(/\s+/g, '_')}_Resume.pdf`
+                ).catch((err) => {
+                  console.error('Failed to open resume:', err);
+                });
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl shadow-xs transition-colors cursor-pointer"
             >
               <Download size={13} />
               <span>Resume</span>
-            </a>
+            </button>
           )}
         </div>
       </div>

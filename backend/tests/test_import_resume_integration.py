@@ -224,5 +224,154 @@ async def test_import_resume_full_lifecycle_without_real_email(client, db_sessio
         await db_session.refresh(job_app)
         assert job_app.candidate_name == "Juan Dela Cruz"
         assert job_app.candidate_email == "juan.delacruz@example.com"
-        assert job_app.candidate_phone == "09189998888"
+        assert job_app.phone == "09189998888"
         assert job_app.job_id == job2.id
+
+        # 8. View & Download succeed with Bearer auth OR valid ?token= even when a stale guest cookie is present,
+        #    while an unauthenticated guest session with the guest cookie stays strictly blocked (403 GUEST_FORBIDDEN).
+        guest_cookies = {"mariwasa_guest_sid": "stale-guest-sid-123"}
+        r_guest_blocked = await client.get(f"/hr/physical-resumes/{pr_id}/view", cookies=guest_cookies)
+        assert r_guest_blocked.status_code == 403
+        assert r_guest_blocked.json().get("code") == "GUEST_FORBIDDEN"
+
+        r_guest_dl_blocked = await client.get(f"/hr/physical-resumes/{pr_id}/download", cookies=guest_cookies)
+        assert r_guest_dl_blocked.status_code == 403
+        assert r_guest_dl_blocked.json().get("code") == "GUEST_FORBIDDEN"
+
+        r_view_bearer = await client.get(
+            f"/hr/physical-resumes/{pr_id}/view",
+            headers=_auth_headers(hr),
+            cookies=guest_cookies,
+        )
+        assert r_view_bearer.status_code == 200, r_view_bearer.text
+        assert b"Juan Walkin" in r_view_bearer.content
+        assert "inline" in r_view_bearer.headers.get("content-disposition", "").lower()
+
+        r_dl_bearer = await client.get(
+            f"/hr/physical-resumes/{pr_id}/download",
+            headers=_auth_headers(hr),
+            cookies=guest_cookies,
+        )
+        assert r_dl_bearer.status_code == 200, r_dl_bearer.text
+        assert b"Juan Walkin" in r_dl_bearer.content
+        assert "attachment" in r_dl_bearer.headers.get("content-disposition", "").lower()
+
+        hr_token = _auth_headers(hr)["Authorization"].split(" ", 1)[1]
+        r_view_qtoken = await client.get(
+            f"/hr/physical-resumes/{pr_id}/view?token={hr_token}",
+            cookies=guest_cookies,
+        )
+        assert r_view_qtoken.status_code == 200
+
+        # Invalid forged ?token= must still be blocked
+        r_forged = await client.get(
+            f"/hr/physical-resumes/{pr_id}/view?token=not-a-valid-jwt",
+            cookies=guest_cookies,
+        )
+        assert r_forged.status_code == 403
+
+        # 9. Candidate comparison works seamlessly with an imported candidate + an online candidate
+        online_app = JobApplication(
+            job_id=job2.id,
+            candidate_name="Maria Online",
+            candidate_email="maria.online@example.com",
+            contact_email="maria.online@example.com",
+            phone="09175554444",
+            skills=["ISO 9001"],
+            degree="BS Engineering",
+            match_score=74.0,
+            source="Online",
+            status="SUBMITTED",
+        )
+        db_session.add(online_app)
+        await db_session.commit()
+        await db_session.refresh(online_app)
+
+        r_cmp = await client.post(
+            "/hr/compare",
+            json={"application_ids": [job_app.id, online_app.id], "reference_job_id": job2.id},
+            headers=_auth_headers(hr),
+        )
+        assert r_cmp.status_code == 200, r_cmp.text
+        cmp_body = r_cmp.json()
+        compared_ids = {c["application_id"] for c in cmp_body["candidates"]}
+        assert compared_ids == {job_app.id, online_app.id}
+
+        # 10. Manual PATCH /applications/{id}/status syncs back to PhysicalResume.status
+        r_patch = await client.patch(
+            f"/applications/{job_app.id}/status",
+            json={"status": "Not Selected", "notes": "Role filled"},
+            headers=_auth_headers(hr),
+        )
+        assert r_patch.status_code == 200, r_patch.text
+        await db_session.refresh(pr_row)
+        assert pr_row.status == "ARCHIVED"
+
+
+@pytest.mark.asyncio
+async def test_hr_login_clears_stale_guest_cookie_and_late_job_assignment_syncs(client, db_session):
+    hr = await _make_hr(db_session, email="hr.cookie@mariwasa.com")
+    job = await _make_job(db_session, hr, "Maintenance Technician")
+
+    # HR password login clears any stale mariwasa_guest_sid cookie
+    r_login = await client.post(
+        "/auth/login",
+        json={"email": hr.email, "password": "Secret123!"},
+        cookies={"mariwasa_guest_sid": "stale-sid-xyz"},
+    )
+    assert r_login.status_code == 200, r_login.text
+    set_cookies = [v.lower() for k, v in r_login.headers.multi_items() if k.lower() == "set-cookie"]
+    assert any("mariwasa_guest_sid=" in sc and ("max-age=0" in sc or "expires=" in sc) for sc in set_cookies)
+
+    # Uploading a physical resume WITHOUT target_job_id, then assigning target_job_id via PUT,
+    # must create the linked JobApplication cleanly without crashing.
+    fake_extracted = {
+        "is_valid_resume": True,
+        "name": "Pedro LateJob",
+        "email": "pedro.late@example.com",
+        "phone": "09170001111",
+        "skills_list": ["Maintenance", "ISO 9001"],
+        "degree": "Vocational Diploma",
+        "total_experience_months": 36,
+    }
+    with (
+        patch("app.extractors.resume_processor.process_resume", return_value=fake_extracted),
+        patch("app.tasks.analyze_application_task.delay"),
+    ):
+        files = {"file": ("pedro_resume.txt", b"Pedro LateJob\nMaintenance Technician", "text/plain")}
+        r_up = await client.post(
+            "/hr/physical-resumes/upload",
+            data={
+                "candidate_name": "Pedro LateJob",
+                "candidate_email": "pedro.late@example.com",
+                "candidate_phone": "09170001111",
+                "physical_location": "Cabinet B - Shelf 2",
+                "status_val": "SUBMITTED",
+            },
+            files=files,
+            headers=_auth_headers(hr),
+        )
+        assert r_up.status_code in (200, 201), r_up.text
+        pr_id = r_up.json()["id"]
+
+        r_assign = await client.put(
+            f"/hr/physical-resumes/{pr_id}",
+            json={
+                "target_job_id": job.id,
+                "target_job_title": job.job_title,
+                "status": "UNDER_REVIEW",
+            },
+            headers=_auth_headers(hr),
+        )
+        assert r_assign.status_code == 200, r_assign.text
+
+        app_res = await db_session.execute(
+            select(JobApplication).where(
+                JobApplication.job_id == job.id,
+                JobApplication.candidate_email == "pedro.late@example.com",
+            )
+        )
+        linked = app_res.scalar_one_or_none()
+        assert linked is not None
+        assert linked.source == "Imported"
+        assert linked.phone == "09170001111"

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   Download,
@@ -22,9 +22,16 @@ import {
   Info,
   Clock,
   Briefcase,
-  Layers
+  Layers,
+  Loader2,
+  AlertCircle,
+  RefreshCw
 } from 'lucide-react';
-import { API_BASE_URL, getAssetUrl } from '../../../services/api';
+import {
+  downloadProtectedFile,
+  fetchProtectedFileBlob,
+  openProtectedFileInNewTab,
+} from '../../../utils/authenticatedFile';
 
 interface ViewPhysicalResumeModalProps {
   isOpen: boolean;
@@ -45,18 +52,78 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
   const [showDetails, setShowDetails] = useState<boolean>(true);
   const [copiedLocation, setCopiedLocation] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'document' | 'parsed' | 'info'>('document');
+  const [docBlobUrl, setDocBlobUrl] = useState<string | null>(null);
+  const [isDocLoading, setIsDocLoading] = useState<boolean>(false);
+  const [docError, setDocError] = useState<string | null>(null);
+  const [isDownloading, setIsDownloading] = useState<boolean>(false);
+  const [reloadNonce, setReloadNonce] = useState<number>(0);
+
+  // Determine file type safely even before early return so hooks stay unconditional
+  const resumeId = resume?.id;
+  const filename = resume?.filename || 'resume_document.pdf';
+  const ext = (filename.split('.').pop() || '').toLowerCase();
+  const isPdf = ext === 'pdf' || Boolean(resume?.file_type && resume.file_type.includes('pdf'));
+  const isImage =
+    ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext) ||
+    Boolean(resume?.file_type && resume.file_type.includes('image'));
+
+  const inlineViewEndpoint = resumeId ? `/hr/physical-resumes/${resumeId}/view` : '';
+  const downloadEndpoint = resumeId ? `/hr/physical-resumes/${resumeId}/download` : '';
+
+  // Fetch inline preview via authenticated Bearer request -> Blob URL
+  // so stale guest cookies can never trigger GUEST_FORBIDDEN inside <iframe> or <img>.
+  useEffect(() => {
+    if (!isOpen || !resumeId || (!isPdf && !isImage)) {
+      setDocBlobUrl(null);
+      setDocError(null);
+      setIsDocLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    let createdBlobUrl: string | null = null;
+    let cancelled = false;
+
+    const loadDocument = async () => {
+      setIsDocLoading(true);
+      setDocError(null);
+      setDocBlobUrl(null);
+      try {
+        const expectedMime = isPdf
+          ? 'application/pdf'
+          : resume?.file_type || (ext ? `image/${ext === 'jpg' ? 'jpeg' : ext}` : 'image/png');
+        const result = await fetchProtectedFileBlob(inlineViewEndpoint, {
+          signal: controller.signal,
+          expectedMimeFallback: expectedMime,
+        });
+        if (cancelled) {
+          URL.revokeObjectURL(result.blobUrl);
+          return;
+        }
+        createdBlobUrl = result.blobUrl;
+        setDocBlobUrl(result.blobUrl);
+      } catch (err: any) {
+        if (cancelled || err?.name === 'AbortError') return;
+        setDocError(err?.message || 'Unable to load the resume preview right now.');
+      } finally {
+        if (!cancelled) {
+          setIsDocLoading(false);
+        }
+      }
+    };
+
+    loadDocument();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (createdBlobUrl) {
+        URL.revokeObjectURL(createdBlobUrl);
+      }
+    };
+  }, [isOpen, resumeId, isPdf, isImage, inlineViewEndpoint, ext, resume?.file_type, reloadNonce]);
 
   if (!isOpen || !resume) return null;
-
-  // Determine file type
-  const filename = resume.filename || 'resume_document.pdf';
-  const ext = (filename.split('.').pop() || '').toLowerCase();
-  const isPdf = ext === 'pdf' || (resume.file_type && resume.file_type.includes('pdf'));
-  const isImage = ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext) || (resume.file_type && resume.file_type.includes('image'));
-
-  // Build inline view URL and direct download URL
-  const inlineViewUrl = `${API_BASE_URL}/hr/physical-resumes/${resume.id}/view`;
-  const downloadUrl = `${API_BASE_URL}/hr/physical-resumes/${resume.id}/download`;
 
   const formatDate = (dateStr?: string | null) => {
     if (!dateStr) return 'N/A';
@@ -89,32 +156,47 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
     }
   };
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
     if (isPdf) {
-      const printWin = window.open(inlineViewUrl, '_blank');
-      if (printWin) {
-        printWin.focus();
+      if (docBlobUrl) {
+        const printWin = window.open(docBlobUrl, '_blank');
+        if (printWin) {
+          printWin.focus();
+          return;
+        }
+      }
+      try {
+        await openProtectedFileInNewTab(inlineViewEndpoint, filename);
+      } catch (err: any) {
+        setDocError(err?.message || 'Unable to open document for printing.');
       }
     } else {
       window.print();
     }
   };
 
-  const handleDownload = () => {
-    const link = document.createElement('a');
-    link.href = downloadUrl;
-    link.setAttribute('download', resume.filename || `${(resume.candidate_name || 'Resume').replace(/\s+/g, '_')}_Physical_Resume`);
-    link.target = '_blank';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const handleDownload = async () => {
+    if (isDownloading) return;
+    setIsDownloading(true);
+    try {
+      const targetFilename =
+        resume.filename ||
+        `${(resume.candidate_name || 'Resume').replace(/\s+/g, '_')}_Imported_Resume.pdf`;
+      await downloadProtectedFile(downloadEndpoint, targetFilename);
+    } catch (err: any) {
+      setDocError(err?.message || 'Failed to download resume file. Please try again.');
+    } finally {
+      setIsDownloading(false);
+    }
   };
 
   const statusBadgeColor = (status: string) => {
     switch ((status || '').toUpperCase()) {
       case 'RECEIVED':
+      case 'SUBMITTED':
         return 'bg-blue-50 text-blue-700 border-blue-200';
       case 'UNDER_REVIEW':
+      case 'UNDER REVIEW':
         return 'bg-amber-50 text-amber-700 border-amber-200';
       case 'SHORTLISTED':
         return 'bg-purple-50 text-purple-700 border-purple-200';
@@ -185,7 +267,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                   }`}
                 >
                   <Sparkles size={12} />
-                  <span>AI Extracted</span>
+                  <span>Extracted Details</span>
                 </button>
               </div>
             )}
@@ -268,11 +350,16 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
             <button
               type="button"
               onClick={handleDownload}
+              disabled={isDownloading}
               title="Download file"
-              className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 bg-[#D10043] hover:bg-[#b00038] text-white rounded-lg text-xs font-semibold shadow-xs hover:shadow-sm hover:shadow-rose-500/25 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 bg-[#D10043] hover:bg-[#b00038] disabled:opacity-60 text-white rounded-lg text-xs font-semibold shadow-xs hover:shadow-sm hover:shadow-rose-500/25 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
             >
-              <Download size={14} className="sm:w-[15px] sm:h-[15px]" />
-              <span className="hidden sm:inline">Download</span>
+              {isDownloading ? (
+                <Loader2 size={14} className="animate-spin sm:w-[15px] sm:h-[15px]" />
+              ) : (
+                <Download size={14} className="sm:w-[15px] sm:h-[15px]" />
+              )}
+              <span className="hidden sm:inline">{isDownloading ? 'Downloading...' : 'Download'}</span>
             </button>
 
             {/* Close Button */}
@@ -318,7 +405,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                 }`}
               >
                 <Sparkles size={11} />
-                <span>AI Data</span>
+                <span>Extracted</span>
               </button>
             )}
           </div>
@@ -367,9 +454,9 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                       <Sparkles size={18} />
                     </div>
                     <div>
-                      <h4 className="text-sm font-semibold text-slate-900">Extracted Resume Intelligence</h4>
+                      <h4 className="text-sm font-semibold text-slate-900">Extracted Resume Details</h4>
                       <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                        Data automatically scanned and indexed from the resume document.
+                        Structured details automatically parsed and indexed from the uploaded resume document.
                       </p>
                     </div>
                   </div>
@@ -409,32 +496,106 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                 </div>
               </div>
             ) : isPdf ? (
-              /* PDF VIEWER: In-browser embedded view with native scroll and zoom */
+              /* PDF VIEWER: Authenticated Blob preview with loading & error fallback */
               <div className="w-full h-full flex flex-col p-1.5 sm:p-3 relative">
-                <iframe
-                  src={`${inlineViewUrl}#toolbar=1&navpanes=0&scrollbar=1&view=FitH`}
-                  className="w-full h-full rounded-xl border border-slate-200 bg-white shadow-xs"
-                  title={`Imported Resume - ${resume.candidate_name}`}
-                />
+                {isDocLoading ? (
+                  <div className="w-full h-full rounded-xl border border-slate-200 bg-white flex flex-col items-center justify-center p-6 text-center gap-3">
+                    <div className="w-12 h-12 rounded-2xl bg-rose-50 text-[#D10043] flex items-center justify-center">
+                      <Loader2 size={24} className="animate-spin" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-800">Loading Resume Document...</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Preparing secure inline preview for {resume.filename}</p>
+                    </div>
+                  </div>
+                ) : docError || !docBlobUrl ? (
+                  <div className="w-full h-full rounded-xl border border-slate-200 bg-white flex flex-col items-center justify-center p-6 text-center gap-3">
+                    <div className="w-14 h-14 rounded-2xl bg-rose-50 text-[#D10043] flex items-center justify-center border border-rose-100">
+                      <AlertCircle size={28} />
+                    </div>
+                    <div className="max-w-md">
+                      <h4 className="text-sm font-semibold text-slate-900">Could Not Load Inline Preview</h4>
+                      <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                        {docError || 'The document preview could not be rendered in this browser.'}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
+                      <button
+                        type="button"
+                        onClick={() => setReloadNonce((n) => n + 1)}
+                        className="px-4 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <RefreshCw size={14} />
+                        <span>Retry Preview</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDownload}
+                        disabled={isDownloading}
+                        className="px-4 py-2 bg-[#D10043] hover:bg-[#b00038] disabled:opacity-60 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Download size={14} />
+                        <span>Download Resume</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <iframe
+                    src={`${docBlobUrl}#toolbar=1&navpanes=0&scrollbar=1&view=FitH`}
+                    className="w-full h-full rounded-xl border border-slate-200 bg-white shadow-xs"
+                    title={`Imported Resume - ${resume.candidate_name}`}
+                  />
+                )}
               </div>
             ) : isImage ? (
-              /* IMAGE VIEWER: For scanned photos and camera scans */
+              /* IMAGE VIEWER: Authenticated Blob preview for scanned photos and camera scans */
               <div className="w-full h-full overflow-auto flex items-center justify-center p-3 sm:p-4 custom-scrollbar select-none">
-                <div
-                  style={{
-                    transform: `scale(${zoom / 100}) rotate(${rotation}deg)`,
-                    transformOrigin: 'center center',
-                    transition: 'transform 0.15s ease-out',
-                  }}
-                  className="max-w-full max-h-full flex items-center justify-center"
-                >
-                  <img
-                    src={inlineViewUrl}
-                    alt={`Imported Resume of ${resume.candidate_name}`}
-                    className="max-w-none rounded-lg shadow-sm border border-slate-200 bg-white"
-                    style={{ maxHeight: isFullscreen ? '90vh' : '80vh' }}
-                  />
-                </div>
+                {isDocLoading ? (
+                  <div className="flex flex-col items-center justify-center gap-2.5 text-center p-6">
+                    <Loader2 size={26} className="animate-spin text-[#D10043]" />
+                    <p className="text-xs font-semibold text-slate-600">Loading scanned resume image...</p>
+                  </div>
+                ) : docError || !docBlobUrl ? (
+                  <div className="bg-white rounded-xl border border-slate-200 p-6 text-center max-w-md space-y-3">
+                    <AlertCircle size={28} className="text-[#D10043] mx-auto" />
+                    <p className="text-sm font-semibold text-slate-900">Image Preview Unavailable</p>
+                    <p className="text-xs text-slate-500">{docError || 'Could not load image.'}</p>
+                    <div className="flex items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setReloadNonce((n) => n + 1)}
+                        className="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <RefreshCw size={13} />
+                        <span>Retry</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDownload}
+                        className="px-3.5 py-2 bg-[#D10043] hover:bg-[#b00038] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Download size={13} />
+                        <span>Download</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      transform: `scale(${zoom / 100}) rotate(${rotation}deg)`,
+                      transformOrigin: 'center center',
+                      transition: 'transform 0.15s ease-out',
+                    }}
+                    className="max-w-full max-h-full flex items-center justify-center"
+                  >
+                    <img
+                      src={docBlobUrl}
+                      alt={`Imported Resume of ${resume.candidate_name}`}
+                      className="max-w-none rounded-lg shadow-sm border border-slate-200 bg-white"
+                      style={{ maxHeight: isFullscreen ? '90vh' : '80vh' }}
+                    />
+                  </div>
+                )}
               </div>
             ) : (
               /* FALLBACK VIEWER FOR DOCX OR OTHER FORMATS */
@@ -462,7 +623,7 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                       className="px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer"
                     >
                       <Sparkles size={16} className="text-[#D10043]" />
-                      <span>View AI Extracted Data</span>
+                      <span>View Extracted Details</span>
                     </button>
                   )}
                 </div>
@@ -597,10 +758,11 @@ const ViewPhysicalResumeModal: React.FC<ViewPhysicalResumeModalProps> = ({
                 <button
                   type="button"
                   onClick={handleDownload}
-                  className="w-full py-2.5 px-4 bg-[#D10043] hover:bg-[#b00038] text-white rounded-lg text-xs font-semibold transition-all shadow-xs hover:shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+                  disabled={isDownloading}
+                  className="w-full py-2.5 px-4 bg-[#D10043] hover:bg-[#b00038] disabled:opacity-60 text-white rounded-lg text-xs font-semibold transition-all shadow-xs hover:shadow-sm flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <Download size={14} />
-                  <span>Download Resume File</span>
+                  {isDownloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                  <span>{isDownloading ? 'Downloading File...' : 'Download Resume File'}</span>
                 </button>
 
                 {onEdit && (

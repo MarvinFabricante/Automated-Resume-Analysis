@@ -23,6 +23,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { getAssetUrl } from '../../../services/api';
+import { openProtectedFileInNewTab } from '../../../utils/authenticatedFile';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../redux/store';
 import {
@@ -457,15 +458,23 @@ const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({ isOpen, o
                         <FileText size={14} className="text-[#D10043]" />
                         Attached Resume / CV
                       </span>
-                      <a
-                        href={getAssetUrl(applicationDetails?.resume_url || interview?.candidate_resume_url)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors"
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const targetUrl = applicationDetails?.resume_url || interview?.candidate_resume_url;
+                          if (!targetUrl) return;
+                          openProtectedFileInNewTab(
+                            targetUrl,
+                            `${(interview?.candidate_name || 'Candidate').replace(/\s+/g, '_')}_Resume.pdf`
+                          ).catch((err) => {
+                            console.error('Failed to open resume:', err);
+                          });
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
                       >
                         <span>View / Download Resume</span>
                         <ExternalLink size={12} />
-                      </a>
+                      </button>
                     </div>
                   )}
                 </div>

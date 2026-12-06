@@ -17,6 +17,11 @@ import {
   Cpu
 } from 'lucide-react';
 import { getAssetUrl } from '../../../services/api';
+import {
+  downloadProtectedFile,
+  fetchProtectedFileBlob,
+  isBackendProtectedUrl,
+} from '../../../utils/authenticatedFile';
 
 export interface ResumePreviewModalProps {
   isOpen: boolean;
@@ -44,6 +49,7 @@ const ResumePreviewModal: React.FC<ResumePreviewModalProps> = ({
   onReplace
 }) => {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [remoteBlobUrl, setRemoteBlobUrl] = useState<string | null>(null);
   const [textContent, setTextContent] = useState<string>('');
   const [activeTab, setActiveTab] = useState<'document' | 'text'>('document');
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
@@ -94,11 +100,45 @@ const ResumePreviewModal: React.FC<ResumePreviewModalProps> = ({
     }
   }, [rawText, extractedData]);
 
+  // Fetch backend-protected resume URLs with Bearer auth so stale guest cookies never trigger GUEST_FORBIDDEN
+  const activeUrl = fileUrl || resumeUrl || extractedData?.file_url;
+  useEffect(() => {
+    if (!isOpen || file instanceof File || !activeUrl || !isBackendProtectedUrl(activeUrl)) {
+      setRemoteBlobUrl(null);
+      return;
+    }
+    const controller = new AbortController();
+    let created: string | null = null;
+    let cancelled = false;
+    fetchProtectedFileBlob(activeUrl, {
+      signal: controller.signal,
+      expectedMimeFallback: isPdf ? 'application/pdf' : undefined,
+    })
+      .then((res) => {
+        if (cancelled) {
+          URL.revokeObjectURL(res.blobUrl);
+          return;
+        }
+        created = res.blobUrl;
+        setRemoteBlobUrl(res.blobUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setRemoteBlobUrl(null);
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [isOpen, file, activeUrl, isPdf]);
+
   if (!isOpen) return null;
 
   // Resolve best URL for viewing
-  const activeUrl = fileUrl || resumeUrl || extractedData?.file_url;
-  const resolvedUrl = blobUrl || (activeUrl ? getAssetUrl(activeUrl) : null);
+  const resolvedUrl =
+    blobUrl ||
+    remoteBlobUrl ||
+    (activeUrl && !isBackendProtectedUrl(activeUrl) ? getAssetUrl(activeUrl) : null);
   const hasReplace = Boolean(onReplaceFile || onReplace);
 
   const handleTriggerReplace = () => {
@@ -131,15 +171,22 @@ const ResumePreviewModal: React.FC<ResumePreviewModalProps> = ({
     }
   };
 
-  const handleDownload = () => {
-    if (resolvedUrl) {
+  const handleDownload = async () => {
+    if (blobUrl) {
       const link = document.createElement('a');
-      link.href = resolvedUrl;
+      link.href = blobUrl;
       link.download = effectiveFileName;
-      link.target = '_blank';
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      return;
+    }
+    if (activeUrl) {
+      try {
+        await downloadProtectedFile(activeUrl, effectiveFileName);
+      } catch (err) {
+        console.error('Failed to download resume:', err);
+      }
     }
   };
 

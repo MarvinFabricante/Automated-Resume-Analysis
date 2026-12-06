@@ -1405,6 +1405,15 @@ async def update_application_status(
                 actor=changed_by or "HR",
                 reason=effective_reason,
             )
+            try:
+                from app.services.physical_resume_service import sync_physical_resume_status_from_application
+                await sync_physical_resume_status_from_application(
+                    db=db,
+                    application=db_application,
+                    new_norm=normalize_status(status_upper),
+                )
+            except Exception as pr_sync_err:
+                logger.warning(f"Could not sync physical resume status for app {db_application.id}: {pr_sync_err}")
         except Exception as hist_err:
             logger.warning(f"Could not record status history for app {db_application.id}: {hist_err}")
 

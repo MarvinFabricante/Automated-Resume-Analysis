@@ -175,16 +175,19 @@ async def parse_resume_file(
                 except Exception as e_img:
                     logger.warning(f"Failed to upload extracted resume image to Supabase: {e_img}")
 
-        # Trigger notification for HR and Admin
-        name = extracted_data.get("fullname", "A candidate") if extracted_data else "A candidate"
-        await create_notification(
-            db=db,
-            title="Resume Parsed",
-            message=f"{name}'s resume has been uploaded and parsed.",
-            type="upload",
-            target_role="HR",
-            sender_role="CANDIDATE"
-        )
+        # Trigger notification for HR only when uploaded by a candidate/public user
+        # (skip when HR/Admin pre-parses inside Step 1 of Import Resumes)
+        caller_role = (current_user.get("role") or "").upper() if isinstance(current_user, dict) else ""
+        if caller_role not in ("HR", "ADMIN"):
+            name = extracted_data.get("fullname", "A candidate") if extracted_data else "A candidate"
+            await create_notification(
+                db=db,
+                title="Resume Parsed",
+                message=f"{name}'s resume has been uploaded and parsed.",
+                type="upload",
+                target_role="HR",
+                sender_role="CANDIDATE"
+            )
 
         return extracted_data or {}
 

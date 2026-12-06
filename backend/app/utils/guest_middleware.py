@@ -18,6 +18,23 @@ from app.services.guest_session_service import GUEST_COOKIE_NAME
 _JOB_DETAIL_RE = re.compile(r"^/jobs/[^/]+/?$")
 
 
+def _has_valid_query_jwt(request: Request) -> bool:
+    """Allow authenticated browser file/print requests carrying a valid signed ?token= JWT."""
+    query_token = (request.query_params.get("token") or "").strip()
+    if not query_token:
+        return False
+    try:
+        from jose import jwt
+        from app.utils.auth import SECRET_KEY, ALGORITHM
+
+        if not SECRET_KEY or not ALGORITHM:
+            return False
+        jwt.decode(query_token, SECRET_KEY, algorithms=[ALGORITHM])
+        return True
+    except Exception:
+        return False
+
+
 def is_guest_allowed_request(method: str, path: str) -> bool:
     m = (method or "GET").upper()
     p = path or "/"
@@ -44,6 +61,8 @@ def is_guest_allowed_request(method: str, path: str) -> bool:
             "/system-config/resume-tips/template",
         ):
             return True
+        if p.startswith("/uploads/profile_images/"):
+            return True
         if _JOB_DETAIL_RE.match(p):
             return True
 
@@ -54,9 +73,11 @@ class GuestPermissionMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         guest_sid = request.cookies.get(GUEST_COOKIE_NAME)
         auth_header = (request.headers.get("authorization") or "").strip()
+        has_bearer = auth_header.lower().startswith("bearer ")
 
-        # If caller has a guest cookie and no Bearer token, enforce the guest allow-list strictly.
-        if guest_sid and not auth_header.lower().startswith("bearer "):
+        # If caller has a guest cookie and no Bearer token (nor valid signed query token),
+        # enforce the guest allow-list strictly.
+        if guest_sid and not has_bearer and not _has_valid_query_jwt(request):
             if not is_guest_allowed_request(request.method, request.url.path):
                 return JSONResponse(
                     status_code=403,

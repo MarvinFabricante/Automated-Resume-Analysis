@@ -1088,7 +1088,16 @@ export const apiSlice = createApi({
         method: 'POST',
         body: formData,
       }),
-      invalidatesTags: ['PhysicalResumes', 'Applications', 'Candidates', 'Dashboard', 'Jobs', 'Shortlists'],
+      invalidatesTags: [
+        'PhysicalResumes',
+        'Applications',
+        'Candidates',
+        'Dashboard',
+        'Jobs',
+        'Shortlists',
+        'ApplicantProfile',
+        'Interviews',
+      ],
     }),
 
     checkImportDuplicate: builder.query<any, { email: string; jobId: number | string }>({
@@ -1101,7 +1110,16 @@ export const apiSlice = createApi({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: ['PhysicalResumes', 'Applications', 'Candidates', 'Dashboard', 'Shortlists', 'Jobs'],
+      invalidatesTags: [
+        'PhysicalResumes',
+        'Applications',
+        'Candidates',
+        'Dashboard',
+        'Shortlists',
+        'Jobs',
+        'ApplicantProfile',
+        'Interviews',
+      ],
     }),
 
     deletePhysicalResume: builder.mutation<any, number | string>({
