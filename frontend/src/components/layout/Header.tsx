@@ -36,7 +36,7 @@ import {
 import logo from '../../assets/logo.png';
 import { RootState } from '../../redux/store';
 import { apiSlice } from '../../redux/api/apiSlice';
-import { getTagsForRealtimeEvent, subscribeAtsUpdates } from '../../utils/realtimeSync';
+import { emitRealtimeUpdate, getTagsForRealtimeEvent, subscribeAtsUpdates } from '../../utils/realtimeSync';
 import { clearAllAuthSessions, performUserLogout } from '../../utils/token';
 import UniversalSearch from '../common/UniversalSearch';
 import { buildCleanTextPreview } from '../../utils/textPreview';
@@ -287,6 +287,13 @@ const Header: React.FC = () => {
 
     let isMounted = true;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let pingTimer: ReturnType<typeof setInterval> | null = null;
+    const clearPingTimer = () => {
+      if (pingTimer) {
+        clearInterval(pingTimer);
+        pingTimer = null;
+      }
+    };
     const unsubscribeAts = subscribeAtsUpdates((eventType) => {
       dispatch(apiSlice.util.invalidateTags(getTagsForRealtimeEvent(eventType) as any));
     });
@@ -298,13 +305,28 @@ const Header: React.FC = () => {
         ? `${WS_BASE_URL}/notifications/ws?token=${encodeURIComponent(token)}`
         : `${WS_BASE_URL}/notifications/ws?role=${userRole}&email=${userEmail}`;
       ws = new WebSocket(wsUrl);
+      ws.onopen = () => {
+        clearPingTimer();
+        pingTimer = setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            try {
+              ws.send('ping');
+            } catch {
+              // ignore transient send error
+            }
+          }
+        }, 25000);
+      };
       ws.onmessage = (event) => {
         try {
+          if (event.data === 'pong') return;
           const n = JSON.parse(event.data);
+          if (n?.type === 'pong') return;
           const formattedNewNotif = formatRawNotification(n, userRole);
 
           dispatch(addNotification(formattedNewNotif));
           dispatch(apiSlice.util.invalidateTags(getTagsForRealtimeEvent(n.type) as any));
+          emitRealtimeUpdate(n);
           if (isMessageNotification(formattedNewNotif)) {
             dispatch(incrementUnreadMessagesCount());
             syncUnreadMessagesCount();
@@ -315,6 +337,7 @@ const Header: React.FC = () => {
         } catch (err) { console.error("Error processing websocket message:", err); }
       };
       ws.onclose = () => {
+        clearPingTimer();
         if (isMounted) {
           reconnectTimer = setTimeout(connectNotificationsWs, 3000);
         }
@@ -326,6 +349,7 @@ const Header: React.FC = () => {
     return () => {
       isMounted = false;
       unsubscribeAts();
+      clearPingTimer();
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (ws) {
         ws.onclose = null;

@@ -737,6 +737,14 @@ export const apiSlice = createApi({
         method: 'POST',
         body,
       }),
+      async onQueryStarted(_arg, { queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          broadcastAtsUpdate('schedule');
+        } catch {
+          // schedule failed
+        }
+      },
       invalidatesTags: ['Applications', 'Dashboard', 'Interviews', 'CalendarEvents', 'Shortlists', 'StatusHistory', 'ApplicantProfile'],
     }),
 
@@ -746,6 +754,14 @@ export const apiSlice = createApi({
         method: 'PUT',
         body,
       }),
+      async onQueryStarted(_arg, { queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          broadcastAtsUpdate('schedule');
+        } catch {
+          // update failed
+        }
+      },
       invalidatesTags: ['Interviews', 'CalendarEvents', 'Applications', 'Shortlists', 'StatusHistory', 'ApplicantProfile', 'Dashboard'],
     }),
 
@@ -758,6 +774,14 @@ export const apiSlice = createApi({
         method: 'POST',
         body,
       }),
+      async onQueryStarted(_arg, { queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          broadcastAtsUpdate('schedule');
+        } catch {
+          // reschedule failed
+        }
+      },
       invalidatesTags: ['Interviews', 'CalendarEvents', 'Applications', 'Shortlists', 'StatusHistory', 'ApplicantProfile'],
     }),
 
@@ -766,6 +790,14 @@ export const apiSlice = createApi({
         url: `/interviews/${interviewId}`,
         method: 'DELETE',
       }),
+      async onQueryStarted(_arg, { queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          broadcastAtsUpdate('schedule');
+        } catch {
+          // delete failed
+        }
+      },
       invalidatesTags: ['Interviews', 'CalendarEvents', 'Applications', 'Shortlists', 'StatusHistory', 'ApplicantProfile', 'Dashboard'],
     }),
 
@@ -784,6 +816,14 @@ export const apiSlice = createApi({
         method: 'POST',
         body,
       }),
+      async onQueryStarted(_arg, { queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          broadcastAtsUpdate('schedule');
+        } catch {
+          // cancel failed
+        }
+      },
       invalidatesTags: ['Interviews', 'CalendarEvents', 'Applications', 'Shortlists', 'StatusHistory', 'ApplicantProfile', 'Dashboard'],
     }),
 

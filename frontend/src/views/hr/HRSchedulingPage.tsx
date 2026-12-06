@@ -44,6 +44,7 @@ import {
   isInactiveInterviewStatus,
   isUpcomingInterview,
 } from '../../utils/interviewUtils';
+import { subscribeRealtimeUpdates } from '../../utils/realtimeSync';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -78,6 +79,7 @@ const STATUS_FILTER_LABELS: Record<string, string> = {
 export interface FormattedCalendarEvent {
   id: string;
   rawId: string | number;
+  job_application_id?: number;
   isGoogleEvent: boolean;
   isAllDay?: boolean;
   isHoliday?: boolean;
@@ -86,12 +88,17 @@ export interface FormattedCalendarEvent {
   candidate_name: string;
   candidate_email: string;
   candidate_phone: string;
+  candidate_resume_url?: string;
   job_title: string;
   status: string;
   start: Date;
   end: Date;
   start_time: string;
   end_time: string;
+  interview_type?: string;
+  interview_stage?: string;
+  platform?: string;
+  instructions?: string;
   location?: string;
   meeting_link?: string;
   html_link?: string;
@@ -100,6 +107,8 @@ export interface FormattedCalendarEvent {
   interviewer_id?: number;
   interviewer_name?: string;
   interviewer_email?: string;
+  is_combined?: boolean;
+  combined_positions?: any[];
   type: string;
   call_status?: string;
   call_attempts?: number;
@@ -206,10 +215,15 @@ function getInterviewStatusMeta(ev: FormattedCalendarEvent): {
 }
 
 function getFormatLabel(ev: FormattedCalendarEvent): { isOnline: boolean; text: string } {
-  if (ev.meeting_link) {
+  if (ev.interview_type === 'Online' || ev.meeting_link) {
+    const label = ev.platform && ev.platform !== 'Other'
+      ? `Online (${ev.platform})`
+      : ev.location
+      ? `Online Meeting (${ev.location})`
+      : 'Online Video Interview';
     return {
       isOnline: true,
-      text: ev.location ? `Online Meeting (${ev.location})` : 'Online Video Interview',
+      text: label,
     };
   }
   if (ev.location) {
@@ -231,9 +245,10 @@ const HRSchedulingPage: React.FC = () => {
   const [sourceFilter, setSourceFilter] = useState<string>('ALL');
   const [hrFilter, setHrFilter] = useState<string>('ALL');
 
-  // Modals state
+  // Side Drawers state
   const [detailsModalOpen, setDetailsModalOpen] = useState<boolean>(false);
-  const [selectedEvent, setSelectedEvent] = useState<FormattedCalendarEvent | null>(null);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [selectedEventSnapshot, setSelectedEventSnapshot] = useState<FormattedCalendarEvent | null>(null);
   const [newScheduleModalOpen, setNewScheduleModalOpen] = useState<boolean>(false);
   const [templatesModalOpen, setTemplatesModalOpen] = useState<boolean>(false);
   const [newScheduleDate, setNewScheduleDate] = useState<string>('');
@@ -246,6 +261,10 @@ const HRSchedulingPage: React.FC = () => {
   const loggedInEmail = localStorage.getItem('saved_email') || '';
   const userRole = useSelector((state: RootState) => state.auth?.role) || localStorage.getItem('role');
   const { data: interviewers = [] } = useGetHRInterviewersQuery();
+  const googleInterviewers = useMemo(
+    () => (interviewers || []).filter((hr: any) => Boolean(hr?.has_google_calendar)),
+    [interviewers]
+  );
   const isAdmin = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
   const currentUserId = useSelector((state: RootState) => state.auth?.user) || loggedInEmail || String(loggedInUserId);
 
@@ -267,6 +286,12 @@ const HRSchedulingPage: React.FC = () => {
   const googleEvents: any[] = calendarFeed?.google_events || [];
   const isGoogleConnected: boolean = calendarFeed?.google_connected ?? googleStatus?.connected ?? false;
   const googleAccount: string | undefined = calendarFeed?.google_account || googleStatus?.email;
+
+  React.useEffect(() => {
+    return subscribeRealtimeUpdates(() => {
+      refetch();
+    });
+  }, [refetch]);
 
   React.useEffect(() => {
     if (typeof window !== 'undefined' && window.location.search.includes('google_linked=success')) {
@@ -386,17 +411,23 @@ const HRSchedulingPage: React.FC = () => {
       list.push({
         id: `iv-${iv.id}`,
         rawId: iv.id,
+        job_application_id: iv.job_application_id,
         isGoogleEvent: false,
         title: iv.title || 'Interview Session',
         candidate_name: iv.candidate_name,
         candidate_email: iv.candidate_email,
         candidate_phone: iv.candidate_phone,
+        candidate_resume_url: iv.candidate_resume_url,
         job_title: iv.job_title,
         status: iv.status || 'SCHEDULED',
         start,
         end,
         start_time: iv.start_time,
         end_time: iv.end_time,
+        interview_type: iv.interview_type,
+        interview_stage: iv.interview_stage,
+        platform: iv.platform,
+        instructions: iv.instructions,
         location: iv.location,
         meeting_link: iv.meeting_link,
         google_event_id: iv.google_event_id,
@@ -404,6 +435,8 @@ const HRSchedulingPage: React.FC = () => {
         interviewer_id: iv.interviewer_id,
         interviewer_name: iv.interviewer_name,
         interviewer_email: iv.interviewer_email,
+        is_combined: iv.is_combined,
+        combined_positions: iv.combined_positions,
         type: 'interview',
         call_status: iv.call_status,
         call_attempts: iv.call_attempts,
@@ -675,8 +708,16 @@ const HRSchedulingPage: React.FC = () => {
     };
   };
 
+  const selectedEvent = useMemo(() => {
+    if (!selectedEventId) return selectedEventSnapshot;
+    return allEvents.find((ev) => ev.id === selectedEventId) || selectedEventSnapshot;
+  }, [allEvents, selectedEventId, selectedEventSnapshot]);
+
   const handleEventClick = (ev: FormattedCalendarEvent) => {
-    setSelectedEvent(ev);
+    setNewScheduleModalOpen(false);
+    setTemplatesModalOpen(false);
+    setSelectedEventId(ev.id);
+    setSelectedEventSnapshot(ev);
     setDetailsModalOpen(true);
   };
 
@@ -684,7 +725,9 @@ const HRSchedulingPage: React.FC = () => {
     if (dayDate && isPastDate(dayDate)) {
       return;
     }
-    setNewScheduleDate(toLocalDateString(dayDate || new Date()));
+    setDetailsModalOpen(false);
+    setTemplatesModalOpen(false);
+    setNewScheduleDate(dayDate ? toLocalDateString(dayDate) : '');
     setNewScheduleInitialTime(initialTime || '');
     setNewSchedulePreselectedHr(hrFilter !== 'ALL' ? hrFilter : null);
     setNewScheduleModalOpen(true);
@@ -843,7 +886,11 @@ const HRSchedulingPage: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => setTemplatesModalOpen(true)}
+                    onClick={() => {
+                      setDetailsModalOpen(false);
+                      setNewScheduleModalOpen(false);
+                      setTemplatesModalOpen(true);
+                    }}
                     className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-950 text-[13px] font-semibold shadow-2xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
                     title="Edit default Email & SMS notification templates"
                   >
@@ -854,8 +901,11 @@ const HRSchedulingPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      const target = viewMode === 'day' ? selectedDayForDayView : new Date();
-                      handleOpenNewSchedule(isPastDate(target) ? new Date() : target);
+                      if (viewMode === 'day' && !isPastDate(selectedDayForDayView)) {
+                        handleOpenNewSchedule(selectedDayForDayView);
+                      } else {
+                        handleOpenNewSchedule();
+                      }
                     }}
                     className="min-[420px]:col-span-2 sm:col-span-1 h-10 px-4 rounded-xl bg-[#D10043] hover:bg-[#b5003a] text-white text-[13px] font-semibold shadow-sm transition-colors inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
                   >
@@ -1201,8 +1251,8 @@ const HRSchedulingPage: React.FC = () => {
                             : 'bg-white border-slate-200/90 text-slate-700 hover:border-slate-300'
                         }`}
                       >
-                        <option value="ALL">All HR Panelists</option>
-                        {interviewers.map((hr: any) => (
+                        <option value="ALL">All Google HR Panelists</option>
+                        {googleInterviewers.map((hr: any) => (
                           <option key={hr.id} value={hr.id}>
                             {hr.fullname}
                           </option>

@@ -1,6 +1,6 @@
 import InterviewVenueFields, { emptyInterviewVenue, getInterviewVenueError, validInterviewVenue, venuePayload } from './InterviewVenueFields';
 import { useGetInterviewDefaultsQuery } from '../../../redux/api/apiSlice';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useDrawerScrollLock, useDrawerTransition } from '../../../hooks/useDrawerScrollLock';
 import {
@@ -58,6 +58,10 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
     onEscape: onClose,
   });
   const { data: interviewers = [] } = useGetHRInterviewersQuery();
+  const googleInterviewers = useMemo(
+    () => (interviewers || []).filter((hr: any) => Boolean(hr?.has_google_calendar)),
+    [interviewers]
+  );
   const { data: allInterviews = [] } = useGetAllInterviewsQuery();
   const { data: interviewDefaults } = useGetInterviewDefaultsQuery();
   const [venue, setVenue] = useState({ ...emptyInterviewVenue });
@@ -126,22 +130,29 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
     setCustomMsg(vals);
   }, []);
 
-  // Set default interviewer to currently logged-in HR
+  // Set default interviewer strictly from Google-registered HR accounts
   useEffect(() => {
-    if (isOpen && interviewers.length > 0) {
-      const rawUserId = localStorage.getItem('user_id');
-      const loggedInId = rawUserId ? parseInt(rawUserId, 10) : null;
-      const match = interviewers.find((i: any) => i.id === loggedInId);
-      setSelectedInterviewerId(match ? match.id : interviewers[0].id);
+    if (!isOpen) return;
+    if (googleInterviewers.length === 0) {
+      setSelectedInterviewerId(null);
+      return;
     }
-  }, [isOpen, interviewers]);
+    const rawUserId = localStorage.getItem('user_id');
+    const loggedInId = rawUserId ? parseInt(rawUserId, 10) : null;
+    const match = googleInterviewers.find((i: any) => i.id === loggedInId);
+    setSelectedInterviewerId(match ? match.id : googleInterviewers[0].id);
+  }, [isOpen, googleInterviewers]);
 
   useEffect(() => {
     if (isOpen) {
       setErrorMsg('');
       setSuccessMsg('');
       setUseCustomTime(false);
-      let defaultDate = toLocalDateString(new Date());
+      const now = new Date();
+      const baseDate = now.getHours() >= 16
+        ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+        : now;
+      let defaultDate = toLocalDateString(baseDate);
       if (!isWeekday(defaultDate)) {
         const parts = defaultDate.split('-');
         const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
@@ -153,11 +164,10 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
       setVenue({ ...emptyInterviewVenue });
       setFormData({
         date: defaultDate,
-        title: candidate ? `Interview with ${candidate.name || candidate.candidate_name}` : 'Initial Interview',
+        title: candidate ? `Initial Interview — ${candidate.name || candidate.candidate_name}` : 'Initial Interview',
         description: '',
         selectedSlot: null
       });
-      setVenue({ ...emptyInterviewVenue });
       setCustomMsg({
         customEmailSubject: '',
         customEmailMessage: '',
@@ -208,6 +218,8 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
     const uid = candidate?.user_id || candidate?.applicant_id;
     const otherUid = iv.candidate_user_id || iv.job_application?.user_id;
     if (uid && otherUid && String(uid) === String(otherUid)) return true;
+    const ivEmail = (iv.candidate_email || iv.job_application?.candidate_email || '').toLowerCase().trim();
+    if (!uid && candidateEmail && ivEmail && candidateEmail === ivEmail) return true;
     return false;
   });
 
@@ -238,6 +250,11 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
 
     if (activeInterview) {
       setErrorMsg(`This candidate already has an active interview scheduled with ${activeInterviewerName} on ${activeFormattedDate}. Only one active interview is permitted.`);
+      return;
+    }
+
+    if (!selectedInterviewerId) {
+      setErrorMsg('Please select a Google-connected HR interviewer.');
       return;
     }
 
@@ -357,7 +374,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
         role="dialog"
         aria-modal="true"
         aria-label={`Schedule interview for ${candidate?.name || 'candidate'}`}
-        className={`relative z-10 w-full max-w-[920px] h-full bg-white shadow-[-16px_0_48px_rgba(15,23,42,0.16)] border-l border-slate-200/90 flex flex-col overflow-hidden overscroll-contain transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+        className={`relative z-10 w-full max-w-[960px] h-full bg-white shadow-[-16px_0_48px_rgba(15,23,42,0.16)] border-l border-slate-200/90 flex flex-col overflow-hidden overscroll-contain transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
           isVisible ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -468,22 +485,28 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
                 </div>
               )}
 
-              {/* HR Interviewer / Panelist */}
+              {/* HR Interviewer / Panelist (Google-Registered Only) */}
               <div>
                 <h3 className="text-sm font-semibold text-slate-900 uppercase tracking-tight mb-3 flex items-center gap-2">
-                  <Users size={16} className="text-[#D10043]" /> Assigned HR Interviewer
+                  <Users size={16} className="text-[#D10043]" /> Assigned HR Interviewer (Google-Registered)
                 </h3>
-                <select
-                  value={selectedInterviewerId || ''}
-                  onChange={(e) => setSelectedInterviewerId(e.target.value ? parseInt(e.target.value, 10) : null)}
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043] transition-all"
-                >
-                  {interviewers.map((hr: any) => (
-                    <option key={hr.id} value={hr.id}>
-                      {hr.fullname} ({hr.position || 'HR Specialist'}) {hr.has_google_calendar ? '• Google Calendar Linked' : ''}
-                    </option>
-                  ))}
-                </select>
+                {googleInterviewers.length === 0 ? (
+                  <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs font-medium text-amber-900">
+                    No Google-connected HR accounts found. Connect an HR Google Calendar account first.
+                  </div>
+                ) : (
+                  <select
+                    value={selectedInterviewerId || ''}
+                    onChange={(e) => setSelectedInterviewerId(e.target.value ? parseInt(e.target.value, 10) : null)}
+                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043] transition-all"
+                  >
+                    {googleInterviewers.map((hr: any) => (
+                      <option key={hr.id} value={hr.id}>
+                        {hr.fullname} ({hr.position || 'HR Specialist'}) • {hr.email}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               {/* Event Details */}
@@ -651,7 +674,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
                       </p>
                     )}
                     <p className="text-xs text-slate-400 font-medium flex items-center gap-1 mt-1">
-                      <Clock size={10} /> Mon – Fri only &nbsp;•&nbsp; 8:00 AM – 5:00 PM
+                      <Clock size={10} /> Mon – Fri only &nbsp;•&nbsp; 9:00 AM – 5:00 PM
                     </p>
                   </div>
 
@@ -669,7 +692,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
                   {formData.date && !weekendWarning && (
                     !useCustomTime ? (
                       <div className="pt-2">
-                          <label className="text-xs font-semibold text-slate-400 normal-case tracking-normal block mb-2">Available Slots (8:00 AM – 5:00 PM)</label>
+                          <label className="text-xs font-semibold text-slate-400 normal-case tracking-normal block mb-2">Available Slots (9:00 AM – 5:00 PM)</label>
                           {isFetchingSlots ? (
                               <div className="py-4 text-sm text-slate-500 animate-pulse">Checking mutual availability with Google Calendar...</div>
                           ) : availableSlots.length > 0 ? (
@@ -714,13 +737,13 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
                       </div>
                     ) : (
                       <div className="pt-2 space-y-3">
-                        <label className="text-xs font-semibold text-slate-400 normal-case tracking-normal block">Custom Interview Hours (8:00 AM – 5:00 PM)</label>
+                        <label className="text-xs font-semibold text-slate-400 normal-case tracking-normal block">Custom Interview Hours (9:00 AM – 5:00 PM)</label>
                         <div className="grid grid-cols-2 gap-3 max-w-sm">
                           <div>
                             <label className="text-xs text-slate-500 font-semibold block mb-1">Start Time</label>
                             <input
                               type="time"
-                              min="08:00"
+                              min="09:00"
                               max="16:30"
                               value={customStartTime}
                               onChange={(e) => setCustomStartTime(e.target.value)}
@@ -731,7 +754,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
                             <label className="text-xs text-slate-500 font-semibold block mb-1">End Time</label>
                             <input
                               type="time"
-                              min="08:30"
+                              min="09:30"
                               max="17:00"
                               value={customEndTime}
                               onChange={(e) => setCustomEndTime(e.target.value)}
@@ -749,7 +772,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
 
             <div className="mt-6">
               {(() => {
-                const selectedHr = interviewers.find((i: any) => i.id === selectedInterviewerId);
+                const selectedHr = googleInterviewers.find((i: any) => i.id === selectedInterviewerId);
                 const previewStart = useCustomTime
                   ? (formData.date && customStartTime ? `${formData.date}T${customStartTime}:00` : undefined)
                   : formData.selectedSlot?.start_time;
@@ -787,7 +810,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
               </button>
               <button
                 type="submit"
-                disabled={!validInterviewVenue(venue) || isScheduling || Boolean(activeInterview) || (!useCustomTime && !formData.selectedSlot) || (useCustomTime && (!customStartTime || !customEndTime))}
+                disabled={!validInterviewVenue(venue) || isScheduling || !selectedInterviewerId || Boolean(activeInterview) || (!useCustomTime && !formData.selectedSlot) || (useCustomTime && (!customStartTime || !customEndTime))}
                 className="w-full sm:w-auto h-9 px-5 bg-[#D10043] hover:bg-[#b5003a] text-white rounded-xl text-xs font-semibold shadow-sm shadow-[#D10043]/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-center cursor-pointer"
               >
                 {isScheduling ? 'Scheduling...' : 'Confirm & Schedule'}

@@ -54,6 +54,7 @@ import {
 } from '../../utils/googleFormsAssessmentHelpers';
 import phase7Service from '../../services/phase7Service';
 import { SanitizedApplicantOffer } from '../../utils/phase7Helpers';
+import { subscribeRealtimeUpdates } from '../../utils/realtimeSync';
 
 const ApplicationTracking: React.FC = () => {
   const { state } = useLocation();
@@ -114,7 +115,10 @@ const ApplicationTracking: React.FC = () => {
     candidateIdentifier,
     {
       skip: !candidateIdentifier,
-      pollingInterval: 10000,
+      pollingInterval: 5000,
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
+      refetchOnMountOrArgChange: true,
     }
   );
 
@@ -153,7 +157,10 @@ const ApplicationTracking: React.FC = () => {
     activeApplication?.id,
     {
       skip: !activeApplication?.id,
-      pollingInterval: 15000,
+      pollingInterval: 5000,
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
+      refetchOnMountOrArgChange: true,
     }
   );
 
@@ -161,9 +168,23 @@ const ApplicationTracking: React.FC = () => {
     activeApplication?.id,
     {
       skip: !activeApplication?.id,
-      pollingInterval: 15000,
+      pollingInterval: 5000,
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
+      refetchOnMountOrArgChange: true,
     }
   );
+
+  useEffect(() => {
+    if (!candidateIdentifier) return;
+    return subscribeRealtimeUpdates(() => {
+      refetchApplications();
+      if (activeApplication?.id) {
+        refetchInterviews();
+        refetchHistory();
+      }
+    });
+  }, [candidateIdentifier, activeApplication?.id, refetchApplications, refetchInterviews, refetchHistory]);
 
   useEffect(() => {
     if (!candidateIdentifier) return;

@@ -145,8 +145,13 @@ async def websocket_endpoint(
     await manager.connect(websocket, auth_role, auth_email)
     try:
         while True:
-            # Keep connection open
-            await websocket.receive_text()
+            # Keep connection open and respond cleanly to client heartbeat pings
+            incoming = await websocket.receive_text()
+            if incoming and incoming.strip().lower() == "ping":
+                try:
+                    await websocket.send_text('{"type":"pong"}')
+                except Exception:
+                    pass
     except WebSocketDisconnect:
         manager.disconnect(websocket, auth_role, auth_email)
     except Exception as e:

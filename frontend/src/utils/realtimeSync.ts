@@ -10,20 +10,29 @@ export type AtsTag =
   | 'Users'
   | 'Interviews'
   | 'CalendarEvents'
-  | 'PhysicalResumes';
+  | 'PhysicalResumes'
+  | 'Shortlists'
+  | 'StatusHistory';
+
+export const REALTIME_UPDATE_EVENT = 'mariwasa:realtime-update';
 
 export function getTagsForRealtimeEvent(eventType?: string): AtsTag[] {
   const norm = String(eventType || '').toLowerCase();
   if (
+    norm === 'schedule' ||
+    norm === 'interview' ||
+    norm.startsWith('interview_')
+  ) {
+    return ['Applications', 'Dashboard', 'Interviews', 'CalendarEvents', 'Shortlists', 'StatusHistory'];
+  }
+  if (
     norm === 'application' ||
     norm === 'application_update' ||
     norm === 'applications_updated' ||
+    norm === 'status_update' ||
     norm === 'upload'
   ) {
-    return ['Applications', 'Dashboard', 'Candidates'];
-  }
-  if (norm === 'schedule') {
-    return ['Applications', 'Dashboard', 'Interviews', 'CalendarEvents'];
+    return ['Applications', 'Dashboard', 'Candidates', 'Interviews', 'CalendarEvents', 'Shortlists', 'StatusHistory'];
   }
   if (norm === 'job_creation' || norm === 'job_update') {
     return ['Jobs', 'Dashboard'];
@@ -34,7 +43,34 @@ export function getTagsForRealtimeEvent(eventType?: string): AtsTag[] {
   if (norm === 'physical_resume') {
     return ['PhysicalResumes', 'Dashboard'];
   }
-  return ['Applications', 'Dashboard', 'Candidates'];
+  return ['Applications', 'Dashboard', 'Candidates', 'Interviews', 'CalendarEvents'];
+}
+
+export function emitRealtimeUpdate(detail: { type?: string; [key: string]: any } = {}): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent(REALTIME_UPDATE_EVENT, { detail }));
+  } catch {
+    // ignore event dispatch failure
+  }
+}
+
+export function subscribeRealtimeUpdates(
+  handler: (detail: { type?: string; [key: string]: any }) => void
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const onWindowEvent = (ev: Event) => {
+    const customEv = ev as CustomEvent;
+    handler(customEv?.detail || {});
+  };
+  window.addEventListener(REALTIME_UPDATE_EVENT, onWindowEvent);
+  const unsubBroadcast = subscribeAtsUpdates((eventType) => {
+    handler({ type: eventType });
+  });
+  return () => {
+    window.removeEventListener(REALTIME_UPDATE_EVENT, onWindowEvent);
+    unsubBroadcast();
+  };
 }
 
 export function broadcastAtsUpdate(eventType: string = 'applications_updated'): void {

@@ -47,14 +47,24 @@ def mock_interview_emails():
 
 @pytest.mark.asyncio
 async def test_interview_controller_endpoints(client, db_session):
-    # Create HR user
+    # Create Google-linked HR user + an unlinked HR user to verify /hr/interviewers strictly filters to Google-registered HR accounts
     user = User(
         email="controller_hr@example.com",
         password="password123",
         role="HR",
-        fullname="Controller HR"
+        fullname="Controller HR",
+        google_linked=True,
+        google_credentials='{"token": "valid-tok", "refresh_token": "valid-ref", "client_id": "cid", "client_secret": "csec", "scopes": ["https://www.googleapis.com/auth/calendar", "https://www.googleapis.com/auth/calendar.events"]}',
     )
-    db_session.add(user)
+    unlinked_hr = User(
+        email="unlinked_hr@example.com",
+        password="password123",
+        role="HR",
+        fullname="Unlinked HR",
+        google_linked=False,
+        google_credentials=None,
+    )
+    db_session.add_all([user, unlinked_hr])
     await db_session.flush()
 
     token = create_access_token({"sub": user.email, "id": user.id, "role": "HR"})
@@ -131,12 +141,13 @@ async def test_interview_controller_endpoints(client, db_session):
     assert resp.status_code == 200
     assert "deleted successfully" in resp.json()["message"]
 
-    # 7. HR interviewers endpoint GET /hr/interviewers
+    # 7. HR interviewers endpoint GET /hr/interviewers strictly returns Google-registered HR accounts only
     resp = await client.get("/hr/interviewers", headers=headers)
     assert resp.status_code == 200
     interviewers = resp.json()
     assert isinstance(interviewers, list)
-    assert any(i["id"] == user.id for i in interviewers)
+    assert any(i["id"] == user.id and i["has_google_calendar"] is True for i in interviewers)
+    assert not any(i["id"] == unlinked_hr.id for i in interviewers)
 
 
 @pytest.mark.asyncio
