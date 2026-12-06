@@ -350,7 +350,7 @@ const NotificationTemplatesEditor: React.FC<NotificationTemplatesEditorProps> = 
   const editorContent = (
     <>
       {/* Active Template Overview Bar */}
-      <div className="bg-white border border-slate-200/85 rounded-2xl p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200/85 rounded-2xl p-4 sm:p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h3 className="text-base font-semibold text-slate-950 tracking-tight leading-snug">
@@ -373,7 +373,7 @@ const NotificationTemplatesEditor: React.FC<NotificationTemplatesEditorProps> = 
           type="button"
           onClick={handleResetCurrent}
           disabled={isResetting}
-          className="h-9 px-3.5 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-950 shadow-2xs transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 self-start sm:self-auto whitespace-nowrap"
+          className="w-full sm:w-auto h-9 px-3.5 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-950 shadow-2xs transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 sm:self-auto whitespace-nowrap"
         >
           <RotateCcw size={13} className={isResetting ? 'animate-spin' : ''} />
           <span>{isResetting ? 'Restoring...' : 'Restore Default'}</span>
@@ -383,7 +383,7 @@ const NotificationTemplatesEditor: React.FC<NotificationTemplatesEditorProps> = 
       {/* Template Composer Card */}
       <div className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
         {/* Dynamic Variables Picker */}
-        <div className="px-5 py-4 bg-slate-50/70 border-b border-slate-100 space-y-3">
+        <div className="px-4 sm:px-5 py-4 bg-slate-50/70 border-b border-slate-100 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5">
@@ -440,7 +440,7 @@ const NotificationTemplatesEditor: React.FC<NotificationTemplatesEditorProps> = 
         </div>
 
         {/* Form Inputs */}
-        <div className="p-5 space-y-5">
+        <div className="p-4 sm:p-5 space-y-5">
           {/* Email Subject */}
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -535,7 +535,7 @@ const NotificationTemplatesEditor: React.FC<NotificationTemplatesEditorProps> = 
 
       {/* Live Candidate Preview Card */}
       <div className="bg-white border border-slate-200/85 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Eye size={15} className="text-[#D10043]" />
             <h4 className="text-sm font-semibold text-slate-900">Live Candidate Preview</h4>
@@ -545,7 +545,7 @@ const NotificationTemplatesEditor: React.FC<NotificationTemplatesEditorProps> = 
           </span>
         </div>
 
-        <div className="p-5 space-y-5">
+        <div className="p-4 sm:p-5 space-y-5">
           {/* Realistic Email Preview */}
           <div className="rounded-xl border border-slate-200/90 overflow-hidden bg-white">
             <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200/80 space-y-1 text-xs">
@@ -621,9 +621,9 @@ const NotificationTemplatesEditor: React.FC<NotificationTemplatesEditorProps> = 
 
   const footerBar = (
     <div
-      className={`flex flex-wrap items-center justify-between gap-3 ${
+      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
         isDrawer
-          ? 'px-5 sm:px-6 py-4 border-t border-slate-200/80 bg-white shrink-0'
+          ? 'px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-200/80 bg-white shrink-0'
           : 'pt-5 mt-5 border-t border-slate-200/80'
       }`}
     >
@@ -643,12 +643,12 @@ const NotificationTemplatesEditor: React.FC<NotificationTemplatesEditorProps> = 
         )}
       </div>
 
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
         {isDrawer && onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 text-[13px] font-semibold transition-colors cursor-pointer"
+            className="flex-1 sm:flex-none h-10 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 text-[13px] font-semibold transition-colors cursor-pointer text-center"
           >
             Close
           </button>
@@ -657,9 +657,9 @@ const NotificationTemplatesEditor: React.FC<NotificationTemplatesEditorProps> = 
           type="button"
           onClick={handleSave}
           disabled={isSaving}
-          className="h-10 px-5 bg-[#D10043] hover:bg-[#b5003a] text-white rounded-xl text-[13px] font-semibold shadow-xs transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+          className="flex-1 sm:flex-none h-10 px-5 bg-[#D10043] hover:bg-[#b5003a] text-white rounded-xl text-[13px] font-semibold shadow-xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap"
         >
-          <Save size={15} />
+          <Save size={15} className="shrink-0" />
           <span>{isSaving ? 'Saving...' : 'Save Templates'}</span>
         </button>
       </div>
@@ -678,7 +678,7 @@ const NotificationTemplatesEditor: React.FC<NotificationTemplatesEditorProps> = 
           </aside>
 
           {/* Right Editor & Live Preview Scrollable Pane */}
-          <div className="flex-1 min-w-0 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5 bg-[#F8FAFC]/60">
+          <div className="flex-1 min-w-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-5 bg-[#F8FAFC]/60">
             {editorContent}
           </div>
         </div>
@@ -692,13 +692,13 @@ const NotificationTemplatesEditor: React.FC<NotificationTemplatesEditorProps> = 
   // Embedded layout inside Admin System Settings
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <aside className="lg:col-span-4 bg-slate-50/75 border border-slate-200/80 rounded-2xl p-4 space-y-5">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6 items-start">
+        <aside className="xl:col-span-4 min-w-0 bg-slate-50/75 border border-slate-200/80 rounded-2xl p-3.5 sm:p-4 space-y-5">
           {renderSidebarGroup('Interview Scheduling', groupedTemplates.interview)}
           {renderSidebarGroup('Application Status Updates', groupedTemplates.application)}
         </aside>
 
-        <div className="lg:col-span-8 space-y-5">{editorContent}</div>
+        <div className="xl:col-span-8 min-w-0 space-y-5">{editorContent}</div>
       </div>
 
       {footerBar}

@@ -194,8 +194,8 @@ const ResumeTipsEditor: React.FC = () => {
 
         <div className="space-y-2.5">
           {tips.bullets.map((bullet, idx) => (
-            <div key={idx} className="flex items-center gap-2.5">
-              <span className="w-6 text-xs font-semibold text-slate-500 text-right shrink-0 tabular-nums">
+            <div key={idx} className="flex items-center gap-2 sm:gap-2.5">
+              <span className="w-5 sm:w-6 text-xs font-semibold text-slate-500 text-right shrink-0 tabular-nums">
                 {idx + 1}.
               </span>
               <input
@@ -204,7 +204,7 @@ const ResumeTipsEditor: React.FC = () => {
                 value={bullet}
                 onChange={(e) => handleBulletChange(idx, e.target.value)}
                 placeholder="Write a clear, helpful tip for applicants"
-                className={`${INPUT_CLS} flex-1`}
+                className={`${INPUT_CLS} min-w-0 flex-1`}
               />
               {tips.bullets.length > 1 && (
                 <button
@@ -243,11 +243,11 @@ const ResumeTipsEditor: React.FC = () => {
           <p className="text-xs sm:text-sm text-amber-950 leading-relaxed">
             Reset all resume tips back to the original default wording?
           </p>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto shrink-0">
             <button
               type="button"
               onClick={() => setConfirmReset(false)}
-              className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+              className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer text-center"
             >
               Cancel
             </button>
@@ -255,7 +255,7 @@ const ResumeTipsEditor: React.FC = () => {
               type="button"
               disabled={resetting}
               onClick={handleReset}
-              className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 text-center whitespace-nowrap"
             >
               {resetting ? 'Resetting' : 'Yes, Reset Tips'}
             </button>
@@ -272,23 +272,23 @@ const ResumeTipsEditor: React.FC = () => {
           </span>
         </p>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex items-center gap-2.5 w-full sm:w-auto shrink-0">
           <button
             type="button"
             disabled={resetting}
             onClick={() => setConfirmReset(true)}
-            className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
-            <RotateCcw size={14} />
+            <RotateCcw size={14} className="shrink-0" />
             <span>Reset Defaults</span>
           </button>
           <button
             type="button"
             disabled={saving}
             onClick={handleSave}
-            className="px-5 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50"
+            className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
-            <Save size={14} />
+            <Save size={14} className="shrink-0" />
             <span>{saving ? 'Saving Tips' : 'Save Tips'}</span>
           </button>
         </div>

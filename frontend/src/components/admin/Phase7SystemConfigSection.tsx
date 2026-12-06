@@ -147,7 +147,7 @@ const Phase7SystemConfigSection: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* 1. Interview Rating Criteria (1 to 5 Scale) */}
-      <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5">
+      <section className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0 mt-0.5">
@@ -163,26 +163,26 @@ const Phase7SystemConfigSection: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
             <button
               type="button"
               disabled={savingRubric}
               onClick={handleResetRubric}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
-              <RotateCcw size={13} />
+              <RotateCcw size={13} className="shrink-0" />
               <span>Reset Defaults</span>
             </button>
             <button
               type="button"
               disabled={savingRubric}
               onClick={handleSaveRubric}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold cursor-pointer disabled:opacity-50 shadow-2xs"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold cursor-pointer disabled:opacity-50 shadow-2xs whitespace-nowrap"
             >
               {savingRubric ? (
-                <Loader2 size={13} className="animate-spin" />
+                <Loader2 size={13} className="animate-spin shrink-0" />
               ) : (
-                <Save size={13} />
+                <Save size={13} className="shrink-0" />
               )}
               <span>{savingRubric ? 'Saving' : 'Save Criteria'}</span>
             </button>
@@ -239,9 +239,10 @@ const Phase7SystemConfigSection: React.FC = () => {
                   onClick={() => handleRemoveCriterion(idx)}
                   aria-label={`Remove item ${idx + 1}`}
                   title="Remove item"
-                  className="p-2.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 md:p-2.5 rounded-xl text-slate-500 md:text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-slate-200/80 md:border-transparent hover:border-rose-200 bg-white md:bg-transparent transition-colors cursor-pointer text-xs font-semibold w-full md:w-auto"
                 >
                   <Trash2 size={15} />
+                  <span className="md:hidden">Remove Item</span>
                 </button>
               </div>
             </div>
@@ -252,7 +253,7 @@ const Phase7SystemConfigSection: React.FC = () => {
           <button
             type="button"
             onClick={handleAddCriterion}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-dashed border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-dashed border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
           >
             <Plus size={14} />
             <span>Add Rating Item</span>
@@ -261,7 +262,7 @@ const Phase7SystemConfigSection: React.FC = () => {
       </section>
 
       {/* 2. Final Candidate Score Weights */}
-      <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5">
+      <section className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0 mt-0.5">
@@ -281,18 +282,18 @@ const Phase7SystemConfigSection: React.FC = () => {
             type="button"
             disabled={savingFinalCfg || !weightValidation.valid}
             onClick={handleSaveFinalConfig}
-            className="self-start sm:self-center inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0 shadow-2xs"
+            className="w-full sm:w-auto sm:self-center inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#D10043] hover:bg-[#b00038] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0 shadow-2xs whitespace-nowrap"
           >
             {savingFinalCfg ? (
-              <Loader2 size={13} className="animate-spin" />
+              <Loader2 size={13} className="animate-spin shrink-0" />
             ) : (
-              <Save size={13} />
+              <Save size={13} className="shrink-0" />
             )}
             <span>{savingFinalCfg ? 'Saving' : 'Save Final Weights'}</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
           {(
             [
               ['job_match', 'Resume Job Match (%)', 'Match between resume and job'],
