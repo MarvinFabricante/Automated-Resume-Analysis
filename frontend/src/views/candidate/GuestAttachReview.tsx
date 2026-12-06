@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
+import { portalPageClassName } from '@/styles/portal';
 import AutofillConfirmModal from '../../components/application/AutofillConfirmModal';
 import guestFlowService, {
   AttachedDraftResponse,
@@ -402,11 +403,11 @@ const GuestAttachReview: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
-      <Sidebar />
-      <div className="flex-1 flex flex-col min-w-0">
-        <Header />
-        <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
+      <Header />
+      <div className="flex flex-1 min-w-0">
+        <Sidebar />
+        <main className={`${portalPageClassName} space-y-5`}>
           <div>
             <button
               type="button"

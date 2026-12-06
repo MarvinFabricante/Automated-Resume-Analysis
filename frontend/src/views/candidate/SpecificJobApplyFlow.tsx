@@ -16,6 +16,7 @@ import { ArrowLeft, Loader2, AlertCircle, CheckCircle2, Info } from 'lucide-reac
 import { RootState } from '../../redux/store';
 import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
+import { portalPageClassName } from '@/styles/portal';
 import ApplicationFormWizard from '../../components/application/ApplicationFormWizard';
 import ReminderModal, { ReminderContext, ReminderTipsButton } from '../../components/application/ReminderModal';
 import recruitmentFlowService, {
@@ -396,11 +397,11 @@ const SpecificJobApplyFlow: React.FC = () => {
     stage === 'form' ? 'before_upload' : stage === 'followups' ? 'before_followups' : 'before_submit';
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
-      <Sidebar />
-      <div className="flex-1 flex flex-col min-w-0">
-        <Header />
-        <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
+      <Header />
+      <div className="flex flex-1 min-w-0">
+        <Sidebar />
+        <main className={`${portalPageClassName} space-y-5`}>
           <div className="flex items-start justify-between gap-3">
             <div>
               <button
@@ -429,7 +430,7 @@ const SpecificJobApplyFlow: React.FC = () => {
           {stage === 'loading' && (
             <div className="rounded-xl border border-slate-200 bg-white p-8 flex items-center justify-center gap-2.5 text-sm text-slate-600">
               <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
-              Checking this position...
+              Checking this position
             </div>
           )}
 
@@ -670,7 +671,7 @@ const SpecificJobApplyFlow: React.FC = () => {
           {stage === 'submitting' && (
             <div className="rounded-xl border border-slate-200 bg-white p-8 flex items-center justify-center gap-2.5 text-sm text-slate-600">
               <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
-              Submitting your application...
+              Submitting your application
             </div>
           )}
         </main>

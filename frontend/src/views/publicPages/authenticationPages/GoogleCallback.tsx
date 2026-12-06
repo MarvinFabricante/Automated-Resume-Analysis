@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from '@/utils/navigation';
 import { useDispatch } from 'react-redux';
 import { setCredentials } from '../../../redux/slices/authSlice';
-import { XCircle, ArrowLeft } from 'lucide-react';
+import { AlertCircle, ArrowLeft, LogIn } from 'lucide-react';
 import { Role } from '../../../types';
 import { isTokenExpired, clearAllAuthSessions, broadcastAuthLogin } from '../../../utils/token';
 import { apiSlice } from '../../../redux/api/apiSlice';
+import AuthLoadingScreen from '../../../components/auth/AuthLoadingScreen';
+import logo from '../../../assets/logo.png';
 
 const GoogleCallback: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -14,6 +16,10 @@ const GoogleCallback: React.FC = () => {
     const err = searchParams.get('error');
     return err ? decodeURIComponent(err) : null;
   });
+
+  const callbackRole = searchParams.get('role');
+  const callbackName = searchParams.get('fullname');
+  const callbackEmail = searchParams.get('email');
 
   useEffect(() => {
     if (error) return;
@@ -96,34 +102,66 @@ const GoogleCallback: React.FC = () => {
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F0F4F9] px-4">
-        <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-8 text-center animate-in zoom-in-95 duration-200">
-          <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-5">
-            <XCircle className="w-8 h-8 text-red-500" />
+      <div className="min-h-screen supports-[min-height:100dvh]:min-h-[100dvh] flex flex-col items-center justify-center bg-[#F8FAFC] px-4 py-10 antialiased">
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xl shadow-slate-900/[0.06] w-full max-w-[440px] overflow-hidden animate-in fade-in zoom-in-[0.98] duration-200">
+          <div className="h-1 w-full bg-gradient-to-r from-[#D60041] to-rose-400" />
+          <div className="p-7 sm:p-8">
+            <div className="flex items-center gap-2.5 mb-6">
+              <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center p-1">
+                <img
+                  src={(logo as any)?.src || logo}
+                  alt="Mariwasa Logo"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <span className="text-xs font-bold text-slate-800">Mariwasa Portal</span>
+            </div>
+
+            <div className="flex items-start gap-3.5 mb-6">
+              <div className="w-11 h-11 rounded-xl bg-rose-50 border border-rose-200/80 text-[#D60041] flex items-center justify-center shrink-0 mt-0.5">
+                <AlertCircle size={22} />
+              </div>
+              <div className="min-w-0">
+                <h1 className="text-lg font-bold text-slate-950 tracking-tight">
+                  Sign-In Could Not Be Completed
+                </h1>
+                <p className="text-sm text-slate-600 mt-1.5 leading-relaxed break-words">
+                  {error}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="button"
+                onClick={() => (window.location.href = '/login')}
+                className="flex-1 bg-[#D60041] hover:bg-[#b50037] text-white font-semibold py-2.5 px-4 rounded-xl transition-colors text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <LogIn size={15} />
+                <span>Back to Sign In</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => (window.location.href = '/')}
+                className="flex-1 bg-slate-100 hover:bg-slate-200/80 text-slate-800 font-semibold py-2.5 px-4 rounded-xl transition-colors text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <ArrowLeft size={15} />
+                <span>Back to Home</span>
+              </button>
+            </div>
           </div>
-          <h3 className="text-xl font-normal text-gray-900 mb-2 tracking-tight">Already Logged In</h3>
-          <p className="text-sm text-gray-600 mb-8 px-2 leading-relaxed">
-            {error}
-          </p>
-          <button
-            onClick={() => window.location.href = '/'}
-            className="w-full bg-gray-100 hover:bg-gray-200 text-gray-800 font-medium py-2.5 px-4 rounded-full transition-all duration-200 text-sm flex items-center justify-center gap-2"
-          >
-            <ArrowLeft size={16} />
-            Back to Home
-          </button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F0F4F9]">
-      <div className="text-center">
-        <div className="w-12 h-12 border-4 border-[#D60041] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-        <p className="text-gray-600 font-medium">Signing you in with Google...</p>
-      </div>
-    </div>
+    <AuthLoadingScreen
+      stage="google_callback"
+      role={callbackRole}
+      userName={callbackName}
+      userEmail={callbackEmail}
+    />
   );
 };
 

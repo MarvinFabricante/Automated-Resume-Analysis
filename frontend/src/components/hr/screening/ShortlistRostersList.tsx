@@ -389,7 +389,7 @@ const ShortlistRostersList: React.FC<ShortlistRostersListProps> = ({
           </button>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 lg:max-w-lg">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 lg:max-w-xl">
           <div className="relative flex-1">
             <Search
               size={15}

@@ -754,8 +754,8 @@ const SystemSettings: React.FC = () => {
 
         <main className="flex-1 min-w-0 w-full">
           {/* Executive Page Header */}
-          <section className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-6">
-            <div className="max-w-[1440px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <section className="bg-white border-b border-slate-200 px-4 sm:px-6 xl:px-8 py-5 sm:py-6">
+            <div className="w-full max-w-none flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-100 text-xs font-semibold text-[#D10043]">
                   <Settings2 size={13} />
@@ -777,7 +777,7 @@ const SystemSettings: React.FC = () => {
           </section>
 
           {/* Main Workspace Body */}
-          <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          <section className="w-full max-w-none px-4 sm:px-6 xl:px-8 py-5 sm:py-6">
             {isLoading ? (
               <div className="bg-white border border-slate-200 rounded-2xl py-20 text-center shadow-2xs">
                 <div className="w-9 h-9 border-2 border-[#D10043] border-t-transparent rounded-full animate-spin mx-auto mb-3" />

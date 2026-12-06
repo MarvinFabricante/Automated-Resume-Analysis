@@ -183,12 +183,12 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
   const summaryStrip = profile?.summary_strip || 'Candidate Profile';
 
   const content = isLoading ? (
-    <div className="w-full max-w-6xl mx-auto py-16 flex flex-col items-center justify-center text-slate-500 space-y-3">
+    <div className="w-full py-16 flex flex-col items-center justify-center text-slate-500 space-y-3">
       <div className="w-8 h-8 border-2 border-slate-300 border-t-[#D10043] rounded-full animate-spin" />
-      <p className="text-sm font-medium">Loading candidate profile...</p>
+      <p className="text-sm font-medium">Loading candidate profile</p>
     </div>
   ) : isError || !profile ? (
-    <div className="w-full max-w-6xl mx-auto py-12">
+    <div className="w-full py-12">
       <div className="bg-white rounded-xl border border-rose-200 p-8 text-center max-w-lg mx-auto space-y-4 shadow-xs">
         <AlertTriangle size={36} className="text-rose-500 mx-auto" />
         <div className="space-y-1">
@@ -218,7 +218,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
       </div>
     </div>
   ) : (
-    <div className="w-full max-w-6xl mx-auto space-y-6" onClick={handleUserEngagement} onScroll={handleUserEngagement}>
+    <div className="w-full space-y-6" onClick={handleUserEngagement} onScroll={handleUserEngagement}>
       {/* Top Navigation & Mode Switch */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">

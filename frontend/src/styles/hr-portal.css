@@ -8,6 +8,9 @@
 
 .hr-portal main {
   color: #0f172a;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
 }
 
 .hr-portal :is(button, a, input, select, textarea, [tabindex]):focus-visible {

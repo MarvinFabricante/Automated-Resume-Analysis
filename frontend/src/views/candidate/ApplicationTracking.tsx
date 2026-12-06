@@ -40,6 +40,7 @@ import {
 import { getAssetUrl } from '../../services/api';
 import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
+import { portalPageClassName } from '@/styles/portal';
 import HelpTooltip from '../../components/common/HelpTooltip';
 import CandidateRescheduleModal, { isInterviewMissed } from '../../components/modals/candidate/CandidateRescheduleModal';
 import ApplicationThreadPanel from '../../components/chat/ApplicationThreadPanel';
@@ -285,9 +286,9 @@ const ApplicationTracking: React.FC = () => {
           <title>Mariwasa - Application Pipeline</title>
         </Helmet>
         <Header />
-        <div className="flex flex-1">
+        <div className="flex flex-1 min-w-0">
           <Sidebar />
-          <main className="flex-1 max-w-[1400px] mx-auto px-4 sm:px-6 py-8 sm:py-12 w-full flex-grow">
+          <main className={`${portalPageClassName} flex-grow`}>
             <div className="animate-pulse space-y-8">
               <div className="h-6 w-32 bg-slate-200 rounded-lg" />
               <div className="h-44 bg-white rounded-3xl border border-slate-100 p-8" />
@@ -309,9 +310,9 @@ const ApplicationTracking: React.FC = () => {
           <title>Mariwasa - Application Pipeline</title>
         </Helmet>
         <Header />
-        <div className="flex flex-1">
+        <div className="flex flex-1 min-w-0">
           <Sidebar />
-          <main className="flex-1 max-w-[1400px] mx-auto px-4 sm:px-6 py-6 sm:py-8 w-full flex-grow">
+          <main className={`${portalPageClassName} flex-grow`}>
             <button
               onClick={() => navigate('/candidate/dashboard')}
               className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors mb-5 cursor-pointer"
@@ -320,7 +321,7 @@ const ApplicationTracking: React.FC = () => {
               Back to Dashboard
             </button>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 text-center max-w-4xl mx-auto space-y-6">
+            <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-10 text-center w-full space-y-6">
               <div className="w-12 h-12 bg-rose-50 text-[#D10043] rounded-xl flex items-center justify-center mx-auto border border-rose-200">
                 <Briefcase size={24} />
               </div>
@@ -442,9 +443,9 @@ const ApplicationTracking: React.FC = () => {
 
       <Header />
 
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-w-0">
         <Sidebar />
-        <main className="flex-1 max-w-[1400px] mx-auto px-4 sm:px-6 py-6 sm:py-8 w-full flex-grow min-w-0">
+        <main className={`${portalPageClassName} flex-grow`}>
 
           {/* Back Navigation */}
           <div className="flex items-center justify-between mb-5">
@@ -485,7 +486,7 @@ const ApplicationTracking: React.FC = () => {
                           : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200'
                       }`}
                     >
-                      <span className="truncate max-w-[180px]">{app.role}</span>
+                      <span className="whitespace-nowrap">{app.role}</span>
                       <span
                         className={`text-[11px] px-1.5 py-0.2 rounded font-medium ${
                           isSelected ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'

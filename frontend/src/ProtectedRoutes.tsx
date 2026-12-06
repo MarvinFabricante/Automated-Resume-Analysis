@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Outlet } from './utils/navigation';
 import { isTokenExpired, handleSessionExpired } from './utils/token';
+import AuthLoadingScreen from './components/auth/AuthLoadingScreen';
 
 interface ProtectedRouteProps {
   allowedRole?: string;
@@ -60,11 +61,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRole, children }
   }, [allowedRole, navigate]);
 
   if (isAuthorized === null) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="w-8 h-8 border-4 border-[#D60041] border-t-transparent rounded-full animate-spin"></div>
-      </div>
-    );
+    return <AuthLoadingScreen stage="verifying_session" role={allowedRole} />;
   }
 
   if (!isAuthorized) {

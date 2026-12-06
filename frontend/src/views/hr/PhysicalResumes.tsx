@@ -657,14 +657,14 @@ const PhysicalResumes: React.FC = () => {
                           <td className="px-4 py-3.5">
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold text-xs">
                               <FolderArchive size={12} className="text-[#D10043] shrink-0" />
-                              <span className="truncate max-w-[200px]">{resume.physical_location || 'General HR Archive'}</span>
+                              <span className="break-words">{resume.physical_location || 'General HR Archive'}</span>
                             </span>
                           </td>
                           <td className="px-4 py-3.5 text-slate-600 font-semibold whitespace-nowrap">
                             {formatDate(resume.submission_date)}
                           </td>
                           <td className="px-4 py-3.5 text-slate-500">
-                            <p className="font-semibold text-slate-700 truncate max-w-[160px]" title={resume.filename}>{resume.filename}</p>
+                            <p className="font-semibold text-slate-700 break-words" title={resume.filename}>{resume.filename}</p>
                             <p className="text-xs text-slate-400">{resume.formatted_file_size || 'N/A'}</p>
                           </td>
                           <td className="px-4 py-3.5 whitespace-nowrap">

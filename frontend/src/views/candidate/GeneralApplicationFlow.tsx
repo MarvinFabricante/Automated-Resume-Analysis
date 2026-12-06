@@ -10,6 +10,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from '@/utils/navigation';
+import { portalPageClassName } from '@/styles/portal';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import {
@@ -216,11 +217,11 @@ const GeneralApplicationFlow: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col text-slate-900">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col text-slate-900">
       <Header />
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-w-0">
         <Sidebar />
-        <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8">
+        <main className={portalPageClassName}>
           {/* Top header */}
           <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
@@ -274,7 +275,7 @@ const GeneralApplicationFlow: React.FC = () => {
             <div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 space-y-4 animate-pulse">
               <div className="flex items-center gap-2.5 text-sm font-medium text-slate-600">
                 <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
-                <span>Loading your application profile...</span>
+                <span>Loading your application profile</span>
               </div>
               <div className="h-4 w-1/3 rounded bg-slate-200" />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
@@ -288,7 +289,7 @@ const GeneralApplicationFlow: React.FC = () => {
             <div className="mb-4 rounded-xl border border-slate-200 bg-white p-5 space-y-3 animate-pulse">
               <div className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
                 <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
-                <span>Finding AI-suggested open positions related to your profile...</span>
+                <span>Finding AI-suggested open positions related to your profile</span>
               </div>
               <div className="h-16 rounded-lg bg-slate-100" />
               <div className="h-16 rounded-lg bg-slate-100" />
@@ -312,7 +313,7 @@ const GeneralApplicationFlow: React.FC = () => {
             <div className="space-y-4">
               {recommendations.length > 0 ? (
                 <>
-                  <div className="space-y-3">
+                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
                     {recommendations.map((item, idx) => {
                       const job = item.job;
                       const jid = String(job.job_id || job.id);

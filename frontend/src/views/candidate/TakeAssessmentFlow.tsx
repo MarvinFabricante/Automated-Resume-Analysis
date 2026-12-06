@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
+import { portalPageClassName } from '@/styles/portal';
 import ReminderModal, { ReminderTipsButton } from '../../components/application/ReminderModal';
 import assessmentService, {
   NativeAssessmentFormSchema,
@@ -237,9 +238,9 @@ const TakeAssessmentFlow: React.FC = () => {
       </Helmet>
       <Header />
 
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-w-0">
         <Sidebar />
-        <main className="flex-1 max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 w-full space-y-6">
+        <main className={`${portalPageClassName} space-y-6`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
