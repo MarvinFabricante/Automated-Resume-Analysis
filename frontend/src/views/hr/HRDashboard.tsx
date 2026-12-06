@@ -167,45 +167,45 @@ const HRDashboard: React.FC = () => {
   });
 
   return (
-    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col selection:bg-rose-100 selection:text-[#D10043]">
+    <div className="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen font-sans flex flex-col overflow-x-clip selection:bg-rose-100 selection:text-[#D10043]">
       <Helmet>
         <title>Dashboard | Mariwasa Recruitment HR Portal</title>
       </Helmet>
 
       <Header />
 
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-w-0">
         <Sidebar />
 
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Toast Notification */}
           {toastMessage && (
-            <div role="status" className="fixed bottom-8 right-8 bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-lg flex items-center gap-3 text-xs font-semibold z-50 border border-slate-800 animate-in fade-in slide-in-from-bottom-4 duration-300">
-              <CheckCircle2 size={16} className="text-emerald-400" />
-              <span>{toastMessage}</span>
+            <div role="status" className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-8 sm:right-8 max-w-md bg-slate-900 text-white px-4 sm:px-5 py-3.5 rounded-xl shadow-lg flex items-center gap-3 text-xs font-semibold z-50 border border-slate-800 animate-in fade-in slide-in-from-bottom-4 duration-300">
+              <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
+              <span className="break-words">{toastMessage}</span>
             </div>
           )}
 
           <main className={portalPageClassName}>
-            <header className="mb-8">
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-6 text-xs font-medium text-slate-500">
-                <span className="flex items-center gap-2"><Briefcase size={14} /> Recruitment <ChevronRight size={12} /> <span className="text-slate-800">Overview</span></span>
-                <span className="flex items-center gap-2"><Calendar size={14} />{formattedToday}</span>
+            <header className="mb-6 sm:mb-8">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-4 sm:mb-6 text-xs font-medium text-slate-500">
+                <span className="flex items-center gap-2"><Briefcase size={14} className="shrink-0" /> Recruitment <ChevronRight size={12} className="shrink-0" /> <span className="text-slate-800">Overview</span></span>
+                <span className="flex items-center gap-2"><Calendar size={14} className="shrink-0" />{formattedToday}</span>
               </div>
-              <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-5">
+              <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-4 sm:gap-5">
                 <div className="min-w-0">
-                  <p className="text-sm text-slate-500 mb-1.5">Welcome back, {userName}</p>
-                  <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-slate-950">Recruitment overview</h1>
-                  <p className="text-sm text-slate-500 mt-2">Your hiring pipeline, priorities, and next conversations in one place.</p>
+                  <p className="text-sm text-slate-500 mb-1 sm:mb-1.5">Welcome back, {userName}</p>
+                  <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight text-slate-950 leading-tight">Recruitment overview</h1>
+                  <p className="text-sm text-slate-500 mt-1.5 sm:mt-2 leading-relaxed">Your hiring pipeline, priorities, and next conversations in one place.</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full xl:w-auto shrink-0">
                   <button type="button" onClick={() => setIsScheduleModalOpen(true)}
-                    className="px-4 py-2.5 min-h-11 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer">
-                    <Plus size={16} /><span>Schedule interview</span>
+                    className="w-full sm:w-auto px-4 py-2.5 min-h-11 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap">
+                    <Plus size={16} className="shrink-0" /><span>Schedule interview</span>
                   </button>
                   <button type="button" onClick={() => navigate('/hr/screeningportal')}
-                    className="px-4 py-2.5 min-h-11 rounded-lg bg-[#D10043] hover:bg-[#b5003a] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer">
-                    <Users size={16} /><span>Screen applicants</span><ChevronRight size={15} />
+                    className="w-full sm:w-auto px-4 py-2.5 min-h-11 rounded-lg bg-[#D10043] hover:bg-[#b5003a] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer whitespace-nowrap">
+                    <Users size={16} className="shrink-0" /><span>Screen applicants</span><ChevronRight size={15} className="shrink-0" />
                   </button>
                 </div>
               </div>
@@ -215,21 +215,21 @@ const HRDashboard: React.FC = () => {
               totalResumes={totalResumes} appStats={appStats} applications={applications} />
 
             {pendingCount > 0 && (
-              <section className="bg-white border border-slate-200 border-l-[3px] border-l-[#D10043] rounded-xl px-5 py-4 mb-6 shadow-[0_1px_3px_rgba(209,0,67,0.05)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-[#D10043]/10 text-[#D10043] flex items-center justify-center shrink-0 border border-rose-200/80">
+              <section className="bg-white border border-slate-200 border-l-[3px] border-l-[#D10043] rounded-xl px-4 sm:px-5 py-3.5 sm:py-4 mb-6 shadow-[0_1px_3px_rgba(209,0,67,0.05)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 sm:gap-4">
+                <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 min-w-0">
+                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#D10043]/10 text-[#D10043] flex items-center justify-center shrink-0 border border-rose-200/80">
                     <AlertCircle size={19} />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap">
                       <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#D10043]">
                         Needs your attention
                       </span>
-                      <h2 className="text-sm sm:text-base font-semibold text-slate-900">
+                      <h2 className="text-sm sm:text-base font-semibold text-slate-900 leading-snug">
                         {pendingCount.toLocaleString()} {pendingCount === 1 ? 'application' : 'applications'} awaiting initial review
                       </h2>
                     </div>
-                    <p className="text-xs text-slate-600 mt-0.5">
+                    <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
                       Review incoming candidate qualifications and ATS match breakdowns in the screening queue.
                     </p>
                   </div>
@@ -237,7 +237,7 @@ const HRDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/hr/screeningportal?status=SUBMITTED')}
-                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-[#D10043] text-white font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 self-end sm:self-auto shadow-xs"
+                  className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl bg-slate-900 hover:bg-[#D10043] text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-xs whitespace-nowrap"
                 >
                   <span>Review applications</span>
                   <ChevronRight size={14} />
@@ -246,17 +246,17 @@ const HRDashboard: React.FC = () => {
             )}
 
             {/* Dashboard Rows: Structured Single-Column & Balanced Multi-Card Layout */}
-            <div className="space-y-6 mb-6">
+            <div className="space-y-5 sm:space-y-6 mb-6">
               {/* Row 1: Recent Submissions (Solo full-width 1-column row) */}
               <RecentSubmissions candidates={applications} />
 
-              {/* Row 2: Upcoming Interviews, Quick Actions, and Application Pipeline (3 cards in one row) */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+              {/* Row 2: Upcoming Interviews, Quick Actions, and Application Pipeline (1 col mobile, 2+1 balanced tablet/small-laptop, 3 cols desktop) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 sm:gap-6 items-stretch">
                 <UpcomingInterviews onScheduleClick={() => setIsScheduleModalOpen(true)} />
 
                 <section
                   aria-label="Quick Actions"
-                  className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between h-full"
+                  className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 xl:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between h-full min-w-0"
                 >
                   <div>
                     <div className="flex items-center gap-3 pb-4 mb-4 border-b border-slate-100">
@@ -304,7 +304,7 @@ const HRDashboard: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="pt-4 mt-5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                  <div className="pt-4 mt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="text-slate-500 font-medium">HR Workspace Shortcuts</span>
                     <button
                       type="button"
@@ -317,12 +317,14 @@ const HRDashboard: React.FC = () => {
                   </div>
                 </section>
 
-                <ApplicationFlowCard
-                  appStats={appStats}
-                  applications={applications}
-                  totalApps={applications.length || ((appStats.pending || 0) + (appStats.reviewed || 0) + (appStats.accepted || 0) + (appStats.rejected || 0))}
-                  onFilterClick={(status) => navigate(`/hr/screeningportal?status=${status}`)}
-                />
+                <div className="md:col-span-2 xl:col-span-1 min-w-0">
+                  <ApplicationFlowCard
+                    appStats={appStats}
+                    applications={applications}
+                    totalApps={applications.length || ((appStats.pending || 0) + (appStats.reviewed || 0) + (appStats.accepted || 0) + (appStats.rejected || 0))}
+                    onFilterClick={(status) => navigate(`/hr/screeningportal?status=${status}`)}
+                  />
+                </div>
               </div>
 
               {/* Rows 3-6: Recruitment Analytics (solo), Application Trends (solo), Fast-Track Top Matches (solo), and Position/Skills Breakdowns (1 row) */}

@@ -35,21 +35,21 @@ const StatCard: React.FC<StatCardProps> = ({
   <button
     type="button"
     onClick={onClick}
-    className={`relative overflow-hidden min-w-0 text-left flex flex-col justify-between p-5 sm:p-6 bg-white border border-slate-200/80 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-[0_8px_20px_-6px_rgba(15,23,42,0.08)] transition-all duration-200 group cursor-pointer ${className}`}
+    className={`relative overflow-hidden min-w-0 text-left flex flex-col justify-between p-4 sm:p-5 xl:p-6 bg-white border border-slate-200/80 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-[0_8px_20px_-6px_rgba(15,23,42,0.08)] transition-all duration-200 group cursor-pointer ${className}`}
   >
     <div className={`absolute inset-x-0 top-0 h-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-200 ${accentBar}`} />
     <div className="flex justify-between items-start gap-2 mb-3">
-      <span className="text-sm font-medium text-slate-500">{label}</span>
+      <span className="text-sm font-medium text-slate-500 leading-snug">{label}</span>
       <span className={`w-9 h-9 rounded-xl ${iconBg} border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105`}>
         <Icon className={`h-4 w-4 ${iconColor}`} />
       </span>
     </div>
     <div>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="block text-3xl sm:text-[36px] font-semibold tracking-tight text-slate-900 tabular-nums leading-none">
+        <span className="block text-2xl sm:text-3xl xl:text-[36px] font-semibold tracking-tight text-slate-900 tabular-nums leading-none">
           {typeof value === 'number' ? value.toLocaleString() : value}
         </span>
-        <ArrowUpRight className="w-4 h-4 text-slate-300 group-hover:text-[#D10043] group-hover:translate-x-0.5 group-transition-all shrink-0" />
+        <ArrowUpRight className="w-4 h-4 text-slate-300 group-hover:text-[#D10043] group-hover:translate-x-0.5 transition-all shrink-0" />
       </div>
       <div className="flex flex-wrap items-center gap-2 mt-2.5 text-xs text-slate-500">
         {badge && <span className={`px-2 py-0.5 rounded-md border font-medium ${badgeColor}`}>{badge}</span>}
@@ -130,7 +130,7 @@ export const ApplicationFlowCard: React.FC<ApplicationFlowCardProps> = ({
   const rejectedWidth = validTotal > 0 ? (rejected / validTotal) * 100 : 0;
 
   return (
-    <div className="relative flex flex-col justify-between p-5 sm:p-6 bg-white border border-slate-200/80 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 group h-full">
+    <div className="relative flex flex-col justify-between p-4 sm:p-5 xl:p-6 bg-white border border-slate-200/80 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 group h-full min-w-0">
       <div>
         <div className="flex justify-between items-center pb-4 mb-4 border-b border-slate-100">
           <div className="flex items-center gap-3 min-w-0">
@@ -179,7 +179,7 @@ export const ApplicationFlowCard: React.FC<ApplicationFlowCardProps> = ({
         </div>
 
         {/* Breakdown Tiles with interactive filter — clean full labels with zero truncation */}
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 xl:grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => onFilterClick && onFilterClick('PENDING')}
@@ -251,7 +251,7 @@ export const ApplicationFlowCard: React.FC<ApplicationFlowCardProps> = ({
       </div>
 
       {/* Footer link matching sibling cards */}
-      <div className="pt-4 mt-5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+      <div className="pt-4 mt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="text-slate-500 font-medium">Tap a stage to filter</span>
         <button
           type="button"
@@ -294,7 +294,7 @@ const KeyMetrics: React.FC<KeyMetricsProps> = ({
   const avgMatch = computeAverageMatchScore(applications, appStats?.average_score);
 
   return (
-    <div className="grid grid-cols-1 min-[380px]:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4 mb-6">
       <StatCard
         icon={FileText}
         label="Total Applications"
