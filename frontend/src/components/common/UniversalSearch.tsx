@@ -483,7 +483,7 @@ const UniversalSearch: React.FC<UniversalSearchProps> = ({
           onKeyDown={handleKeyDown}
           placeholder={placeholderText}
           aria-label={placeholderText}
-          className="w-full h-10 pl-10 pr-16 bg-slate-50/90 hover:bg-slate-100/80 focus:bg-white text-[13px] sm:text-sm text-slate-800 placeholder:text-slate-400 rounded-xl border border-slate-200/90 hover:border-slate-300/90 focus:border-[#D60041] focus:ring-4 focus:ring-[#D60041]/10 transition-all outline-none"
+          className="w-full h-10 pl-10 pr-10 sm:pr-16 bg-slate-50/90 hover:bg-slate-100/80 focus:bg-white text-[13px] sm:text-sm text-slate-800 placeholder:text-slate-400 rounded-xl border border-slate-200/90 hover:border-slate-300/90 focus:border-[#D60041] focus:ring-4 focus:ring-[#D60041]/10 transition-all outline-none"
         />
 
         {query ? (
@@ -517,7 +517,11 @@ const UniversalSearch: React.FC<UniversalSearchProps> = ({
 
       {/* Results Dropdown (suppressed on /candidate/findjobs and /admin/jobmanagement where matching jobs live-render directly on the page) */}
       {isOpen && debouncedQuery && !isOnLiveJobPage && (
-        <div className="absolute top-full left-0 right-0 sm:min-w-[440px] mt-2 bg-white rounded-2xl shadow-xl border border-slate-200/90 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150 max-h-[460px] overflow-y-auto">
+        <div
+          className={`absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-slate-200/90 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150 max-h-[min(460px,calc(100vh-140px))] supports-[height:100dvh]:max-h-[min(460px,calc(100dvh-140px))] overflow-y-auto overscroll-contain ${
+            isMobileExpanded ? 'w-full' : 'lg:min-w-[420px]'
+          }`}
+        >
           {!isHR && isLoadingJobs && results.length === 0 ? (
             <div className="p-8 text-center flex flex-col items-center gap-2">
               <Loader2 size={20} className="animate-spin text-[#D60041]" />
@@ -551,11 +555,11 @@ const UniversalSearch: React.FC<UniversalSearchProps> = ({
                           key={item.id}
                           onClick={() => handleSelectResult(item)}
                           onMouseEnter={() => setSelectedIndex(flatIndex)}
-                          className={`px-3.5 py-2.5 mx-1.5 rounded-xl cursor-pointer flex items-start justify-between gap-3 transition-colors ${
+                          className={`px-3 sm:px-3.5 py-2.5 mx-1.5 rounded-xl cursor-pointer flex flex-col min-[420px]:flex-row min-[420px]:items-start justify-between gap-2 min-[420px]:gap-3 transition-colors ${
                             isHighlighted ? 'bg-rose-50/80 text-slate-900' : 'hover:bg-slate-50 text-slate-700'
                           }`}
                         >
-                          <div className="flex items-start gap-3 min-w-0 flex-1">
+                          <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
                             <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200/70 flex items-center justify-center shrink-0 mt-0.5">
                               {(item.category === 'Candidates' || item.category === 'Applicants') && <User size={15} className="text-[#D60041]" />}
                               {item.category === 'Jobs' && <Briefcase size={15} className="text-blue-600" />}
@@ -572,13 +576,13 @@ const UniversalSearch: React.FC<UniversalSearchProps> = ({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0 mt-0.5">
+                          <div className="flex items-center gap-2 shrink-0 pl-10.5 min-[420px]:pl-0 min-[420px]:mt-0.5">
                             {item.tag && (
                               <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${item.tagColor || 'bg-slate-100 text-slate-600 border-slate-200'}`}>
                                 {item.tag}
                               </span>
                             )}
-                            <ArrowRight size={14} className="text-slate-300 shrink-0" />
+                            <ArrowRight size={14} className="hidden min-[420px]:block text-slate-300 shrink-0" />
                           </div>
                         </div>
                       );

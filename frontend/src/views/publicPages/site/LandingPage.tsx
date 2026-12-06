@@ -270,108 +270,110 @@ const LandingPage: React.FC = () => {
 
       <Header />
 
-      <main className="flex-grow pt-16 relative z-10">
+      <main className="flex-grow pt-8 sm:pt-14 md:pt-16 relative z-10">
 
         {/* Hero Section */}
-        <section className="text-center px-4 sm:px-6 max-w-5xl mx-auto mb-16 sm:mb-20 mt-6 sm:mt-10 relative z-10">
-          <div className="hero-badge inline-flex items-center gap-2 p-1.5 px-3.5 rounded-full bg-white/90 backdrop-blur-xs shadow-xs border border-slate-200/80 mb-6 sm:mb-8 will-change-transform">
-            <img src={(logo as any)?.src || logo} alt="Mariwasa Logo" className="h-5 w-5 sm:h-6 sm:w-6 object-contain" />
-            <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-700">Mariwasa Recruitment • Careers</span>
+        <section className="text-center px-4 sm:px-6 max-w-5xl mx-auto mb-12 sm:mb-20 mt-4 sm:mt-10 relative z-10">
+          <div className="hero-badge inline-flex flex-wrap items-center justify-center gap-2 py-1.5 px-3.5 rounded-full bg-white/90 backdrop-blur-xs shadow-xs border border-slate-200/80 mb-5 sm:mb-8 max-w-full will-change-transform">
+            <img src={(logo as any)?.src || logo} alt="Mariwasa Logo" className="h-5 w-5 sm:h-6 sm:w-6 object-contain shrink-0" />
+            <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-700">Mariwasa Recruitment · Careers</span>
           </div>
 
-          <h1 className="hero-title text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight text-slate-900 mb-4 sm:mb-6 leading-tight will-change-transform">
+          <h1 className="hero-title text-3xl min-[380px]:text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight text-slate-900 mb-4 sm:mb-6 leading-[1.12] will-change-transform">
             Build your career with <span className="text-[#D60041]">Mariwasa</span>
           </h1>
 
-          <p className="hero-desc text-slate-600 text-base sm:text-lg md:text-xl font-normal max-w-2xl mx-auto leading-relaxed mb-8 sm:mb-10 will-change-transform">
+          <p className="hero-desc text-slate-600 text-sm sm:text-lg md:text-xl font-normal max-w-2xl mx-auto leading-relaxed mb-7 sm:mb-10 will-change-transform">
             Explore open positions across our manufacturing, engineering, and operations teams, and find the role that fits you best.
           </p>
 
           {/* Primary & Secondary Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 sm:gap-4 max-w-xl mx-auto mb-10 sm:mb-12">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-4 max-w-xl mx-auto mb-8 sm:mb-12">
             <a
               href={positionsHref}
-              className="w-full sm:w-auto min-h-[44px] px-8 py-3.5 rounded-2xl bg-[#D60041] hover:bg-slate-900 text-white font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2.5 whitespace-nowrap transition-all shadow-md shadow-[#D60041]/20 active:scale-[0.98] cursor-pointer touch-manipulation"
+              className="w-full sm:w-auto min-h-[46px] px-6 sm:px-8 py-3.5 rounded-2xl bg-[#D60041] hover:bg-slate-900 text-white font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2.5 whitespace-nowrap transition-all shadow-md shadow-[#D60041]/20 active:scale-[0.98] cursor-pointer touch-manipulation"
             >
-              <Briefcase size={18} />
+              <Briefcase size={17} className="shrink-0" />
               <span>View Open Positions</span>
-              <ArrowRight size={16} />
+              <ArrowRight size={16} className="shrink-0" />
             </a>
 
             <a
               href={dashboardHref}
-              className="w-full sm:w-auto min-h-[44px] px-7 py-3.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200 font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2 whitespace-nowrap transition-all shadow-2xs active:scale-[0.98] cursor-pointer touch-manipulation"
+              className="w-full sm:w-auto min-h-[46px] px-6 sm:px-7 py-3.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200 font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 whitespace-nowrap transition-all shadow-2xs active:scale-[0.98] cursor-pointer touch-manipulation"
             >
               {activeRole ? (
                 <>
-                  <LayoutDashboard size={18} className="text-[#D60041]" />
+                  <LayoutDashboard size={17} className="text-[#D60041] shrink-0" />
                   <span>Go to Dashboard</span>
                 </>
               ) : (
                 <>
-                  <LogIn size={18} className="text-slate-400" />
-                  <span>Sign in</span>
+                  <LogIn size={17} className="text-slate-400 shrink-0" />
+                  <span>Sign In to Portal</span>
                 </>
               )}
             </a>
           </div>
 
           {/* Simple Decorative Job/Resume Mosaic Badges */}
-          <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-bold text-slate-500">
-            <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/80 border border-slate-200/60 shadow-2xs">
-              <Briefcase size={14} className="text-[#D60041]" /> Manufacturing & Plant Careers
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-[11px] sm:text-xs font-semibold text-slate-600">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/85 border border-slate-200/70 shadow-2xs">
+              <Briefcase size={14} className="text-[#D60041] shrink-0" />
+              <span>Manufacturing &amp; Plant Careers</span>
             </span>
-            <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/80 border border-slate-200/60 shadow-2xs">
-              <FileText size={14} className="text-slate-600" /> Fast Resume Screening
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/85 border border-slate-200/70 shadow-2xs">
+              <FileText size={14} className="text-slate-600 shrink-0" />
+              <span>Fast Resume Screening</span>
             </span>
           </div>
         </section>
 
         {/* 3-STEP APPLICANT STRIP */}
-        <section className="max-w-5xl mx-auto px-4 sm:px-6 mb-20 sm:mb-24 relative z-10">
-          <div className="bg-white/90 backdrop-blur-xs rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs">
-            <div className="text-center mb-6">
-              <span className="text-[10px] font-black uppercase tracking-widest text-[#D60041] bg-rose-50 px-3 py-1 rounded-full border border-rose-100">
+        <section className="max-w-5xl mx-auto px-4 sm:px-6 mb-14 sm:mb-24 relative z-10">
+          <div className="bg-white/90 backdrop-blur-xs rounded-2xl sm:rounded-3xl p-5 sm:p-8 border border-slate-200/80 shadow-xs">
+            <div className="text-center mb-5 sm:mb-6">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#D60041] bg-rose-50 px-3 py-1 rounded-full border border-rose-100">
                 How It Works
               </span>
-              <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight mt-2">
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight mt-2.5">
                 Apply in 3 Simple Steps
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4">
               <div className="p-4 sm:p-5 rounded-2xl bg-slate-50/70 border border-slate-100 flex items-start gap-3.5">
-                <div className="w-10 h-10 rounded-xl bg-white shadow-2xs border border-slate-200 flex items-center justify-center text-[#D60041] font-black text-sm shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-white shadow-2xs border border-slate-200 flex items-center justify-center text-[#D60041] font-bold text-sm shrink-0">
                   1
                 </div>
-                <div>
-                  <h4 className="font-bold text-slate-900 text-sm">Upload resume</h4>
-                  <p className="text-xs text-slate-500 font-medium mt-0.5 leading-relaxed">
-                    Attach your PDF or Word document in seconds.
+                <div className="min-w-0">
+                  <h4 className="font-bold text-slate-900 text-sm">Upload Your Resume</h4>
+                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                    Attach your PDF or Word resume document in seconds.
                   </p>
                 </div>
               </div>
 
               <div className="p-4 sm:p-5 rounded-2xl bg-slate-50/70 border border-slate-100 flex items-start gap-3.5">
-                <div className="w-10 h-10 rounded-xl bg-white shadow-2xs border border-slate-200 flex items-center justify-center text-[#D60041] font-black text-sm shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-white shadow-2xs border border-slate-200 flex items-center justify-center text-[#D60041] font-bold text-sm shrink-0">
                   2
                 </div>
-                <div>
-                  <h4 className="font-bold text-slate-900 text-sm">Answer a few questions</h4>
-                  <p className="text-xs text-slate-500 font-medium mt-0.5 leading-relaxed">
-                    Review your auto-filled details and answer short questions.
+                <div className="min-w-0">
+                  <h4 className="font-bold text-slate-900 text-sm">Answer Short Questions</h4>
+                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                    Review your auto-filled details and confirm role requirements.
                   </p>
                 </div>
               </div>
 
               <div className="p-4 sm:p-5 rounded-2xl bg-slate-50/70 border border-slate-100 flex items-start gap-3.5">
-                <div className="w-10 h-10 rounded-xl bg-white shadow-2xs border border-slate-200 flex items-center justify-center text-emerald-600 font-black text-sm shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-white shadow-2xs border border-slate-200 flex items-center justify-center text-emerald-600 font-bold text-sm shrink-0">
                   3
                 </div>
-                <div>
-                  <h4 className="font-bold text-slate-900 text-sm">Get your results</h4>
-                  <p className="text-xs text-slate-500 font-medium mt-0.5 leading-relaxed">
-                    See how well you fit and track your status online.
+                <div className="min-w-0">
+                  <h4 className="font-bold text-slate-900 text-sm">Track Your Application</h4>
+                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                    Discover matching positions and follow your status online.
                   </p>
                 </div>
               </div>
@@ -380,94 +382,94 @@ const LandingPage: React.FC = () => {
         </section>
 
         {/* Action Cards */}
-        <div className="action-cards-container grid md:grid-cols-2 gap-6 mb-24 max-w-6xl mx-auto px-6">
-          <div className="action-card bg-white p-8 md:p-12 rounded-[32px] border border-gray-100 shadow-sm hover:shadow-xl transition-all duration-300 group relative overflow-hidden flex flex-col">
+        <div className="action-cards-container grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 mb-14 sm:mb-24 max-w-6xl mx-auto px-4 sm:px-6">
+          <div className="action-card bg-white p-6 sm:p-8 md:p-12 rounded-2xl sm:rounded-[32px] border border-gray-100 shadow-sm hover:shadow-xl transition-all duration-300 group relative overflow-hidden flex flex-col">
             <div className="absolute top-0 right-0 w-32 h-32 bg-pink-50 rounded-bl-[100px] z-0 opacity-50 group-hover:scale-110 transition-transform pointer-events-none" aria-hidden="true"></div>
             <div className="relative z-10 flex-grow">
-              <div className="action-card-icon w-16 h-16 bg-red-50 text-[#D60041] rounded-2xl mb-8 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Briefcase size={32} />
+              <div className="action-card-icon w-13 h-13 sm:w-16 sm:h-16 bg-red-50 text-[#D60041] rounded-2xl mb-5 sm:mb-8 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <Briefcase className="w-6 h-6 sm:w-8 sm:h-8" />
               </div>
-              <h3 className="text-3xl font-semibold mb-4 text-gray-900 tracking-tight">Browse Open Positions</h3>
-              <p className="text-gray-600 text-base mb-10 leading-relaxed">
+              <h3 className="text-2xl sm:text-3xl font-semibold mb-3 sm:mb-4 text-gray-900 tracking-tight">Browse Open Positions</h3>
+              <p className="text-gray-600 text-sm sm:text-base mb-6 sm:mb-10 leading-relaxed">
                 Explore our current job openings across plant operations, maintenance, quality assurance, and supply chain.
               </p>
             </div>
-            <a href={positionsHref} className="w-full min-h-[44px] bg-white border border-gray-200 hover:border-[#D60041] hover:text-[#D60041] text-gray-800 py-3.5 rounded-full font-medium flex items-center justify-center space-x-2 transition-all relative z-10 cursor-pointer touch-manipulation">
-              <span>View Positions</span>
-              <ArrowRight size={18} />
+            <a href={positionsHref} className="w-full min-h-[44px] bg-white border border-gray-200 hover:border-[#D60041] hover:text-[#D60041] text-gray-800 py-3 sm:py-3.5 px-4 rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-all relative z-10 cursor-pointer touch-manipulation">
+              <span>View Open Positions</span>
+              <ArrowRight size={17} />
             </a>
           </div>
 
-          <div className="action-card bg-[#1A1A1A] p-8 md:p-12 rounded-[32px] shadow-sm hover:shadow-xl hover:shadow-gray-900/20 transition-all duration-300 group relative overflow-hidden flex flex-col">
+          <div className="action-card bg-[#1A1A1A] p-6 sm:p-8 md:p-12 rounded-2xl sm:rounded-[32px] shadow-sm hover:shadow-xl hover:shadow-gray-900/20 transition-all duration-300 group relative overflow-hidden flex flex-col">
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-bl-[100px] z-0 opacity-50 group-hover:scale-110 transition-transform pointer-events-none" aria-hidden="true"></div>
             <div className="relative z-10 flex-grow">
-              <div className="action-card-icon w-16 h-16 bg-white/10 text-white rounded-2xl mb-8 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <FileUp size={32} />
+              <div className="action-card-icon w-13 h-13 sm:w-16 sm:h-16 bg-white/10 text-white rounded-2xl mb-5 sm:mb-8 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <FileUp className="w-6 h-6 sm:w-8 sm:h-8" />
               </div>
-              <h3 className="text-3xl font-semibold mb-4 text-white tracking-tight">Upload Your Resume</h3>
-              <p className="text-gray-400 text-base mb-10 leading-relaxed">
-                Upload your resume and we'll compare your background with our open positions to show you your best fit.
+              <h3 className="text-2xl sm:text-3xl font-semibold mb-3 sm:mb-4 text-white tracking-tight">Upload Your Resume</h3>
+              <p className="text-gray-300 sm:text-gray-400 text-sm sm:text-base mb-6 sm:mb-10 leading-relaxed">
+                Upload your resume and we&apos;ll compare your background with our open positions to highlight your best role matches.
               </p>
             </div>
-            <a href={uploadHref} className="w-full min-h-[44px] bg-[#D60041] hover:bg-[#b50037] text-white py-3.5 rounded-full font-medium flex items-center justify-center space-x-2 transition-all relative z-10 cursor-pointer touch-manipulation">
-              <span>Upload Resume</span>
-              <ArrowRight size={18} />
+            <a href={uploadHref} className="w-full min-h-[44px] bg-[#D60041] hover:bg-[#b50037] text-white py-3 sm:py-3.5 px-4 rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-all relative z-10 cursor-pointer touch-manipulation">
+              <span>Get Job Suggestions</span>
+              <ArrowRight size={17} />
             </a>
           </div>
         </div>
 
         {/* Feature Cards */}
-        <div className="features-container grid md:grid-cols-3 gap-6 max-w-6xl mx-auto mb-24 px-6">
+        <div className="features-container grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6 max-w-6xl mx-auto mb-14 sm:mb-24 px-4 sm:px-6">
           {[
             { title: "Quick Review", desc: "Our recruitment team evaluates your qualifications efficiently so you receive timely updates.", icon: <Clock /> },
             { title: "Skills Matching", desc: "We compare your experience with open positions to highlight opportunities where you can excel.", icon: <CheckCircle /> },
             { title: "Track Your Progress", desc: "Follow every step of your application from initial submission to interview scheduling.", icon: <CheckCircle2 /> }
           ].map((feature, idx) => (
-            <div key={idx} className="feature-card bg-white p-6 md:p-8 rounded-[24px] border border-gray-100 hover:border-gray-200 hover:shadow-md transition-all duration-300 will-change-transform">
-              <div className="text-[#D60041] mb-5 flex justify-start">
+            <div key={idx} className={`feature-card bg-white p-5 sm:p-6 md:p-8 rounded-2xl sm:rounded-[24px] border border-gray-100 hover:border-gray-200 hover:shadow-md transition-all duration-300 will-change-transform ${idx === 2 ? 'sm:col-span-2 md:col-span-1' : ''}`}>
+              <div className="text-[#D60041] mb-4 sm:mb-5 flex justify-start">
                 <div className="feature-icon-box p-3 bg-red-50 rounded-xl">
-                  {React.cloneElement(feature.icon, { size: 24 } as any)}
+                  {React.cloneElement(feature.icon, { size: 22 } as any)}
                 </div>
               </div>
-              <h4 className="font-semibold text-gray-900 text-lg mb-2">{feature.title}</h4>
-              <p className="text-sm text-gray-600 leading-relaxed">{feature.desc}</p>
+              <h4 className="font-semibold text-gray-900 text-base sm:text-lg mb-2">{feature.title}</h4>
+              <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">{feature.desc}</p>
             </div>
           ))}
         </div>
 
         {/* About Preview Section */}
-        <section className="about-preview-section max-w-6xl mx-auto px-6 mb-24">
-          <div className="about-preview-card bg-white rounded-[32px] border border-gray-100 shadow-sm p-8 md:p-16 flex flex-col md:flex-row items-center gap-12 relative overflow-hidden">
+        <section className="about-preview-section max-w-6xl mx-auto px-4 sm:px-6 mb-14 sm:mb-24">
+          <div className="about-preview-card bg-white rounded-2xl sm:rounded-[32px] border border-gray-100 shadow-sm p-6 sm:p-8 md:p-16 flex flex-col md:flex-row items-center gap-8 md:gap-12 relative overflow-hidden">
             <div className="about-blur-orb absolute top-0 right-0 w-64 h-64 bg-pink-100/60 rounded-full blur-3xl pointer-events-none -translate-y-1/2 translate-x-1/2"></div>
 
-            <div className="about-preview-left flex-1 relative z-10">
-              <h2 className="text-3xl font-semibold mb-6 text-gray-900 tracking-tight">About Mariwasa Siam Ceramics</h2>
-              <p className="text-gray-600 text-base mb-8 leading-relaxed">
-                The Philippines' leading ceramic manufacturer. We combine traditional craftsmanship with Siam-standard technology to build the homes of tomorrow. Discover how we're modernizing the talent experience.
+            <div className="about-preview-left flex-1 relative z-10 w-full">
+              <h2 className="text-2xl sm:text-3xl font-semibold mb-4 sm:mb-6 text-gray-900 tracking-tight">About Mariwasa Siam Ceramics</h2>
+              <p className="text-gray-600 text-sm sm:text-base mb-6 sm:mb-8 leading-relaxed">
+                The Philippines&apos; leading ceramic manufacturer. We combine traditional craftsmanship with Siam-standard technology to build the homes of tomorrow. Discover how we&apos;re modernizing the talent experience.
               </p>
-              <a href="/aboutpage" className="inline-flex items-center space-x-2 min-h-[44px] py-2 text-[#D60041] font-medium hover:underline group cursor-pointer touch-manipulation">
+              <a href="/aboutpage" className="inline-flex items-center gap-2 min-h-[44px] py-2 text-sm sm:text-base text-[#D60041] font-semibold hover:underline group cursor-pointer touch-manipulation">
                 <span>Learn more about our legacy</span>
-                <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
+                <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform shrink-0" />
               </a>
             </div>
 
-            <div className="flex-1 relative z-10 w-full flex flex-col gap-4">
-              <div className="about-preview-pill bg-gray-50 hover:bg-gray-100/80 p-6 rounded-[20px] border border-gray-100 transition-colors flex items-start gap-4 will-change-transform">
+            <div className="flex-1 relative z-10 w-full flex flex-col gap-3.5 sm:gap-4">
+              <div className="about-preview-pill bg-gray-50 hover:bg-gray-100/80 p-4 sm:p-6 rounded-2xl sm:rounded-[20px] border border-gray-100 transition-colors flex items-start gap-3.5 sm:gap-4 will-change-transform">
                 <div className="w-10 h-10 bg-white shadow-sm rounded-lg flex items-center justify-center shrink-0 text-[#D60041]">
                   <CheckCircle size={20} />
                 </div>
-                <div>
-                  <h4 className="font-semibold text-gray-900 mb-1">Our Mission</h4>
-                  <p className="text-sm text-gray-600">To revolutionize the ceramic industry through sustainable innovation.</p>
+                <div className="min-w-0">
+                  <h4 className="font-semibold text-gray-900 text-sm sm:text-base mb-1">Our Mission</h4>
+                  <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">To revolutionize the ceramic industry through sustainable innovation.</p>
                 </div>
               </div>
-              <div className="about-preview-pill bg-gray-50 hover:bg-gray-100/80 p-6 rounded-[20px] border border-gray-100 transition-colors flex items-start gap-4 will-change-transform">
+              <div className="about-preview-pill bg-gray-50 hover:bg-gray-100/80 p-4 sm:p-6 rounded-2xl sm:rounded-[20px] border border-gray-100 transition-colors flex items-start gap-3.5 sm:gap-4 will-change-transform">
                 <div className="w-10 h-10 bg-white shadow-sm rounded-lg flex items-center justify-center shrink-0 text-gray-800">
                   <Briefcase size={20} />
                 </div>
-                <div>
-                  <h4 className="font-semibold text-gray-900 mb-1">Why Choose Us</h4>
-                  <p className="text-sm text-gray-600">Competitive compensation, growth paths, and global standards.</p>
+                <div className="min-w-0">
+                  <h4 className="font-semibold text-gray-900 text-sm sm:text-base mb-1">Why Choose Us</h4>
+                  <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">Competitive compensation, growth paths, and global standards.</p>
                 </div>
               </div>
             </div>

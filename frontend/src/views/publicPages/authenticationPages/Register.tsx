@@ -293,7 +293,7 @@ const Register: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen supports-[min-height:100dvh]:min-h-[100dvh] flex flex-col items-center justify-center px-4 pt-20 sm:pt-24 pb-8 bg-[#F0F4F9] font-sans antialiased text-gray-800 relative">
+    <div className="min-h-screen supports-[min-height:100dvh]:min-h-[100dvh] flex flex-col items-center justify-center px-3.5 sm:px-6 py-5 sm:py-8 md:pt-24 bg-[#F0F4F9] font-sans antialiased text-gray-800 relative overflow-x-clip">
       <Helmet>
         <title>Candidate Registration | Mariwasa Recruitment</title>
       </Helmet>
@@ -304,13 +304,15 @@ const Register: React.FC = () => {
         onClose={() => setDeactivatedModalOpen(false)}
       />}
 
-      <a
-        href="/"
-        className="absolute top-3 left-3 sm:top-6 sm:left-6 min-h-[44px] min-w-[44px] flex items-center gap-1.5 sm:gap-2 text-gray-600 hover:text-[#D60041] transition-all group font-bold text-[11px] sm:text-xs uppercase tracking-widest bg-white/85 backdrop-blur-sm py-2.5 px-3.5 sm:py-3 sm:px-5 rounded-xl sm:rounded-2xl border border-gray-200 hover:border-pink-100 hover:shadow-lg active:scale-95 z-20 shadow-sm cursor-pointer touch-manipulation"
-      >
-        <ArrowLeft size={14} className="group-hover:-translate-x-1 transition-transform sm:w-4 sm:h-4" />
-        Back to Home
-      </a>
+      <div className="w-full max-w-[1040px] mb-3.5 md:mb-0 md:w-auto md:absolute md:top-6 md:left-6 z-20 flex justify-start">
+        <a
+          href="/"
+          className="min-h-[42px] inline-flex items-center gap-2 text-slate-700 hover:text-[#D60041] transition-all group font-semibold text-xs uppercase tracking-wider bg-white/90 backdrop-blur-sm py-2 px-3.5 sm:py-2.5 sm:px-5 rounded-xl sm:rounded-2xl border border-slate-200 hover:border-rose-200 hover:shadow-md active:scale-95 shadow-2xs cursor-pointer touch-manipulation"
+        >
+          <ArrowLeft size={15} className="group-hover:-translate-x-0.5 transition-transform shrink-0" />
+          <span>Back to Home</span>
+        </a>
+      </div>
 
       {modalState.isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200">
@@ -373,33 +375,33 @@ const Register: React.FC = () => {
       )}
 
       {showTermsModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl sm:rounded-[28px] shadow-2xl w-full max-w-lg p-5 sm:p-8 transform transition-all animate-in zoom-in-95 duration-200 relative overflow-hidden flex flex-col max-h-[85vh]">
-            <div className="flex justify-between items-center mb-4 sm:mb-6 shrink-0">
-              <h3 className="text-xl sm:text-2xl font-normal tracking-tight text-gray-900">Terms and Conditions</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-gray-900/40 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl sm:rounded-[28px] shadow-2xl w-full max-w-lg p-5 sm:p-8 transform transition-all animate-in zoom-in-95 duration-200 relative overflow-hidden flex flex-col max-h-[85vh] supports-[max-height:85dvh]:max-h-[85dvh]">
+            <div className="flex justify-between items-center gap-3 mb-4 sm:mb-6 shrink-0">
+              <h3 className="text-lg sm:text-2xl font-semibold tracking-tight text-slate-900">Terms and Conditions</h3>
               <button
                 type="button"
                 aria-label="Close terms"
                 onClick={() => setShowTermsModal(false)}
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-gray-400 hover:bg-gray-100 p-1.5 sm:p-2 rounded-full transition cursor-pointer touch-manipulation"
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-400 hover:bg-slate-100 p-1.5 rounded-full transition cursor-pointer touch-manipulation shrink-0"
               >
                 <XCircle className="w-5 h-5 sm:w-6 sm:h-6" />
               </button>
             </div>
-            <div className="overflow-y-auto pr-2 text-xs sm:text-sm text-gray-700 space-y-4 mb-4 sm:mb-6 font-normal">
+            <div className="overflow-y-auto overscroll-contain pr-2 text-xs sm:text-sm text-slate-700 space-y-4 mb-4 sm:mb-6 font-normal leading-relaxed">
               <p>Welcome to Mariwasa Recruitment. By registering an account, you agree to comply with our terms and conditions.</p>
-              <h4 className="font-medium text-gray-900 mt-2">1. Data Privacy</h4>
+              <h4 className="font-semibold text-slate-900 mt-2">1. Data Privacy</h4>
               <p>We collect and process your personal and professional data strictly for recruitment and analytical purposes. We adhere to data protection regulations and ensure your data is kept secure.</p>
-              <h4 className="font-medium text-gray-900 mt-2">2. Account Responsibilities</h4>
+              <h4 className="font-semibold text-slate-900 mt-2">2. Account Responsibilities</h4>
               <p>You are responsible for maintaining the confidentiality of your account credentials. Any activities that occur under your account are your responsibility.</p>
-              <h4 className="font-medium text-gray-900 mt-2">3. System Usage</h4>
+              <h4 className="font-semibold text-slate-900 mt-2">3. System Usage</h4>
               <p>The system is to be used exclusively for applying to, or managing, job positions at Mariwasa. Any misuse, unauthorized access attempts, or submission of false information may result in account termination.</p>
             </div>
-            <div className="mt-auto shrink-0 pt-4 sm:pt-6 border-t border-gray-100 flex justify-end gap-3">
+            <div className="mt-auto shrink-0 pt-4 sm:pt-6 border-t border-slate-100 grid grid-cols-2 sm:flex sm:justify-end gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setShowTermsModal(false)}
-                className="min-h-[44px] px-5 sm:px-6 py-2.5 rounded-full font-medium text-xs sm:text-sm text-gray-700 hover:bg-gray-100 transition cursor-pointer touch-manipulation"
+                className="min-h-[44px] px-4 sm:px-6 py-2.5 rounded-full font-semibold text-xs sm:text-sm text-slate-700 border border-slate-200 sm:border-transparent hover:bg-slate-100 transition cursor-pointer touch-manipulation text-center"
               >
                 Close
               </button>
@@ -409,58 +411,62 @@ const Register: React.FC = () => {
                   setAgreedToTerms(true);
                   setShowTermsModal(false);
                 }}
-                className="min-h-[44px] px-5 sm:px-6 py-2.5 rounded-full font-medium text-xs sm:text-sm bg-[#D60041] hover:bg-[#b50037] text-white transition shadow-sm cursor-pointer touch-manipulation"
+                className="min-h-[44px] px-4 sm:px-6 py-2.5 rounded-full font-semibold text-xs sm:text-sm bg-[#D60041] hover:bg-[#b50037] text-white transition shadow-sm cursor-pointer touch-manipulation text-center"
               >
-                I agree
+                I Agree
               </button>
             </div>
           </div>
         </div>
       )}
 
-      <div className="bg-white rounded-2xl sm:rounded-[28px] shadow-sm w-full max-w-[1040px] flex flex-col md:flex-row overflow-hidden min-h-[500px]">
+      <div className="bg-white rounded-2xl sm:rounded-[28px] shadow-sm border border-slate-200/70 w-full max-w-[1040px] flex flex-col md:flex-row overflow-hidden md:min-h-[500px]">
 
-        <div className="w-full md:w-[45%] p-6 sm:p-10 md:p-14 flex flex-col justify-start border-b md:border-b-0 md:border-r border-gray-100">
-          <div className="mb-4 sm:mb-6">
-            <img src={(logo as any)?.src || logo} alt="Mariwasa Logo" className="h-9 w-9 sm:h-10 sm:w-10 object-contain" />
+        <div className="w-full md:w-[44%] p-5 sm:p-10 md:p-14 flex flex-col justify-start border-b md:border-b-0 md:border-r border-slate-100 bg-gradient-to-b from-white to-slate-50/60">
+          <div className="mb-4 sm:mb-6 flex items-center gap-3">
+            <img src={(logo as any)?.src || logo} alt="Mariwasa Logo" className="h-9 w-9 sm:h-10 sm:w-10 object-contain shrink-0" />
+            <span className="text-xs font-bold tracking-wider uppercase text-slate-500">Mariwasa Careers Portal</span>
           </div>
-          <h1 className="text-2xl sm:text-[36px] sm:leading-[44px] font-normal tracking-tight sm:tracking-normal text-gray-900 mb-2 sm:mb-4">
+          <h1 className="text-2xl sm:text-[34px] sm:leading-[42px] font-semibold sm:font-normal tracking-tight text-slate-900 mb-2.5 sm:mb-4">
             Candidate Registration
           </h1>
-          <p className="text-sm sm:text-base font-normal text-gray-700 leading-relaxed mb-4 md:mb-0">
-            Create an account to apply for open positions at Mariwasa. Register with your Google account or type your Gmail address and password below.
+          <p className="text-xs sm:text-base font-normal text-slate-600 leading-relaxed">
+            Create an applicant account to apply for open positions and track your hiring status at Mariwasa. Register with Google or enter your email address and password below.
           </p>
-          <div className="mt-5 p-3.5 bg-rose-50/80 border border-rose-100 rounded-xl text-xs text-rose-800 leading-relaxed hidden md:block">
-            <span className="font-semibold">Candidate Only:</span> Registration is exclusively for applicant and candidate accounts. HR and Administrator accounts cannot be registered publicly and are provisioned by the Administrator.
+          <div className="mt-4 sm:mt-5 p-3 sm:p-3.5 bg-rose-50/80 border border-rose-100 rounded-xl text-xs text-rose-900 leading-relaxed">
+            <span className="font-semibold">Candidate Accounts Only:</span> Public registration is exclusively for job applicants. HR staff and Administrator accounts are provisioned by the system administrator.
           </div>
         </div>
 
-        <div className="w-full md:w-[55%] p-6 sm:p-10 md:p-14 flex flex-col justify-center">
+        <div className="w-full md:w-[56%] p-5 sm:p-10 md:p-14 flex flex-col justify-center">
           <div className="w-full max-w-[420px] mx-auto md:mx-0 md:ml-auto">
             {/* Google OAuth Register - Candidate Only */}
-            <div className="mb-6">
+            <div className="mb-5">
               <button
                 type="button"
                 onClick={handleGoogleRegister}
-                className="w-full min-h-[44px] flex items-center justify-center gap-3 bg-white border border-gray-300 hover:bg-gray-50 hover:border-gray-400 text-gray-700 text-sm font-semibold px-6 py-3 rounded-full transition-all shadow-sm hover:shadow active:scale-[0.99] group cursor-pointer touch-manipulation"
+                className="w-full min-h-[44px] flex items-center justify-center gap-3 bg-white border border-slate-300 hover:bg-slate-50 hover:border-slate-400 text-slate-800 text-sm font-semibold px-4 sm:px-6 py-3 rounded-full transition-all shadow-2xs hover:shadow active:scale-[0.99] group cursor-pointer touch-manipulation"
               >
-                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google Logo" className="w-5 h-5 group-hover:scale-105 transition-transform" />
-                <span>Register with Google (Candidate)</span>
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google Logo" className="w-5 h-5 group-hover:scale-105 transition-transform shrink-0" />
+                <span>Register with Google</span>
               </button>
-              <p className="text-center text-[11px] text-gray-500 mt-2 font-medium">
-                Google account registration is for Candidate accounts only
+              <p className="text-center text-[11px] text-slate-500 mt-2 font-medium">
+                Quick registration for Candidate accounts using your Google account
               </p>
             </div>
 
-            {/* Divider */}
-            <div className="relative flex items-center justify-center my-6">
-              <div className="border-t border-gray-200 w-full"></div>
-              <span className="bg-white px-3 text-xs text-gray-400 uppercase tracking-wider font-medium absolute">or register with google / email & password</span>
+            {/* Clean Flex Divider (Never overflows narrow screens) */}
+            <div className="flex items-center gap-3 my-5">
+              <div className="h-px flex-1 bg-slate-200" />
+              <span className="text-[11px] sm:text-xs text-slate-500 uppercase tracking-wider font-medium text-center leading-snug">
+                or register with email &amp; password
+              </span>
+              <div className="h-px flex-1 bg-slate-200" />
             </div>
 
             <form onSubmit={handleSubmit} className="w-full">
 
-              <div className="space-y-4 mb-6">
+              <div className="space-y-4 mb-5">
 
                 <div className="relative">
                   <input
@@ -470,11 +476,11 @@ const Register: React.FC = () => {
                     required
                     value={formData.fullName}
                     onChange={handleChange}
-                    className="peer w-full px-4 py-3.5 border border-gray-400 rounded-[4px] text-base text-gray-900 focus:outline-none focus:border-[#D60041] focus:border-2 focus:py-[13px] focus:px-[15px] transition-all placeholder-transparent bg-transparent"
+                    className="peer w-full px-3.5 sm:px-4 py-3.5 border border-slate-400 rounded-lg text-sm sm:text-base text-slate-900 focus:outline-none focus:border-[#D60041] focus:border-2 focus:py-[13px] focus:px-[13px] sm:focus:px-[15px] transition-all placeholder-transparent bg-transparent"
                     placeholder="Full Name"
                   />
-                  <label htmlFor="fullName" className="absolute left-3.5 -top-2.5 bg-white px-1 text-xs font-normal text-gray-600 peer-placeholder-shown:text-base peer-placeholder-shown:text-gray-600 peer-placeholder-shown:top-3.5 peer-focus:-top-2.5 peer-focus:text-xs peer-focus:text-[#D60041] transition-all cursor-text pointer-events-none">
-                    Full name
+                  <label htmlFor="fullName" className="absolute left-3 -top-2.5 bg-white px-1 text-xs font-medium text-slate-600 peer-placeholder-shown:text-sm sm:peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-500 peer-placeholder-shown:top-3.5 peer-focus:-top-2.5 peer-focus:text-xs peer-focus:text-[#D60041] transition-all cursor-text pointer-events-none">
+                    Full Name
                   </label>
                 </div>
 
@@ -486,11 +492,11 @@ const Register: React.FC = () => {
                     required
                     value={formData.email}
                     onChange={handleChange}
-                    className="peer w-full px-4 py-3.5 border border-gray-400 rounded-[4px] text-base text-gray-900 focus:outline-none focus:border-[#D60041] focus:border-2 focus:py-[13px] focus:px-[15px] transition-all placeholder-transparent bg-transparent"
-                    placeholder="Google account or Email address"
+                    className="peer w-full px-3.5 sm:px-4 py-3.5 border border-slate-400 rounded-lg text-sm sm:text-base text-slate-900 focus:outline-none focus:border-[#D60041] focus:border-2 focus:py-[13px] focus:px-[13px] sm:focus:px-[15px] transition-all placeholder-transparent bg-transparent"
+                    placeholder="Email Address (Gmail or Personal)"
                   />
-                  <label htmlFor="email" className="absolute left-3.5 -top-2.5 bg-white px-1 text-xs font-normal text-gray-600 peer-placeholder-shown:text-base peer-placeholder-shown:text-gray-600 peer-placeholder-shown:top-3.5 peer-focus:-top-2.5 peer-focus:text-xs peer-focus:text-[#D60041] transition-all cursor-text pointer-events-none">
-                    Google Account / Gmail / Email address
+                  <label htmlFor="email" className="absolute left-3 -top-2.5 bg-white px-1 text-xs font-medium text-slate-600 peer-placeholder-shown:text-sm sm:peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-500 peer-placeholder-shown:top-3.5 peer-focus:-top-2.5 peer-focus:text-xs peer-focus:text-[#D60041] transition-all cursor-text pointer-events-none max-w-[calc(100%-24px)]">
+                    Email Address (Gmail or Personal)
                   </label>
                 </div>
 
@@ -503,17 +509,17 @@ const Register: React.FC = () => {
                       required
                       value={formData.password}
                       onChange={handleChange}
-                      className="peer w-full pl-4 pr-12 py-3.5 border border-gray-400 rounded-[4px] text-base text-gray-900 focus:outline-none focus:border-[#D60041] focus:border-2 focus:py-[13px] focus:pl-[15px] transition-all placeholder-transparent bg-transparent"
+                      className="peer w-full pl-3.5 sm:pl-4 pr-12 py-3.5 border border-slate-400 rounded-lg text-sm sm:text-base text-slate-900 focus:outline-none focus:border-[#D60041] focus:border-2 focus:py-[13px] focus:pl-[13px] sm:focus:pl-[15px] transition-all placeholder-transparent bg-transparent"
                       placeholder="Password"
                     />
-                    <label htmlFor="password" className="absolute left-3.5 -top-2.5 bg-white px-1 text-xs font-normal text-gray-600 peer-placeholder-shown:text-base peer-placeholder-shown:text-gray-600 peer-placeholder-shown:top-3.5 peer-focus:-top-2.5 peer-focus:text-xs peer-focus:text-[#D60041] transition-all cursor-text pointer-events-none z-10">
+                    <label htmlFor="password" className="absolute left-3 -top-2.5 bg-white px-1 text-xs font-medium text-slate-600 peer-placeholder-shown:text-sm sm:peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-500 peer-placeholder-shown:top-3.5 peer-focus:-top-2.5 peer-focus:text-xs peer-focus:text-[#D60041] transition-all cursor-text pointer-events-none z-10">
                       Password
                     </label>
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-gray-500 hover:text-gray-900 rounded-full hover:bg-gray-100 transition-colors z-20 cursor-pointer touch-manipulation"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[42px] min-h-[42px] flex items-center justify-center text-slate-500 hover:text-slate-900 rounded-full hover:bg-slate-100 transition-colors z-20 cursor-pointer touch-manipulation"
                     >
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
@@ -527,43 +533,45 @@ const Register: React.FC = () => {
                       required
                       value={formData.confirmPassword}
                       onChange={handleChange}
-                      className="peer w-full pl-4 pr-12 py-3.5 border border-gray-400 rounded-[4px] text-base text-gray-900 focus:outline-none focus:border-[#D60041] focus:border-2 focus:py-[13px] focus:pl-[15px] transition-all placeholder-transparent bg-transparent"
-                      placeholder="Confirm"
+                      className="peer w-full pl-3.5 sm:pl-4 pr-12 py-3.5 border border-slate-400 rounded-lg text-sm sm:text-base text-slate-900 focus:outline-none focus:border-[#D60041] focus:border-2 focus:py-[13px] focus:pl-[13px] sm:focus:pl-[15px] transition-all placeholder-transparent bg-transparent"
+                      placeholder="Confirm Password"
                     />
-                    <label htmlFor="confirmPassword" className="absolute left-3.5 -top-2.5 bg-white px-1 text-xs font-normal text-gray-600 peer-placeholder-shown:text-base peer-placeholder-shown:text-gray-600 peer-placeholder-shown:top-3.5 peer-focus:-top-2.5 peer-focus:text-xs peer-focus:text-[#D60041] transition-all cursor-text pointer-events-none z-10">
-                      Confirm
+                    <label htmlFor="confirmPassword" className="absolute left-3 -top-2.5 bg-white px-1 text-xs font-medium text-slate-600 peer-placeholder-shown:text-sm sm:peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-500 peer-placeholder-shown:top-3.5 peer-focus:-top-2.5 peer-focus:text-xs peer-focus:text-[#D60041] transition-all cursor-text pointer-events-none z-10">
+                      Confirm Password
                     </label>
                     <button
                       type="button"
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                       aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-gray-500 hover:text-gray-900 rounded-full hover:bg-gray-100 transition-colors z-20 cursor-pointer touch-manipulation"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[42px] min-h-[42px] flex items-center justify-center text-slate-500 hover:text-slate-900 rounded-full hover:bg-slate-100 transition-colors z-20 cursor-pointer touch-manipulation"
                     >
                       {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
                   </div>
                 </div>
-                <p className="text-[11px] text-gray-600 ml-1 mt-1">Use 8 or more characters with a mix of letters & numbers</p>
+                <p className="text-xs text-slate-500 ml-0.5 leading-relaxed">
+                  Use 8 or more characters with a mix of letters and numbers.
+                </p>
               </div>
 
-              <div className="flex items-start gap-3 mt-8 mb-10">
-                <div className="flex items-center h-5 mt-0.5">
+              <div className="flex items-start gap-3 mt-5 mb-7 sm:mt-6 sm:mb-8">
+                <div className="flex items-center h-5 mt-0.5 shrink-0">
                   <input
                     id="terms"
                     type="checkbox"
                     checked={agreedToTerms}
                     onChange={(e) => setAgreedToTerms(e.target.checked)}
-                    className="w-4 h-4 border-gray-400 rounded text-[#D60041] focus:ring-[#D60041] cursor-pointer"
+                    className="w-4 h-4 border-slate-400 rounded accent-[#D60041] focus:ring-[#D60041] cursor-pointer"
                     required
                   />
                 </div>
-                <div className="text-sm">
-                  <label htmlFor="terms" className="font-normal text-gray-700 cursor-pointer select-none">
+                <div className="text-xs sm:text-sm leading-relaxed">
+                  <label htmlFor="terms" className="font-normal text-slate-700 cursor-pointer select-none">
                     I agree to the Mariwasa{' '}
                     <button
                       type="button"
                       onClick={(e) => { e.preventDefault(); setShowTermsModal(true); }}
-                      className="text-[#D60041] font-medium hover:underline focus:outline-none inline-block py-1 cursor-pointer touch-manipulation"
+                      className="text-[#D60041] font-semibold hover:underline focus:outline-none inline py-0.5 cursor-pointer touch-manipulation"
                     >
                       Terms and Conditions
                     </button>
@@ -571,19 +579,19 @@ const Register: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex flex-col-reverse sm:flex-row justify-between items-center gap-4 sm:gap-0 mt-8">
+              <div className="flex flex-col-reverse sm:flex-row justify-between items-center gap-3 sm:gap-4 mt-6">
                 <a
                   href={pendingRedirect ? `/login?redirect=${encodeURIComponent(pendingRedirect)}` : '/login'}
-                  className="inline-flex items-center justify-center min-h-[44px] text-sm font-medium text-[#D60041] hover:bg-red-50 px-3 py-2 rounded-md transition-colors w-full sm:w-auto text-center cursor-pointer touch-manipulation"
+                  className="inline-flex items-center justify-center min-h-[44px] text-sm font-semibold text-[#D60041] hover:bg-rose-50 px-4 py-2 rounded-full transition-colors w-full sm:w-auto text-center cursor-pointer touch-manipulation"
                 >
-                  Sign in instead
+                  Sign In Instead
                 </a>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full sm:w-auto min-h-[44px] bg-[#D60041] hover:bg-[#b50037] text-white text-sm font-medium px-6 py-2.5 rounded-full transition-colors disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center min-w-[100px] cursor-pointer touch-manipulation"
+                  className="w-full sm:w-auto min-h-[44px] bg-[#D60041] hover:bg-[#b50037] text-white text-sm font-semibold px-7 py-2.5 rounded-full transition-colors disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center min-w-[140px] shadow-sm cursor-pointer touch-manipulation"
                 >
-                  {loading ? <Loader2 className="animate-spin h-5 w-5" /> : "Next"}
+                  {loading ? <Loader2 className="animate-spin h-5 w-5" /> : "Create Account"}
                 </button>
               </div>
             </form>
@@ -591,17 +599,17 @@ const Register: React.FC = () => {
         </div>
       </div>
 
-      <div className="w-full max-w-[1040px] mt-4 flex flex-col sm:flex-row justify-between items-center text-xs text-gray-600 px-2">
-        <div className="mb-2 sm:mb-0">
-          <select className="min-h-[44px] bg-transparent border-none focus:ring-0 cursor-pointer touch-manipulation outline-none hover:bg-gray-200 py-2 px-3 rounded-md transition-colors">
+      <div className="w-full max-w-[1040px] mt-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-slate-600 px-1 sm:px-2">
+        <div>
+          <select aria-label="Language" className="min-h-[40px] bg-transparent border-none focus:ring-0 cursor-pointer touch-manipulation outline-none hover:bg-slate-200/70 py-1.5 px-3 rounded-lg transition-colors">
             <option>English (United States)</option>
             <option>Filipino</option>
           </select>
         </div>
-        <div className="flex gap-2">
-          <a href="#" className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] hover:bg-gray-200 px-3 py-2 rounded-md transition-colors cursor-pointer touch-manipulation">Help</a>
-          <a href="#" className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] hover:bg-gray-200 px-3 py-2 rounded-md transition-colors cursor-pointer touch-manipulation">Privacy</a>
-          <a href="#" className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] hover:bg-gray-200 px-3 py-2 rounded-md transition-colors cursor-pointer touch-manipulation">Terms</a>
+        <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2">
+          <a href="#" className="inline-flex items-center justify-center min-w-[44px] min-h-[40px] hover:bg-slate-200/70 px-3 py-1.5 rounded-lg transition-colors cursor-pointer touch-manipulation">Help</a>
+          <a href="#" className="inline-flex items-center justify-center min-w-[44px] min-h-[40px] hover:bg-slate-200/70 px-3 py-1.5 rounded-lg transition-colors cursor-pointer touch-manipulation">Privacy</a>
+          <a href="#" className="inline-flex items-center justify-center min-w-[44px] min-h-[40px] hover:bg-slate-200/70 px-3 py-1.5 rounded-lg transition-colors cursor-pointer touch-manipulation">Terms</a>
         </div>
       </div>
     </div>

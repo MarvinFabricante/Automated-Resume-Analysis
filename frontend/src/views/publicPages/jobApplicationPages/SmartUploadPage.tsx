@@ -254,40 +254,40 @@ const SmartUploadPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 antialiased font-['Inter',_sans-serif]">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 antialiased font-['Inter',_sans-serif] overflow-x-clip flex flex-col">
       <Helmet>
-        <title>Smart Upload | Mariwasa AI</title>
+        <title>Smart Upload | Mariwasa Careers</title>
       </Helmet>
 
       <Header />
 
-      <main className="max-w-7xl mx-auto px-6 py-12">
-        <div className="bg-white rounded-[40px] shadow-xl shadow-slate-200/60 border border-slate-100 overflow-hidden relative">
-          <div className="absolute top-0 right-0 w-80 h-80 bg-red-50 rounded-bl-[300px] -mr-20 -mt-20 opacity-50"></div>
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 py-6 sm:py-12">
+        <div className="bg-white rounded-3xl sm:rounded-[40px] shadow-xl shadow-slate-200/60 border border-slate-100 overflow-hidden relative">
+          <div className="absolute top-0 right-0 w-80 h-80 bg-red-50 rounded-bl-[300px] -mr-20 -mt-20 opacity-50 pointer-events-none"></div>
           
-          <div className="p-8 md:p-16 border-b border-slate-50 bg-gradient-to-b from-slate-50/50 to-transparent relative z-10">
-            <div className="flex flex-col md:flex-row md:items-center gap-8">
-              <div className="w-20 h-20 bg-slate-900 rounded-[28px] flex items-center justify-center text-white shadow-2xl shadow-slate-200 shrink-0">
-                <Cpu size={40} className="text-[#D60041]" />
+          <div className="p-5 sm:p-8 md:p-16 border-b border-slate-50 bg-gradient-to-b from-slate-50/50 to-transparent relative z-10">
+            <div className="flex flex-col md:flex-row md:items-center gap-5 sm:gap-8">
+              <div className="w-14 h-14 sm:w-20 sm:h-20 bg-slate-900 rounded-2xl sm:rounded-[28px] flex items-center justify-center text-white shadow-xl shadow-slate-200 shrink-0">
+                <Cpu className="w-7 h-7 sm:w-10 sm:h-10 text-[#D60041]" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 mb-2">
-                  <span className="px-3 py-1 bg-red-100 text-[#D60041] rounded-full text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5">
-                    <Zap size={10} fill="currentColor" />
-                    AI-Powered Matching
+                  <span className="px-3 py-1 bg-rose-50 border border-rose-100 text-[#D60041] rounded-full text-[11px] font-semibold uppercase tracking-wider inline-flex items-center gap-1.5">
+                    <Zap size={11} fill="currentColor" />
+                    <span>Smart Role Matching</span>
                   </span>
                 </div>
-                <h1 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tight mb-4">
+                <h1 className="text-2xl sm:text-3xl md:text-5xl font-bold text-slate-900 tracking-tight mb-3 sm:mb-4">
                   Smart Application <span className="text-[#D60041]">Portal</span>
                 </h1>
-                <p className="text-lg text-slate-500 font-medium max-w-2xl leading-relaxed">
-                  Not sure which role fits? Upload your resume or CV and our NLP + AI engine will maximize extraction of your skills, experience, and credentials to match you with the best career opportunities at Mariwasa.
+                <p className="text-sm sm:text-base md:text-lg text-slate-600 font-normal max-w-2xl leading-relaxed">
+                  Not sure which role fits? Upload your resume or CV and our screening engine will extract your skills, work experience, and credentials to recommend the best open career opportunities at Mariwasa.
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="p-8 md:p-16">
+          <div className="p-5 sm:p-8 md:p-16">
             <input
               type="file"
               ref={fileInputRef}
@@ -358,39 +358,39 @@ const SmartUploadPage: React.FC = () => {
                 onDragLeave={handleDrag}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className={`group relative border-2 border-dashed rounded-[40px] p-16 text-center cursor-pointer transition-all duration-500 ${
+                className={`group relative border-2 border-dashed rounded-2xl sm:rounded-[40px] p-6 sm:p-12 md:p-16 text-center cursor-pointer transition-all duration-500 ${
                   isDragging
                     ? "border-[#D60041] bg-pink-50/50 scale-[0.99] shadow-inner"
                     : "border-slate-200 hover:border-[#D60041]/30 hover:bg-slate-50/50 hover:shadow-lg hover:shadow-slate-100"
                 }`}
               >
-                <div className="w-24 h-24 bg-slate-100 text-slate-400 group-hover:text-[#D60041] group-hover:bg-white group-hover:shadow-xl group-hover:shadow-pink-100/50 rounded-[32px] mb-8 flex items-center justify-center mx-auto transition-all duration-500 transform group-hover:rotate-6">
-                  <FileUp size={48} />
+                <div className="w-16 h-16 sm:w-24 sm:h-24 bg-slate-100 text-slate-400 group-hover:text-[#D60041] group-hover:bg-white group-hover:shadow-xl group-hover:shadow-pink-100/50 rounded-2xl sm:rounded-[32px] mb-5 sm:mb-8 flex items-center justify-center mx-auto transition-all duration-500 transform group-hover:rotate-6">
+                  <FileUp className="w-8 h-8 sm:w-12 sm:h-12" />
                 </div>
-                <h3 className="text-2xl font-black text-slate-900 mb-2">Direct Resume Upload</h3>
-                <p className="text-slate-400 text-base mb-10 font-medium">Drag and drop your file here or click to browse</p>
-                <button className="inline-flex items-center bg-slate-900 text-white px-10 py-4 rounded-2xl font-bold text-base hover:bg-[#D60041] transition-all shadow-xl shadow-slate-200 hover:shadow-pink-200 hover:-translate-y-1 active:scale-95">
-                  Select Document
+                <h3 className="text-xl sm:text-2xl font-bold text-slate-900 mb-2">Direct Resume Upload</h3>
+                <p className="text-slate-500 text-sm sm:text-base mb-6 sm:mb-10 font-medium">Drag and drop your file here or click to browse</p>
+                <button type="button" className="w-full sm:w-auto inline-flex items-center justify-center bg-slate-900 text-white px-8 sm:px-10 py-3.5 sm:py-4 rounded-xl sm:rounded-2xl font-semibold text-sm sm:text-base hover:bg-[#D60041] transition-all shadow-lg shadow-slate-200 hover:shadow-pink-200 active:scale-95 cursor-pointer">
+                  Select Resume Document
                 </button>
-                <p className="mt-8 text-xs text-slate-400 font-bold uppercase tracking-widest">Supported formats: PDF, DOCX, DOC, TXT • Multi-page Resumes/CVs supported (Max 10 MB)</p>
+                <p className="mt-6 sm:mt-8 text-[11px] sm:text-xs text-slate-500 font-semibold leading-relaxed">Supported formats: PDF, DOCX, DOC, TXT · Multi-page Resumes/CVs supported (Max 10 MB)</p>
               </div>
             ) : (
               <div className="max-w-3xl mx-auto space-y-8">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between p-6 sm:p-8 bg-slate-50 rounded-[32px] border border-slate-100 shadow-sm relative overflow-hidden group gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-8 bg-slate-50 rounded-2xl sm:rounded-[32px] border border-slate-100 shadow-sm relative overflow-hidden group gap-4">
                   <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 pointer-events-none"></div>
                   <div className="flex items-center min-w-0 relative z-10">
-                    <div className="p-4 sm:p-5 bg-white rounded-2xl text-[#D60041] shadow-md mr-5 shrink-0">
-                      <FileText size={32} />
+                    <div className="p-3 sm:p-5 bg-white rounded-xl sm:rounded-2xl text-[#D60041] shadow-md mr-3.5 sm:mr-5 shrink-0">
+                      <FileText className="w-6 h-6 sm:w-8 sm:h-8" />
                     </div>
                     <div className="min-w-0">
-                      <h4 className="text-lg sm:text-xl font-black text-slate-900 break-words whitespace-normal mb-1">{file.name}</h4>
-                      <p className="text-xs sm:text-sm text-slate-500 font-bold uppercase tracking-wider">
-                        {(file.size / (1024 * 1024)).toFixed(2)} MB • Analysis Ready
+                      <h4 className="text-base sm:text-xl font-bold text-slate-900 break-words whitespace-normal mb-1">{file.name}</h4>
+                      <p className="text-xs sm:text-sm text-slate-500 font-semibold">
+                        {(file.size / (1024 * 1024)).toFixed(2)} MB · Analysis Ready
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-end sm:self-auto shrink-0 relative z-10">
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end shrink-0 relative z-10">
                     <button
                       id="btn-smart-preview-resume"
                       data-testid="preview-resume-btn"
@@ -455,7 +455,7 @@ const SmartUploadPage: React.FC = () => {
                 {isComplete && (
                   <div className="space-y-8 animate-in fade-in zoom-in-95 duration-500">
                     {(extractedData?.is_incomplete || extractedData?.needs_clarification) ? (
-                      <div className="bg-amber-50 border border-amber-200 p-8 rounded-[32px] flex items-center gap-6 shadow-sm">
+                      <div className="bg-amber-50 border border-amber-200 p-5 sm:p-8 rounded-2xl sm:rounded-[32px] flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 shadow-sm">
                         <div className="bg-white text-amber-500 p-4 rounded-2xl shadow-md border border-amber-100 shrink-0">
                           <AlertTriangle size={32} />
                         </div>
@@ -490,19 +490,19 @@ const SmartUploadPage: React.FC = () => {
                         </div>
                       </div>
                     ) : (
-                      <div className="bg-green-50 border border-green-100 p-8 rounded-[32px] flex items-center gap-6 shadow-sm">
-                        <div className="bg-white text-green-500 p-4 rounded-2xl shadow-md border border-green-50">
-                          <CheckCircle2 size={32} />
+                      <div className="bg-green-50 border border-green-100 p-5 sm:p-8 rounded-2xl sm:rounded-[32px] flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 shadow-sm">
+                        <div className="bg-white text-green-500 p-3.5 sm:p-4 rounded-2xl shadow-md border border-green-50 w-fit shrink-0">
+                          <CheckCircle2 size={28} />
                         </div>
                         <div>
-                          <h4 className="text-xl font-black text-slate-900">Resume Parsed</h4>
-                          <p className="text-slate-600 font-medium">Your credentials are ready. Match analysis will run after this review step.</p>
+                          <h4 className="text-lg sm:text-xl font-bold text-slate-900">Resume Parsed</h4>
+                          <p className="text-xs sm:text-sm text-slate-600 font-medium mt-0.5 leading-relaxed">Your credentials are ready. Match analysis will run after this review step.</p>
                         </div>
                       </div>
                     )}
 
                     {/* Extracted Data Display */}
-                    <div className="bg-slate-50 border border-slate-100 rounded-[32px] p-8 space-y-6">
+                    <div className="bg-slate-50 border border-slate-100 rounded-2xl sm:rounded-[32px] p-5 sm:p-8 space-y-6">
                       <div className="flex flex-col md:flex-row gap-8 items-start">
                         {extractedData?.profile_image_url && (
                           <div className="shrink-0">
@@ -585,15 +585,15 @@ const SmartUploadPage: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row gap-4">
+                    <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
                       <button
                         id="btn-smart-preview-resume-complete"
                         data-testid="preview-resume-complete-btn"
                         type="button"
                         onClick={() => setShowPreviewModal(true)}
-                        className="flex-1 bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-200 py-5 rounded-[24px] font-bold flex items-center justify-center gap-3 transition-all shadow-sm active:scale-95 cursor-pointer"
+                        className="flex-1 bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-200 py-3.5 sm:py-5 px-4 rounded-2xl sm:rounded-[24px] text-sm sm:text-base font-bold flex items-center justify-center gap-2.5 transition-all shadow-sm active:scale-95 cursor-pointer"
                       >
-                        <Eye size={20} className="text-[#D60041]" />
+                        <Eye size={19} className="text-[#D60041] shrink-0" />
                         <span>Preview Resume</span>
                       </button>
                       <button
@@ -630,50 +630,50 @@ const SmartUploadPage: React.FC = () => {
                             rawText: extractedData?.raw_text
                           } 
                         })}
-                        className="flex-1 bg-slate-900 hover:bg-[#D60041] text-white py-5 rounded-[24px] font-bold flex items-center justify-center gap-3 transition-all shadow-xl hover:shadow-pink-100 active:scale-95 cursor-pointer"
+                        className="flex-1 bg-slate-900 hover:bg-[#D60041] text-white py-3.5 sm:py-5 px-4 rounded-2xl sm:rounded-[24px] text-sm sm:text-base font-bold flex items-center justify-center gap-2.5 transition-all shadow-xl hover:shadow-pink-100 active:scale-95 cursor-pointer"
                       >
                         <span>Proceed to Edit Information</span>
-                        <ArrowRight size={20} />
+                        <ArrowRight size={19} className="shrink-0" />
                       </button>
                     </div>
                   </div>
                 )}
 
                 {!isUploading && !isComplete && (
-                  <div className="space-y-8">
-                    <div className="flex items-start gap-4 px-4">
+                  <div className="space-y-6 sm:space-y-8">
+                    <div className="flex items-start gap-3 sm:gap-4 px-1 sm:px-4">
                       <div className="flex items-center h-6">
                         <input
                           id="terms"
                           type="checkbox"
                           checked={isTermsAccepted}
                           onChange={(e) => setIsTermsAccepted(e.target.checked)}
-                          className="w-6 h-6 text-[#D60041] border-slate-300 rounded-lg focus:ring-[#D60041] cursor-pointer transition-all"
+                          className="w-5 h-5 sm:w-6 sm:h-6 text-[#D60041] border-slate-300 rounded-lg focus:ring-[#D60041] cursor-pointer transition-all"
                         />
                       </div>
-                      <label htmlFor="terms" className="text-sm text-slate-500 font-bold leading-relaxed cursor-pointer select-none">
-                        I authorize Mariwasa AI to process my resume data and agree to the <button type="button" onClick={() => setShowTermsModal(true)} className="text-[#D60041] hover:underline">Recruitment Terms & Conditions</button>.
+                      <label htmlFor="terms" className="text-xs sm:text-sm text-slate-600 font-semibold leading-relaxed cursor-pointer select-none">
+                        I authorize Mariwasa Recruitment to process my resume data and agree to the <button type="button" onClick={() => setShowTermsModal(true)} className="text-[#D60041] hover:underline cursor-pointer">Recruitment Terms &amp; Conditions</button>.
                       </label>
                     </div>
 
                     <button
                       onClick={() => handleUpload()}
                       disabled={!isTermsAccepted}
-                      className={`w-full py-6 rounded-[28px] font-black text-lg flex items-center justify-center gap-4 transition-all transform shadow-2xl active:scale-95 ${
+                      className={`w-full py-4 sm:py-5 px-5 rounded-2xl sm:rounded-[28px] font-bold text-sm sm:text-lg flex items-center justify-center gap-3 transition-all transform shadow-xl active:scale-95 cursor-pointer ${
                         isTermsAccepted && cooldown === 0
-                          ? "bg-[#D60041] hover:bg-slate-900 text-white shadow-pink-200 hover:shadow-slate-200 hover:-translate-y-1"
+                          ? "bg-[#D60041] hover:bg-slate-900 text-white shadow-pink-200 hover:shadow-slate-200 hover:-translate-y-0.5"
                           : "bg-slate-200 text-slate-400 cursor-not-allowed shadow-none"
                       }`}
                     >
-                      <ShieldCheck size={26} />
-                      <span>{cooldown > 0 ? `Wait ${cooldown}s` : 'Start Smart Analysis'}</span>
+                      <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
+                      <span>{cooldown > 0 ? `Wait ${cooldown}s` : 'Start Resume Analysis'}</span>
                     </button>
                   </div>
                 )}
               </div>
             )}
 
-            <div className="mt-16 flex flex-col md:flex-row items-center gap-8 p-8 bg-slate-50 rounded-[32px] border border-slate-100">
+            <div className="mt-10 sm:mt-16 flex flex-col md:flex-row items-center gap-5 sm:gap-8 p-5 sm:p-8 bg-slate-50 rounded-2xl sm:rounded-[32px] border border-slate-100">
               <div className="flex -space-x-4 shrink-0">
                 {[1, 2, 3].map(i => (
                   <div key={i} className="w-12 h-12 rounded-full border-4 border-white bg-slate-200 flex items-center justify-center overflow-hidden">

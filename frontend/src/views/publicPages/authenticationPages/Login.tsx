@@ -410,18 +410,20 @@ const Login: React.FC = () => {
   }
 
   return (
-    <div className="relative min-h-screen supports-[min-height:100dvh]:min-h-[100dvh] flex flex-col items-center justify-center px-4 pt-20 sm:pt-24 pb-8 bg-[#F0F4F9] font-sans antialiased text-gray-800">
+    <div className="relative min-h-screen supports-[min-height:100dvh]:min-h-[100dvh] flex flex-col items-center justify-center px-3.5 sm:px-6 py-5 sm:py-8 md:pt-24 bg-[#F0F4F9] font-sans antialiased text-gray-800 overflow-x-clip">
       <Helmet>
         <title>Sign in - Mariwasa Recruitment</title>
       </Helmet>
 
-      <a
-        href="/"
-        className="absolute top-3 left-3 sm:top-6 sm:left-6 min-h-[44px] min-w-[44px] flex items-center gap-1.5 sm:gap-2 text-gray-600 hover:text-[#D60041] transition-all group font-bold text-[11px] sm:text-xs uppercase tracking-widest bg-white/85 backdrop-blur-sm py-2.5 px-3.5 sm:py-3 sm:px-5 rounded-xl sm:rounded-2xl border border-gray-200 hover:border-pink-100 hover:shadow-lg active:scale-95 z-20 shadow-sm cursor-pointer touch-manipulation"
-      >
-        <ArrowLeft size={14} className="group-hover:-translate-x-1 transition-transform sm:w-4 sm:h-4" />
-        Back to Home
-      </a>
+      <div className="w-full max-w-[1060px] mb-3.5 md:mb-0 md:w-auto md:absolute md:top-6 md:left-6 z-20 flex justify-start">
+        <a
+          href="/"
+          className="min-h-[42px] inline-flex items-center gap-2 text-slate-700 hover:text-[#D60041] transition-all group font-semibold text-xs uppercase tracking-wider bg-white/90 backdrop-blur-sm py-2 px-3.5 sm:py-2.5 sm:px-5 rounded-xl sm:rounded-2xl border border-slate-200 hover:border-rose-200 hover:shadow-md active:scale-95 shadow-2xs cursor-pointer touch-manipulation"
+        >
+          <ArrowLeft size={15} className="group-hover:-translate-x-0.5 transition-transform shrink-0" />
+          <span>Back to Home</span>
+        </a>
+      </div>
 
       {recoveryOpen && <AccountRecoveryDialog email={email} onClose={() => setRecoveryOpen(false)} />}
 
@@ -519,37 +521,37 @@ const Login: React.FC = () => {
         </div>
       )}
 
-      <div className="bg-white rounded-2xl sm:rounded-[28px] shadow-sm w-full max-w-[1060px] flex flex-col md:flex-row overflow-hidden min-h-[460px]">
+      <div className="bg-white rounded-2xl sm:rounded-[28px] shadow-sm border border-slate-200/70 w-full max-w-[1060px] flex flex-col md:flex-row overflow-hidden md:min-h-[460px]">
 
         {/* Left Portal Info Banner */}
-        <div className="w-full md:w-[42%] p-6 sm:p-10 md:p-12 flex flex-col justify-between border-b md:border-b-0 md:border-r border-gray-100 bg-gradient-to-b from-white to-gray-50/50">
+        <div className="w-full md:w-[42%] p-5 sm:p-10 md:p-12 flex flex-col justify-between border-b md:border-b-0 md:border-r border-slate-100 bg-gradient-to-b from-white to-slate-50/60">
           <div>
             <div className="mb-4 sm:mb-6 flex items-center gap-3">
-              <img src={(logo as any)?.src || logo} alt="Mariwasa Logo" className="h-9 w-9 sm:h-10 sm:w-10 object-contain" />
-              <span className="text-xs font-bold tracking-wider uppercase text-gray-400">Mariwasa Portal</span>
+              <img src={(logo as any)?.src || logo} alt="Mariwasa Logo" className="h-9 w-9 sm:h-10 sm:w-10 object-contain shrink-0" />
+              <span className="text-xs font-bold tracking-wider uppercase text-slate-500">Mariwasa Recruitment Portal</span>
             </div>
 
-            <h1 className="text-2xl sm:text-[34px] sm:leading-[42px] font-normal tracking-tight text-gray-900 mb-3 sm:mb-4">
-              Sign in
+            <h1 className="text-2xl sm:text-[34px] sm:leading-[42px] font-semibold sm:font-normal tracking-tight text-slate-900 mb-2.5 sm:mb-4">
+              Sign in to your account
             </h1>
 
-            <p className="text-sm sm:text-base font-normal text-gray-600 leading-relaxed mb-6">
-              Sign in to your Mariwasa account to view jobs, track applications, or manage recruitment.
+            <p className="text-xs sm:text-base font-normal text-slate-600 leading-relaxed mb-2 md:mb-6">
+              Access your Mariwasa account to browse open positions, track your applications, or manage hiring and recruitment workflows.
             </p>
           </div>
         </div>
 
         {/* Right Form Container */}
-        <div className="w-full md:w-[58%] p-6 sm:p-10 md:p-12 flex flex-col justify-center">
+        <div className="w-full md:w-[58%] p-5 sm:p-10 md:p-12 flex flex-col justify-center">
           <div className="w-full max-w-[420px] mx-auto md:mx-0 md:ml-auto">
 
             {/* Active Session Indicator & Quick Switch */}
             {existingSession && (
-              <div className="mb-5 p-3.5 bg-amber-50/90 border border-amber-200/90 rounded-2xl flex items-center justify-between text-xs text-amber-900 shadow-sm animate-in fade-in duration-200">
-                <div className="flex items-center gap-2 overflow-hidden mr-2">
-                  <div className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse flex-shrink-0" />
-                  <span className="truncate">
-                    Active: <strong className="font-semibold">{existingSession.fullname || existingSession.role}</strong> ({existingSession.role})
+              <div className="mb-5 p-3.5 bg-amber-50/90 border border-amber-200/90 rounded-2xl flex flex-col min-[420px]:flex-row min-[420px]:items-center justify-between gap-2.5 text-xs text-amber-900 shadow-2xs animate-in fade-in duration-200">
+                <div className="flex items-start min-[420px]:items-center gap-2 min-w-0">
+                  <div className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shrink-0 mt-1 min-[420px]:mt-0" />
+                  <span className="leading-snug break-words">
+                    Active session: <strong className="font-semibold">{existingSession.fullname || existingSession.role}</strong> ({existingSession.role})
                   </span>
                 </div>
                 <button
@@ -562,9 +564,9 @@ const Login: React.FC = () => {
                     });
                     handleRedirect(existingSession.role);
                   }}
-                  className="px-3 py-1.5 min-h-[44px] inline-flex items-center text-[11px] font-semibold text-amber-900 bg-amber-200/70 hover:bg-amber-200 rounded-xl transition-colors whitespace-nowrap cursor-pointer touch-manipulation flex-shrink-0"
+                  className="w-full min-[420px]:w-auto px-3.5 py-2 min-h-[38px] inline-flex items-center justify-center text-xs font-semibold text-amber-950 bg-amber-200/80 hover:bg-amber-200 rounded-xl transition-colors whitespace-nowrap cursor-pointer touch-manipulation shrink-0"
                 >
-                  Dashboard →
+                  Open Dashboard →
                 </button>
               </div>
             )}
@@ -574,17 +576,20 @@ const Login: React.FC = () => {
               <button
                 type="button"
                 onClick={handleGoogleLogin}
-                className="w-full min-h-[44px] flex items-center justify-center gap-3 bg-white border border-gray-300 hover:bg-gray-50 hover:border-gray-400 text-gray-800 text-sm font-semibold px-5 py-3 rounded-full transition-all shadow-sm hover:shadow active:scale-[0.99] group cursor-pointer touch-manipulation"
+                className="w-full min-h-[44px] flex items-center justify-center gap-3 bg-white border border-slate-300 hover:bg-slate-50 hover:border-slate-400 text-slate-800 text-sm font-semibold px-4 sm:px-5 py-3 rounded-full transition-all shadow-2xs hover:shadow active:scale-[0.99] group cursor-pointer touch-manipulation"
               >
-                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google Logo" className="w-5 h-5 group-hover:scale-105 transition-transform" />
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google Logo" className="w-5 h-5 group-hover:scale-105 transition-transform shrink-0" />
                 <span>Sign in with Google</span>
               </button>
             </div>
 
-            {/* Divider */}
-            <div className="relative flex items-center justify-center my-5">
-              <div className="border-t border-gray-200 w-full"></div>
-              <span className="bg-white px-3 text-xs text-gray-400 uppercase tracking-wider font-medium absolute">or sign in with password</span>
+            {/* Clean Flex Divider (Zero horizontal clipping on narrow screens) */}
+            <div className="flex items-center gap-3 my-5">
+              <div className="h-px flex-1 bg-slate-200" />
+              <span className="text-[11px] sm:text-xs text-slate-500 uppercase tracking-wider font-medium text-center leading-snug">
+                or sign in with email &amp; password
+              </span>
+              <div className="h-px flex-1 bg-slate-200" />
             </div>
 
             <form onSubmit={handleSubmit} className="w-full">
@@ -596,15 +601,15 @@ const Login: React.FC = () => {
                     required
                     value={email}
                     onChange={handleEmailChange}
-                    className="peer w-full px-4 py-3.5 border border-gray-400 rounded-[4px] text-base text-gray-900 focus:outline-none focus:border-[#D60041] focus:border-2 focus:py-[13px] focus:px-[15px] transition-all placeholder-transparent bg-transparent"
+                    className="peer w-full px-3.5 sm:px-4 py-3.5 border border-slate-400 rounded-lg text-sm sm:text-base text-slate-900 focus:outline-none focus:border-[#D60041] focus:border-2 focus:py-[13px] focus:px-[13px] sm:focus:px-[15px] transition-all placeholder-transparent bg-transparent"
                     placeholder="Email address"
                   />
                   <label
                     htmlFor="email"
-                    className="absolute left-3.5 -top-2.5 bg-white px-1 text-xs font-normal text-gray-600 peer-placeholder-shown:text-base peer-placeholder-shown:text-gray-600 peer-placeholder-shown:top-3.5 peer-focus:-top-2.5 peer-focus:text-xs peer-focus:text-[#D60041] transition-all cursor-text pointer-events-none flex items-center gap-1"
+                    className="absolute left-3 -top-2.5 bg-white px-1 text-xs font-medium text-slate-600 peer-placeholder-shown:text-sm sm:peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-500 peer-placeholder-shown:top-3.5 peer-focus:-top-2.5 peer-focus:text-xs peer-focus:text-[#D60041] transition-all cursor-text pointer-events-none flex items-center gap-1 max-w-[calc(100%-24px)]"
                   >
-                    <span>Email address</span>
-                    {isDetectingRole && <Loader2 size={10} className="animate-spin text-[#D60041]" />}
+                    <span>Email Address</span>
+                    {isDetectingRole && <Loader2 size={10} className="animate-spin text-[#D60041] shrink-0" />}
                   </label>
                 </div>
 
@@ -615,12 +620,12 @@ const Login: React.FC = () => {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="peer w-full pl-4 pr-12 py-3.5 border border-gray-400 rounded-[4px] text-base text-gray-900 focus:outline-none focus:border-[#D60041] focus:border-2 focus:py-[13px] focus:pl-[15px] transition-all placeholder-transparent bg-transparent"
+                    className="peer w-full pl-3.5 sm:pl-4 pr-12 py-3.5 border border-slate-400 rounded-lg text-sm sm:text-base text-slate-900 focus:outline-none focus:border-[#D60041] focus:border-2 focus:py-[13px] focus:pl-[13px] sm:focus:pl-[15px] transition-all placeholder-transparent bg-transparent"
                     placeholder="Enter your password"
                   />
                   <label
                     htmlFor="password"
-                    className="absolute left-3.5 -top-2.5 bg-white px-1 text-xs font-normal text-gray-600 peer-placeholder-shown:text-base peer-placeholder-shown:text-gray-600 peer-placeholder-shown:top-3.5 peer-focus:-top-2.5 peer-focus:text-xs peer-focus:text-[#D60041] transition-all cursor-text pointer-events-none"
+                    className="absolute left-3 -top-2.5 bg-white px-1 text-xs font-medium text-slate-600 peer-placeholder-shown:text-sm sm:peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-500 peer-placeholder-shown:top-3.5 peer-focus:-top-2.5 peer-focus:text-xs peer-focus:text-[#D60041] transition-all cursor-text pointer-events-none"
                   >
                     Password
                   </label>
@@ -628,57 +633,56 @@ const Login: React.FC = () => {
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-gray-600 hover:text-gray-900 rounded-full hover:bg-gray-100 transition-colors cursor-pointer touch-manipulation"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[42px] min-h-[42px] flex items-center justify-center text-slate-500 hover:text-slate-900 rounded-full hover:bg-slate-100 transition-colors cursor-pointer touch-manipulation"
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
               </div>
 
-              <div className="mb-5 mt-2 flex items-center justify-between">
-                <a href="/forgot-password" className="text-xs font-medium text-[#D60041] hover:underline transition-colors inline-flex items-center min-h-[44px] cursor-pointer touch-manipulation">
+              <div className="mb-4 mt-1.5 flex items-center justify-between">
+                <a href="/forgot-password" className="text-xs font-semibold text-[#D60041] hover:underline transition-colors inline-flex items-center min-h-[40px] cursor-pointer touch-manipulation">
                   Forgot password?
                 </a>
-
               </div>
 
-              <div className="flex flex-col-reverse sm:flex-row justify-between items-center gap-4 sm:gap-0 mt-6">
+              <div className="flex flex-col-reverse sm:flex-row justify-between items-center gap-3 sm:gap-4 mt-4 sm:mt-6">
                 <a
                   href={pendingRedirect ? `/register?redirect=${encodeURIComponent(pendingRedirect)}` : '/register'}
-                  className="inline-flex items-center justify-center min-h-[44px] text-sm font-medium text-[#D60041] hover:bg-red-50 px-3 py-2 rounded-md transition-colors w-full sm:w-auto text-center cursor-pointer touch-manipulation"
+                  className="inline-flex items-center justify-center min-h-[44px] text-sm font-semibold text-[#D60041] hover:bg-rose-50 px-4 py-2 rounded-full transition-colors w-full sm:w-auto text-center cursor-pointer touch-manipulation"
                 >
-                  Create account
+                  Create Candidate Account
                 </a>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full sm:w-auto min-h-[44px] bg-[#D60041] hover:bg-[#b50037] text-white text-sm font-medium px-6 py-2.5 rounded-full transition-colors disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center min-w-[100px] shadow-sm cursor-pointer touch-manipulation"
+                  className="w-full sm:w-auto min-h-[44px] bg-[#D60041] hover:bg-[#b50037] text-white text-sm font-semibold px-7 py-2.5 rounded-full transition-colors disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center min-w-[116px] shadow-sm cursor-pointer touch-manipulation"
                 >
-                  {loading ? <Loader2 className="animate-spin h-5 w-5" /> : "Sign in"}
+                  {loading ? <Loader2 className="animate-spin h-5 w-5" /> : "Sign In"}
                 </button>
               </div>
 
               {/* Subtle Account Routing Note */}
-              <div className="mt-6 pt-4 border-t border-gray-100 flex items-center justify-center gap-1.5 text-xs text-gray-500 text-center">
-                <span>You'll be taken to the right page based on your account.</span>
-                <HelpTooltip text="You'll be taken to the right page based on your account (candidate portal or staff dashboard)." />
+              <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-center gap-1.5 text-xs text-slate-500 text-center leading-relaxed">
+                <span>You&apos;ll be directed to your assigned portal automatically after sign in.</span>
+                <HelpTooltip text="You'll be taken to the right page based on your account (Candidate Portal, HR Workspace, or Admin Portal)." />
               </div>
             </form>
           </div>
         </div>
       </div>
 
-      <div className="w-full max-w-[1060px] mt-4 flex flex-col sm:flex-row justify-between items-center text-xs text-gray-600 px-2">
-        <div className="mb-2 sm:mb-0">
-          <select className="min-h-[44px] bg-transparent border-none focus:ring-0 cursor-pointer touch-manipulation outline-none hover:bg-gray-200 py-2 px-3 rounded-md transition-colors">
+      <div className="w-full max-w-[1060px] mt-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-slate-600 px-1 sm:px-2">
+        <div>
+          <select aria-label="Language" className="min-h-[40px] bg-transparent border-none focus:ring-0 cursor-pointer touch-manipulation outline-none hover:bg-slate-200/70 py-1.5 px-3 rounded-lg transition-colors">
             <option>English (United States)</option>
             <option>Filipino</option>
           </select>
         </div>
-        <div className="flex gap-2">
-          <a href="#" className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] hover:bg-gray-200 px-3 py-2 rounded-md transition-colors cursor-pointer touch-manipulation">Help</a>
-          <a href="#" className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] hover:bg-gray-200 px-3 py-2 rounded-md transition-colors cursor-pointer touch-manipulation">Privacy</a>
-          <a href="#" className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] hover:bg-gray-200 px-3 py-2 rounded-md transition-colors cursor-pointer touch-manipulation">Terms</a>
+        <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2">
+          <a href="#" className="inline-flex items-center justify-center min-w-[44px] min-h-[40px] hover:bg-slate-200/70 px-3 py-1.5 rounded-lg transition-colors cursor-pointer touch-manipulation">Help</a>
+          <a href="#" className="inline-flex items-center justify-center min-w-[44px] min-h-[40px] hover:bg-slate-200/70 px-3 py-1.5 rounded-lg transition-colors cursor-pointer touch-manipulation">Privacy</a>
+          <a href="#" className="inline-flex items-center justify-center min-w-[44px] min-h-[40px] hover:bg-slate-200/70 px-3 py-1.5 rounded-lg transition-colors cursor-pointer touch-manipulation">Terms</a>
         </div>
       </div>
     </div>

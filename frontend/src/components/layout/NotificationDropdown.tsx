@@ -144,17 +144,17 @@ const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
 
   return (
     <>
-      <div className="fixed sm:absolute inset-x-2.5 sm:inset-x-auto sm:right-0 top-16 sm:top-[calc(100%+12px)] w-auto sm:w-[460px] max-w-none sm:max-w-[460px] bg-white border border-slate-200/90 rounded-2xl shadow-2xl z-[70] animate-in fade-in slide-in-from-top-3 duration-200 max-h-[85vh] sm:max-h-[620px] flex flex-col overflow-hidden">
+      <div className="fixed sm:absolute inset-x-2.5 sm:inset-x-auto sm:right-0 top-[70px] sm:top-[calc(100%+12px)] w-auto sm:w-[440px] md:w-[460px] max-w-none sm:max-w-[calc(100vw-2rem)] bg-white border border-slate-200/90 rounded-2xl shadow-2xl z-[70] animate-in fade-in slide-in-from-top-3 duration-200 max-h-[calc(100vh-84px)] supports-[height:100dvh]:max-h-[calc(100dvh-84px)] sm:max-h-[620px] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-4 sm:px-5 pt-4 pb-3 bg-white border-b border-slate-200/80 space-y-3 shrink-0">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-rose-50 text-[#D60041] border border-rose-100 flex items-center justify-center shrink-0 mt-0.5">
+        <div className="px-3.5 sm:px-5 pt-3.5 sm:pt-4 pb-3 bg-white border-b border-slate-200/80 space-y-3 shrink-0">
+          <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+            <div className="flex items-start gap-2.5 min-w-0 flex-1">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-rose-50 text-[#D60041] border border-rose-100 flex items-center justify-center shrink-0 mt-0.5">
                 <Bell size={16} />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h4 className="text-[15px] font-semibold text-slate-950 tracking-tight">
+                  <h4 className="text-sm sm:text-[15px] font-semibold text-slate-950 tracking-tight">
                     Notifications
                   </h4>
                   {unreadCount > 0 && (
@@ -174,7 +174,7 @@ const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
                 <button
                   type="button"
                   onClick={onMarkAllRead}
-                  className="text-xs font-semibold text-[#D60041] hover:text-[#B50037] px-2.5 py-1.5 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer whitespace-nowrap"
+                  className="text-xs font-semibold text-[#D60041] hover:text-[#B50037] px-2 sm:px-2.5 py-1.5 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Mark all read
                 </button>
@@ -226,7 +226,7 @@ const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
         </div>
 
         {/* Scrollable Notification List */}
-        <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-3 bg-[#F8FAFC] custom-scrollbar space-y-2.5">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-3 sm:px-4 py-3 bg-[#F8FAFC] custom-scrollbar space-y-2.5">
           {displayNotifications.length === 0 ? (
             <div className="py-12 flex flex-col items-center justify-center text-center px-6 bg-white rounded-2xl border border-slate-200/80">
               <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center mb-3 border border-emerald-200/80">

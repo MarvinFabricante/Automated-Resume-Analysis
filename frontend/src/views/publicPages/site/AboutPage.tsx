@@ -365,7 +365,7 @@ const AboutPage: React.FC = () => {
   );
 
   return (
-    <div ref={containerRef} className="bg-[transparent] text-gray-800 antialiased font-sans min-h-screen flex flex-col">
+    <div ref={containerRef} className="bg-[#FAFAFC] text-gray-800 antialiased font-sans min-h-screen flex flex-col overflow-x-clip">
       <Helmet>
         <title>About Us - Mariwasa Portal</title>
       </Helmet>
@@ -373,7 +373,7 @@ const AboutPage: React.FC = () => {
 
       <main className="flex-grow">
         {/* Hero Section with Parallax Background */}
-        <section className="about-hero-section relative w-full h-[360px] sm:h-[450px] md:h-[650px] flex items-center justify-center overflow-hidden">
+        <section className="about-hero-section relative w-full min-h-[340px] sm:h-[450px] md:h-[650px] py-14 sm:py-0 flex items-center justify-center overflow-hidden">
           {BANNERS.map((bg, index) => (
             <div
               key={index}
@@ -382,12 +382,12 @@ const AboutPage: React.FC = () => {
             ></div>
           ))}
           <div className="absolute inset-0 bg-gray-900/75 z-10"></div>
-          <div className="relative z-20 text-center px-4 sm:px-6 max-w-4xl mx-auto">
-            <h1 className="about-hero-title text-2xl sm:text-4xl md:text-6xl font-normal tracking-tight text-white mb-3 sm:mb-6 leading-tight will-change-transform">
+          <div className="relative z-20 text-center px-4 sm:px-6 max-w-4xl mx-auto pb-6 sm:pb-0">
+            <h1 className="about-hero-title text-2xl min-[380px]:text-3xl sm:text-4xl md:text-6xl font-normal tracking-tight text-white mb-3 sm:mb-6 leading-tight will-change-transform">
               Empowering the Future of <span className="text-[#D60041] font-semibold">Manufacturing</span>
             </h1>
             <p className="about-hero-desc text-sm sm:text-lg md:text-xl text-gray-200 font-normal leading-relaxed max-w-2xl mx-auto will-change-transform">
-              Merging decades of ceramic excellence with cutting-edge AI technology to build the workforce of tomorrow.
+              Merging decades of ceramic excellence with modern talent screening technology to build the workforce of tomorrow.
             </p>
           </div>
 
@@ -398,7 +398,7 @@ const AboutPage: React.FC = () => {
                 type="button"
                 onClick={() => setCurrentSlide(i)}
                 aria-label={`Slide ${i + 1}`}
-                className={`h-2 rounded-full transition-all duration-300 ${i === currentSlide ? 'bg-[#D60041] w-6 sm:w-8' : 'w-2 bg-white/30 hover:bg-white/50'}`}
+                className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${i === currentSlide ? 'bg-[#D60041] w-6 sm:w-8' : 'w-2 bg-white/30 hover:bg-white/50'}`}
               />
             ))}
           </div>
@@ -530,7 +530,7 @@ const AboutPage: React.FC = () => {
                   icon: Users
                 }
               ].map((value, idx) => (
-                <div key={idx} className="value-card bg-white p-5 sm:p-6 md:p-8 rounded-2xl sm:rounded-[24px] border border-gray-100 text-center flex flex-col items-center hover:shadow-md transition-shadow will-change-transform">
+                <div key={idx} className={`value-card bg-white p-5 sm:p-6 md:p-8 rounded-2xl sm:rounded-[24px] border border-gray-100 text-center flex flex-col items-center hover:shadow-md transition-shadow will-change-transform ${idx === 2 ? 'sm:col-span-2 md:col-span-1' : ''}`}>
                   <div className="value-icon-box text-[#D60041] mb-4 bg-red-50 p-3 rounded-xl">
                     <value.icon size={22} />
                   </div>
@@ -542,17 +542,17 @@ const AboutPage: React.FC = () => {
           </section>
 
           {/* CTA Section */}
-          <section className="about-cta-section text-center py-8 sm:py-12 md:py-16 px-4 sm:px-6 bg-white rounded-3xl md:rounded-[32px] border border-gray-100 shadow-sm relative overflow-hidden">
+          <section className="about-cta-section text-center p-6 sm:p-10 md:p-16 bg-white rounded-3xl md:rounded-[32px] border border-gray-100 shadow-sm relative overflow-hidden">
             <div className="about-cta-card relative z-10 max-w-2xl mx-auto will-change-transform">
               <h2 className="text-2xl sm:text-3xl font-normal tracking-tight mb-3 sm:mb-4 text-gray-900 leading-tight">Ready to join our team?</h2>
-              <p className="text-gray-600 text-sm sm:text-base mb-6 sm:mb-8">
-                Take the next step in your career. Upload your resume and let our AI match you with your perfect role at Mariwasa.
+              <p className="text-gray-600 text-sm sm:text-base mb-6 sm:mb-8 leading-relaxed">
+                Take the next step in your career. Explore our open roles or upload your resume to discover the Mariwasa positions that best match your skills.
               </p>
               <a
                 href={positionsHref}
-                className="about-cta-btn inline-flex items-center justify-center space-x-2 bg-[#D60041] text-white px-6 sm:px-8 py-3 rounded-full font-medium hover:bg-[#b50037] transition-all shadow-sm w-full sm:w-auto text-sm sm:text-base will-change-transform"
+                className="about-cta-btn inline-flex items-center justify-center gap-2 bg-[#D60041] text-white px-6 sm:px-8 py-3.5 rounded-full font-semibold hover:bg-[#b50037] transition-all shadow-sm w-full sm:w-auto text-sm sm:text-base will-change-transform"
               >
-                <span>View Openings</span>
+                <span>View Open Positions</span>
                 <ArrowRight size={18} />
               </a>
             </div>
