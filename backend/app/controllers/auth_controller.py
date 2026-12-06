@@ -669,7 +669,12 @@ async def check_email_role(request: Request, email: str, db: AsyncSession = Depe
     return {"exists": False, "role": "CANDIDATE", "is_authorized_staff": False}
 
 @router.get("/google/candidate-register")
-async def google_candidate_register(request: Request, origin: str = None, return_to: str = None):
+async def google_candidate_register(
+    request: Request,
+    origin: str = None,
+    return_to: str = None,
+    login_hint: str = None,
+):
     """
     Dedicated endpoint for candidate Google OAuth registration.
     Handles ONLY user authentication and account creation.
@@ -684,13 +689,21 @@ async def google_candidate_register(request: Request, origin: str = None, return
         redirect_uri=redirect_uri,
         return_to=return_to,
         guest_sid=guest_sid,
+        login_hint=login_hint,
     )
     return RedirectResponse(url)
 
 @router.get("/google/register")
-async def google_register(request: Request, origin: str = None, return_to: str = None):
+async def google_register(
+    request: Request,
+    origin: str = None,
+    return_to: str = None,
+    login_hint: str = None,
+):
     """Alias for candidate Google registration."""
-    return await google_candidate_register(request, origin, return_to=return_to)
+    return await google_candidate_register(
+        request, origin=origin, return_to=return_to, login_hint=login_hint
+    )
 
 @router.get("/google/login")
 async def google_login(

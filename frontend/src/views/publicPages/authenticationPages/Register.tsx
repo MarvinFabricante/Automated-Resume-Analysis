@@ -7,9 +7,9 @@ import { Users, Eye, EyeOff, Loader2, CheckCircle2, XCircle, ArrowLeft } from 'l
 import { Helmet } from 'react-helmet-async';
 import logo from '../../../assets/logo.png';
 import { Role } from '../../../types';
-import { setCredentials } from '../../../redux/slices/authSlice';
+import { setCredentials, logout as logoutAction } from '../../../redux/slices/authSlice';
 import { apiSlice } from '../../../redux/api/apiSlice';
-import { isTokenExpired, clearAllAuthSessions, broadcastAuthLogin } from '../../../utils/token';
+import { isTokenExpired, clearAllAuthSessions, clearLocalAuthStorageOnly, decodeToken, broadcastAuthLogin } from '../../../utils/token';
 
 interface ModalState {
   isOpen: boolean;
@@ -54,6 +54,12 @@ const Register: React.FC = () => {
     message: ''
   });
 
+  const explicitCreateIntentRef = useRef<boolean>((() => {
+    if (typeof window === 'undefined') return false;
+    const p = new URLSearchParams(window.location.search);
+    return p.get('create') === '1' || p.get('fresh_start') === '1' || Boolean((p.get('email') || '').trim());
+  })());
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const redirectFromUrl = getSafeCandidateRedirect(params.get('redirect'));
@@ -65,6 +71,16 @@ const Register: React.FC = () => {
     const emailFromUrl = (params.get('email') || '').trim();
     if (emailFromUrl) {
       setFormData(previous => ({ ...previous, email: emailFromUrl }));
+    }
+
+    if (params.get('create') === '1' || params.get('fresh_start') === '1' || emailFromUrl) {
+      explicitCreateIntentRef.current = true;
+      // Clear any stale/deleted session so the user can cleanly create a new account without bouncing
+      if (localStorage.getItem('token')) {
+        clearLocalAuthStorageOnly();
+        dispatch(logoutAction());
+        dispatch(apiSlice.util.resetApiState());
+      }
     }
 
     if (params.get('fresh_start')) {
@@ -91,11 +107,11 @@ const Register: React.FC = () => {
       });
       window.history.replaceState({}, document.title, nextUrl);
     }
-  }, []);
+  }, [dispatch]);
 
   useEffect(() => {
     const checkExistingSession = () => {
-      if (justRegisteredRef.current) return;
+      if (justRegisteredRef.current || explicitCreateIntentRef.current) return;
       const token = localStorage.getItem('token');
       const role = localStorage.getItem('role');
 
@@ -128,9 +144,17 @@ const Register: React.FC = () => {
   const handleGoogleRegister = () => {
     const existingToken = localStorage.getItem('token');
     const existingRole = localStorage.getItem('role');
+    const storedEmail = (localStorage.getItem('saved_email') || decodeToken(existingToken)?.sub || '').trim().toLowerCase();
+    const typedEmail = formData.email.trim().toLowerCase();
 
-    if (existingToken && isTokenExpired(existingToken)) {
-      clearAllAuthSessions();
+    if (
+      existingToken &&
+      (isTokenExpired(existingToken) ||
+        explicitCreateIntentRef.current ||
+        (typedEmail && storedEmail === typedEmail))
+    ) {
+      clearLocalAuthStorageOnly();
+      dispatch(logoutAction());
     } else if (existingToken && existingRole) {
       setModalState({
         isOpen: true,
@@ -149,7 +173,11 @@ const Register: React.FC = () => {
     const returnToParam = effectiveRedirect
       ? `&return_to=${encodeURIComponent(effectiveRedirect)}`
       : '';
-    window.location.href = `${API_BASE_URL}/auth/google/candidate-register?origin=${encodeURIComponent(clientOrigin)}${returnToParam}`;
+    const hintParam =
+      typedEmail && typedEmail.includes('@')
+        ? `&login_hint=${encodeURIComponent(typedEmail)}`
+        : '';
+    window.location.href = `${API_BASE_URL}/auth/google/candidate-register?origin=${encodeURIComponent(clientOrigin)}${returnToParam}${hintParam}`;
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -161,9 +189,17 @@ const Register: React.FC = () => {
 
     const existingToken = localStorage.getItem('token');
     const existingRole = localStorage.getItem('role');
+    const storedEmail = (localStorage.getItem('saved_email') || decodeToken(existingToken)?.sub || '').trim().toLowerCase();
+    const typedEmail = formData.email.trim().toLowerCase();
 
-    if (existingToken && isTokenExpired(existingToken)) {
-      clearAllAuthSessions();
+    if (
+      existingToken &&
+      (isTokenExpired(existingToken) ||
+        explicitCreateIntentRef.current ||
+        (typedEmail && storedEmail === typedEmail))
+    ) {
+      clearLocalAuthStorageOnly();
+      dispatch(logoutAction());
     } else if (existingToken && existingRole) {
       setModalState({
         isOpen: true,

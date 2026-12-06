@@ -4,7 +4,7 @@ import AccountRecoveryDialog, { isDeactivatedAccount } from '../../../components
 import AuthLoadingScreen, { AuthLoadingStage } from '../../../components/auth/AuthLoadingScreen';
 import { API_BASE_URL } from '../../../services/api';
 import { useDispatch } from 'react-redux';
-import { setCredentials } from '../../../redux/slices/authSlice';
+import { setCredentials, logout as logoutAction } from '../../../redux/slices/authSlice';
 import { Helmet } from 'react-helmet-async';
 import {
   Eye,
@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import logo from '../../../assets/logo.png';
 import { Role } from '../../../types';
-import { isTokenExpired, clearAllAuthSessions, broadcastAuthLogin } from '../../../utils/token';
+import { isTokenExpired, clearAllAuthSessions, clearLocalAuthStorageOnly, decodeToken, broadcastAuthLogin } from '../../../utils/token';
 import { apiSlice } from '../../../redux/api/apiSlice';
 import HelpTooltip from '../../../components/common/HelpTooltip';
 
@@ -123,9 +123,20 @@ const Login: React.FC = () => {
       return;
     }
     if (codeParam === 'GOOGLE_ACCOUNT_NOT_REGISTERED') {
+      const unregisteredEmail = (params.get('email') || '').trim();
+      const normUnreg = unregisteredEmail.toLowerCase();
+      // If localStorage still holds a stale token for this deleted/unregistered account, wipe it immediately
+      const storedToken = localStorage.getItem('token');
+      const storedEmail = (localStorage.getItem('saved_email') || decodeToken(storedToken)?.sub || '').trim().toLowerCase();
+      if (storedToken && (isTokenExpired(storedToken) || (normUnreg && storedEmail === normUnreg))) {
+        clearLocalAuthStorageOnly();
+        dispatch(logoutAction());
+        dispatch(apiSlice.util.resetApiState());
+        setExistingSession(null);
+      }
       setUnregisteredGoogleModal({
         isOpen: true,
-        email: params.get('email') || '',
+        email: unregisteredEmail,
       });
       window.history.replaceState({}, document.title, nextUrl);
       return;
@@ -453,7 +464,12 @@ const Login: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
+                    // Always clear any stale/deleted local session before moving to account creation
+                    clearLocalAuthStorageOnly();
+                    dispatch(logoutAction());
+                    dispatch(apiSlice.util.resetApiState());
                     const regParams = new URLSearchParams();
+                    regParams.set('create', '1');
                     if (unregisteredGoogleModal.email) {
                       regParams.set('email', unregisteredGoogleModal.email);
                     }
@@ -648,7 +664,12 @@ const Login: React.FC = () => {
 
               <div className="flex flex-col-reverse sm:flex-row justify-between items-center gap-3 sm:gap-4 mt-4 sm:mt-6">
                 <a
-                  href={pendingRedirect ? `/register?redirect=${encodeURIComponent(pendingRedirect)}` : '/register'}
+                  href={pendingRedirect ? `/register?create=1&redirect=${encodeURIComponent(pendingRedirect)}` : '/register?create=1'}
+                  onClick={() => {
+                    clearLocalAuthStorageOnly();
+                    dispatch(logoutAction());
+                    dispatch(apiSlice.util.resetApiState());
+                  }}
                   className="inline-flex items-center justify-center min-h-[44px] text-sm font-semibold text-[#D60041] hover:bg-rose-50 px-4 py-2 rounded-full transition-colors w-full sm:w-auto text-center cursor-pointer touch-manipulation"
                 >
                   Create Candidate Account

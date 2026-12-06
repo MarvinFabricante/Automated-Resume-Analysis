@@ -146,6 +146,7 @@ def get_candidate_google_auth_url(
     user_id: int = None,
     return_to: str = None,
     guest_sid: str = None,
+    login_hint: str = None,
 ):
     """
     Generate Google OAuth URL specifically for candidate login or registration.
@@ -158,10 +159,13 @@ def get_candidate_google_auth_url(
         scopes=CANDIDATE_AUTH_SCOPES,
         redirect_uri=chosen_redirect_uri
     )
-    auth_url, state = flow.authorization_url(
-        access_type='online',
-        prompt='select_account'
-    )
+    auth_kwargs = {
+        "access_type": "online",
+        "prompt": "select_account",
+    }
+    if login_hint and str(login_hint).strip():
+        auth_kwargs["login_hint"] = str(login_hint).strip()
+    auth_url, state = flow.authorization_url(**auth_kwargs)
     _save_pending_flow(state, {
         "verifier": flow.code_verifier,
         "flow_type": flow_type,
