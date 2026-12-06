@@ -17,6 +17,7 @@ const normalizeApplicationItem = (app: any) => ({
   preferredJob: app.job?.job_title || app.job_title || 'Unknown',
   skills: app.skills || [],
   profileImage: app.profile_image_url || null,
+  profile_image_url: app.profile_image_url || null,
   resumeUrl: app.resume_url || null,
   date: app.created_at,
   created_at: app.created_at,

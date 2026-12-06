@@ -1,14 +1,18 @@
+import logging
 import re
 from typing import List, Optional, Dict, Any
 from collections import Counter
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func, or_
 from fastapi import HTTPException
 
 from app.models.job_application import JobApplication
 from app.models.job_description import JobDescription
+from app.models.user import User
 from app.services.job_matching_service import calculate_match_score
 from app.services.requirement_rules import STATUS_MANUAL_REVIEW
+
+logger = logging.getLogger(__name__)
 
 
 MAX_COMPARE_CANDIDATES = 3
@@ -62,6 +66,7 @@ def _build_deterministic_ai_comparison(ref_job: JobDescription, candidates_resul
             "decision_rationale": "",
             "criterion_comparison": {},
             "comparative_insights": [],
+            "hiring_next_steps": [],
             "rankings": [],
         }
 
@@ -71,33 +76,33 @@ def _build_deterministic_ai_comparison(ref_job: JobDescription, candidates_resul
 
     if all_zero:
         summary = (
-            f"All {len(ordered)} compared candidates currently show a 0% automated match for {job_title}. "
-            f"Review each candidate's full resume credentials and transferable experience before shortlisting."
+            f"None of the {len(ordered)} selected candidates currently meet the automatic match requirements for {job_title}. "
+            f"Review each person's resume, related experience, and transferable skills before moving forward."
         )
-        rationale = "No candidate met the baseline automated requirements for this specific job offer."
+        rationale = f"Every compared candidate scored 0% against the listed requirements for {job_title}."
     elif runner_up and top.get("match_score") == runner_up.get("match_score"):
         summary = (
-            f"{top['name']} and {runner_up['name']} are closely matched at {top['match_score']}% for {job_title}. "
-            f"Inspect their individual skills, work experience depth, education, and certifications to break the tie."
+            f"{top['name']} and {runner_up['name']} are tied at {top['match_score']}% overall for {job_title}. "
+            f"Compare their matched skills, years of hands-on work, and education below to choose who fits the team best."
         )
         rationale = (
             f"Both {top['name']} (Skills {top.get('skills_score', 0)}%, Experience {top.get('experience_score', 0)}%) "
             f"and {runner_up['name']} (Skills {runner_up.get('skills_score', 0)}%, Experience {runner_up.get('experience_score', 0)}%) "
-            f"achieved the same overall ATS score for {job_title}."
+            f"earned the same overall score for {job_title}."
         )
     else:
         margin = (top.get("match_score", 0) - runner_up.get("match_score", 0)) if runner_up else 0
         summary = (
-            f"{top['name']} is the strongest fit for {job_title} with a {top.get('match_score', 0)}% overall match"
-            + (f", leading {runner_up['name']} ({runner_up.get('match_score', 0)}%) by {margin} percentage points. " if runner_up else ". ")
-            + f"They achieved {top.get('skills_score', 0)}% on required skills, {top.get('experience_score', 0)}% on relevant experience, "
-            + f"and {top.get('education_score', 0)}% on education alignment."
+            f"{top['name']} is the strongest choice for {job_title} with an overall match of {top.get('match_score', 0)}%"
+            + (f", ahead of {runner_up['name']} ({runner_up.get('match_score', 0)}%) by {margin} points. " if runner_up else ". ")
+            + f"{top['name']} scored {top.get('skills_score', 0)}% in required skills, {top.get('experience_score', 0)}% in work experience, "
+            + f"and {top.get('education_score', 0)}% in education."
         )
         rationale = (
-            f"{top['name']} outranks {runner_up['name']} for {job_title} due to stronger overall requirement alignment "
-            f"({len(top.get('matched_skills') or [])} matched required skills vs {len(runner_up.get('matched_skills') or [])})."
+            f"{top['name']} ranks above {runner_up['name']} for {job_title} because they match more core job requirements "
+            f"({len(top.get('matched_skills') or [])} matched required skills compared to {len(runner_up.get('matched_skills') or [])})."
             if runner_up
-            else f"{top['name']} leads on overall job requirement alignment for {job_title}."
+            else f"{top['name']} has the highest match across the key job requirements for {job_title}."
         )
 
     def _leader_note(score_key: str, label: str) -> str:
@@ -107,17 +112,39 @@ def _build_deterministic_ai_comparison(ref_job: JobDescription, candidates_resul
         return f"{lead['name']} leads in {label} for {job_title}: " + " vs ".join(parts) + "."
 
     criterion_comparison = {
-        "skills_fit": _leader_note("skills_score", "Skills Fit"),
-        "experience_fit": _leader_note("experience_score", "Experience Fit"),
-        "education_fit": _leader_note("education_score", "Education Fit"),
-        "certifications_fit": _leader_note("certifications_score", "Certifications Fit"),
+        "skills_fit": _leader_note("skills_score", "Skills"),
+        "experience_fit": _leader_note("experience_score", "Work Experience"),
+        "education_fit": _leader_note("education_score", "Education"),
+        "certifications_fit": _leader_note("certifications_score", "Certifications"),
     }
 
     insights = [
-        f"Overall ranking for {job_title}: " + " > ".join(f"#{i + 1} {c['name']} ({c.get('match_score', 0)}%)" for i, c in enumerate(ordered)) + ".",
+        f"Current ranking for {job_title}: " + " > ".join(f"#{i + 1} {c['name']} ({c.get('match_score', 0)}%)" for i, c in enumerate(ordered)) + ".",
         criterion_comparison["skills_fit"],
         criterion_comparison["experience_fit"],
+        criterion_comparison["education_fit"],
     ]
+
+    hiring_next_steps = (
+        [
+            f"Review each candidate's full profile and consider widening the candidate search for {job_title}.",
+            "Check if any candidate has related experience that was not clearly listed as keywords on their resume.",
+        ]
+        if all_zero
+        else [
+            f"Invite {top['name']} for an interview first to confirm hands-on depth in their matched skills.",
+            (
+                f"Verify {top['name']}'s missing skills ({', '.join((top.get('missing_skills') or [])[:3])}) during the interview to see how quickly they can learn them."
+                if (top.get("missing_skills") or [])
+                else f"Discuss role expectations, salary range, and start availability with {top['name']}."
+            ),
+            (
+                f"Keep {runner_up['name']} shortlisted as a strong backup option while completing interviews."
+                if runner_up
+                else "Document your interview notes to finalize the hiring decision."
+            ),
+        ]
+    )
 
     return {
         "ai_powered": False,
@@ -129,15 +156,21 @@ def _build_deterministic_ai_comparison(ref_job: JobDescription, candidates_resul
         "decision_rationale": rationale,
         "criterion_comparison": criterion_comparison,
         "comparative_insights": insights,
+        "hiring_next_steps": hiring_next_steps,
         "rankings": [
             {
                 "rank": idx,
                 "candidate_name": c["name"],
                 "match_score": c.get("match_score", 0),
                 "fit_verdict": "Top Recommendation" if (idx == 1 and c.get("match_score", 0) >= 65) else ("Strong Contender" if c.get("match_score", 0) >= 60 else ("Moderate Fit" if c.get("match_score", 0) >= 40 else "Below Requirements")),
-                "reasoning": c.get("ai_summary") or "",
-                "key_differentiator": f"Skills {c.get('skills_score', 0)}%, Experience {c.get('experience_score', 0)}%, Education {c.get('education_score', 0)}%",
-                "score_breakdown_explanation": f"Skills: {c.get('skills_score', 0)}% | Experience: {c.get('experience_score', 0)}% | Education: {c.get('education_score', 0)}% | Certifications: {c.get('certifications_score', 0)}%",
+                "reasoning": c.get("ai_summary") or f"{c['name']} scored {c.get('match_score', 0)}% overall for {job_title} with {len(c.get('matched_skills') or [])} matched required skills.",
+                "key_differentiator": f"Skills {c.get('skills_score', 0)}%, Work Experience {c.get('experience_score', 0)}%, Education {c.get('education_score', 0)}%",
+                "score_breakdown_explanation": f"Skills: {c.get('skills_score', 0)}% | Work Experience: {c.get('experience_score', 0)}% | Education: {c.get('education_score', 0)}% | Certifications: {c.get('certifications_score', 0)}%",
+                "onboarding_note": (
+                    f"Would benefit from focused training on {', '.join((c.get('missing_skills') or [])[:3])} during onboarding."
+                    if (c.get("missing_skills") or [])
+                    else "Covers the core listed skills and should be able to ramp up smoothly."
+                ),
             }
             for idx, c in enumerate(ordered, start=1)
         ],
@@ -289,6 +322,36 @@ async def compare_candidates_service(
     jobs_res = await db.execute(select(JobDescription).where(JobDescription.id.in_(all_job_ids)))
     jobs_by_id = {j.id: j for j in jobs_res.scalars().all()}
 
+    # Batch-resolve latest User profile_image_url so candidate photos always show even if
+    # the user updated their avatar after submitting their application.
+    user_img_by_id: Dict[int, str] = {}
+    user_img_by_email: Dict[str, str] = {}
+    lookup_user_ids = [
+        int(uid) for uid in (getattr(a, "user_id", None) for a in ordered_apps) if uid is not None
+    ]
+    lookup_emails = list({
+        normalize_email(em)
+        for a in ordered_apps
+        for em in (a.candidate_email, getattr(a, "contact_email", None))
+        if normalize_email(em)
+    })
+    if lookup_user_ids or lookup_emails:
+        user_filters = []
+        if lookup_user_ids:
+            user_filters.append(User.id.in_(lookup_user_ids))
+        if lookup_emails:
+            user_filters.append(func.lower(User.email).in_(lookup_emails))
+        u_stmt = select(User.id, User.email, User.profile_image_url).where(
+            User.profile_image_url.isnot(None),
+            or_(*user_filters),
+        )
+        u_res = await db.execute(u_stmt)
+        for u_id, u_email, u_img in u_res.all():
+            if u_img:
+                user_img_by_id[int(u_id)] = u_img
+                if u_email:
+                    user_img_by_email[normalize_email(u_email)] = u_img
+
     # 6. Score each candidate against the reference job
     from app.services.job_application_service import _resume_data_from_application
 
@@ -316,6 +379,13 @@ async def compare_candidates_service(
             actual_skills_list = [str(s).strip() for s in raw_all_skills if str(s).strip()]
         else:
             actual_skills_list = []
+
+        resolved_profile_img = (
+            app.profile_image_url
+            or (user_img_by_id.get(int(app.user_id)) if getattr(app, "user_id", None) else None)
+            or user_img_by_email.get(normalize_email(app.candidate_email))
+            or user_img_by_email.get(normalize_email(getattr(app, "contact_email", None)))
+        )
 
         candidates_result.append({
             "application_id": app.id,
@@ -378,11 +448,12 @@ async def compare_candidates_service(
             "ai_reasoning": "",
             "key_differentiator": "",
             "score_breakdown_explanation": "",
+            "onboarding_note": "",
             "interview_questions": [],
             "ai_powered": False,
             "status": app.status,
             "resume_url": app.resume_url,
-            "profile_image_url": app.profile_image_url,
+            "profile_image_url": resolved_profile_img,
         })
 
     # 7. Grounded Gemini comparative evaluation strictly against the filtered reference job offer
@@ -493,6 +564,7 @@ async def compare_candidates_service(
                         c["ai_reasoning"] = r_match.get("reasoning") or ""
                         c["key_differentiator"] = r_match.get("key_differentiator") or ""
                         c["score_breakdown_explanation"] = r_match.get("score_breakdown_explanation") or ""
+                        c["onboarding_note"] = r_match.get("onboarding_note") or ""
                         c["interview_questions"] = list(r_match.get("interview_questions") or [])
                         c["ai_powered"] = True
 
@@ -546,10 +618,11 @@ async def compare_candidates_service(
                     "decision_rationale": gemini_cmp.get("decision_rationale") or "",
                     "criterion_comparison": gemini_cmp.get("criterion_comparison") or {},
                     "comparative_insights": gemini_cmp.get("comparative_insights") or [],
+                    "hiring_next_steps": gemini_cmp.get("hiring_next_steps") or [],
                     "rankings": rankings,
                 }
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("[CompareCandidates] Gemini comparison fallback triggered: %s", exc)
 
     # If Gemini didn't set ranks, sort deterministically and assign ranks 1..N
     if not any(c.get("ai_rank") is not None for c in candidates_result):

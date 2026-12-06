@@ -925,6 +925,7 @@ async def get_application_by_id(db: AsyncSession, application_id: int) -> Option
     app = await JobApplicationRepository.get_by_id(db, application_id)
     if not app:
         return None
+    await _backfill_user_profile_images(db, [app])
     _enrich_applications([app], bulk_mode=False)
 
     other_apps: list[dict] = []
@@ -1035,6 +1036,7 @@ async def get_applications_by_job(
         applications = [
             a for a in applications if bool(getattr(a, "below_minimum_proceeded", False)) is bool(below_minimum_proceeded)
         ]
+    await _backfill_user_profile_images(db, applications)
     return _enrich_applications(applications, bulk_mode=len(applications) > 25)
 
 
@@ -1058,6 +1060,81 @@ async def get_applications_for_user(
 
 def _get_item_attr(item, key: str, default=None):
     return item.get(key, default) if isinstance(item, dict) else getattr(item, key, default)
+
+
+async def _backfill_user_profile_images(db: AsyncSession, items: list) -> None:
+    """Resolve missing application profile_image_url values from the User table in a single batch query."""
+    if not items:
+        return
+    missing = [
+        item for item in items
+        if not (_get_item_attr(item, "profile_image_url") or "").strip()
+    ]
+    if not missing:
+        return
+
+    user_ids = {
+        int(uid)
+        for item in missing
+        for uid in [_get_item_attr(item, "user_id")]
+        if uid is not None
+    }
+    emails = {
+        em.strip().lower()
+        for item in missing
+        for em in [
+            _get_item_attr(item, "candidate_email") or "",
+            _get_item_attr(item, "contact_email") or "",
+        ]
+        if em and em.strip()
+    }
+    if not user_ids and not emails:
+        return
+
+    try:
+        from sqlalchemy import func, or_, select
+        from app.models.user import User
+
+        filters = []
+        if user_ids:
+            filters.append(User.id.in_(user_ids))
+        if emails:
+            filters.append(func.lower(User.email).in_(emails))
+
+        res = await db.execute(
+            select(User.id, User.email, User.profile_image_url).where(
+                or_(*filters),
+                User.profile_image_url.isnot(None),
+                User.profile_image_url != "",
+            )
+        )
+        by_id: dict[int, str] = {}
+        by_email: dict[str, str] = {}
+        for uid, uemail, img in res.all():
+            cleaned = (img or "").strip()
+            if not cleaned:
+                continue
+            if uid is not None:
+                by_id[int(uid)] = cleaned
+            if uemail:
+                by_email[uemail.strip().lower()] = cleaned
+
+        for item in missing:
+            uid = _get_item_attr(item, "user_id")
+            cand_email = (_get_item_attr(item, "candidate_email") or "").strip().lower()
+            contact_email = (_get_item_attr(item, "contact_email") or "").strip().lower()
+            resolved = (
+                (by_id.get(int(uid)) if uid is not None else None)
+                or by_email.get(cand_email)
+                or by_email.get(contact_email)
+            )
+            if resolved:
+                if isinstance(item, dict):
+                    item["profile_image_url"] = resolved
+                else:
+                    setattr(item, "profile_image_url", resolved)
+    except Exception as img_err:
+        logger.warning(f"Unable to backfill user profile images on applications: {img_err}")
 
 
 def _filter_sort_slice_applications(
@@ -1145,6 +1222,7 @@ async def get_all_applications(
         applications = [
             a for a in applications if is_shortlist_eligible_status(getattr(a, "status", None))
         ]
+    await _backfill_user_profile_images(db, applications)
     enriched = _enrich_applications(applications, bulk_mode=True)
     return _filter_sort_slice_applications(
         enriched,
@@ -1172,6 +1250,7 @@ async def get_all_applications_summary(
         summaries = [
             s for s in summaries if is_shortlist_eligible_status(_get_item_attr(s, "status"))
         ]
+    await _backfill_user_profile_images(db, summaries)
     return _filter_sort_slice_applications(
         summaries,
         position=position,
