@@ -41,6 +41,7 @@ import {
 } from 'lucide-react';
 import RequirementEvidence from '../../common/RequirementEvidence';
 import { getAssetUrl } from '../../../services/api';
+import { downloadProtectedFile } from '../../../utils/authenticatedFile';
 import {
   useGetApplicationByIdQuery,
   useGetApplicationHistoryQuery,
@@ -2380,14 +2381,12 @@ const ViewCandidateDetailsModal: React.FC<ViewCandidateDetailsModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  const fullUrl = getAssetUrl(resolvedResumeUrl);
-                  const link = document.createElement('a');
-                  link.href = fullUrl;
-                  link.download = `${candidateName.replace(/\s+/g, '_')}_Resume`;
-                  link.target = '_blank';
-                  document.body.appendChild(link);
-                  link.click();
-                  document.body.removeChild(link);
+                  downloadProtectedFile(
+                    resolvedResumeUrl,
+                    `${candidateName.replace(/\s+/g, '_')}_Resume.pdf`
+                  ).catch((err) => {
+                    console.error('Failed to download resume:', err);
+                  });
                 }}
                 className="h-9 px-3.5 inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >

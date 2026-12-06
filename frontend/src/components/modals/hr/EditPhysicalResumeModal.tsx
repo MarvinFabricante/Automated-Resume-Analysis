@@ -55,7 +55,7 @@ const EditPhysicalResumeModal: React.FC<EditPhysicalResumeModalProps> = ({
         target_job_title: resume.target_job_title || '',
         physical_location: resume.physical_location || 'General HR Archive',
         submission_date: resume.submission_date ? resume.submission_date.split('T')[0] : '',
-        status: resume.status || 'RECEIVED',
+        status: (resume.status || 'SUBMITTED').toUpperCase(),
         notes: resume.notes || '',
       });
     }
@@ -187,6 +187,7 @@ const EditPhysicalResumeModal: React.FC<EditPhysicalResumeModalProps> = ({
                 onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D10043]/20 focus:border-[#D10043]"
               >
+                <option value="SUBMITTED">SUBMITTED</option>
                 <option value="RECEIVED">RECEIVED</option>
                 <option value="UNDER_REVIEW">UNDER REVIEW</option>
                 <option value="SHORTLISTED">SHORTLISTED</option>

@@ -24,6 +24,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { getAssetUrl } from '../../../services/api';
+import { openProtectedFileInNewTab } from '../../../utils/authenticatedFile';
 import {
   getCriterionStatusBadgeStyle,
   resolveCriterionStatus,
@@ -764,8 +765,12 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
             <button
               type="button"
               onClick={() => {
-                const fullUrl = getAssetUrl(candidate.resumeUrl);
-                window.open(fullUrl, '_blank');
+                openProtectedFileInNewTab(
+                  candidate.resumeUrl!,
+                  `${(candidate.name || 'Candidate').replace(/\s+/g, '_')}_Resume.pdf`
+                ).catch((err) => {
+                  console.error('Failed to open resume:', err);
+                });
               }}
               className="h-9 inline-flex items-center gap-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-[#D10043] rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >

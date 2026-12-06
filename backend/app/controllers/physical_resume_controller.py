@@ -1,4 +1,6 @@
 import io
+import re
+from urllib.parse import quote
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status, File, UploadFile, Form, Query
 from fastapi.responses import StreamingResponse
@@ -196,6 +198,13 @@ async def delete_physical_resume(
     )
 
 
+def _build_content_disposition(disposition: str, filename: str) -> str:
+    raw = (filename or "resume.pdf").replace("\r", " ").replace("\n", " ").strip()
+    ascii_fallback = re.sub(r'[^A-Za-z0-9._ -]+', "_", raw).strip() or "resume.pdf"
+    encoded_utf8 = quote(raw, safe="")
+    return f'{disposition}; filename="{ascii_fallback}"; filename*=UTF-8\'\'{encoded_utf8}'
+
+
 @router.get("/{resume_id}/view")
 async def view_physical_resume_file(resume_id: int, db: AsyncSession = Depends(get_db)):
     """
@@ -207,8 +216,9 @@ async def view_physical_resume_file(resume_id: int, db: AsyncSession = Depends(g
         io.BytesIO(file_bytes),
         media_type=mime_type,
         headers={
-            "Content-Disposition": f'inline; filename="{filename}"',
-            "Cache-Control": "public, max-age=3600",
+            "Content-Disposition": _build_content_disposition("inline", filename),
+            "Cache-Control": "private, max-age=300",
+            "X-Content-Type-Options": "nosniff",
         },
     )
 
@@ -223,7 +233,8 @@ async def download_physical_resume_file(resume_id: int, db: AsyncSession = Depen
         io.BytesIO(file_bytes),
         media_type=mime_type,
         headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
-            "Cache-Control": "no-cache",
+            "Content-Disposition": _build_content_disposition("attachment", filename),
+            "Cache-Control": "private, no-cache",
+            "X-Content-Type-Options": "nosniff",
         },
     )

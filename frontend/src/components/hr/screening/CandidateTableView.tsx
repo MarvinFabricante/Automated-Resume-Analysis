@@ -14,6 +14,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { getAssetUrl } from '../../../services/api';
+import { openProtectedFileInNewTab } from '../../../utils/authenticatedFile';
 import { CandidateItem } from './CandidateCard';
 import {
   getCriterionStatusBadgeStyle,
@@ -452,8 +453,12 @@ const CandidateTableRow: React.FC<CandidateTableRowProps> = ({
             <button
               type="button"
               onClick={() => {
-                const fullUrl = getAssetUrl(c.resumeUrl);
-                window.open(fullUrl, '_blank');
+                openProtectedFileInNewTab(
+                  c.resumeUrl!,
+                  `${(c.name || 'Candidate').replace(/\s+/g, '_')}_Resume.pdf`
+                ).catch((err) => {
+                  console.error('Failed to open resume:', err);
+                });
               }}
               title="View Resume"
               className="h-8 w-8 inline-flex items-center justify-center bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 hover:text-[#D10043] rounded-lg transition-colors cursor-pointer"

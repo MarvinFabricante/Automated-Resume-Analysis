@@ -63,17 +63,15 @@ async def sync_physical_resume_to_job_application(
     from app.services.job_matching_service import calculate_match_score
     from app.services.requirement_rules import clean_list_items, normalize_requirement_text
 
-    cand_email = physical_resume.candidate_email or f"imported_{physical_resume.id}@walkin.mariwasa.local"
+    cand_email = (physical_resume.candidate_email or "").strip() or f"imported_{physical_resume.id}@walkin.mariwasa.local"
     app_stmt = select(JobApplication).where(
         and_(
             JobApplication.job_id == physical_resume.target_job_id,
-            JobApplication.candidate_email == cand_email,
+            func.lower(JobApplication.candidate_email) == cand_email.lower(),
         )
     )
     app_res = await db.execute(app_stmt)
     existing_app = app_res.scalar_one_or_none()
-    if existing_app:
-        return existing_app
 
     extracted = parsed_data or {}
     user_skills = data.get("skills")
@@ -130,11 +128,72 @@ async def sync_physical_resume_to_job_application(
             else match_res.get("match_percentage")
         )
         if match_res
-        else None
+        else 0.0
     )
+    if match_score is None:
+        match_score = 0.0
 
     import_origin = data.get("import_origin") or "Walk-in"
     imported_by = data.get("imported_by") or "HR"
+
+    if existing_app:
+        # Re-importing a newer resume version for the same candidate & position refreshes the application record.
+        if physical_resume.candidate_name:
+            existing_app.candidate_name = physical_resume.candidate_name
+        if physical_resume.candidate_phone:
+            existing_app.phone = physical_resume.candidate_phone
+        if data.get("location") or extracted.get("location"):
+            existing_app.location = data.get("location") or extracted.get("location")
+        existing_app.resume_url = physical_resume.file_url
+        if skills_val:
+            existing_app.skills = skills_val
+        if clean_degree:
+            existing_app.degree = clean_degree
+            existing_app.highest_educational_attainment = (
+                normalize_requirement_text(extracted.get("highest_educational_attainment")) or clean_degree
+            )
+        if clean_certs_str:
+            existing_app.certifications = clean_certs_str
+            existing_app.candidate_certifications = (
+                (match_res.get("candidate_certifications") if match_res else None) or clean_certs_str
+            )
+        if extracted.get("work_experiences"):
+            existing_app.work_experiences = extracted.get("work_experiences")
+        if extracted.get("total_experience_months"):
+            existing_app.total_experience_months = extracted.get("total_experience_months")
+        if extracted.get("education_entries"):
+            existing_app.education_entries = extracted.get("education_entries")
+        if match_res:
+            existing_app.match_score = match_score
+            existing_app.skills_score = match_res.get("skills_score")
+            existing_app.experience_score = match_res.get("experience_score")
+            existing_app.education_score = match_res.get("education_score")
+            existing_app.certifications_score = match_res.get("certifications_score")
+            existing_app.completeness_score = match_res.get("completeness_score")
+            existing_app.applied_weights = match_res.get("applied_weights")
+            existing_app.skills_reason = match_res.get("skills_reason")
+            existing_app.experience_reason = match_res.get("experience_reason")
+            existing_app.education_reason = match_res.get("education_reason")
+            existing_app.certifications_reason = match_res.get("certifications_reason")
+            existing_app.matched_skills = match_res.get("matched_skills") or []
+            existing_app.missing_skills = match_res.get("missing_skills") or []
+            existing_app.strengths = match_res.get("strengths") or []
+            existing_app.weaknesses = match_res.get("weaknesses") or []
+            existing_app.recommendations = match_res.get("recommendations") or []
+            existing_app.requirement_evaluations = match_res.get("requirement_evaluations") or []
+            existing_app.ai_summary = match_res.get("ai_summary")
+        existing_app.source = "Imported"
+        existing_app.import_origin = import_origin
+        existing_app.imported_by = imported_by
+        existing_app.updated_at = datetime.utcnow()
+        await db.commit()
+        await db.refresh(existing_app)
+        try:
+            from app.tasks import analyze_application_task
+            analyze_application_task.delay(existing_app.id)
+        except Exception as task_err:
+            logger.warning(f"Could not enqueue analyze_application_task for updated imported app #{existing_app.id}: {task_err}")
+        return existing_app
 
     job_app = JobApplication(
         job_id=physical_resume.target_job_id,
@@ -425,7 +484,14 @@ async def store_physical_resume(
     await clear_cache_pattern("applications*")
     await clear_cache_pattern("all_apps*")
     await clear_cache_pattern("job_apps*")
+    await clear_cache_pattern("shortlist*")
+    await clear_cache_pattern("dashboard*")
     await clear_cache_pattern("hr_*")
+    try:
+        from app.utils.cache import invalidate_application_dashboard_caches
+        await invalidate_application_dashboard_caches()
+    except Exception:
+        pass
     return physical_resume
 
 
@@ -608,21 +674,24 @@ async def update_physical_resume(
     await db.refresh(item)
 
     # Sync edits to linked JobApplication (or create one if target_job_id was newly assigned)
+    linked_app = None
     try:
         from app.models.job_application import JobApplication
-        app_stmt = None
         if item.file_url:
-            app_stmt = select(JobApplication).where(JobApplication.resume_url == item.file_url)
-        elif old_job_id and old_email:
-            app_stmt = select(JobApplication).where(
-                JobApplication.source == "Imported",
-                JobApplication.job_id == old_job_id,
-                or_(
-                    JobApplication.candidate_email == old_email,
-                    JobApplication.contact_email == old_email,
-                ),
+            app_res = await db.execute(select(JobApplication).where(JobApplication.resume_url == item.file_url))
+            linked_app = app_res.scalars().first()
+        if linked_app is None and old_job_id and old_email:
+            app_res = await db.execute(
+                select(JobApplication).where(
+                    JobApplication.source == "Imported",
+                    JobApplication.job_id == old_job_id,
+                    or_(
+                        func.lower(JobApplication.candidate_email) == old_email.strip().lower(),
+                        func.lower(JobApplication.contact_email) == old_email.strip().lower(),
+                    ),
+                )
             )
-        linked_app = (await db.execute(app_stmt)).scalar_one_or_none() if app_stmt is not None else None
+            linked_app = app_res.scalars().first()
 
         if linked_app:
             if item.candidate_name:
@@ -630,12 +699,83 @@ async def update_physical_resume(
             if item.candidate_email and not item.candidate_email.lower().endswith(".local"):
                 linked_app.candidate_email = item.candidate_email
                 linked_app.contact_email = item.candidate_email
-            if item.candidate_phone:
-                linked_app.candidate_phone = item.candidate_phone
-                linked_app.contact_phone = item.candidate_phone
+            if "candidate_phone" in update_data:
+                linked_app.phone = item.candidate_phone
+
+            # Sync filing status changes back to linked JobApplication
+            if "status" in update_data and item.status:
+                pr_to_app_status = {
+                    "RECEIVED": "SUBMITTED",
+                    "SUBMITTED": "SUBMITTED",
+                    "UNDER_REVIEW": "UNDER REVIEW",
+                    "UNDER REVIEW": "UNDER REVIEW",
+                    "SHORTLISTED": "SHORTLISTED",
+                    "HIRED": "HIRED",
+                    "ARCHIVED": "NOT SELECTED",
+                }
+                mapped_app_status = pr_to_app_status.get((item.status or "").upper())
+                if mapped_app_status and (linked_app.status or "").upper() != mapped_app_status:
+                    old_app_status = linked_app.status
+                    linked_app.status = mapped_app_status
+                    try:
+                        from app.services.status_management_service import (
+                            normalize_status,
+                            record_status_history,
+                            sync_roster_items_for_application_status,
+                        )
+                        await record_status_history(
+                            db=db,
+                            application_id=linked_app.id,
+                            old_status=old_app_status,
+                            new_status=mapped_app_status,
+                            changed_by=str(hr_id or "HR"),
+                            change_type="manual",
+                            reason=f"Updated from Import Resumes filing status ({item.status})",
+                            can_undo=False,
+                        )
+                        await sync_roster_items_for_application_status(
+                            db=db,
+                            application=linked_app,
+                            new_norm=normalize_status(mapped_app_status),
+                            actor=str(hr_id or "HR"),
+                            reason=f"Updated from Import Resumes ({item.status})",
+                        )
+                    except Exception as st_err:
+                        logger.warning(f"Could not record status sync for imported app #{linked_app.id}: {st_err}")
+
             job_changed = bool(item.target_job_id and item.target_job_id != linked_app.job_id)
             if job_changed:
                 linked_app.job_id = item.target_job_id
+                try:
+                    from app.services.job_matching_service import calculate_match_score
+                    from app.services.job_application_service import _resume_data_from_application
+                    new_job_res = await db.execute(select(JobDescription).where(JobDescription.id == item.target_job_id))
+                    new_job = new_job_res.scalar_one_or_none()
+                    if new_job:
+                        if not item.target_job_title:
+                            item.target_job_title = new_job.job_title
+                        resume_profile = _resume_data_from_application(linked_app)
+                        match_res = calculate_match_score(resume_profile, new_job)
+                        if match_res:
+                            m_score = (
+                                match_res.get("match_score")
+                                if match_res.get("match_score") is not None
+                                else match_res.get("match_percentage")
+                            )
+                            linked_app.match_score = m_score if m_score is not None else 0.0
+                            linked_app.skills_score = match_res.get("skills_score")
+                            linked_app.experience_score = match_res.get("experience_score")
+                            linked_app.education_score = match_res.get("education_score")
+                            linked_app.certifications_score = match_res.get("certifications_score")
+                            linked_app.matched_skills = match_res.get("matched_skills") or []
+                            linked_app.missing_skills = match_res.get("missing_skills") or []
+                            linked_app.requirement_evaluations = match_res.get("requirement_evaluations") or []
+                            linked_app.strengths = match_res.get("strengths") or []
+                            linked_app.weaknesses = match_res.get("weaknesses") or []
+                            linked_app.ai_summary = match_res.get("ai_summary")
+                except Exception as m_err:
+                    logger.warning(f"Could not recalculate match score after job change for app #{linked_app.id}: {m_err}")
+
             linked_app.updated_at = datetime.utcnow()
             await db.commit()
 
@@ -654,15 +794,20 @@ async def update_physical_resume(
                 except Exception as task_err:
                     logger.warning(f"Could not re-analyze imported app #{linked_app.id}: {task_err}")
         elif item.target_job_id:
-            job_res = await db.execute(select(JobDescription).where(JobDescription.id == item.target_job_id))
-            job = job_res.scalar_one_or_none()
-            await sync_physical_resume_to_job_application(
+            hr_email = "HR"
+            if hr_id:
+                try:
+                    u_res = await db.execute(select(User.email).where(User.id == hr_id))
+                    hr_email = u_res.scalar_one_or_none() or "HR"
+                except Exception:
+                    hr_email = "HR"
+            linked_app = await sync_physical_resume_to_job_application(
                 db=db,
                 physical_resume=item,
-                job=job,
-                extracted=item.parsed_data or {},
-                import_origin=item.import_origin or "Walk-in",
-                imported_by=item.uploaded_by or hr_id,
+                data={
+                    "import_origin": "Walk-in",
+                    "imported_by": hr_email,
+                },
             )
     except Exception as sync_err:
         logger.warning(f"Could not sync physical resume #{item.id} edits to JobApplication: {sync_err}")
@@ -681,9 +826,16 @@ async def update_physical_resume(
     await clear_cache_pattern("physical_resumes*")
     await clear_cache_pattern("job_applications*")
     await clear_cache_pattern("applications*")
+    await clear_cache_pattern("all_apps*")
+    await clear_cache_pattern("job_apps*")
     await clear_cache_pattern("hr_*")
     await clear_cache_pattern("shortlist*")
     await clear_cache_pattern("dashboard*")
+    try:
+        from app.utils.cache import invalidate_application_dashboard_caches
+        await invalidate_application_dashboard_caches(linked_app.id if linked_app else None)
+    except Exception:
+        pass
     return await get_physical_resume_by_id(db, resume_id)
 
 
@@ -855,18 +1007,20 @@ async def get_physical_resume_file(db: AsyncSession, resume_id: int) -> Tuple[by
     mime_type = item.file_type or _get_mime_type(filename)
 
     # 1. Check local file path
-    if item.file_url:
+    if item.file_url and not item.file_url.startswith("http"):
         local_path = item.file_url.split("?")[0].lstrip("/")
-        if os.path.exists(local_path):
-            with open(local_path, "rb") as f:
-                return f.read(), filename, mime_type
+        for candidate_path in (local_path, os.path.join(os.getcwd(), local_path)):
+            if os.path.isfile(candidate_path):
+                with open(candidate_path, "rb") as f:
+                    return f.read(), filename, mime_type
 
     # 2. Check Supabase download if storage_path is recorded
     if item.storage_path:
         try:
             from app.utils.supabase_storage import download_resume
             file_bytes = await download_resume(item.storage_path)
-            return file_bytes, filename, mime_type
+            if file_bytes:
+                return file_bytes, filename, mime_type
         except Exception as e:
             logger.warning(f"Could not download from Supabase: {e}")
 
@@ -875,7 +1029,7 @@ async def get_physical_resume_file(db: AsyncSession, resume_id: int) -> Tuple[by
         try:
             import urllib.request
             req = urllib.request.Request(item.file_url, headers={"User-Agent": "MariwasaARAS/1.0"})
-            with urllib.request.urlopen(req) as resp:
+            with urllib.request.urlopen(req, timeout=20) as resp:
                 return resp.read(), filename, mime_type
         except Exception as e:
             logger.warning(f"HTTP fallback download failed: {e}")

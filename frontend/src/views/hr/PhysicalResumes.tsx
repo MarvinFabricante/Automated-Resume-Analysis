@@ -41,13 +41,13 @@ import {
   useGetPhysicalResumeStatsQuery,
   useGetJobsQuery,
 } from '../../redux/api/apiSlice';
-import { API_BASE_URL } from '../../services/api';
 import { exportToCSV } from '../../utils/exportUtils';
+import { downloadProtectedFile } from '../../utils/authenticatedFile';
 import HelpTooltip from '../../components/common/HelpTooltip';
 
 const STATUS_FILTERS = [
   { label: 'All Resumes', value: 'All' },
-  { label: 'Received', value: 'RECEIVED' },
+  { label: 'Submitted', value: 'RECEIVED' },
   { label: 'Under Review', value: 'UNDER_REVIEW' },
   { label: 'Shortlisted', value: 'SHORTLISTED' },
   { label: 'Hired', value: 'HIRED' },
@@ -114,17 +114,17 @@ const PhysicalResumes: React.FC = () => {
   const [editModalOpen, setEditModalOpen] = useState<boolean>(false);
   const [selectedResume, setSelectedResume] = useState<any>(null);
 
-  const handleDirectDownload = (e: React.MouseEvent, resume: any) => {
+  const handleDirectDownload = async (e: React.MouseEvent, resume: any) => {
     e.stopPropagation();
-    const downloadUrl = `${API_BASE_URL}/hr/physical-resumes/${resume.id}/download`;
-    const link = document.createElement('a');
-    link.href = downloadUrl;
-    link.setAttribute('download', resume.filename || `${resume.candidate_name.replace(/\s+/g, '_')}_Physical_Resume`);
-    link.target = '_blank';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    showToast(`Downloading ${resume.filename}...`, 'success');
+    const targetName =
+      resume.filename ||
+      `${(resume.candidate_name || 'Resume').replace(/\s+/g, '_')}_Imported_Resume.pdf`;
+    showToast(`Downloading ${targetName}...`, 'success');
+    try {
+      await downloadProtectedFile(`/hr/physical-resumes/${resume.id}/download`, targetName);
+    } catch (err: any) {
+      showToast(err?.message || `Failed to download ${targetName}.`, 'error');
+    }
   };
 
   const handleExportCSV = () => {
@@ -811,6 +811,7 @@ const PhysicalResumes: React.FC = () => {
         onClose={() => setEditModalOpen(false)}
         resume={selectedResume}
         onSuccess={(result) => {
+          setSelectedResume(result);
           showToast(`Updated filing details for ${result.candidate_name}.`, 'success');
           refetch();
           refetchStats();

@@ -3,7 +3,7 @@ import logging
 import os
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.utils.database import get_db
 from app.utils.limiter import limiter
@@ -167,11 +167,15 @@ async def register(request: Request, user: UserCreate, db: AsyncSession = Depend
 
 @router.post("/login", response_model=Token)
 @limiter.limit("20/minute")
-async def login(request: Request, user: UserLogin, db: AsyncSession = Depends(get_db)):
+async def login(request: Request, response: Response, user: UserLogin, db: AsyncSession = Depends(get_db)):
     try:
         data = await auth_service.login_user(
             db, user.email, user.password
         )
+        # Clear any stale guest session cookie when HR or Admin logs in so staff never hit GUEST_FORBIDDEN.
+        if (data.get("role") or "").upper() in ("HR", "ADMIN"):
+            from app.services.guest_session_service import GUEST_COOKIE_NAME
+            response.delete_cookie(key=GUEST_COOKIE_NAME, path="/")
         return {
             "access_token": data["token"],
             "token_type": "bearer",
@@ -868,7 +872,11 @@ async def google_callback(
                     }
                     if pending.get("return_to"):
                         params["return_to"] = pending["return_to"]
-                    return RedirectResponse(f"{base_url}/auth/callback?{urlencode(params)}")
+                    fallback_resp = RedirectResponse(f"{base_url}/auth/callback?{urlencode(params)}")
+                    if (user.role or "").upper() in ("HR", "ADMIN"):
+                        from app.services.guest_session_service import GUEST_COOKIE_NAME
+                        fallback_resp.delete_cookie(key=GUEST_COOKIE_NAME, path="/")
+                    return fallback_resp
             if pending.get("flow_type") == "hr_login" and error == "access_denied":
                 # Graceful fallback: if HR's Google account denied or wasn't authorized for
                 # sensitive Calendar/Forms scopes, immediately complete sign-in with basic
@@ -1062,8 +1070,8 @@ async def google_callback(
             params["return_to"] = return_to
         frontend_url = f"{base_url}/auth/callback?{urlencode(params)}"
         resp = RedirectResponse(frontend_url)
-        if flow_guest_sid:
-            from app.services.guest_session_service import GUEST_COOKIE_NAME
+        from app.services.guest_session_service import GUEST_COOKIE_NAME
+        if flow_guest_sid and (data.get("role") or "").upper() == "CANDIDATE":
             resp.set_cookie(
                 key=GUEST_COOKIE_NAME,
                 value=str(flow_guest_sid),
@@ -1073,6 +1081,9 @@ async def google_callback(
                 secure=base_url.startswith("https://"),
                 path="/",
             )
+        else:
+            # Always clear stale guest cookies on HR/Admin OAuth logins or Candidate logins without guest attach
+            resp.delete_cookie(key=GUEST_COOKIE_NAME, path="/")
         return resp
     except Exception as e:
         if isinstance(e, DeactivatedAccountExistsError):
