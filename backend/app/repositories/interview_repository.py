@@ -15,24 +15,14 @@ logger = logging.getLogger(__name__)
 
 
 async def get_job_application(db: AsyncSession, application_id: int) -> Optional[JobApplication]:
-    """Get job application for interview (checks Redis cache first)."""
-    cache_key = f"job_app:{application_id}"
-    cached = await get_cache(cache_key)
-    if cached is not None:
-        try:
-            return await db.merge(cached)
-        except Exception:
-            pass
-
+    """Get live attached job application for interview mutations and lookups."""
     result = await db.execute(
         select(JobApplication)
         .options(selectinload(JobApplication.job))
         .filter(JobApplication.id == application_id)
+        .execution_options(populate_existing=True)
     )
-    app = result.scalars().first()
-    if app:
-        await set_cache(cache_key, app, ttl=600)
-    return app
+    return result.scalars().first()
 
 
 async def create_interview(db: AsyncSession, interview_data: dict) -> Interview:
@@ -112,31 +102,22 @@ def _interview_load_options():
 
 
 async def get_interview_by_id(db: AsyncSession, interview_id: int) -> Optional[Interview]:
-    """Get interview by ID (checks Redis cache first)."""
-    cache_key = f"interview:id:{interview_id}"
-    cached = await get_cache(cache_key)
-    if cached is not None:
-        return cached
-
+    """
+    Fetch a live, session-attached Interview ORM instance from the database.
+    Never return a detached Redis-pickled ORM object, because mutations like
+    cancel_interview / update_interview would otherwise be silently dropped on commit.
+    """
     result = await db.execute(
         select(Interview)
         .options(*_interview_load_options())
         .filter(Interview.id == interview_id)
         .execution_options(populate_existing=True)
     )
-    interview = result.scalars().first()
-    if interview:
-        await set_cache(cache_key, interview, ttl=600)
-    return interview
+    return result.scalars().first()
 
 
 async def get_interviews_for_application(db: AsyncSession, application_id: int) -> List[Interview]:
-    """Get interviews for job application including combined interviews referencing it."""
-    cache_key = f"interviews:app:{application_id}"
-    cached = await get_cache(cache_key)
-    if cached is not None:
-        return cached
-
+    """Get live interviews for job application including combined interviews referencing it."""
     # Direct matches
     result = await db.execute(
         select(Interview)
@@ -163,7 +144,6 @@ async def get_interviews_for_application(db: AsyncSession, application_id: int) 
                 seen_ids.add(iv.id)
 
     interviews.sort(key=lambda x: x.start_time or datetime.min)
-    await set_cache(cache_key, interviews, ttl=300)
     return interviews
 
 
@@ -193,10 +173,23 @@ async def get_interviews_for_candidate_by_user_id(
     user_id: int,
     fallback_email: Optional[str] = None,
 ) -> List[Interview]:
-    """Get interviews strictly by account ownership."""
+    """Get interviews owned by account user_id, plus any unlinked/imported applications matching fallback_email."""
     if not user_id:
         return []
-    condition = JobApplication.user_id == user_id
+    clean_fallback = (fallback_email or "").strip().lower()
+    if clean_fallback:
+        condition = or_(
+            JobApplication.user_id == user_id,
+            and_(
+                JobApplication.user_id.is_(None),
+                or_(
+                    func.lower(JobApplication.candidate_email) == clean_fallback,
+                    func.lower(JobApplication.contact_email) == clean_fallback,
+                ),
+            ),
+        )
+    else:
+        condition = JobApplication.user_id == user_id
 
     result = await db.execute(
         select(Interview)
@@ -243,21 +236,14 @@ async def get_interviews_for_candidate(db: AsyncSession, email: str) -> List[Int
 
 
 async def get_all_interviews(db: AsyncSession) -> List[Interview]:
-    """Get all interviews (checks Redis cache first)."""
-    cache_key = "interviews:all"
-    cached = await get_cache(cache_key)
-    if cached is not None:
-        return cached
-
+    """Get live interviews for the scheduling module."""
     result = await db.execute(
         select(Interview)
         .options(*_interview_load_options())
         .order_by(Interview.start_time.asc())
         .execution_options(populate_existing=True)
     )
-    interviews = result.scalars().all()
-    await set_cache(cache_key, interviews, ttl=300)
-    return interviews
+    return result.scalars().all()
 
 
 async def get_interview_by_google_event_id(db: AsyncSession, google_event_id: str) -> Optional[Interview]:

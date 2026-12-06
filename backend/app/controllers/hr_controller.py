@@ -195,38 +195,53 @@ async def export_hr_dashboard_pdf(db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/interviewers")
-async def get_hr_interviewers(db: AsyncSession = Depends(get_db)):
-    """Fetch all active HR interviewers/panelists with their details and live Google Calendar status."""
+async def get_hr_interviewers(
+    google_only: bool = True,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Fetch active HR interviewers/panelists with their details and live Google Calendar status.
+    By default (`google_only=True`), strictly returns HR accounts registered & connected with
+    Google Calendar services so only verified Google-linked HR panelists can be scheduled.
+    """
     from sqlalchemy import text
     from app.utils.google_auth import is_google_credentials_expired
     query = text("""
-        SELECT u.id, u.fullname, u.email, u.profile_image_url, 
-               u.google_credentials,
+        SELECT u.id, u.fullname, u.email, u.profile_image_url,
+               u.google_credentials, u.google_linked,
                h.company_name, h.department, h.position
         FROM users u
         LEFT JOIN hr_staffs h ON h.id = u.id
-        WHERE u.role = 'HR' AND u.is_archived = false
+        WHERE u.role = 'HR'
+          AND COALESCE(u.is_archived, false) = false
+          AND COALESCE(u.is_deactivated, false) = false
+          AND COALESCE(u.is_anonymized, false) = false
         ORDER BY u.fullname ASC
     """)
     result = await db.execute(query)
     rows = result.fetchall()
-    return [
-        {
+    interviewers = []
+    for r in rows:
+        has_google_cal = bool(
+            r.google_credentials
+            and "calendar" in r.google_credentials
+            and not is_google_credentials_expired(r.google_credentials)
+        )
+        is_google_registered = bool(getattr(r, "google_linked", False)) and has_google_cal
+        if google_only and not is_google_registered:
+            continue
+        interviewers.append({
             "id": r.id,
             "fullname": r.fullname,
             "email": r.email,
             "profile_image_url": r.profile_image_url,
-            "has_google_calendar": bool(
-                r.google_credentials
-                and "calendar" in r.google_credentials
-                and not is_google_credentials_expired(r.google_credentials)
-            ),
+            "google_linked": bool(getattr(r, "google_linked", False)),
+            "has_google_calendar": has_google_cal,
             "company_name": r.company_name or "Mariwasa Siam Ceramics, Inc.",
             "department": r.department or "Human Resources",
             "position": r.position or "HR Specialist",
-        }
-        for r in rows
-    ]
+        })
+    return interviewers
 
 
 # ─── SHORTLIST ROSTERS (Item 2c, 2d, 2e) ────────────────────────────────────

@@ -1,20 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Calendar,
   Clock,
   Mail,
+  MapPin,
   User,
   Video,
   CheckCircle2,
   Copy,
   Check,
   ExternalLink,
-  MessageSquare,
   AlertCircle,
   RotateCcw
 } from 'lucide-react';
 import { useSelector } from 'react-redux';
-import { useNavigate } from '@/utils/navigation';
 import {
   useGetCandidateApplicationsQuery,
   useGetCandidateInterviewsQuery,
@@ -22,22 +21,38 @@ import {
 import { RootState } from '../../../redux/store';
 import CandidateRescheduleModal, { isInterviewMissed } from '../../modals/candidate/CandidateRescheduleModal';
 import { isWithdrawnStatus } from '../../../utils/applicationTracker';
+import { subscribeRealtimeUpdates } from '../../../utils/realtimeSync';
+import { resolveMeetingPlatform } from '../../../utils/meetingPlatform';
 
 const UpcomingInterviews: React.FC = () => {
-  const navigate = useNavigate();
   const { user: email, userId } = useSelector((state: RootState) => state.auth);
   const candidateIdentifier = userId ? String(userId) : (typeof email === 'string' ? email : (email as any)?.email || '');
   const [copiedId, setCopiedId] = useState<string | number | null>(null);
   const [rescheduleTarget, setRescheduleTarget] = useState<any | null>(null);
 
-  const { data: applications = [] } = useGetCandidateApplicationsQuery(candidateIdentifier, {
+  const { data: applications = [], refetch: refetchApps } = useGetCandidateApplicationsQuery(candidateIdentifier, {
     skip: !candidateIdentifier,
+    pollingInterval: 5000,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+    refetchOnMountOrArgChange: true,
   });
 
   const { data: interviews = [], isLoading, refetch } = useGetCandidateInterviewsQuery(candidateIdentifier, {
     skip: !candidateIdentifier,
-    pollingInterval: 10000,
+    pollingInterval: 5000,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+    refetchOnMountOrArgChange: true,
   });
+
+  useEffect(() => {
+    if (!candidateIdentifier) return;
+    return subscribeRealtimeUpdates(() => {
+      refetch();
+      refetchApps();
+    });
+  }, [candidateIdentifier, refetch, refetchApps]);
 
   const withdrawnAppIds = new Set(
     (applications || [])
@@ -62,7 +77,13 @@ const UpcomingInterviews: React.FC = () => {
   const missedCount = activeInterviews.filter((i: any) => isInterviewMissed(i)).length;
 
   const handleCopyDetails = (iv: any) => {
-    const text = `Interview: ${iv.title}\nRole: ${iv.job_title || 'Mariwasa Position'}\nDate: ${new Date(iv.start_time).toLocaleString()}\nInterviewer: ${iv.interviewer_name || 'HR Panel'}`;
+    const isOnline = iv.interview_type === 'Online' || Boolean(iv.meeting_link);
+    const venueLine = isOnline
+      ? `Format: Online${iv.meeting_link ? ` (${iv.meeting_link})` : ''}`
+      : iv.location
+        ? `Location: Onsite — ${iv.location}`
+        : 'Format: To be confirmed';
+    const text = `Interview: ${iv.title}\nRole: ${iv.job_title || 'Mariwasa Position'}\nDate: ${new Date(iv.start_time).toLocaleString()}\nInterviewer: ${iv.interviewer_name || 'HR Panel'}\n${venueLine}`;
     navigator.clipboard.writeText(text);
     setCopiedId(iv.id);
     setTimeout(() => setCopiedId(null), 2000);
@@ -219,12 +240,56 @@ const UpcomingInterviews: React.FC = () => {
                     <RotateCcw size={13} />
                     <span>Reschedule with Availability</span>
                   </button>
-                ) : (
-                  <div className="p-2.5 bg-purple-50 border border-purple-200 rounded-lg text-xs text-purple-900 flex items-start gap-2">
-                    <Video size={13} className="text-purple-600 shrink-0 mt-0.5" />
-                    <span className="leading-snug break-words">Video meet coordinates sent to registered email</span>
-                  </div>
-                )}
+                ) : (() => {
+                  const isOnline = iv.interview_type === 'Online' || Boolean(iv.meeting_link);
+                  const platformName = resolveMeetingPlatform(iv.meeting_link, iv.platform);
+                  if (isOnline) {
+                    return (
+                      <div className="p-2.5 bg-purple-50 border border-purple-200 rounded-lg text-xs text-purple-900 space-y-1.5">
+                        <div className="flex items-start gap-2">
+                          <Video size={13} className="text-purple-600 shrink-0 mt-0.5" />
+                          <span className="leading-snug break-words font-medium">
+                            {platformName && platformName !== 'Other'
+                              ? `Online via ${platformName}`
+                              : 'Online Video Interview'}
+                          </span>
+                        </div>
+                        {iv.meeting_link ? (
+                          <a
+                            href={iv.meeting_link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[#D10043] hover:underline font-semibold break-all pl-5"
+                          >
+                            <span>Join meeting link</span>
+                            <ExternalLink size={11} className="shrink-0" />
+                          </a>
+                        ) : (
+                          <p className="text-purple-800/90 pl-5 leading-snug">
+                            Meeting link sent to your registered email
+                          </p>
+                        )}
+                      </div>
+                    );
+                  }
+                  if (iv.location) {
+                    return (
+                      <div className="p-2.5 bg-slate-100/80 border border-slate-200 rounded-lg text-xs text-slate-800 flex items-start gap-2">
+                        <MapPin size={13} className="text-[#D10043] shrink-0 mt-0.5" />
+                        <div className="min-w-0 leading-snug break-words">
+                          <span className="font-semibold text-slate-900">Onsite: </span>
+                          <span>{iv.location}</span>
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="p-2.5 bg-purple-50 border border-purple-200 rounded-lg text-xs text-purple-900 flex items-start gap-2">
+                      <Mail size={13} className="text-purple-600 shrink-0 mt-0.5" />
+                      <span className="leading-snug break-words">Interview details sent to your registered email</span>
+                    </div>
+                  );
+                })()}
 
               </div>
             );

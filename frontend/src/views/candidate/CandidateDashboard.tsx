@@ -36,6 +36,7 @@ import {
   isActiveApplicationStatus,
   isWithdrawnStatus,
 } from '../../utils/applicationTracker';
+import { subscribeRealtimeUpdates } from '../../utils/realtimeSync';
 
 const CandidateDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -43,15 +44,42 @@ const CandidateDashboard: React.FC = () => {
   const candidateIdentifier = userId ? String(userId) : (typeof email === 'string' ? email : (email as any)?.email || '');
 
   // Live queries (linked by authenticated user_id first)
-  const { data: applications = [], isLoading: isLoadingApps } = useGetCandidateApplicationsQuery(
+  const {
+    data: applications = [],
+    isLoading: isLoadingApps,
+    refetch: refetchApplications,
+  } = useGetCandidateApplicationsQuery(
     candidateIdentifier,
-    { skip: !candidateIdentifier, pollingInterval: 10000 }
+    {
+      skip: !candidateIdentifier,
+      pollingInterval: 5000,
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
+      refetchOnMountOrArgChange: true,
+    }
   );
 
-  const { data: interviews = [] } = useGetCandidateInterviewsQuery(
+  const {
+    data: interviews = [],
+    refetch: refetchInterviews,
+  } = useGetCandidateInterviewsQuery(
     candidateIdentifier,
-    { skip: !candidateIdentifier, pollingInterval: 10000 }
+    {
+      skip: !candidateIdentifier,
+      pollingInterval: 5000,
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
+      refetchOnMountOrArgChange: true,
+    }
   );
+
+  useEffect(() => {
+    if (!candidateIdentifier) return;
+    return subscribeRealtimeUpdates(() => {
+      refetchApplications();
+      refetchInterviews();
+    });
+  }, [candidateIdentifier, refetchApplications, refetchInterviews]);
 
   // HR-started message threads for applicant's applications
   const [hrThreads, setHrThreads] = useState<ApplicationThreadItem[]>([]);

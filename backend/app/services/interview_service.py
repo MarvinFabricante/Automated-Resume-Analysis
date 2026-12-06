@@ -49,6 +49,22 @@ def _now_manila_naive() -> datetime:
     return datetime.now(_MANILA_TZ).replace(tzinfo=None)
 
 
+async def _invalidate_interview_caches(application_id: Optional[int] = None) -> None:
+    """
+    Invalidate all interview, calendar, and application caches BEFORE broadcasting
+    WebSocket notifications so clients refetching on the WS event never receive stale data.
+    """
+    try:
+        from app.utils.cache import clear_cache_pattern, invalidate_application_dashboard_caches
+        await clear_cache_pattern("app_interviews")
+        await clear_cache_pattern("cand_interviews")
+        await clear_cache_pattern("calendar_events")
+        await clear_cache_pattern("interviews:")
+        await invalidate_application_dashboard_caches(application_id)
+    except Exception as cache_err:
+        logger.debug(f"Could not clear interview caches: {cache_err}")
+
+
 def _populate_candidate_info(interview, app_override=None, interviewer_override=None):
     """Helper to attach candidate details and interviewer info to the interview model."""
     app = interview.__dict__.get("job_application") if hasattr(interview, "__dict__") else None
@@ -1669,7 +1685,10 @@ async def schedule_interview(db: AsyncSession, data: InterviewCreateSchema, user
             "SMS interview notification queued",
         )
 
-        # 6. In-App Notifications
+        # 6. Clear caches BEFORE WebSocket notification push so Candidate & HR dashboards refetch live DB state
+        await _invalidate_interview_caches(getattr(application, "id", None))
+
+        # In-App Notifications (pushes real-time WebSocket update to candidate & HR)
         try:
             from app.services.notification_service import create_notification
             time_str = data.start_time.strftime('%b %d, %Y at %I:%M %p')
@@ -1824,10 +1843,12 @@ async def update_interview(db: AsyncSession, interview_id: int, data: InterviewU
             setattr(interview, key, value.strip() if isinstance(value, str) else value)
     if hasattr(data, "call_language") and data.call_language is not None:
         interview.call_language = data.call_language
+    status_changed = False
     if data.status is not None:
         old_status = interview.status
         interview.status = data.status
         if old_status != data.status:
+            status_changed = True
             await InterviewRepository.add_interview_log(db, interview.id, "STATUS_CHANGE", f"Status changed to {data.status}")
 
     # If cancelling without rescheduling to a new slot, trigger full cancellation workflow
@@ -2139,7 +2160,8 @@ async def update_interview(db: AsyncSession, interview_id: int, data: InterviewU
             "Reschedule SMS notification queued",
         )
 
-        # 5. In-App Notifications for Candidate, HR, and Panel
+        # 5. In-App Notifications for Candidate, HR, and Panel (clear caches first for instant real-time UI sync)
+        await _invalidate_interview_caches(getattr(application, "id", None))
         try:
             from app.services.notification_service import create_notification
             time_str = interview.start_time.strftime('%b %d, %Y at %I:%M %p')
@@ -2177,6 +2199,47 @@ async def update_interview(db: AsyncSession, interview_id: int, data: InterviewU
                     )
         except Exception as e_notif:
             print(f"Warning: Could not create interview reschedule notification: {e_notif}")
+    elif status_changed and application:
+        # Handle status-only updates (e.g. Mark Completed / No Show) cleanly and broadcast real-time update
+        st_up = (interview.status or "").upper()
+        if st_up == "COMPLETED":
+            try:
+                from app.services.status_management_service import (
+                    apply_application_status_change,
+                    normalize_status,
+                )
+                if normalize_status(application.status) == "Interview Scheduled":
+                    await apply_application_status_change(
+                        db=db,
+                        application=application,
+                        new_status="Interviewed",
+                        changed_by=getattr(scheduler_user, "email", None) or "HR",
+                        change_type="auto",
+                        reason=f"Interview marked as completed ({interview.title})",
+                        send_email=False,
+                        send_notification=False,
+                    )
+            except Exception as comp_err:
+                logger.warning(f"Could not advance application status on completed interview {interview.id}: {comp_err}")
+
+        await _invalidate_interview_caches(getattr(application, "id", None))
+        try:
+            from app.services.notification_service import create_notification
+            cand_notif_email = await _resolve_candidate_notification_email(db, application)
+            job_name = getattr(application, "job_title", None) or "Position"
+            if cand_notif_email:
+                label = "Completed" if st_up == "COMPLETED" else st_up.replace("_", " ").title()
+                await create_notification(
+                    db=db,
+                    title=f"Interview {label}",
+                    message=f"Your interview session ({interview.title}) for {job_name} has been marked as {label}.",
+                    type="schedule",
+                    target_role="CANDIDATE",
+                    target_email=cand_notif_email,
+                    sender_role="HR",
+                )
+        except Exception as st_notif_err:
+            logger.warning(f"Could not send interview status update notification: {st_notif_err}")
 
     fresh_interview = await InterviewRepository.get_interview_by_id(db, interview.id)
     if fresh_interview:
@@ -2221,6 +2284,9 @@ async def delete_interview(db: AsyncSession, interview_id: int, user_id: int, us
     iv_was_active = (interview.status or "").upper() not in INACTIVE_INTERVIEW_STATUSES
     deleted_iv_snapshot = interview
     actor_email = getattr(user, "email", None) or "HR"
+    application_before_delete = await InterviewRepository.get_job_application(db, interview.job_application_id) if interview.job_application_id else None
+    cand_notif_email = await _resolve_candidate_notification_email(db, application_before_delete) if application_before_delete else None
+    deleted_title = interview.title or "Interview Session"
     await InterviewRepository.delete_interview(db, interview)
     if iv_was_active:
         try:
@@ -2233,6 +2299,21 @@ async def delete_interview(db: AsyncSession, interview_id: int, user_id: int, us
             )
         except Exception as rev_err:
             logger.warning(f"Could not revert application status after deleting interview {interview_id}: {rev_err}")
+    await _invalidate_interview_caches(getattr(application_before_delete, "id", None))
+    if cand_notif_email:
+        try:
+            from app.services.notification_service import create_notification
+            await create_notification(
+                db=db,
+                title="Interview Schedule Removed",
+                message=f"Your scheduled interview ({deleted_title}) has been removed by HR.",
+                type="schedule",
+                target_role="CANDIDATE",
+                target_email=cand_notif_email,
+                sender_role="HR",
+            )
+        except Exception as del_notif_err:
+            logger.warning(f"Could not send delete interview notification: {del_notif_err}")
     return True
 
 
@@ -2515,7 +2596,8 @@ async def _revert_applications_after_interview_cancelled(
             continue
         if is_withdrawn_status(app.status) or is_resolved_status(app.status):
             continue
-        if normalize_status(app.status) != "Interview Scheduled":
+        cur_norm = normalize_status(app.status)
+        if cur_norm not in ("Interview Scheduled", "Final Interview"):
             continue
 
         # Only revert if no OTHER active interview remains for this application
@@ -2534,24 +2616,41 @@ async def _revert_applications_after_interview_cancelled(
         )
         roster_items = list(ri_res.scalars().all())
 
-        target_prev = "Shortlisted" if roster_items else None
-        if not target_prev:
-            # Inspect status history to find the status immediately prior to Interview Scheduled
+        target_prev = None
+        if cur_norm == "Final Interview":
+            # Revert a canceled Final Interview back to its prior post-initial stage (Assessment or Passed initial interview)
             hist_res = await db.execute(
                 select(ApplicationStatusHistory)
                 .where(ApplicationStatusHistory.application_id == app_id)
                 .order_by(ApplicationStatusHistory.created_at.desc(), ApplicationStatusHistory.id.desc())
             )
             for h in hist_res.scalars().all():
-                if normalize_status(h.new_status) == "Interview Scheduled" and h.old_status:
+                if normalize_status(h.new_status) == "Final Interview" and h.old_status:
                     prev_norm = normalize_status(h.old_status)
-                    if prev_norm == "Shortlisted":
-                        target_prev = "Shortlisted"
-                    elif prev_norm in ("Under Review", "Submitted"):
-                        target_prev = "Under Review"
-                    break
+                    if prev_norm in ("Assessment", "Passed initial interview", "Interviewed", "Shortlisted", "Under Review"):
+                        target_prev = prev_norm
+                        break
             if not target_prev:
-                target_prev = "Under Review"
+                target_prev = "Passed initial interview"
+        else:
+            target_prev = "Shortlisted" if roster_items else None
+            if not target_prev:
+                # Inspect status history to find the status immediately prior to Interview Scheduled
+                hist_res = await db.execute(
+                    select(ApplicationStatusHistory)
+                    .where(ApplicationStatusHistory.application_id == app_id)
+                    .order_by(ApplicationStatusHistory.created_at.desc(), ApplicationStatusHistory.id.desc())
+                )
+                for h in hist_res.scalars().all():
+                    if normalize_status(h.new_status) == "Interview Scheduled" and h.old_status:
+                        prev_norm = normalize_status(h.old_status)
+                        if prev_norm == "Shortlisted":
+                            target_prev = "Shortlisted"
+                        elif prev_norm in ("Under Review", "Submitted"):
+                            target_prev = "Under Review"
+                        break
+                if not target_prev:
+                    target_prev = "Under Review"
 
         revert_reason = (
             f"Interview cancelled ({reason.strip()}); returned to {target_prev}"
@@ -2605,10 +2704,10 @@ async def cancel_interview(
     if not is_owner and not is_admin:
         raise PermissionError("You do not have permission to cancel this interview. Only the assigned HR interviewer or an administrator can make changes.")
 
-    # 1. Update status to CANCELED
+    # 1. Update status to CANCELED and persist cleanly
     interview.status = "CANCELED"
     await InterviewRepository.add_interview_log(db, interview.id, "STATUS_CHANGE", "Status changed to CANCELED")
-    await InterviewRepository.commit_changes(db)
+    interview = await InterviewRepository.update_interview(db, interview)
 
     # 1b. Revert affected application(s) from Interview Scheduled back to Shortlisted or Under Review (keep roster membership)
     from app.repositories.auth_repository import AuthRepository
@@ -2823,7 +2922,10 @@ async def cancel_interview(
             "Cancellation SMS notification queued",
         )
 
-        # (d) In-App Notifications
+        # (d) Clear caches BEFORE WebSocket notification push so Candidate & HR dashboards update instantaneously
+        await _invalidate_interview_caches(getattr(application, "id", None))
+
+        # In-App Notifications
         try:
             from app.services.notification_service import create_notification
             time_str = interview.start_time.strftime('%b %d, %Y at %I:%M %p')
@@ -2886,7 +2988,42 @@ async def update_interview_status(db: AsyncSession, interview_id: int, status: s
     interview.status = status
     await InterviewRepository.add_interview_log(db, interview.id, "STATUS_CHANGE", f"Status changed to {status}")
     updated = await InterviewRepository.update_interview(db, interview)
-    return _populate_candidate_info(updated)
+    application = await InterviewRepository.get_job_application(db, interview.job_application_id) if interview.job_application_id else None
+    if application and (status or "").upper() == "COMPLETED":
+        try:
+            from app.services.status_management_service import apply_application_status_change, normalize_status
+            if normalize_status(application.status) == "Interview Scheduled":
+                await apply_application_status_change(
+                    db=db,
+                    application=application,
+                    new_status="Interviewed",
+                    changed_by="HR",
+                    change_type="auto",
+                    reason=f"Interview marked as completed ({interview.title})",
+                    send_email=False,
+                    send_notification=False,
+                )
+        except Exception as comp_err:
+            logger.warning(f"Could not advance application status on completed interview {interview.id}: {comp_err}")
+    await _invalidate_interview_caches(getattr(application, "id", None))
+    if application:
+        try:
+            from app.services.notification_service import create_notification
+            cand_notif_email = await _resolve_candidate_notification_email(db, application)
+            if cand_notif_email:
+                label = (status or "").replace("_", " ").title()
+                await create_notification(
+                    db=db,
+                    title=f"Interview {label}",
+                    message=f"Your interview session ({interview.title}) has been updated to {label}.",
+                    type="schedule",
+                    target_role="CANDIDATE",
+                    target_email=cand_notif_email,
+                    sender_role="HR",
+                )
+        except Exception as st_err:
+            logger.warning(f"Could not broadcast status notification for interview {interview.id}: {st_err}")
+    return _populate_candidate_info(updated, app_override=application)
 
 
 async def candidate_reschedule_interview(
@@ -2919,7 +3056,7 @@ async def candidate_reschedule_interview(
             or (cand_notif_email or "").strip().lower() == norm_req_email
         )
     )
-    if not owns_by_uid:
+    if not (owns_by_uid or (app_uid is None and owns_by_email)):
         raise PermissionError("You do not have permission to reschedule this interview.")
 
     from app.services.status_management_service import is_resolved_status, is_withdrawn_status
@@ -2991,6 +3128,7 @@ async def candidate_reschedule_interview(
 
     job_name = getattr(application, "job_title", None) or "Job Position"
     time_str = interview.start_time.strftime("%b %d, %Y at %I:%M %p")
+    await _invalidate_interview_caches(getattr(application, "id", None))
     try:
         from app.services.notification_service import create_notification
         await create_notification(

@@ -1,7 +1,9 @@
-import React from 'react';
-import { X } from 'lucide-react';
+import React, { useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { MessageSquare, X } from 'lucide-react';
 import { useNavigate } from '@/utils/navigation';
 import ApplicationThreadPanel from '../../chat/ApplicationThreadPanel';
+import { useDrawerScrollLock, useDrawerTransition } from '../../../hooks/useDrawerScrollLock';
 
 interface MessageApplicantModalProps {
   isOpen: boolean;
@@ -19,41 +21,88 @@ const MessageApplicantModal: React.FC<MessageApplicantModalProps> = ({
   jobTitle,
 }) => {
   const navigate = useNavigate();
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const lastPropsRef = useRef<{
+    applicationId: number | string | null;
+    candidateName?: string;
+    jobTitle?: string;
+  }>({ applicationId, candidateName, jobTitle });
 
-  if (!isOpen || !applicationId) return null;
+  if (applicationId) {
+    lastPropsRef.current = { applicationId, candidateName, jobTitle };
+  }
 
-  return (
+  const effectiveAppId = applicationId || lastPropsRef.current.applicationId;
+  const effectiveName = candidateName || lastPropsRef.current.candidateName;
+  const effectiveJob = jobTitle || lastPropsRef.current.jobTitle;
+
+  const isDrawerOpen = Boolean(isOpen && applicationId);
+  const { shouldRender, isVisible } = useDrawerTransition(isDrawerOpen, 300);
+
+  useDrawerScrollLock({
+    isOpen: isDrawerOpen,
+    isRendered: shouldRender,
+    backdropRef,
+    onEscape: onClose,
+  });
+
+  if (!shouldRender || !effectiveAppId) return null;
+
+  const drawerMarkup = (
     <div
-      className="fixed inset-0 z-[70] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-150"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      className={`fixed inset-0 z-[70] flex justify-end overflow-hidden overscroll-none ${
+        isVisible ? 'pointer-events-auto' : 'pointer-events-none'
+      }`}
     >
-      <div className="relative w-full max-w-2xl bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
-        <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-white">
-          <div>
-            <h3 className="text-sm sm:text-base font-semibold text-slate-900 tracking-tight">
-              Message applicant
-            </h3>
-            <p className="text-xs text-slate-500">
-              {candidateName || 'Applicant'} • {jobTitle || 'Application'}
-            </p>
+      {/* Dimmed Backdrop */}
+      <div
+        ref={backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] transition-opacity duration-300 ease-out touch-none overscroll-none ${
+          isVisible ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+
+      {/* Right-Side Slide-Over Drawer */}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Message ${effectiveName || 'applicant'}`}
+        className={`relative z-10 w-full max-w-[640px] h-full bg-white shadow-[-16px_0_48px_rgba(15,23,42,0.18)] border-l border-slate-200/90 flex flex-col overflow-hidden overscroll-contain transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+          isVisible ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
+        <header className="px-5 sm:px-6 py-4 border-b border-slate-200/80 flex items-start justify-between gap-4 bg-white shrink-0">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-rose-50 text-[#D10043] border border-rose-100 flex items-center justify-center shrink-0 mt-0.5">
+              <MessageSquare size={17} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-base font-semibold text-slate-950 tracking-tight leading-snug">
+                Message Applicant
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5 truncate">
+                {effectiveName || 'Applicant'} • {effectiveJob || 'Application'}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close message dialog"
-            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            aria-label="Close message drawer"
+            title="Close (Esc)"
+            className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
           >
             <X size={18} />
           </button>
-        </div>
+        </header>
 
-        <div className="p-4 bg-slate-50/40">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 bg-[#F8FAFC]/50">
           <ApplicationThreadPanel
-            applicationId={applicationId}
-            candidateName={candidateName}
-            jobTitle={jobTitle}
+            applicationId={effectiveAppId}
+            candidateName={effectiveName}
+            jobTitle={effectiveJob}
             viewerRole="HR"
             compact
             onOpenFullInbox={(threadId, appId) => {
@@ -72,6 +121,11 @@ const MessageApplicantModal: React.FC<MessageApplicantModalProps> = ({
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(drawerMarkup, document.body);
+  }
+  return drawerMarkup;
 };
 
 export default MessageApplicantModal;
