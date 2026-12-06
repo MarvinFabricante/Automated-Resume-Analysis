@@ -501,7 +501,7 @@ const ScreeningWorkflowBoard: React.FC<ScreeningWorkflowBoardProps> = ({
       {/* Board Filter & Bulk Move Controls */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
-          <div className="relative flex-1 max-w-md">
+          <div className="relative flex-1 max-w-xl">
             <Search
               size={15}
               className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"

@@ -192,7 +192,7 @@ const HRDashboard: React.FC = () => {
                 <span className="flex items-center gap-2"><Briefcase size={14} /> Recruitment <ChevronRight size={12} /> <span className="text-slate-800">Overview</span></span>
                 <span className="flex items-center gap-2"><Calendar size={14} />{formattedToday}</span>
               </div>
-              <div className="flex flex-col 2xl:flex-row 2xl:items-end 2xl:justify-between gap-5">
+              <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-5">
                 <div className="min-w-0">
                   <p className="text-sm text-slate-500 mb-1.5">Welcome back, {userName}</p>
                   <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-slate-950">Recruitment overview</h1>

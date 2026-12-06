@@ -34,7 +34,7 @@ export default function ShortlistRosterFullPage() {
       <div className="flex flex-1">
         <Sidebar />
 
-        <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 w-full flex flex-col">
+        <main className="flex-1 w-full min-w-0 max-w-none px-4 sm:px-6 xl:px-8 py-5 sm:py-6 flex flex-col">
           <RosterPipelineModal
             rosterId={rosterId}
             isOpen={Boolean(rosterId)}

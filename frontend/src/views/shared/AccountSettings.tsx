@@ -714,8 +714,8 @@ const AccountSettings: React.FC = () => {
 
         <main className="flex-grow min-w-0 w-full">
           {/* Clean Page Header */}
-          <section className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
-            <div className="max-w-[1280px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <section className="bg-white border-b border-slate-200 px-4 sm:px-6 xl:px-8 py-5 sm:py-6">
+            <div className="w-full max-w-none flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-[#D10043] border border-rose-100">
@@ -742,7 +742,7 @@ const AccountSettings: React.FC = () => {
           </section>
 
           {/* Main Settings Workspace */}
-          <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          <section className="w-full max-w-none px-4 sm:px-6 xl:px-8 py-5 sm:py-6">
             {/* Inline Status Message Banner */}
             {statusMessage && (
               <div
