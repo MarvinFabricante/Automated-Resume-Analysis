@@ -1,7 +1,7 @@
 import { portalPageClassName } from '@/styles/portal';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { useNavigate } from '@/utils/navigation';
+import { useNavigate, useSearchParams } from '@/utils/navigation';
 import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
 import { useGetApplicationsQuery } from '../../redux/api/apiSlice';
@@ -113,12 +113,21 @@ function escapeCsvCell(value: string | number | null | undefined): string {
 
 const ApplicantsList: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const urlPosition = (searchParams.get('position') || '').trim();
   const { data: rawApps = [], isLoading: isLoadingApps } = useGetApplicationsQuery();
 
   const [pipelineTab, setPipelineTab] = useState<PipelineTab>('all');
   const [search, setSearch] = useState<string>('');
-  const [selectedPosition, setSelectedPosition] = useState<string>('ALL');
+  const [selectedPosition, setSelectedPosition] = useState<string>(urlPosition || 'ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
+
+  useEffect(() => {
+    if (urlPosition) {
+      setSelectedPosition(urlPosition);
+      setCurrentPage(1);
+    }
+  }, [urlPosition]);
   const [selectedSource, setSelectedSource] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<SortOption>('date_desc');
   const [viewMode, setViewMode] = useState<DirectoryViewMode>('table');
