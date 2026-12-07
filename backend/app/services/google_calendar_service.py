@@ -236,15 +236,15 @@ def get_real_google_calendars(credentials_json: str, bypass_cache: bool = False)
                     {"id": 2, "name": "Personal", "color_hex": "#0B8043"},
                 ],
                 "notifications": {
-                    "timed_notification_val": 30,
+                    "timed_notification_val": 0,
                     "timed_notification_unit": "minutes",
-                    "allday_notification_val": 1,
+                    "allday_notification_val": 0,
                     "allday_notification_unit": "days",
-                    "allday_notification_time": "17:00",
-                    "notify_new_events": "Automatic",
-                    "notify_changed_events": "Email",
-                    "notify_canceled_events": "Email",
-                    "notify_event_responses": "Email",
+                    "allday_notification_time": "09:00",
+                    "notify_new_events": "None",
+                    "notify_changed_events": "None",
+                    "notify_canceled_events": "None",
+                    "notify_event_responses": "None",
                     "notify_daily_agenda": "None",
                 },
             })
@@ -504,6 +504,8 @@ def create_real_google_event(
             'location': location,
             'start': start_payload,
             'end': end_payload,
+            # Disable Google Calendar's own event reminders; our system sends dedicated notifications.
+            'reminders': {'useDefault': False, 'overrides': []},
         }
 
         if attendees:
@@ -512,9 +514,9 @@ def create_real_google_event(
         kwargs = {
             'calendarId': calendar_id or 'primary',
             'body': body,
+            # Always suppress Google Calendar's automatic invite emails to avoid redundant notifications.
+            'sendUpdates': 'none',
         }
-        if attendees:
-            kwargs['sendUpdates'] = 'all'
 
         def _do_insert():
             return service.events().insert(**kwargs).execute()
@@ -587,12 +589,15 @@ def update_real_google_event(
         if end_dt:
             body['end'] = {'dateTime': _ensure_rfc3339_datetime(end_dt), 'timeZone': 'Asia/Manila'}
 
+        # Keep Google Calendar's own reminders disabled on updated events as well.
+        body['reminders'] = {'useDefault': False, 'overrides': []}
+
         def _do_patch():
             return service.events().patch(
                 calendarId=calendar_id or 'primary',
                 eventId=event_id,
                 body=body,
-                sendUpdates='all',
+                sendUpdates='none',
             ).execute()
 
         updated = execute_with_retry(_do_patch, max_retries=3, initial_delay=0.05, operation_name="update_real_google_event")
@@ -660,6 +665,7 @@ def delete_real_google_event(credentials_json: str, calendar_id: str, event_id: 
             return service.events().delete(
                 calendarId=calendar_id or 'primary',
                 eventId=event_id,
+                sendUpdates='none',
             ).execute()
 
         execute_with_retry(_do_delete, max_retries=3, initial_delay=0.05, operation_name="delete_real_google_event")

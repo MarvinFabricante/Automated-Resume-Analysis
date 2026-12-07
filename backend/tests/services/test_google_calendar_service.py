@@ -140,3 +140,43 @@ def test_service_unavailable_handling():
         assert google_calendar_service.update_real_google_event(creds, "primary", "ev_id") is None
         assert google_calendar_service.delete_real_google_event(creds, "primary", "ev_id") is False
         assert google_calendar_service.query_freebusy(creds, ["test@example.com"], "2026-10-20", "2026-10-21") is None
+
+
+def test_google_calendar_notifications_and_reminders_disabled(mock_cal_service):
+    """
+    Verify Google Calendar never sends automatic invite/update/cancel emails
+    or default event reminders (our dedicated system notifications handle all alerts).
+    """
+    mock_cal_service.events().insert().execute.return_value = {"id": "ev_silent_1"}
+    mock_cal_service.events().patch().execute.return_value = {"id": "ev_silent_1"}
+    mock_cal_service.events().delete().execute.return_value = {}
+
+    google_calendar_service.create_real_google_event(
+        '{"fake": "creds_silent"}',
+        calendar_id="primary",
+        summary="Initial Interview - Juan",
+        start_dt="2026-12-10T10:00:00",
+        end_dt="2026-12-10T11:00:00",
+        attendees=[{"email": "candidate@example.com"}, {"email": "hr@mariwasa.com"}],
+    )
+    insert_kwargs = mock_cal_service.events().insert.call_args.kwargs
+    assert insert_kwargs["sendUpdates"] == "none"
+    assert insert_kwargs["body"]["reminders"] == {"useDefault": False, "overrides": []}
+
+    google_calendar_service.update_real_google_event(
+        '{"fake": "creds_silent"}',
+        calendar_id="primary",
+        event_id="ev_silent_1",
+        summary="Rescheduled Interview - Juan",
+    )
+    patch_kwargs = mock_cal_service.events().patch.call_args.kwargs
+    assert patch_kwargs["sendUpdates"] == "none"
+    assert patch_kwargs["body"]["reminders"] == {"useDefault": False, "overrides": []}
+
+    google_calendar_service.delete_real_google_event(
+        '{"fake": "creds_silent"}',
+        calendar_id="primary",
+        event_id="ev_silent_1",
+    )
+    delete_kwargs = mock_cal_service.events().delete.call_args.kwargs
+    assert delete_kwargs["sendUpdates"] == "none"
