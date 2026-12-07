@@ -105,7 +105,15 @@ const STEP_META = [
 
 const toLocalDateTimeInput = (iso?: string | null): string => {
   if (!iso) return '';
-  const dt = new Date(iso);
+  const trimmed = String(iso).trim();
+  if (!trimmed) return '';
+  // Backend stores timestamps in UTC; if a legacy string lacks a timezone suffix,
+  // treat it as UTC so local datetime-local inputs never drift backwards on save.
+  const normalized =
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(trimmed) && !/(Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)
+      ? `${trimmed}Z`
+      : trimmed;
+  const dt = new Date(normalized);
   if (Number.isNaN(dt.getTime())) return '';
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
@@ -284,6 +292,20 @@ const EditJobModal: React.FC<EditJobModalProps> = ({ isOpen, onClose, onSuccess,
     } else if (step === 2) {
       if (!formData.location) newErrors.location = 'Location is required';
       if (!formData.salary_range) newErrors.salary_range = 'Salary range is required';
+      const jobStatusUpper = String(
+        jobData?.status || (jobData?.is_active !== false ? 'ACTIVE' : 'CLOSED')
+      ).toUpperCase();
+      if (
+        jobStatusUpper === 'ACTIVE' &&
+        formData.duration_mode === 'datetime' &&
+        formData.closing_at.trim() !== ''
+      ) {
+        const parsedClose = new Date(formData.closing_at);
+        if (!Number.isNaN(parsedClose.getTime()) && parsedClose.getTime() <= Date.now()) {
+          newErrors.closing_at =
+            "Closing date & time must be in the future for an active job, or select 'No deadline'.";
+        }
+      }
       if (formData.assessment_form_url.trim()) {
         const linkCheck = validateGoogleFormResponderLink(formData.assessment_form_url);
         if (!linkCheck.valid) {
@@ -388,7 +410,6 @@ const EditJobModal: React.FC<EditJobModalProps> = ({ isOpen, onClose, onSuccess,
         final_score_weights: formData.use_custom_final_weights
           ? formData.final_score_weights
           : null,
-        is_active: formData.is_active,
         scoring_weights: formData.scoring_weights,
       };
       const result = await updateJob({
@@ -963,14 +984,22 @@ const EditJobModal: React.FC<EditJobModalProps> = ({ isOpen, onClose, onSuccess,
                     </div>
 
                     {formData.duration_mode === 'datetime' && (
-                      <input
-                        type="datetime-local"
-                        className={inputClasses()}
-                        value={formData.closing_at}
-                        onChange={(e) =>
-                          setFormData((prev) => ({ ...prev, closing_at: e.target.value }))
-                        }
-                      />
+                      <div>
+                        <input
+                          type="datetime-local"
+                          className={inputClasses(errors.closing_at)}
+                          value={formData.closing_at}
+                          onChange={(e) => {
+                            setFormData((prev) => ({ ...prev, closing_at: e.target.value }));
+                            if (errors.closing_at) {
+                              setErrors((prev) => ({ ...prev, closing_at: null }));
+                            }
+                          }}
+                        />
+                        {errors.closing_at && (
+                          <p className="mt-1 text-xs font-medium text-rose-600">{errors.closing_at}</p>
+                        )}
+                      </div>
                     )}
                     {formData.duration_mode === 'days' && (
                       <input

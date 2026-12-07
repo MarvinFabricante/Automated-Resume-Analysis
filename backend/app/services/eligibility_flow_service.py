@@ -171,13 +171,12 @@ async def check_job_accepting_applications(db: AsyncSession, job: Optional[JobDe
 def serialize_job_for_applicant(job: JobDescription) -> Dict[str, Any]:
     """Serialize job metadata for applicants without exposing scoring weights or thresholds."""
     closing_at = getattr(job, "closing_at", None)
-    closing_iso = closing_at.isoformat() if isinstance(closing_at, datetime) else None
+    naive_close = _to_naive_utc(closing_at) if isinstance(closing_at, datetime) else None
+    closing_iso = f"{naive_close.isoformat()}Z" if naive_close is not None else None
     closing_soon = False
-    if closing_at is not None:
-        naive_close = _to_naive_utc(closing_at)
-        if naive_close is not None:
-            remaining_sec = (naive_close - datetime.utcnow()).total_seconds()
-            closing_soon = 0 < remaining_sec <= 3 * 86400
+    if naive_close is not None:
+        remaining_sec = (naive_close - datetime.utcnow()).total_seconds()
+        closing_soon = 0 < remaining_sec <= 3 * 86400
 
     return {
         "id": job.id,

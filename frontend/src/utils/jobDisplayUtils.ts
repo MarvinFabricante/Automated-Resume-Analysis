@@ -114,13 +114,27 @@ export const parseStructuredTextBlocks = (raw?: string | null): StructuredTextBl
   return blocks;
 };
 
+const parseUtcTimestamp = (dateVal?: string | Date | null): Date | null => {
+  if (!dateVal) return null;
+  if (dateVal instanceof Date) {
+    return Number.isNaN(dateVal.getTime()) ? null : dateVal;
+  }
+  const trimmed = String(dateVal).trim();
+  if (!trimmed) return null;
+  const normalized =
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(trimmed) && !/(Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)
+      ? `${trimmed}Z`
+      : trimmed;
+  const parsed = new Date(normalized);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
 /**
  * Formats a date string into a clean readable calendar date (e.g., "Apr 15, 2026").
  */
 export const formatJobCalendarDate = (dateVal?: string | Date | null): string | null => {
-  if (!dateVal) return null;
-  const parsed = dateVal instanceof Date ? dateVal : new Date(dateVal);
-  if (Number.isNaN(parsed.getTime())) return null;
+  const parsed = parseUtcTimestamp(dateVal);
+  if (!parsed) return null;
   return parsed.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -135,9 +149,8 @@ export const getClosingDeadlineInfo = (
   closingAt?: string | null,
   isActive: boolean = true
 ): ClosingDeadlineInfo | null => {
-  if (!closingAt) return null;
-  const parsed = new Date(closingAt);
-  if (Number.isNaN(parsed.getTime())) return null;
+  const parsed = parseUtcTimestamp(closingAt);
+  if (!parsed) return null;
 
   const formattedDate = parsed.toLocaleDateString('en-US', {
     month: 'short',

@@ -417,3 +417,79 @@ async def test_application_cap_excludes_withdrawn_warns_at_80_percent_and_enforc
     arch = await client.post("/jobs/P5-CAP-05/archive", headers=_auth_headers(hr))
     assert arch.status_code == 200
     assert (await client.post("/jobs/P5-CAP-05/reopen", headers=_auth_headers(hr))).status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_edit_active_job_preserves_utc_closing_at_and_stays_visible_on_careers(client, db_session):
+    """
+    Regression test: editing an ACTIVE job must:
+    1. Serialize `closing_at` with explicit UTC 'Z' suffix so UTC+8 browsers never drift backwards on save.
+    2. Keep the job ACTIVE and visible on public/candidate GET /jobs even if `is_active: false` is sent in PUT.
+    3. Reject saving a past `closing_at` on an ACTIVE job with 400 instead of silently auto-closing it.
+    """
+    hr = await _make_hr(db_session, "hr.edit.utc@mariwasa.com")
+    cand = await _make_candidate(db_session, "cand.edit.utc@example.com", "Cand Edit UTC")
+
+    future_close = (datetime.utcnow() + timedelta(hours=3)).replace(microsecond=0)
+    cr = await client.post(
+        "/jobs",
+        json={
+            "job_id": "P5-EDIT-UTC-01",
+            "job_title": "Customer Service Representative",
+            "department": "Customer Support",
+            "job_type": "Full-Time",
+            "location": "Sto. Tomas, Batangas",
+            "salary_range": "25,000 - 30,000",
+            "description": "Assist customers.",
+            "skills_requirements": "Communication",
+            "education_requirements": "Bachelor's Degree",
+            "experience_requirements": "1 year",
+            "certifications_requirements": "None",
+            "status": "ACTIVE",
+            "is_active": True,
+            "closing_at": future_close.isoformat() + "Z",
+        },
+        headers=_auth_headers(hr),
+    )
+    assert cr.status_code == 201, cr.text
+    created = cr.json()
+    assert created["closing_at"].endswith("Z"), f"Expected UTC Z suffix, got {created['closing_at']}"
+
+    # HR edits the job (round-tripping closing_at and even sending stale is_active=False)
+    upd = await client.put(
+        "/jobs/P5-EDIT-UTC-01",
+        json={
+            "description": "Assist customers via phone and email.",
+            "closing_at": created["closing_at"],
+            "is_active": False,
+        },
+        headers=_auth_headers(hr),
+    )
+    assert upd.status_code == 200, upd.text
+    updated = upd.json()
+    assert updated["status"] == "ACTIVE"
+    assert updated["is_active"] is True
+    assert updated["closing_at"] == created["closing_at"]
+
+    # Job remains visible on public & candidate careers pages (GET /jobs)
+    pub_list = await client.get("/jobs")
+    assert pub_list.status_code == 200
+    assert any(j["job_id"] == "P5-EDIT-UTC-01" and j["closing_at"].endswith("Z") for j in pub_list.json())
+
+    cand_list = await client.get("/jobs", headers=_auth_headers(cand))
+    assert cand_list.status_code == 200
+    assert any(j["job_id"] == "P5-EDIT-UTC-01" for j in cand_list.json())
+
+    # Attempting to save a past closing_at on an ACTIVE job returns 400 and does NOT silently hide it
+    past_close = (datetime.utcnow() - timedelta(hours=1)).replace(microsecond=0).isoformat() + "Z"
+    bad_upd = await client.put(
+        "/jobs/P5-EDIT-UTC-01",
+        json={"closing_at": past_close},
+        headers=_auth_headers(hr),
+    )
+    assert bad_upd.status_code == 400
+    assert "future" in bad_upd.json()["detail"].lower()
+
+    # Still ACTIVE and visible after rejected edit
+    still_there = await client.get("/jobs")
+    assert any(j["job_id"] == "P5-EDIT-UTC-01" for j in still_there.json())

@@ -13,6 +13,18 @@ export function canManageJobsForRole(role) {
   return String(role || '').trim().toUpperCase() === 'HR';
 }
 
+function parseUtcIso(iso) {
+  if (!iso) return null;
+  const trimmed = String(iso).trim();
+  if (!trimmed) return null;
+  const normalized =
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(trimmed) && !/(Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)
+      ? `${trimmed}Z`
+      : trimmed;
+  const dt = new Date(normalized);
+  return Number.isNaN(dt.getTime()) ? null : dt;
+}
+
 /**
  * Format applicant-facing closing date label ("Applications close on [date]").
  * Never exposes application counts or caps.
@@ -20,9 +32,8 @@ export function canManageJobsForRole(role) {
  * @returns {string | null}
  */
 export function formatApplicantClosingLabel(closingAtIso) {
-  if (!closingAtIso) return null;
-  const dt = new Date(closingAtIso);
-  if (Number.isNaN(dt.getTime())) return null;
+  const dt = parseUtcIso(closingAtIso);
+  if (!dt) return null;
   const formatted = dt.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -42,10 +53,9 @@ export function isJobClosingSoon(job, nowMs = Date.now()) {
   if (typeof job.closing_soon === 'boolean') return job.closing_soon;
   const st = String(job.status || (job.is_active !== false ? 'ACTIVE' : 'CLOSED')).toUpperCase();
   if (st !== 'ACTIVE') return false;
-  if (!job.closing_at) return false;
-  const closeMs = new Date(job.closing_at).getTime();
-  if (Number.isNaN(closeMs)) return false;
-  const diff = closeMs - nowMs;
+  const dt = parseUtcIso(job.closing_at);
+  if (!dt) return false;
+  const diff = dt.getTime() - nowMs;
   return diff > 0 && diff <= 3 * 24 * 60 * 60 * 1000;
 }
 

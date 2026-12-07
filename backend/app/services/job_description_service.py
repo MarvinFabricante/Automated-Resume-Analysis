@@ -258,18 +258,37 @@ async def update_job(db: AsyncSession, job_id: str, job_data: JobUpdate, rescore
     update_data = job_data.model_dump(exclude_unset=True)
     weights_in_payload = "scoring_weights" in job_data.model_fields_set
 
-    if "closing_at" in update_data:
+    # Keep lifecycle visibility (`is_active`) strictly governed by `status` transition endpoints
+    # so routine edits in Edit Job modal never desync `is_active` or silently hide an active job.
+    update_data.pop("is_active", None)
+    current_status = (
+        getattr(db_job, "status", None)
+        or ("ACTIVE" if getattr(db_job, "is_active", True) else "CLOSED")
+    ).strip().upper()
+
+    if "closing_at" in update_data and update_data["closing_at"] is not None:
         new_close = _to_naive_utc(update_data["closing_at"])
+        if current_status == "ACTIVE" and new_close <= now:
+            raise ValueError(
+                "Closing date and time must be in the future for an active position. "
+                "Please choose a future closing date or select 'No deadline'."
+            )
         update_data["closing_at"] = new_close
-        if new_close is None or (new_close - now).total_seconds() > 3 * 86400:
+        if (new_close - now).total_seconds() > 3 * 86400:
             update_data["deadline_warning_sent_at"] = None
     elif "close_after_days" in update_data and update_data["close_after_days"]:
-        base_posted = getattr(db_job, "posted_at", None) or now
-        if (getattr(db_job, "status", None) or "ACTIVE").upper() == "ACTIVE":
-            computed_close = base_posted + timedelta(days=int(update_data["close_after_days"]))
+        days_int = int(update_data["close_after_days"])
+        if current_status == "ACTIVE":
+            base_posted = _to_naive_utc(getattr(db_job, "posted_at", None)) or now
+            computed_close = base_posted + timedelta(days=days_int)
+            if computed_close <= now:
+                computed_close = now + timedelta(days=days_int)
             update_data["closing_at"] = computed_close
             if (computed_close - now).total_seconds() > 3 * 86400:
                 update_data["deadline_warning_sent_at"] = None
+    elif "closing_at" in update_data and update_data["closing_at"] is None:
+        update_data["closing_at"] = None
+        update_data["deadline_warning_sent_at"] = None
 
     if "max_applications" in update_data:
         new_cap = update_data["max_applications"]

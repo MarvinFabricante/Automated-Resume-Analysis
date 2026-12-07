@@ -281,12 +281,15 @@ async def update_job_handler(
     existing_job = await get_job(db, job_id=job_id)
     old_weights = dict(existing_job.scoring_weights) if (existing_job and existing_job.scoring_weights) else None
 
-    db_job = await update_job(
-        db=db,
-        job_id=job_id,
-        job_data=job_data,
-        rescore_on_weight_change=rescore_existing,
-    )
+    try:
+        db_job = await update_job(
+            db=db,
+            job_id=job_id,
+            job_data=job_data,
+            rescore_on_weight_change=rescore_existing,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     if not db_job:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Job {job_id} not found")
 

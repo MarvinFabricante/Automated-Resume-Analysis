@@ -1,5 +1,5 @@
-from datetime import datetime
-from pydantic import BaseModel, Field, field_validator, model_validator
+from datetime import datetime, timezone
+from pydantic import BaseModel, Field, field_serializer, field_validator, model_validator
 from typing import Any, Optional
 from app.models.job_description import JobType
 
@@ -162,6 +162,13 @@ class JobResponse(JobBase):
     def _clean_weights(cls, value: Any):
         from app.services.job_matching_service import normalize_scoring_weights
         return normalize_scoring_weights(value)
+
+    @field_serializer("closing_at", "posted_at", "closed_at", "archived_at", when_used="json")
+    def _serialize_utc_datetime(self, value: Optional[datetime]) -> Optional[str]:
+        if value is None:
+            return None
+        dt = value.astimezone(timezone.utc) if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+        return dt.isoformat().replace("+00:00", "Z")
 
     class Config:
         from_attributes = True
